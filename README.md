@@ -2,6 +2,8 @@
 
 Appli gratuite, en français, pour apprendre Magic et s'entraîner au format limité : encyclopédie du jeu, explorateur d'extensions, ouverture de boosters simulée, scellé et construction de deck de 40 cartes, guides, puis parties contre une IA.
 
+**En ligne** : https://hugo-prog.github.io/compagnon-cards/ (à partir de la v0.1.0), utilisable dans le navigateur sans rien installer.
+
 **État** : v0.1 en cours (socle : projet, CI, accès à Scryfall, liste des extensions). Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
 
 Compagnon Cards est un contenu de fan non officiel, autorisé dans le cadre de la Politique des contenus de fans. Ni approuvé, ni promu par Wizards. Certaines parties des matériaux utilisés sont la propriété de Wizards of the Coast. ©Wizards of the Coast LLC.
@@ -35,6 +37,7 @@ L'appli s'ouvre sur http://localhost:5173.
 | `npm run preview`      | Sert le build de production en local                                          |
 
 La CI (GitHub Actions, `.github/workflows/ci.yml`) lance lint, mise en forme, types, tests avec couverture et build sur chaque Pull Request vers `develop` ou `main`.
+Le déploiement (`.github/workflows/deploy.yml`) publie l'appli sur GitHub Pages à chaque mise à jour de `main`. La politique de sécurité (CSP) est dans `csp.config.ts`.
 
 ## Architecture
 

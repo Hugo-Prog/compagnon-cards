@@ -1,11 +1,31 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { CONTENT_SECURITY_POLICY } from './csp.config.ts';
+
+/** Insère la politique CSP dans index.html, au build uniquement. */
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'compagnon-cards:csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_SECURITY_POLICY },
+        injectTo: 'head-prepend',
+      },
+    ],
+  };
+}
 
 // Configuration Vite : https://vite.dev/config/
 export default defineConfig({
+  // Chemin de publication : « / » en local, « /compagnon-cards/ » sur GitHub Pages
+  // (fourni par le workflow de déploiement).
+  base: process.env.BASE_PATH ?? '/',
   plugins: [
     react(),
+    contentSecurityPolicy(),
     // PWA minimale : manifeste et mise en cache des fichiers de l'appli.
     // Les données Scryfall restent dans IndexedDB ; le cache des images arrive en v0.2.
     VitePWA({
