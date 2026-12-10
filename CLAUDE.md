@@ -1,0 +1,93 @@
+# compagnon-cards : contexte pour Claude
+
+Ce fichier est lu au début de chaque session. Il résume ce qui est décidé ; le détail est dans `docs/`.
+
+## Le projet
+
+PWA gratuite en français pour apprendre Magic: The Gathering et s'entraîner au format limité avant de jouer avec de vraies cartes :
+
+- une encyclopédie du jeu ;
+- un explorateur d'extensions ;
+- l'ouverture de Play Boosters simulée ;
+- le scellé (6 boosters) et la construction d'un deck de 40 cartes avec conseils ;
+- le test de main.
+
+Ensuite viennent le draft (V2) et une IA adverse facile, moyenne puis difficile (V2 et V3). La référence est `docs/cahier-des-charges.md`. Ne t'en écarte pas sans le dire.
+
+## Avec qui tu travailles
+
+Hugo : ancien développeur web (React, PHP/Symfony), aujourd'hui chef de projet, joueur occasionnel de scellé et de draft entre amis. Il n'est pas encore à l'aise avec Git et la CI/CD.
+
+- À chaque étape Git, donne les commandes exactes (création de branche, add, commit, push, Pull Request, fusion, suppression de branche) et explique chacune en une ligne.
+- Montre un schéma Gitflow (bloc `mermaid` gitGraph) dès qu'on crée, fusionne ou change de branche.
+- Écris en français : code commenté, messages de commit, documentation.
+
+## Règles juridiques et Scryfall (non négociables)
+
+**Contenu de fan** (Politique des contenus de fans de Wizards)
+
+- Appli gratuite : aucun paiement, aucune inscription obligatoire.
+- Utilisable dans le navigateur sans installer la PWA.
+- Mention « contenu de fan non officiel » visible.
+- Nom de l'appli et du dépôt : `compagnon-cards` (affiché « Compagnon Cards »). Jamais de « Magic », de « The Gathering » ni de logo Wizards dans le nom.
+
+**API Scryfall**
+
+- Au plus 10 requêtes par seconde (50 à 100 ms entre deux appels).
+- En-têtes `User-Agent` et `Accept` obligatoires.
+- Cache d'au moins 24 h.
+- Pas de simple republication des données : l'appli doit apporter une valeur.
+- Ni logo Scryfall, ni partenariat suggéré.
+
+**Images des cartes**
+
+- Jamais recadrées pour masquer l'artiste ou le copyright, ni déformées, filtrées ou marquées d'un filigrane.
+- Avec `art_crop`, artiste et copyright sont affichés ailleurs dans l'écran.
+- Les cartes Universes Beyond (Star Trek, Marvel…) ne s'affichent que via les images Scryfall, ligne de copyright intacte.
+
+**Interdits**
+
+- Aucune donnée ni image Scryfall dans le dépôt.
+- Pas d'impression de cartes (proxies).
+- Pas de code copié de Forge ou XMage (GPL) : on peut s'en inspirer pour comprendre, pas plus.
+
+## Stack et architecture (décidées)
+
+React, TypeScript strict et Vite ; vite-plugin-pwa (images en « cache d'abord ») ; Zustand ; Dexie (IndexedDB) ; zod ; dnd-kit ; graphiques en SVG maison. Tests avec Vitest, Testing Library et Playwright. GitHub Actions, déploiement sur GitHub Pages.
+
+- **Accès à Scryfall** : tous les appels passent par un seul module (`src/scryfall/`) qui gère la file d'attente, le débit, le cache et les schémas zod.
+- **Règles** : composition des boosters, validité du deck, répartition des terrains et mulligan sont des fonctions pures testées (`src/rules/`). Le hasard est piloté par une graine, pour qu'une ouverture se rejoue à l'identique.
+- **Composition des boosters** : un fichier par extension, `booster-profiles/<code>.json`, sourcé et corrigeable sans toucher au code. L'appli affiche « simulation approximative ».
+- **Stockage** : pools et decks ne stockent que des identifiants de cartes. Les schémas versionnés (`schemaVersion`) ont des migrations testées.
+- **Plus tard (V2)** : le moteur de partie et l'IA tourneront dans un Web Worker.
+
+## Méthode
+
+Gitflow : `main` (production), `develop` (intégration), `feature/*`, `release/x.y.z` et `hotfix/x.y.z`. Jamais de commit direct sur `main` ni sur `develop` : on passe par une branche, une Pull Request et une CI verte, puis on fusionne.
+
+```mermaid
+gitGraph
+  commit id: "kit de démarrage"
+  branch develop
+  checkout develop
+  branch feature/initialisation
+  checkout feature/initialisation
+  commit id: "chore: projet Vite"
+  commit id: "feat(scryfall): file d'attente"
+  checkout develop
+  merge feature/initialisation id: "PR fusionnée"
+  branch release/0.1.0
+  checkout release/0.1.0
+  commit id: "chore(release): 0.1.0"
+  checkout main
+  merge release/0.1.0 tag: "v0.1.0"
+  checkout develop
+  merge release/0.1.0
+```
+
+- **Commits** : Conventional Commits en français, par exemple `feat(boosters): …`, `fix(deck): …`, `docs: …`, `test: …`, `refactor: …`, `chore: …`, `ci: …`.
+- **Versions** : SemVer. Chaque version a son document de périmètre dans `docs/versions/`, rédigé « à venir » au début puis complété en « bilan » à la sortie. Le README est mis à jour à chaque version.
+
+## Commandes
+
+À compléter dès que le projet Vite existe (`npm run dev`, `npm test`, `npm run build`, `npm run lint`).
