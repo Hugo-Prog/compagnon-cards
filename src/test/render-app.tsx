@@ -1,0 +1,32 @@
+import { render } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { routes } from '../presentation/app/routes';
+import { ServicesProvider, type AppServices } from '../presentation/app/services';
+import { createCardsStore } from '../presentation/cards/cards-store';
+import { createSymbolsStore } from '../presentation/cards/symbols-store';
+import { createSetsStore } from '../presentation/sets/sets-store';
+
+/** Promesse qui ne se résout jamais : un chargement « en cours » pour toujours. */
+export const never = <T,>() => new Promise<T>(() => undefined);
+
+/** Services de test : rien ne se charge, sauf ce que le test fournit. */
+export function makeServices(overrides: Partial<AppServices> = {}): AppServices {
+  return {
+    setsStore: createSetsStore(never),
+    cardsStore: createCardsStore(never),
+    symbolsStore: createSymbolsStore(() => Promise.resolve([])),
+    keywords: [],
+    ...overrides,
+  };
+}
+
+/** Affiche l'appli à une adresse donnée, avec un routeur en mémoire. */
+export function renderRoute(path: string, services: AppServices = makeServices()) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const view = render(
+    <ServicesProvider services={services}>
+      <RouterProvider router={router} />
+    </ServicesProvider>,
+  );
+  return { ...view, router, services };
+}

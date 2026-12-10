@@ -1,11 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
+import { SetsPage } from './SetsPage';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { LoadSets, LoadSetsResult } from '../../application/sets/load-sets';
 import { makeSet } from '../../test/fixtures';
+import { makeServices, renderRoute } from '../../test/render-app';
 import { createSetsStore } from './sets-store';
-import { SetsStoreProvider } from './sets-store-context';
-import { SetsPage } from './SetsPage';
 
 const sets = [
   makeSet({ code: 'anc', name: 'Ancienne Époque', releasedAt: '2019-05-03', cardCount: 1 }),
@@ -18,13 +18,9 @@ function result(overrides: Partial<LoadSetsResult> = {}): LoadSetsResult {
 }
 
 function renderPage(loadSets: LoadSets) {
-  const store = createSetsStore(loadSets);
-  render(
-    <SetsStoreProvider store={store}>
-      <SetsPage />
-    </SetsStoreProvider>,
-  );
-  return store;
+  const setsStore = createSetsStore(loadSets);
+  renderRoute('/', makeServices({ setsStore }));
+  return setsStore;
 }
 
 const noms = () =>
@@ -100,8 +96,14 @@ describe('SetsPage', () => {
     expect(loadSets).toHaveBeenCalledTimes(2);
   });
 
-  it('exige un SetsStoreProvider', () => {
+  it('mène à la galerie de chaque extension', async () => {
+    renderPage(() => Promise.resolve(result()));
+    const lien = await screen.findByRole('link', { name: /Nouvelle Aube/ });
+    expect(lien).toHaveAttribute('href', '/extensions/nou');
+  });
+
+  it('exige les services de l’appli', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(() => render(<SetsPage />)).toThrow('SetsStoreProvider');
+    expect(() => render(<SetsPage />)).toThrow('ServicesProvider');
   });
 });

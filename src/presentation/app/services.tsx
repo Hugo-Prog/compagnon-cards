@@ -1,0 +1,50 @@
+import { createContext, useContext, type ReactNode } from 'react';
+import { useStore } from 'zustand';
+import type { KeywordDefinition } from '../../domain/keywords/keyword';
+import type { CardsState, CardsStore } from '../cards/cards-store';
+import type { SymbolsState, SymbolsStore } from '../cards/symbols-store';
+import type { SetsState, SetsStore } from '../sets/sets-store';
+
+/**
+ * Tout ce dont l'interface a besoin, fourni par la racine de composition.
+ * La présentation ne connaît que ces stores et ces données, jamais l'infrastructure.
+ */
+export interface AppServices {
+  setsStore: SetsStore;
+  cardsStore: CardsStore;
+  symbolsStore: SymbolsStore;
+  keywords: readonly KeywordDefinition[];
+}
+
+const ServicesContext = createContext<AppServices | null>(null);
+
+export function ServicesProvider({
+  services,
+  children,
+}: {
+  services: AppServices;
+  children: ReactNode;
+}) {
+  return <ServicesContext value={services}>{children}</ServicesContext>;
+}
+
+export function useServices(): AppServices {
+  const services = useContext(ServicesContext);
+  if (!services) {
+    throw new Error('useServices doit être utilisé dans un ServicesProvider');
+  }
+  return services;
+}
+
+/** Lit une partie de l'état des extensions ; le composant suit ses changements. */
+export function useSetsStore<T>(selector: (state: SetsState) => T): T {
+  return useStore(useServices().setsStore, selector);
+}
+
+export function useCardsStore<T>(selector: (state: CardsState) => T): T {
+  return useStore(useServices().cardsStore, selector);
+}
+
+export function useSymbolsStore<T>(selector: (state: SymbolsState) => T): T {
+  return useStore(useServices().symbolsStore, selector);
+}
