@@ -67,8 +67,15 @@ body {
 }
 
 .layout__footer p {
-  max-width: 60rem;
-  margin: 0.25rem auto;
+  margin: 0.25rem 0;
+}
+
+/* En-tête et pied de page alignés sur la colonne du contenu (60rem moins ses marges). */
+.layout__header > *,
+.layout__footer > * {
+  max-width: 58rem;
+  margin-right: auto;
+  margin-left: auto;
 }
 
 .sets__filters {
