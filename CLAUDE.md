@@ -53,7 +53,7 @@ Hugo : ancien développeur web (React, PHP/Symfony), aujourd'hui chef de projet,
 
 ## Stack et architecture (décidées)
 
-React, TypeScript strict et Vite ; vite-plugin-pwa (images en « cache d'abord ») ; Zustand ; Dexie (IndexedDB) ; zod ; dnd-kit ; graphiques en SVG maison. Tests avec Vitest, Testing Library et Playwright. GitHub Actions, déploiement sur GitHub Pages.
+React, TypeScript strict et Vite ; vite-plugin-pwa (images en « cache d'abord ») ; Zustand ; Dexie (IndexedDB) ; zod ; dnd-kit ; graphiques en SVG maison. Tests avec Vitest, Testing Library et Playwright. GitHub Actions pour la CI ; hébergement sur Cloudflare Pages (décidé le 10 décembre 2026, à la place de GitHub Pages : dépôts privés acceptés, prévisualisation par branche, en-têtes HTTP pour la CSP).
 
 - **Clean architecture** (décidée le 10 décembre 2026, détail dans `docs/versions/v0.1.0.md`) : quatre couches, chacune ne dépend que des précédentes, et une règle ESLint (`no-restricted-imports`) le vérifie.
   - `src/domain/` : entités et règles métier en fonctions pures, sans React, ni réseau, ni bibliothèque.
