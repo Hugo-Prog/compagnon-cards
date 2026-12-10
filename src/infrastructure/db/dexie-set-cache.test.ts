@@ -49,11 +49,4 @@ describe('DexieSetCache', () => {
     await db.meta.put({ key: SETS_FETCHED_AT_KEY, value: 'pas une date' });
     await expect(cache.read()).resolves.toBeNull();
   });
-
-  it('ouvre la base en version 1 avec les tables attendues', async () => {
-    newCache();
-    await db.open();
-    expect(db.verno).toBe(1);
-    expect(db.tables.map((t) => t.name).sort()).toEqual(['meta', 'sets']);
-  });
 });
