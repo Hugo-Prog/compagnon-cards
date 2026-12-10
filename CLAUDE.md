@@ -53,10 +53,17 @@ Hugo : ancien développeur web (React, PHP/Symfony), aujourd'hui chef de projet,
 
 ## Stack et architecture (décidées)
 
-React, TypeScript strict et Vite ; vite-plugin-pwa (images en « cache d'abord ») ; Zustand ; Dexie (IndexedDB) ; zod ; dnd-kit ; graphiques en SVG maison. Tests avec Vitest, Testing Library et Playwright. GitHub Actions, déploiement sur GitHub Pages.
+React, TypeScript strict et Vite ; vite-plugin-pwa (images en « cache d'abord ») ; Zustand ; Dexie (IndexedDB) ; zod ; dnd-kit ; graphiques en SVG maison. Tests avec Vitest, Testing Library et Playwright. GitHub Actions, déploiement sur GitHub Pages. Dépôt public depuis le 10 décembre 2026 : n'y mettre ni secret, ni donnée ou image Scryfall. GitHub Pages n'envoie pas d'en-têtes HTTP : la CSP passe par une balise `<meta>`.
 
-- **Accès à Scryfall** : tous les appels passent par un seul module (`src/scryfall/`) qui gère la file d'attente, le débit, le cache et les schémas zod.
-- **Règles** : composition des boosters, validité du deck, répartition des terrains et mulligan sont des fonctions pures testées (`src/rules/`). Le hasard est piloté par une graine, pour qu'une ouverture se rejoue à l'identique.
+- **Clean architecture** (décidée le 10 décembre 2026, détail dans `docs/versions/v0.1.0.md`) : quatre couches, chacune ne dépend que des précédentes, et une règle ESLint (`no-restricted-imports`) le vérifie.
+  - `src/domain/` : entités et règles métier en fonctions pures, sans React, ni réseau, ni bibliothèque.
+  - `src/application/` : cas d'usage et ports (interfaces dont ils ont besoin : `SetCatalog`, `SetCache`, `Clock`…).
+  - `src/infrastructure/` : adaptateurs qui réalisent les ports (`scryfall/`, `db/`).
+  - `src/presentation/` : React et stores Zustand ; elle appelle les cas d'usage, jamais l'infrastructure.
+  - `src/composition-root.ts` : seul fichier qui branche les adaptateurs sur les cas d'usage.
+  - Rester simple : interfaces TypeScript et fonctions, pas de conteneur d'injection de dépendances.
+- **Accès à Scryfall** : tous les appels HTTP passent par `src/infrastructure/scryfall/` (file d'attente, débit, en-têtes, schémas zod). La politique de cache (durée, repli hors ligne) est un cas d'usage de `src/application/` ; le stockage est dans `src/infrastructure/db/`.
+- **Règles** : composition des boosters, validité du deck, répartition des terrains et mulligan sont des fonctions pures testées (`src/domain/`). Le hasard est piloté par une graine, pour qu'une ouverture se rejoue à l'identique.
 - **Composition des boosters** : un fichier par extension, `booster-profiles/<code>.json`, sourcé et corrigeable sans toucher au code. L'appli affiche « simulation approximative ».
 - **Stockage** : pools et decks ne stockent que des identifiants de cartes. Les schémas versionnés (`schemaVersion`) ont des migrations testées.
 - **Plus tard (V2)** : le moteur de partie et l'IA tourneront dans un Web Worker.
@@ -90,4 +97,14 @@ gitGraph
 
 ## Commandes
 
-À compléter dès que le projet Vite existe (`npm run dev`, `npm test`, `npm run build`, `npm run lint`).
+Node 22 (`.nvmrc`). Avant chaque commit, tout doit passer :
+
+```bash
+npm run lint && npm run format:check && npm run typecheck && npm run coverage && npm run build
+```
+
+- `npm run dev` : serveur de développement.
+- `npm test` / `npm run test:watch` : tests Vitest ; `npm run coverage` vérifie les seuils (80 %).
+- `npm run format` : applique Prettier (`docs/cahier-des-charges.md` est exclu : c'est un export).
+- TypeScript reste en 6.0 tant que `typescript-eslint` ne prend pas en charge la 7.
+- Scryfall n'est pas joignable depuis les sessions Claude : les tests simulent toujours le réseau, avec des données fictives écrites à la main.

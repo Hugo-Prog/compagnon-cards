@@ -1,0 +1,135 @@
+import { useEffect, useId, useMemo } from 'react';
+import { selectSets } from '../../domain/sets/select-sets';
+import type { SetInfo } from '../../domain/sets/set-info';
+import { formatCardCount, formatReleaseDate, formatShortDate } from '../format';
+import { useSetsStore } from './sets-store-context';
+
+/** Écran « Extensions » : liste triée par date, recherche et filtre. */
+export function SetsPage() {
+  const status = useSetsStore((s) => s.status);
+  const sets = useSetsStore((s) => s.sets);
+  const query = useSetsStore((s) => s.query);
+  const showAll = useSetsStore((s) => s.showAll);
+  const load = useSetsStore((s) => s.load);
+  const setQuery = useSetsStore((s) => s.setQuery);
+  const setShowAll = useSetsStore((s) => s.setShowAll);
+  const searchId = useId();
+
+  useEffect(() => {
+    if (status === 'idle') {
+      void load();
+    }
+  }, [status, load]);
+
+  const visibles = useMemo(() => selectSets(sets, { query, showAll }), [sets, query, showAll]);
+
+  return (
+    <section className="sets" aria-labelledby="titre-extensions">
+      <h2 id="titre-extensions">Extensions</h2>
+
+      <div className="sets__filters">
+        <label htmlFor={searchId}>Rechercher une extension</label>
+        <input
+          id={searchId}
+          type="search"
+          value={query}
+          placeholder="Nom ou code"
+          onChange={(e) => {
+            setQuery(e.target.value);
+          }}
+        />
+        <label className="sets__toggle">
+          <input
+            type="checkbox"
+            checked={showAll}
+            onChange={(e) => {
+              setShowAll(e.target.checked);
+            }}
+          />
+          Afficher toutes les extensions (numériques, jetons, produits spéciaux…)
+        </label>
+      </div>
+
+      <SetsStatus />
+
+      {status === 'ready' && (
+        <>
+          <p className="sets__count" aria-live="polite">
+            {visibles.length} extension{visibles.length > 1 ? 's' : ''}
+          </p>
+          {visibles.length === 0 ? (
+            <p>Aucune extension ne correspond à « {query} ».</p>
+          ) : (
+            <ul className="sets__list">
+              {visibles.map((set) => (
+                <SetItem key={set.code} set={set} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Messages de chargement, d'erreur et d'origine des données. */
+function SetsStatus() {
+  const status = useSetsStore((s) => s.status);
+  const source = useSetsStore((s) => s.source);
+  const fetchedAt = useSetsStore((s) => s.fetchedAt);
+  const errorMessage = useSetsStore((s) => s.errorMessage);
+  const load = useSetsStore((s) => s.load);
+
+  if (status === 'idle' || status === 'loading') {
+    return <p role="status">Chargement des extensions…</p>;
+  }
+  if (status === 'error') {
+    return (
+      <div role="alert" className="notice notice--error">
+        <p>{errorMessage}</p>
+        <button type="button" onClick={() => void load()}>
+          Réessayer
+        </button>
+      </div>
+    );
+  }
+  if (fetchedAt === null) {
+    return null;
+  }
+  if (source === 'stale-cache') {
+    return (
+      <p role="status" className="notice notice--warning">
+        Scryfall est injoignable : liste en cache du {formatShortDate(fetchedAt)}.
+      </p>
+    );
+  }
+  return <p className="sets__updated">Liste mise à jour le {formatShortDate(fetchedAt)}.</p>;
+}
+
+function SetItem({ set }: { set: SetInfo }) {
+  return (
+    <li className="set-item">
+      {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
+      <img
+        className="set-item__icon"
+        src={set.iconSvgUri}
+        alt=""
+        width={32}
+        height={32}
+        loading="lazy"
+      />
+      <div className="set-item__text">
+        <span className="set-item__name">{set.name}</span>
+        <span className="set-item__meta">
+          <abbr className="set-item__code" title="Code de l'extension">
+            {set.code.toUpperCase()}
+          </abbr>
+          {' · '}
+          {formatReleaseDate(set.releasedAt)}
+          {' · '}
+          {formatCardCount(set.cardCount)}
+        </span>
+      </div>
+    </li>
+  );
+}

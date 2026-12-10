@@ -1,0 +1,5 @@
+dist
+dev-dist
+coverage
+package-lock.json
+docs/cahier-des-charges.md
