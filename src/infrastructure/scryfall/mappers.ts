@@ -1,5 +1,12 @@
+import {
+  COLORS,
+  type Card,
+  type CardFace,
+  type CardImages,
+  type Color,
+} from '../../domain/cards/card';
 import type { SetInfo } from '../../domain/sets/set-info';
-import type { ScryfallSet } from './schemas';
+import type { ScryfallCard, ScryfallCardFace, ScryfallSet } from './schemas';
 
 /** Convertit une extension Scryfall en entité du domaine, en ne gardant que l'utile. */
 export function toSetInfo(set: ScryfallSet): SetInfo {
@@ -11,5 +18,92 @@ export function toSetInfo(set: ScryfallSet): SetInfo {
     cardCount: set.card_count,
     iconSvgUri: set.icon_svg_uri,
     digital: set.digital,
+  };
+}
+
+/** Convertit les adresses d'images de Scryfall. */
+function toImages(uris: ScryfallCard['image_uris']): CardImages | undefined {
+  return uris && { small: uris.small, normal: uris.normal, artCrop: uris.art_crop };
+}
+
+function toFace(face: ScryfallCardFace): CardFace {
+  return {
+    name: face.name,
+    printedName: face.printed_name,
+    manaCost: face.mana_cost,
+    typeLine: face.type_line ?? '',
+    printedTypeLine: face.printed_type_line,
+    oracleText: face.oracle_text,
+    printedText: face.printed_text,
+    power: face.power,
+    toughness: face.toughness,
+    loyalty: face.loyalty,
+    defense: face.defense,
+    images: toImages(face.image_uris),
+  };
+}
+
+/** Couleurs de la carte, ou réunion des couleurs de ses faces si elle n'en porte pas. */
+function cardColors(card: ScryfallCard): Color[] {
+  if (card.colors) return card.colors;
+  const all = new Set((card.card_faces ?? []).flatMap((face) => face.colors ?? []));
+  return COLORS.filter((color) => all.has(color));
+}
+
+/** Convertit une carte Scryfall en entité du domaine, en ne gardant que l'utile. */
+export function toCard(card: ScryfallCard): Card {
+  const faces = card.card_faces;
+  return {
+    id: card.id,
+    oracleId: card.oracle_id,
+    set: card.set,
+    collectorNumber: card.collector_number,
+    lang: card.lang,
+    name: card.name,
+    printedName: card.printed_name,
+    manaCost: card.mana_cost,
+    cmc: card.cmc ?? 0,
+    colors: cardColors(card),
+    colorIdentity: card.color_identity,
+    typeLine: card.type_line ?? (faces ?? []).map((f) => f.type_line ?? '').join(' // '),
+    printedTypeLine: card.printed_type_line,
+    oracleText: card.oracle_text,
+    printedText: card.printed_text,
+    power: card.power,
+    toughness: card.toughness,
+    loyalty: card.loyalty,
+    defense: card.defense,
+    keywords: card.keywords,
+    rarity: card.rarity,
+    booster: card.booster,
+    artist: card.artist,
+    layout: card.layout,
+    images: toImages(card.image_uris),
+    faces: faces?.map(toFace),
+  };
+}
+
+/** Vrai si l'impression n'a pas de vraie image (pas encore scannée). */
+function lacksImage(card: ScryfallCard): boolean {
+  const noImage = !card.image_uris && !card.card_faces?.some((face) => face.image_uris);
+  return noImage || card.image_status === 'missing' || card.image_status === 'placeholder';
+}
+
+/**
+ * Choisit l'impression à afficher : la française si elle existe, sinon l'anglaise.
+ * Une impression française sans image scannée garde ses textes français mais prend
+ * les images de l'impression anglaise.
+ */
+export function pickLocalized(english: ScryfallCard | undefined, french: ScryfallCard | undefined) {
+  if (!french) return english;
+  if (!english || !lacksImage(french)) return french;
+  return {
+    ...french,
+    image_status: english.image_status,
+    image_uris: english.image_uris,
+    card_faces: french.card_faces?.map((face, i) => ({
+      ...face,
+      image_uris: english.card_faces?.[i]?.image_uris,
+    })),
   };
 }
