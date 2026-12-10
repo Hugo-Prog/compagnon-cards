@@ -1,0 +1,236 @@
+[
+  {
+    "en": "Flying",
+    "fr": "Vol",
+    "definition": "Cette créature ne peut être bloquée que par des créatures avec le vol ou la portée.",
+    "example": "Un dragon avec le vol passe au-dessus de tes ours, sauf si l'un d'eux a la portée."
+  },
+  {
+    "en": "Reach",
+    "fr": "Portée",
+    "definition": "Cette créature peut bloquer les créatures avec le vol.",
+    "example": "Une araignée avec la portée arrête les oiseaux adverses."
+  },
+  {
+    "en": "Trample",
+    "fr": "Piétinement",
+    "definition": "Si elle est bloquée, cette créature inflige aux bloqueurs juste assez de blessures pour les détruire, et le reste au joueur défenseur.",
+    "example": "Un 5/5 avec le piétinement bloqué par un 2/2 inflige 2 au bloqueur et 3 à l'adversaire."
+  },
+  {
+    "en": "Deathtouch",
+    "fr": "Contact mortel",
+    "definition": "Une seule blessure infligée par cette créature suffit à détruire une créature.",
+    "example": "Un serpent 1/1 avec le contact mortel détruit un géant 6/6 en combat."
+  },
+  {
+    "en": "Vigilance",
+    "fr": "Vigilance",
+    "definition": "Attaquer n'engage pas cette créature : elle reste disponible pour bloquer au tour suivant de l'adversaire.",
+    "example": "Ton chevalier attaque puis peut bloquer pendant le tour adverse."
+  },
+  {
+    "en": "First strike",
+    "fr": "Initiative",
+    "definition": "En combat, cette créature inflige ses blessures avant les créatures sans initiative.",
+    "example": "Un 2/2 avec l'initiative détruit un 2/2 adverse sans subir de blessure."
+  },
+  {
+    "en": "Double strike",
+    "fr": "Double initiative",
+    "definition": "Cette créature inflige ses blessures deux fois en combat : avec les créatures à initiative, puis avec les autres.",
+    "example": "Un 3/3 avec la double initiative non bloqué inflige 6 blessures."
+  },
+  {
+    "en": "Defender",
+    "fr": "Défenseur",
+    "definition": "Cette créature ne peut pas attaquer. Elle peut bloquer normalement.",
+    "example": "Un mur 0/6 avec le défenseur protège ton camp sans jamais attaquer."
+  },
+  {
+    "en": "Lifelink",
+    "fr": "Lien de vie",
+    "definition": "Les blessures infligées par cette créature te font gagner autant de points de vie.",
+    "example": "Un 3/3 avec le lien de vie qui attaque sans être bloqué te fait gagner 3 points de vie."
+  },
+  {
+    "en": "Haste",
+    "fr": "Célérité",
+    "definition": "Cette créature peut attaquer et utiliser ses capacités avec le symbole d'engagement dès le tour où elle arrive.",
+    "example": "Tu lances un gobelin avec la célérité et tu attaques tout de suite."
+  },
+  {
+    "en": "Menace",
+    "fr": "Menace",
+    "definition": "Cette créature ne peut être bloquée que par deux créatures ou plus.",
+    "example": "Si l'adversaire n'a qu'une créature, ta créature avec la menace ne peut pas être bloquée."
+  },
+  {
+    "en": "Hexproof",
+    "fr": "Défense talismanique",
+    "definition": "Cette créature (ou ce permanent) ne peut pas être la cible des sorts et capacités de tes adversaires. Toi, tu peux la cibler.",
+    "example": "L'adversaire ne peut pas viser ta créature avec un sort de destruction ciblé."
+  },
+  {
+    "en": "Indestructible",
+    "fr": "Indestructible",
+    "definition": "Ce permanent n'est pas détruit par les blessures mortelles ni par les effets qui « détruisent ». Il peut quand même être exilé ou sacrifié.",
+    "example": "Ta créature indestructible survit à un « détruisez toutes les créatures »."
+  },
+  {
+    "en": "Protection",
+    "fr": "Protection",
+    "definition": "Contre la qualité indiquée (une couleur, souvent) : pas ciblée, pas bloquée, pas enchantée ni équipée, et les blessures de cette source sont évitées.",
+    "example": "Une créature avec la protection contre le rouge ne craint pas les sorts de dégâts rouges."
+  },
+  {
+    "en": "Ward",
+    "fr": "Garde",
+    "definition": "Quand un adversaire cible ce permanent, son sort ou sa capacité est contrecarré s'il ne paie pas le coût indiqué.",
+    "example": "Garde {2} : l'adversaire doit payer 2 manas de plus pour viser ta créature."
+  },
+  {
+    "en": "Flash",
+    "fr": "Flash",
+    "definition": "Tu peux lancer cette carte à tout moment où tu pourrais lancer un éphémère, même pendant le tour adverse.",
+    "example": "Tu lances une créature avec le flash pendant le combat adverse pour bloquer par surprise."
+  },
+  {
+    "en": "Equip",
+    "fr": "Équipement",
+    "definition": "Payer ce coût attache l'équipement à une de tes créatures. Seulement à ton tour, quand tu pourrais lancer un rituel.",
+    "example": "Équipement {2} : tu paies 2 manas et ton épée passe sur une autre créature."
+  },
+  {
+    "en": "Enchant",
+    "fr": "Enchanter",
+    "definition": "Indique ce que cette aura peut enchanter (une créature, un terrain…). Elle arrive attachée à ce type d'objet.",
+    "example": "Une aura « Enchanter : créature » se pose sur une créature et lui donne un bonus."
+  },
+  {
+    "en": "Scry",
+    "fr": "Regard",
+    "definition": "Regarde le nombre indiqué de cartes du dessus de ta bibliothèque, puis mets chacune au-dessus ou en dessous, dans l'ordre de ton choix.",
+    "example": "Regard 2 : tu gardes la bonne carte en haut et envoies l'autre dessous."
+  },
+  {
+    "en": "Surveil",
+    "fr": "Surveillance",
+    "definition": "Regarde le nombre indiqué de cartes du dessus de ta bibliothèque, puis mets chacune dans ton cimetière ou au-dessus, dans l'ordre de ton choix.",
+    "example": "Surveillance 1 : une carte inutile part au cimetière."
+  },
+  {
+    "en": "Mill",
+    "fr": "Meuler",
+    "definition": "Mettre le nombre indiqué de cartes du dessus d'une bibliothèque dans le cimetière de son propriétaire.",
+    "example": "« Meulez trois cartes » : les trois cartes du dessus vont au cimetière."
+  },
+  {
+    "en": "Fight",
+    "fr": "Se battre",
+    "definition": "Deux créatures se battent : chacune inflige à l'autre des blessures égales à sa force. Ce n'est pas un combat, il n'y a ni attaque ni blocage.",
+    "example": "Ton 4/4 se bat contre un 2/2 adverse : le 2/2 meurt, ton 4/4 survit avec 2 blessures."
+  },
+  {
+    "en": "Kicker",
+    "fr": "Kicker",
+    "definition": "En lançant ce sort, tu peux payer en plus le coût de kicker pour obtenir un effet supplémentaire.",
+    "example": "Un sort à 2 manas qui, avec 3 manas de kicker en plus, fait davantage de dégâts."
+  },
+  {
+    "en": "Flashback",
+    "fr": "Flashback",
+    "definition": "Tu peux lancer cette carte depuis ton cimetière en payant son coût de flashback. Elle est ensuite exilée.",
+    "example": "Tu lances le sort une première fois de ta main, puis une seconde fois du cimetière."
+  },
+  {
+    "en": "Prowess",
+    "fr": "Prouesse",
+    "definition": "Chaque fois que tu lances un sort qui n'est pas une créature, cette créature gagne +1/+1 jusqu'à la fin du tour.",
+    "example": "Tu lances deux éphémères : ta créature 1/2 avec la prouesse devient 3/4 pour ce tour."
+  },
+  {
+    "en": "Convoke",
+    "fr": "Convocation",
+    "definition": "Chaque créature que tu engages en lançant ce sort paie 1 mana de son coût, ou un mana de sa couleur.",
+    "example": "Avec trois créatures engagées, un sort à 5 manas ne te coûte plus que 2 terrains."
+  },
+  {
+    "en": "Cycling",
+    "fr": "Recyclage",
+    "definition": "Paie le coût de recyclage et défausse cette carte depuis ta main : tu pioches une carte.",
+    "example": "Un terrain en trop en fin de partie se recycle en une nouvelle carte."
+  },
+  {
+    "en": "Transform",
+    "fr": "Transformer",
+    "definition": "Retourner une carte recto verso pour montrer son autre face. Elle reste sur le champ de bataille, avec ses marqueurs et ses auras.",
+    "example": "Un humain se transforme en loup-garou plus puissant à la tombée de la nuit."
+  },
+  {
+    "en": "Toxic",
+    "fr": "Toxique",
+    "definition": "Quand cette créature inflige des blessures de combat à un joueur, il reçoit aussi le nombre indiqué de marqueurs « poison ». Dix marqueurs poison font perdre la partie.",
+    "example": "Toxique 2 : chaque attaque réussie donne 2 marqueurs poison."
+  },
+  {
+    "en": "Proliferate",
+    "fr": "Proliférer",
+    "definition": "Choisis n'importe quels joueurs et permanents qui ont déjà des marqueurs : chacun reçoit un marqueur de plus d'un type qu'il a déjà.",
+    "example": "Ta créature avec un marqueur +1/+1 en reçoit un second."
+  },
+  {
+    "en": "Investigate",
+    "fr": "Enquêter",
+    "definition": "Crée un jeton Indice. Plus tard, tu pourras payer {2} et le sacrifier pour piocher une carte.",
+    "example": "Tu enquêtes maintenant et tu pioches quand tu as du mana en trop."
+  },
+  {
+    "en": "Explore",
+    "fr": "Explorer",
+    "definition": "Révèle la carte du dessus de ta bibliothèque. Un terrain va dans ta main ; sinon, la créature qui explore gagne un marqueur +1/+1 et tu peux mettre la carte au cimetière.",
+    "example": "Ta créature explore et révèle un sort : elle grossit, et tu gardes ou non le sort sur le dessus."
+  },
+  {
+    "en": "Landfall",
+    "fr": "Accostage",
+    "definition": "Mot de capacité : l'effet se déclenche chaque fois qu'un terrain arrive sur le champ de bataille sous ton contrôle.",
+    "example": "Accostage — ta créature gagne +2/+2 jusqu'à la fin du tour quand tu joues un terrain."
+  },
+  {
+    "en": "Raid",
+    "fr": "Raid",
+    "definition": "Mot de capacité : l'effet est meilleur, ou possible, si tu as attaqué avec une créature ce tour-ci.",
+    "example": "Attaque d'abord, puis lance ton sort avec raid après le combat."
+  },
+  {
+    "en": "Morbid",
+    "fr": "Morbide",
+    "definition": "Mot de capacité : l'effet est meilleur, ou possible, si une créature est morte ce tour-ci.",
+    "example": "Après un combat meurtrier, ton sort avec morbide devient plus fort."
+  },
+  {
+    "en": "Delirium",
+    "fr": "Délire",
+    "definition": "Mot de capacité : l'effet est actif si ton cimetière contient au moins quatre types de cartes différents (créature, terrain, éphémère…).",
+    "example": "Avec un terrain, une créature, un rituel et un artefact au cimetière, tu as le délire."
+  },
+  {
+    "en": "Threshold",
+    "fr": "Seuil",
+    "definition": "Mot de capacité : l'effet est actif si ton cimetière contient au moins sept cartes.",
+    "example": "Ta créature devient plus forte en fin de partie, quand ton cimetière se remplit."
+  },
+  {
+    "en": "Affinity",
+    "fr": "Affinité",
+    "definition": "Ce sort coûte 1 mana de moins pour chaque permanent du type indiqué que tu contrôles (souvent les artefacts).",
+    "example": "Affinité pour les artefacts : avec trois artefacts, le sort coûte 3 de moins."
+  },
+  {
+    "en": "Crew",
+    "fr": "Équipage",
+    "definition": "Engage des créatures dont la force totale vaut au moins le nombre indiqué : ce véhicule devient une créature jusqu'à la fin du tour.",
+    "example": "Équipage 3 : engage une créature de force 3 pour faire rouler ton véhicule."
+  }
+]
