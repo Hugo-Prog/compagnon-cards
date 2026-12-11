@@ -89,8 +89,8 @@ export interface ManaProfile {
 }
 
 /**
- * Chances de lancer une carte au tour égal à son coût (« dans les temps »), en commençant :
- * assez de terrains au total, et assez de sources de chaque couleur demandée.
+ * Chances de lancer une carte au tour égal à son coût (« dans les temps »), ou à un tour donné,
+ * en commençant : assez de terrains au total, et assez de sources de chaque couleur demandée.
  * Exact pour des terrains de base ; un terrain bicolore est compté pour la couleur demandée
  * la plus rare, ce qui reste une bonne approximation.
  */
@@ -98,8 +98,9 @@ export function castOnCurve(
   profile: ManaProfile,
   pips: Partial<Record<string, number>>,
   cmc: number,
+  turn: number = Math.ceil(cmc),
 ): number {
-  const turn = Math.max(1, Math.ceil(cmc));
+  const lands = Math.max(1, Math.ceil(cmc));
   const needs = Object.entries(pips).filter((e): e is [string, number] => (e[1] ?? 0) > 0);
   const categories: DrawRequirement[] = needs.map(([color, n]) => ({
     count: profile.sources[color] ?? 0,
@@ -107,5 +108,5 @@ export function castOnCurve(
   }));
   const coloured = categories.reduce((sum, c) => sum + c.count, 0);
   categories.push({ count: Math.max(0, profile.lands - coloured), need: 0 });
-  return allOf(profile.deckSize, categories, cardsSeenByTurn(turn), turn);
+  return allOf(profile.deckSize, categories, cardsSeenByTurn(Math.max(1, turn)), lands);
 }

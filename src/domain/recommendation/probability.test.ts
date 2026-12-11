@@ -69,6 +69,22 @@ describe('castOnCurve', () => {
     expect(castOnCurve(profil, {}, 0)).toBeCloseTo(atLeast(40, 17, 7, 1), 10);
   });
 
+  it('mesure aussi une carte bon marché à un tour plus tardif', () => {
+    // Une carte à 1 mana, au tour 3 : 1 terrain et 1 source noire parmi 9 cartes.
+    expect(castOnCurve(profil, { B: 1 }, 1, 3)).toBeCloseTo(
+      allOf(
+        40,
+        [
+          { count: 8, need: 1 },
+          { count: 9, need: 0 },
+        ],
+        9,
+        1,
+      ),
+      10,
+    );
+  });
+
   it('baisse quand la couleur demandée a peu de sources', () => {
     const rare = { deckSize: 40, lands: 17, sources: { B: 3, R: 14 } };
     expect(castOnCurve(rare, { B: 1 }, 2)).toBeLessThan(castOnCurve(profil, { B: 1 }, 2));
