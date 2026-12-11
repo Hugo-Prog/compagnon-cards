@@ -87,62 +87,98 @@ function bonusFor(partners: number): number {
   return Math.round(Math.min(r.maxBonus, bonus) * 100) / 100;
 }
 
-/** Synergies de chaque carte avec les autres cartes de la liste (une carte par exemplaire). */
-export function findSynergies(cards: readonly Card[]): Synergy[] {
-  const texts = new Map(cards.map((c) => [c.id, rulesText(c)]));
+/** Lien possible entre une carte et les cartes qui la soutiennent, calculé une fois par réserve. */
+interface SynergyLink {
+  /** Thème (« le vol », « les Spider »…) ou manque de créatures pour une aura. */
+  kind: 'theme' | 'tribal' | 'needs-creatures';
+  topic: string;
+  /** Identifiants des cartes de la réserve qui la soutiennent (la carte elle-même comprise si besoin). */
+  partners: ReadonlySet<string>;
+}
+
+/** Index des synergies d'une réserve : on le construit une fois, puis on l'interroge pour chaque deck. */
+export interface SynergyIndex {
+  links: ReadonlyMap<string, readonly SynergyLink[]>;
+}
+
+/** Prépare les synergies possibles entre toutes les cartes d'une réserve. */
+export function buildSynergyIndex(cards: readonly Card[]): SynergyIndex {
+  const distinct = [...new Map(cards.map((c) => [c.id, c])).values()];
+  const texts = new Map(distinct.map((c) => [c.id, rulesText(c)]));
   const textOf = (c: Card) => texts.get(c.id) ?? '';
-  const result: Synergy[] = [];
-  const seen = new Set<string>();
+  const types = new Set(distinct.flatMap(creatureTypes));
+  const links = new Map<string, SynergyLink[]>();
 
-  for (const card of cards) {
-    if (seen.has(card.id)) continue;
-    seen.add(card.id);
+  for (const card of distinct) {
     const text = textOf(card);
-    const others = cards.filter((c) => c !== card);
-
+    const own: SynergyLink[] = [];
     for (const theme of THEMES) {
       const topic = theme.payoff(card, text);
       if (topic === undefined) continue;
-      const partners = others.filter((c) => theme.partner(c, textOf(c))).map((c) => c.id);
-      if (partners.length >= SYNERGY_RULES.minPartners) {
-        result.push({
-          cardId: card.id,
-          bonus: bonusFor(partners.length),
-          reason: `Profite de ${topic} : ${partners.length} cartes l’alimentent.`,
-          partners,
-        });
-      }
+      const partners = distinct.filter((c) => theme.partner(c, textOf(c))).map((c) => c.id);
+      own.push({ kind: 'theme', topic, partners: new Set(partners) });
     }
-
     // Tribal : la carte nomme un type de créature (« other Spiders you control »).
-    for (const type of new Set(others.flatMap(creatureTypes))) {
-      const plural = type.toLowerCase() + 's';
-      if (!new RegExp(`\\b(${type.toLowerCase()}|${plural})\\b`).test(text)) continue;
-      const partners = others.filter((c) => creatureTypes(c).includes(type)).map((c) => c.id);
-      if (partners.length >= SYNERGY_RULES.minPartners) {
-        result.push({
-          cardId: card.id,
-          bonus: bonusFor(partners.length),
-          reason: `Récompense les ${type} : ${partners.length} cartes de ce type.`,
-          partners,
-        });
-      }
+    for (const type of types) {
+      const word = type.toLowerCase();
+      if (!new RegExp(`\\b(${word}|${word}s)\\b`).test(text)) continue;
+      const partners = distinct.filter((c) => creatureTypes(c).includes(type)).map((c) => c.id);
+      own.push({ kind: 'tribal', topic: type, partners: new Set(partners) });
     }
-
     // Auras et équipements ont besoin de créatures à porter.
     if (/\b(Aura|Equipment)\b/.test(card.typeLine) && !/can't (attack|block)/.test(text)) {
-      const creatures = others.filter(isCreature).map((c) => c.id);
-      if (creatures.length < SYNERGY_RULES.minCreaturesForAuras) {
+      const creatures = distinct.filter(isCreature).map((c) => c.id);
+      own.push({ kind: 'needs-creatures', topic: '', partners: new Set(creatures) });
+    }
+    if (own.length > 0) links.set(card.id, own);
+  }
+  return { links };
+}
+
+/**
+ * Synergies actives dans une liste de cartes (un identifiant par exemplaire), d'après l'index
+ * de la réserve. Une carte en plusieurs exemplaires n'apparaît qu'une fois ; ses autres
+ * exemplaires comptent comme soutiens s'ils en sont.
+ */
+export function synergiesIn(index: SynergyIndex, cardIds: readonly string[]): Synergy[] {
+  const result: Synergy[] = [];
+  for (const cardId of new Set(cardIds)) {
+    for (const link of index.links.get(cardId) ?? []) {
+      const partners = cardIds.filter((id) => link.partners.has(id));
+      // La carte ne se soutient pas elle-même : on retire un exemplaire.
+      if (link.partners.has(cardId)) partners.splice(partners.indexOf(cardId), 1);
+      const n = partners.length;
+      if (link.kind === 'needs-creatures') {
+        if (n < SYNERGY_RULES.minCreaturesForAuras) {
+          result.push({
+            cardId,
+            bonus: SYNERGY_RULES.auraPenalty,
+            reason: `Peu de créatures pour la porter (${n}).`,
+            partners,
+          });
+        }
+      } else if (n >= SYNERGY_RULES.minPartners) {
         result.push({
-          cardId: card.id,
-          bonus: SYNERGY_RULES.auraPenalty,
-          reason: `Peu de créatures pour la porter (${creatures.length}).`,
-          partners: creatures,
+          cardId,
+          bonus: bonusFor(n),
+          reason:
+            link.kind === 'tribal'
+              ? `Récompense les ${link.topic} : ${n} cartes de ce type.`
+              : `Profite de ${link.topic} : ${n} cartes l’alimentent.`,
+          partners,
         });
       }
     }
   }
   return result;
+}
+
+/** Synergies de chaque carte avec les autres cartes de la liste (une carte par exemplaire). */
+export function findSynergies(cards: readonly Card[]): Synergy[] {
+  return synergiesIn(
+    buildSynergyIndex(cards),
+    cards.map((c) => c.id),
+  );
 }
 
 /** Somme des bonus de synergie par carte. */
