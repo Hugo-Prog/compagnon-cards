@@ -4,13 +4,19 @@
  */
 import { createLoadSetCards } from './application/cards/load-set-cards';
 import { systemClock } from './application/ports/clock';
+import { createGetOfflineOverview } from './application/offline/get-offline-overview';
+import { createKeepSetOffline } from './application/offline/keep-set-offline';
+import { createRemoveOfflineSet } from './application/offline/remove-offline-set';
 import { createLoadSets } from './application/sets/load-sets';
 import { createLoadSymbols } from './application/symbols/load-symbols';
 import { loadKeywordGlossary } from './infrastructure/content/keyword-glossary';
 import { CompagnonDatabase } from './infrastructure/db/database';
 import { DexieCardStore } from './infrastructure/db/dexie-card-store';
+import { DexieOfflineSetStore } from './infrastructure/db/dexie-offline-set-store';
 import { DexieSetCache } from './infrastructure/db/dexie-set-cache';
 import { DexieSymbolStore } from './infrastructure/db/dexie-symbol-store';
+import { createBrowserDeviceStorage } from './infrastructure/offline/browser-device-storage';
+import { CacheStorageImageCache } from './infrastructure/offline/cache-storage-image-cache';
 import {
   ScryfallCardCatalog,
   ScryfallClient,
@@ -20,6 +26,7 @@ import {
 import type { AppServices } from './presentation/app/services';
 import { createCardsStore } from './presentation/cards/cards-store';
 import { createSymbolsStore } from './presentation/cards/symbols-store';
+import { createOfflineStore } from './presentation/offline/offline-store';
 import { createSetsStore } from './presentation/sets/sets-store';
 
 export function createAppServices(): AppServices {
@@ -34,9 +41,10 @@ export function createAppServices(): AppServices {
     cache: new DexieSetCache(db),
     clock,
   });
+  const cardStore = new DexieCardStore(db);
   const loadSetCards = createLoadSetCards({
     catalog: new ScryfallCardCatalog(scryfall),
-    store: new DexieCardStore(db),
+    store: cardStore,
     clock,
   });
   const loadSymbols = createLoadSymbols({
@@ -45,10 +53,28 @@ export function createAppServices(): AppServices {
     clock,
   });
 
+  // Hors ligne : images dans le Cache Storage (avec leur propre file, 10 par seconde au plus),
+  // liste des extensions gardées dans IndexedDB.
+  const images = new CacheStorageImageCache();
+  const offlineSets = new DexieOfflineSetStore(db);
+  const storage = createBrowserDeviceStorage(navigator.storage);
+
   return {
     setsStore: createSetsStore(loadSets),
     cardsStore: createCardsStore(loadSetCards),
     symbolsStore: createSymbolsStore(loadSymbols),
+    offlineStore: createOfflineStore({
+      keepSetOffline: createKeepSetOffline({
+        loadSetCards,
+        loadSymbols,
+        images,
+        offlineSets,
+        storage,
+        clock,
+      }),
+      removeOfflineSet: createRemoveOfflineSet({ cardStore, images, offlineSets }),
+      getOfflineOverview: createGetOfflineOverview({ offlineSets, storage }),
+    }),
     keywords: loadKeywordGlossary(),
   };
 }

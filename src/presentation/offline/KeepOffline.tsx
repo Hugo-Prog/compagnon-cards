@@ -1,0 +1,71 @@
+import { Link } from 'react-router';
+import type { Card } from '../../domain/cards/card';
+import { estimateOfflineBytes } from '../../domain/offline/offline-set';
+import { useOfflineStore, useServices } from '../app/services';
+import { formatBytes, formatShortDate } from '../format';
+import { offlineSetOf } from './offline-store';
+
+/** Bloc « Garder hors ligne » de la galerie : estimation, progression, annulation. */
+export function KeepOffline({ setCode, cards }: { setCode: string; cards: readonly Card[] }) {
+  const { offlineStore } = useServices();
+  const kept = useOfflineStore((s) => offlineSetOf(s, setCode));
+  const download = useOfflineStore((s) => s.downloads[setCode]);
+
+  if (download?.status === 'downloading') {
+    const label =
+      download.total === 0
+        ? 'Préparation du téléchargement…'
+        : `Téléchargement : ${String(download.done)} sur ${String(download.total)} images`;
+    return (
+      <div className="offline">
+        <label className="offline__progress">
+          {label}
+          <progress value={download.done} max={download.total || 1} aria-valuetext={label} />
+        </label>
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => {
+            offlineStore.getState().cancel(setCode);
+          }}
+        >
+          Annuler
+        </button>
+      </div>
+    );
+  }
+
+  if (kept && !download) {
+    return (
+      <div className="offline offline--kept">
+        <p>
+          ✓ Gardée hors ligne le {formatShortDate(kept.downloadedAt)} ({formatBytes(kept.bytes)}).{' '}
+          <Link to="/reglages">Gérer dans les réglages</Link>
+        </p>
+      </div>
+    );
+  }
+
+  const resume = download !== undefined;
+  return (
+    <div className="offline">
+      {download?.message && (
+        <p role={download.status === 'error' ? 'alert' : 'status'} className="offline__message">
+          {download.message}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          void offlineStore.getState().keep(setCode);
+        }}
+      >
+        {resume ? 'Reprendre le téléchargement' : 'Garder hors ligne'}
+      </button>
+      <p className="offline__hint">
+        Environ {formatBytes(estimateOfflineBytes(cards))} : les images des {cards.length} cartes,
+        pour consulter l'extension sans réseau.
+      </p>
+    </div>
+  );
+}

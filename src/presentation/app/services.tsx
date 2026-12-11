@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import type { CardsState, CardsStore } from '../cards/cards-store';
 import type { SymbolsState, SymbolsStore } from '../cards/symbols-store';
+import type { OfflineState, OfflineStore } from '../offline/offline-store';
 import type { SetsState, SetsStore } from '../sets/sets-store';
 
 /**
@@ -13,6 +14,7 @@ export interface AppServices {
   setsStore: SetsStore;
   cardsStore: CardsStore;
   symbolsStore: SymbolsStore;
+  offlineStore: OfflineStore;
   keywords: readonly KeywordDefinition[];
 }
 
@@ -47,4 +49,8 @@ export function useCardsStore<T>(selector: (state: CardsState) => T): T {
 
 export function useSymbolsStore<T>(selector: (state: SymbolsState) => T): T {
   return useStore(useServices().symbolsStore, selector);
+}
+
+export function useOfflineStore<T>(selector: (state: OfflineState) => T): T {
+  return useStore(useServices().offlineStore, selector);
 }

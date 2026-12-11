@@ -4,6 +4,7 @@ import { routes } from '../presentation/app/routes';
 import { ServicesProvider, type AppServices } from '../presentation/app/services';
 import { createCardsStore } from '../presentation/cards/cards-store';
 import { createSymbolsStore } from '../presentation/cards/symbols-store';
+import { createOfflineStore } from '../presentation/offline/offline-store';
 import { createSetsStore } from '../presentation/sets/sets-store';
 
 /** Promesse qui ne se résout jamais : un chargement « en cours » pour toujours. */
@@ -15,6 +16,12 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
     setsStore: createSetsStore(never),
     cardsStore: createCardsStore(never),
     symbolsStore: createSymbolsStore(() => Promise.resolve([])),
+    offlineStore: createOfflineStore({
+      keepSetOffline: never,
+      removeOfflineSet: never,
+      getOfflineOverview: () =>
+        Promise.resolve({ sets: [], totalBytes: 0, storage: null, persisted: false }),
+    }),
     keywords: [],
     ...overrides,
   };

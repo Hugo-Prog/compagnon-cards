@@ -8,12 +8,14 @@ export const FAN_CONTENT_NOTICE =
 
 /** Mise en page commune : en-tête, écran courant, pied de page avec les mentions. */
 export function Layout() {
-  const { symbolsStore } = useServices();
+  const { symbolsStore, offlineStore } = useServices();
 
-  // Les icônes de mana servent sur plusieurs écrans : on les charge une fois.
+  // Icônes de mana et extensions gardées hors ligne servent sur plusieurs écrans :
+  // on les charge une fois.
   useEffect(() => {
     void symbolsStore.getState().load();
-  }, [symbolsStore]);
+    void offlineStore.getState().refresh();
+  }, [symbolsStore, offlineStore]);
 
   return (
     <div className="layout">
@@ -24,6 +26,9 @@ export function Layout() {
           </Link>
         </h1>
         <p className="layout__tagline">Apprendre et s'entraîner au format limité</p>
+        <nav aria-label="Menu principal" className="layout__nav">
+          <Link to="/reglages">Réglages</Link>
+        </nav>
       </header>
       <main className="layout__main">
         <Outlet />
