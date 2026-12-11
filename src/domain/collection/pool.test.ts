@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { makeCard } from '../../test/fixtures';
+import {
+  colorGroupOf,
+  countByColorGroup,
+  findByCollectorNumber,
+  mergeEntries,
+  normalizeCollectorNumber,
+  poolSize,
+  quantityOf,
+  resolvePool,
+  searchByName,
+  toTextList,
+  withAdded,
+  withQuantity,
+} from './pool';
+
+const ours = makeCard({
+  id: 'ours',
+  collectorNumber: '12',
+  name: 'Test Bear',
+  printedName: 'Ours de test',
+  colors: ['G'],
+  cmc: 2,
+});
+const eclair = makeCard({
+  id: 'eclair',
+  collectorNumber: '7',
+  name: 'Bolt',
+  printedName: 'Éclair',
+  colors: ['R'],
+  cmc: 1,
+});
+const ange = makeCard({ id: 'ange', collectorNumber: '3', name: 'Angel', colors: ['W'], cmc: 5 });
+const golem = makeCard({ id: 'golem', collectorNumber: '250', name: 'Golem', colors: [], cmc: 4 });
+const hybride = makeCard({
+  id: 'hybride',
+  collectorNumber: '200',
+  name: 'Hybrid',
+  colors: ['R', 'G'],
+  cmc: 3,
+});
+const cartes = [ours, eclair, ange, golem, hybride];
+
+describe('quantités', () => {
+  it('ajoute, cumule et retire des exemplaires', () => {
+    let lot = withAdded([], 'ours');
+    lot = withAdded(lot, 'eclair', 2);
+    lot = withAdded(lot, 'ours');
+    expect(lot).toEqual([
+      { cardId: 'ours', qty: 2 },
+      { cardId: 'eclair', qty: 2 },
+    ]);
+    expect(poolSize(lot)).toBe(4);
+    expect(quantityOf(lot, 'ours')).toBe(2);
+    expect(quantityOf(lot, 'absente')).toBe(0);
+
+    expect(withQuantity(lot, 'ours', 0)).toEqual([{ cardId: 'eclair', qty: 2 }]);
+    expect(withQuantity(lot, 'eclair', 5)).toEqual([
+      { cardId: 'ours', qty: 2 },
+      { cardId: 'eclair', qty: 5 },
+    ]);
+  });
+
+  it('ignore une quantité négative ou décimale', () => {
+    expect(withQuantity([], 'ours', -3)).toEqual([]);
+    expect(withQuantity([], 'ours', 2.7)).toEqual([{ cardId: 'ours', qty: 2 }]);
+  });
+
+  it('réunit plusieurs lots en une collection', () => {
+    expect(
+      mergeEntries([
+        [{ cardId: 'ours', qty: 1 }],
+        [
+          { cardId: 'ours', qty: 2 },
+          { cardId: 'eclair', qty: 1 },
+        ],
+      ]),
+    ).toEqual([
+      { cardId: 'ours', qty: 3 },
+      { cardId: 'eclair', qty: 1 },
+    ]);
+  });
+});
+
+describe('saisie', () => {
+  it('comprend le numéro tel qu’il est tapé ou imprimé', () => {
+    expect(normalizeCollectorNumber(' 012 ')).toBe('12');
+    expect(normalizeCollectorNumber('12/286')).toBe('12');
+    expect(normalizeCollectorNumber('0')).toBe('0');
+    expect(normalizeCollectorNumber('123A')).toBe('123a');
+    expect(normalizeCollectorNumber('')).toBe('');
+  });
+
+  it('trouve une carte par son numéro', () => {
+    expect(findByCollectorNumber(cartes, '012')).toBe(ours);
+    expect(findByCollectorNumber(cartes, '250/286')).toBe(golem);
+    expect(findByCollectorNumber(cartes, '999')).toBeUndefined();
+    expect(findByCollectorNumber(cartes, '  ')).toBeUndefined();
+  });
+
+  it('cherche par nom français ou anglais, sans accents', () => {
+    expect(searchByName(cartes, 'eclair')).toEqual([eclair]);
+    expect(searchByName(cartes, 'bear')).toEqual([ours]);
+    expect(searchByName(cartes, '')).toEqual([]);
+    expect(searchByName(cartes, 'e', 2)).toHaveLength(2);
+  });
+
+  it('cherche aussi dans les noms des faces', () => {
+    const recto = makeCard({
+      id: 'rv',
+      name: 'Day // Night',
+      faces: [
+        { name: 'Day', typeLine: 'Creature' },
+        { name: 'Night', printedName: 'Nuit', typeLine: 'Creature' },
+      ],
+    });
+    expect(searchByName([recto], 'nuit')).toEqual([recto]);
+  });
+});
+
+describe('affichage du lot', () => {
+  const lot = [
+    { cardId: 'golem', qty: 1 },
+    { cardId: 'ours', qty: 2 },
+    { cardId: 'hybride', qty: 1 },
+    { cardId: 'eclair', qty: 3 },
+    { cardId: 'ange', qty: 1 },
+    { cardId: 'inconnue', qty: 1 },
+  ];
+
+  it('trie par couleur, puis coût, et ignore les cartes inconnues', () => {
+    expect(resolvePool(lot, cartes).map((p) => p.card.id)).toEqual([
+      'ange',
+      'eclair',
+      'ours',
+      'hybride',
+      'golem',
+    ]);
+  });
+
+  it('compte les cartes par couleur', () => {
+    expect(countByColorGroup(resolvePool(lot, cartes))).toEqual({
+      W: 1,
+      R: 3,
+      G: 2,
+      multicolor: 1,
+      colorless: 1,
+    });
+    expect(colorGroupOf(hybride)).toBe('multicolor');
+  });
+
+  it('écrit la liste texte « quantité nom »', () => {
+    expect(toTextList(resolvePool(lot, cartes))).toBe(
+      '1 Angel\n3 Éclair\n2 Ours de test\n1 Hybrid\n1 Golem',
+    );
+  });
+
+  it('départage deux cartes de même couleur et même coût par numéro', () => {
+    const a = makeCard({ id: 'a', collectorNumber: '10', colors: ['G'], cmc: 2 });
+    const b = makeCard({ id: 'b', collectorNumber: '9', colors: ['G'], cmc: 2 });
+    const entries = [
+      { cardId: 'a', qty: 1 },
+      { cardId: 'b', qty: 1 },
+    ];
+    expect(resolvePool(entries, [a, b]).map((p) => p.card.id)).toEqual(['b', 'a']);
+  });
+});
