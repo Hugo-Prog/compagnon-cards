@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import { COLORS, displayName } from '../../domain/cards/card';
 import type { PoolCard } from '../../domain/collection/pool';
 import { basicLandLabel } from '../../domain/deck/deck';
@@ -9,9 +8,9 @@ import type {
   DeckProposal,
   ProposedCard,
 } from '../../domain/recommendation/deck-proposals';
-import { ManaCost } from '../cards/ManaSymbols';
-import { Thumbnail } from '../cards/Thumbnail';
-import { cardPath } from '../cards/GalleryPage';
+import { CardSheet } from '../cards/CardSheet';
+import { CardTile } from '../cards/CardTile';
+import { formatCardCount } from '../format';
 import { ManaCurve } from './ManaCurve';
 
 const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 });
@@ -56,65 +55,6 @@ export function swapCard(
   return existing
     ? next.map((p) => (p === existing ? { ...p, qty: p.qty + 1 } : p))
     : [...next, { card: added, qty: 1 }];
-}
-
-/** Une carte du deck, avec sa raison et l'échange possible avec la réserve. */
-function DeckCard({
-  item,
-  open,
-  onToggle,
-  analyzer,
-  deckCards,
-  onSwap,
-}: {
-  item: ProposedCard;
-  open: boolean;
-  onToggle: () => void;
-  analyzer: DeckAnalyzer;
-  deckCards: readonly PoolCard[];
-  onSwap: (outId: string, added: PoolCard['card']) => void;
-}) {
-  const name = displayName(item.card);
-  const [main, ...more] = item.reasons;
-  return (
-    <li className="deck-card">
-      <div className="deck-card__row">
-        <Thumbnail card={item.card} />
-        <div className="deck-card__body">
-          <p className="deck-card__name">
-            {item.qty > 1 && <span className="deck-card__qty">{item.qty} × </span>}
-            <Link to={cardPath(item.card)}>{name}</Link> <ManaCost cost={item.card.manaCost} />
-          </p>
-          {main && <p className="deck-card__reason">{main}</p>}
-          {more.length > 0 && (
-            <ul className="deck-card__more">
-              {more.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <button
-          type="button"
-          className="button-secondary deck-card__swap"
-          aria-expanded={open}
-          aria-label={`Échanger ${name}`}
-          onClick={onToggle}
-        >
-          Échanger
-        </button>
-      </div>
-      {open && (
-        <SwapPanel
-          outId={item.card.id}
-          outName={name}
-          analyzer={analyzer}
-          deckCards={deckCards}
-          onSwap={onSwap}
-        />
-      )}
-    </li>
-  );
 }
 
 /** Les meilleurs remplaçants dans la réserve, avec l'effet sur le deck. */
@@ -191,7 +131,8 @@ export function DeckView({
   /** Actions propres à l'écran (garder, copier, supprimer…). */
   children?: ReactNode;
 }) {
-  const [swapping, setSwapping] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = proposal.spells.find((s) => s.card.id === openId);
   const { stats } = proposal;
   const spellCount = proposal.spells.reduce((sum, c) => sum + c.qty, 0);
   const basicsTotal = COLORS.reduce((sum, c) => sum + proposal.basics[c], 0);
@@ -209,6 +150,25 @@ export function DeckView({
     <article className="deck" aria-labelledby="titre-deck">
       <h2 id="titre-deck">{title}</h2>
       <p className="notice deck__indicative">Suggestion indicative, à adapter à ton jeu.</p>
+
+      <dl className="key-figures">
+        <div className="key-figure">
+          <dt>Créatures</dt>
+          <dd>{stats.creatures}</dd>
+        </div>
+        <div className="key-figure">
+          <dt>Coût moyen</dt>
+          <dd>{average.format(stats.averageCmc)}</dd>
+        </div>
+        <div className="key-figure">
+          <dt>Main de 7 gardée</dt>
+          <dd>{percent.format(sim.keepRate)}</dd>
+        </div>
+        <div className="key-figure">
+          <dt>Un 2 au tour 2</dt>
+          <dd>{percent.format(sim.twoDropOnTurnTwo)}</dd>
+        </div>
+      </dl>
 
       <section aria-labelledby="titre-raisons">
         <h3 id="titre-raisons">Pourquoi ce deck</h3>
@@ -258,26 +218,31 @@ export function DeckView({
 
       <section aria-labelledby="titre-cartes">
         <h3 id="titre-cartes">Les {spellCount} cartes</h3>
+        <p className="deck__muted">
+          Touche une carte pour voir pourquoi elle est là, ou l'échanger.
+        </p>
         {byCost(proposal.spells).map(([cost, items]) => (
           <div key={cost} className="deck__group">
-            <h4>{costGroupLabel(cost)}</h4>
-            <ul className="deck__cards">
-              {items.map((item) => (
-                <DeckCard
-                  key={item.card.id}
-                  item={item}
-                  open={swapping === item.card.id}
-                  onToggle={() => {
-                    setSwapping(swapping === item.card.id ? null : item.card.id);
-                  }}
-                  analyzer={analyzer}
-                  deckCards={deckCards}
-                  onSwap={(outId, added) => {
-                    setSwapping(null);
-                    onSwap(outId, added);
-                  }}
-                />
-              ))}
+            <h4>
+              <span>{costGroupLabel(cost)}</span>
+              <span>{formatCardCount(items.reduce((sum, i) => sum + i.qty, 0))}</span>
+            </h4>
+            <ul className="tile-grid tile-grid--compact">
+              {items.map((item) => {
+                const name = displayName(item.card);
+                return (
+                  <li key={item.card.id} className="tile-grid__item">
+                    <CardTile
+                      card={item.card}
+                      {...(item.qty > 1 ? { qty: item.qty } : {})}
+                      label={`${name}, ${String(item.qty)} exemplaire${item.qty > 1 ? 's' : ''} : détail et échange`}
+                      onOpen={() => {
+                        setOpenId(item.card.id);
+                      }}
+                    />
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
@@ -326,6 +291,27 @@ export function DeckView({
       )}
 
       {children}
+
+      {opened && (
+        <CardSheet
+          card={opened.card}
+          reasons={opened.reasons}
+          onClose={() => {
+            setOpenId(null);
+          }}
+        >
+          <SwapPanel
+            outId={opened.card.id}
+            outName={displayName(opened.card)}
+            analyzer={analyzer}
+            deckCards={deckCards}
+            onSwap={(outId, added) => {
+              setOpenId(null);
+              onSwap(outId, added);
+            }}
+          />
+        </CardSheet>
+      )}
     </article>
   );
 }
