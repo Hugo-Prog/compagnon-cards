@@ -4,7 +4,13 @@ Appli gratuite, en français, pour apprendre Magic et s'entraîner au format lim
 
 **En ligne** : https://hugo-prog.github.io/compagnon-cards/ (à partir de la v0.1.0), utilisable dans le navigateur sans rien installer.
 
-**État** : v0.1.0, le socle (projet, CI, accès à Scryfall, liste des extensions, mise en ligne). Prochaine version : v0.2, l'explorateur d'extensions. Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
+**État** : v0.2.0, l'explorateur d'extensions :
+
+- liste des extensions, puis galerie de leurs cartes, filtrable par couleur, rareté, type, coût et nom ;
+- fiche de chaque carte, en français quand l'impression existe, avec ses symboles de mana et la définition de ses mots-clés ;
+- « Garder hors ligne » : une extension entière, images comprises, reste consultable en mode avion ; l'écran Réglages montre la place occupée.
+
+Prochaine version : v0.3, l'ouverture de boosters. Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
 
 Compagnon Cards est un contenu de fan non officiel, autorisé dans le cadre de la Politique des contenus de fans. Ni approuvé, ni promu par Wizards. Certaines parties des matériaux utilisés sont la propriété de Wizards of the Coast. ©Wizards of the Coast LLC.
 
@@ -23,20 +29,23 @@ L'appli s'ouvre sur http://localhost:5173.
 
 ## Commandes
 
-| Commande               | Rôle                                                                          |
-| ---------------------- | ----------------------------------------------------------------------------- |
-| `npm run dev`          | Serveur de développement avec rechargement à chaud                            |
-| `npm test`             | Tests Vitest, une fois                                                        |
-| `npm run test:watch`   | Tests Vitest relancés à chaque modification                                   |
-| `npm run coverage`     | Tests et couverture (seuil de 80 % sur le domaine, l'application et Scryfall) |
-| `npm run lint`         | ESLint, y compris la règle des couches                                        |
-| `npm run typecheck`    | Vérification des types TypeScript                                             |
-| `npm run format`       | Mise en forme du code avec Prettier                                           |
-| `npm run format:check` | Vérifie la mise en forme sans rien modifier                                   |
-| `npm run build`        | Build de production dans `dist/`                                              |
-| `npm run preview`      | Sert le build de production en local                                          |
+| Commande               | Rôle                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`          | Serveur de développement avec rechargement à chaud                                    |
+| `npm test`             | Tests Vitest, une fois                                                                |
+| `npm run test:watch`   | Tests Vitest relancés à chaque modification                                           |
+| `npm run coverage`     | Tests et couverture (seuil de 80 % sur le domaine, l'application et l'infrastructure) |
+| `npm run e2e`          | Tests de bout en bout Playwright, mode avion compris (Scryfall simulé)                |
+| `npm run lint`         | ESLint, y compris la règle des couches                                                |
+| `npm run typecheck`    | Vérification des types TypeScript                                                     |
+| `npm run format`       | Mise en forme du code avec Prettier                                                   |
+| `npm run format:check` | Vérifie la mise en forme sans rien modifier                                           |
+| `npm run build`        | Build de production dans `dist/`                                                      |
+| `npm run preview`      | Sert le build de production en local                                                  |
 
-La CI (GitHub Actions, `.github/workflows/ci.yml`) lance lint, mise en forme, types, tests avec couverture et build sur chaque Pull Request vers `develop` ou `main`.
+Avant le premier `npm run e2e`, installe le navigateur des tests une fois : `npx playwright install chromium`.
+
+La CI (GitHub Actions, `.github/workflows/ci.yml`) a deux jobs sur chaque Pull Request vers `develop` ou `main` : lint, mise en forme, types, tests avec couverture et build ; puis le parcours dans un vrai navigateur avec Playwright.
 Le déploiement (`.github/workflows/deploy.yml`) publie l'appli sur GitHub Pages à chaque mise à jour de `main`. La politique de sécurité (CSP) est dans `csp.config.ts`.
 
 ## Architecture
@@ -47,12 +56,15 @@ Clean architecture en quatre couches ; une règle ESLint vérifie le sens des d�
 src/
   domain/          entités et règles métier pures (aucune bibliothèque)
   application/     cas d'usage et ports (interfaces)
-  infrastructure/  adaptateurs : scryfall/ (file d'attente, client, schémas zod), db/ (Dexie)
-  presentation/    React, stores Zustand
+  infrastructure/  adaptateurs : scryfall/ (file d'attente, client, schémas zod), db/ (Dexie),
+                   offline/ (Cache Storage, stockage du navigateur), content/ (mots-clés)
+  presentation/    React, React Router, stores Zustand
   composition-root.ts  branche les adaptateurs sur les cas d'usage
+content/           textes rédigés par nous (définitions des mots-clés)
+e2e/               tests Playwright, avec une extension fictive
 ```
 
-Toutes les requêtes vers Scryfall passent par `src/infrastructure/scryfall/` : 10 requêtes par seconde au plus, en-tête `Accept`, réponses validées, liste des extensions gardée 7 jours en cache.
+Toutes les requêtes vers Scryfall passent par `src/infrastructure/scryfall/` : 10 requêtes par seconde au plus, en-tête `Accept`, réponses validées, données gardées 7 jours en cache. Les images gardées hors ligne sont téléchargées au même rythme et servies par le service worker en « cache d'abord » (`images-cache.config.ts`).
 
 ## Licence
 
