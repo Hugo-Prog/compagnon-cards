@@ -105,6 +105,7 @@ npm run lint && npm run format:check && npm run typecheck && npm run coverage &&
 
 - `npm run dev` : serveur de développement.
 - `npm test` / `npm run test:watch` : tests Vitest ; `npm run coverage` vérifie les seuils (80 %).
+- `npm run e2e` : tests de bout en bout Playwright (`e2e/`), sur le build servi sous `/compagnon-cards/`, Scryfall simulé, mode avion compris. Ils tournent dans un second job de la CI.
 - `npm run format` : applique Prettier (`docs/cahier-des-charges.md` est exclu : c'est un export).
 - TypeScript reste en 6.0 tant que `typescript-eslint` ne prend pas en charge la 7.
 - Scryfall n'est pas joignable depuis les sessions Claude : les tests simulent toujours le réseau, avec des données fictives écrites à la main.
