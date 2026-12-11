@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { CONTENT_SECURITY_POLICY } from './csp.config.ts';
+import { IMAGES_RUNTIME_CACHING } from './images-cache.config.ts';
 
 /** Insère la politique CSP dans index.html, au build uniquement. */
 function contentSecurityPolicy(): Plugin {
@@ -26,8 +27,8 @@ export default defineConfig({
   plugins: [
     react(),
     contentSecurityPolicy(),
-    // PWA minimale : manifeste et mise en cache des fichiers de l'appli.
-    // Les données Scryfall restent dans IndexedDB ; le cache des images arrive en v0.2.
+    // PWA : manifeste, fichiers de l'appli en cache, images Scryfall en « cache d'abord ».
+    // Les données Scryfall restent dans IndexedDB.
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -54,6 +55,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
+        runtimeCaching: IMAGES_RUNTIME_CACHING,
       },
     }),
   ],

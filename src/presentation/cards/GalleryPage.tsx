@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router';
 import { displayName, frontImages, type Card } from '../../domain/cards/card';
 import { formatShortDate } from '../format';
 import { useServices } from '../app/services';
+import { KeepOffline } from '../offline/KeepOffline';
 import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
 
@@ -48,6 +49,7 @@ export function GalleryPage() {
               Scryfall est injoignable : cartes en cache du {formatShortDate(entry.fetchedAt)}.
             </p>
           )}
+          <KeepOffline setCode={setCode} cards={entry.cards} />
           <GalleryFilters
             filters={filters}
             onChange={(patch) => {
