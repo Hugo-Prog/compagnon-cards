@@ -14,9 +14,11 @@ import {
   countCreatures,
   createDeckScorer,
   curveOf,
+  planMana,
+  type DeckScorer,
   type Entry,
 } from './deck-score';
-import { searchDeck, trySplash, type SearchResult } from './deck-search';
+import { fixesColor, searchDeck, swapReason, trySplash, type SearchResult } from './deck-search';
 import { allOf, cardsSeenByTurn } from './probability';
 import { simulate, type SimCard, type SimulationResult } from './simulation';
 import { buildSynergyIndex } from './synergy';
@@ -115,23 +117,28 @@ export const COLOR_PAIRS: Color[][] = COLORS.flatMap((a, i) =>
 export const LIGHT_COLOR_MAX_CARDS = 2;
 
 /**
- * Couleurs principales réellement jouées par les sorts, dans l'ordre W U B R G, et couleur
- * légère éventuelle : une couleur de la paire réduite à une ou deux cartes devient légère.
+ * Couleur légère d'un ensemble de sorts : une couleur réduite à une ou deux cartes d'un seul
+ * symbole, à côté d'au moins deux autres couleurs. Sinon, aucune.
  */
-function playedColors(result: SearchResult): { colors: Color[]; splash: Color | undefined } {
-  const count = (c: Color) => result.spells.filter((e) => e.evaluation.colors.includes(c)).length;
-  const played = COLORS.filter((c) => c !== result.splash && count(c) > 0);
-  if (result.splash !== undefined || played.length < 2) {
-    return { colors: played, splash: result.splash };
-  }
+export function lightColorOf(spells: readonly Entry[]): Color | undefined {
+  const count = (c: Color) => spells.filter((e) => e.evaluation.colors.includes(c)).length;
+  const played = COLORS.filter((c) => count(c) > 0);
+  if (played.length < 2) return undefined;
   const minor = [...played].sort((a, b) => count(a) - count(b))[0];
   const light =
     minor !== undefined &&
     count(minor) <= LIGHT_COLOR_MAX_CARDS &&
-    result.spells.every((e) => e.evaluation.pips[minor] <= 1);
-  return light
-    ? { colors: played.filter((c) => c !== minor), splash: minor }
-    : { colors: played, splash: undefined };
+    spells.every((e) => e.evaluation.pips[minor] <= 1);
+  return light ? minor : undefined;
+}
+
+/** Couleurs principales réellement jouées par les sorts, dans l'ordre W U B R G, et couleur légère. */
+function playedColors(result: SearchResult): { colors: Color[]; splash: Color | undefined } {
+  const splash = result.splash ?? lightColorOf(result.spells);
+  const colors = COLORS.filter(
+    (c) => c !== splash && result.spells.some((e) => e.evaluation.colors.includes(c)),
+  );
+  return { colors, splash };
 }
 
 function shared(a: readonly Entry[], b: readonly Entry[]): number {
@@ -400,4 +407,75 @@ export function recommendDecks(pool: readonly PoolCard[], seed: string): DeckPro
     }
   }
   return chosen.map((r) => toProposal(r, entries, seed));
+}
+
+/** Une carte de la réserve qui peut en remplacer une du deck, et l'effet sur le score. */
+export interface SwapOption {
+  card: Card;
+  /** Écart de score : positif si le deck s'améliore. */
+  delta: number;
+  /** Ce qui s'améliore le plus, quand le deck s'améliore. */
+  reason?: string | undefined;
+}
+
+/** Analyse d'un deck modifié à la main, à partir de la même réserve. */
+export interface DeckAnalyzer {
+  analyze(deck: readonly PoolCard[]): DeckProposal;
+  /** Cartes de la réserve (ce qui n'est pas dans le deck), avec leur quantité restante. */
+  reserve(deck: readonly PoolCard[]): PoolCard[];
+  /** Les meilleurs remplaçants d'une carte du deck, du meilleur au moins bon. */
+  swapOptions(deck: readonly PoolCard[], cardId: string, limit?: number): SwapOption[];
+}
+
+/** Sorts, terrains et score d'une liste de cartes. */
+function evaluateDeck(entries: readonly Entry[], scorer: DeckScorer): SearchResult {
+  const spells = entries.filter((e) => e.evaluation.kind !== 'land');
+  const lands = entries.filter((e) => e.evaluation.kind === 'land' && !e.evaluation.isBasicLand);
+  const splash = lightColorOf(spells);
+  const extra =
+    splash === undefined ? {} : { [splash]: spells.filter((e) => fixesColor(e, splash)).length };
+  const mana = planMana(spells, lands, splash, extra);
+  const colors = COLORS.filter(
+    (c) => c !== splash && spells.some((e) => e.evaluation.colors.includes(c)),
+  );
+  return { colors, splash, spells, mana, score: scorer(spells, mana, splash), swaps: [] };
+}
+
+/** Prépare l'analyse des decks d'une réserve (index des synergies et probabilités partagés). */
+export function createDeckAnalyzer(pool: readonly PoolCard[], seed: string): DeckAnalyzer {
+  const poolEntries = toEntries(pool);
+  const scorer = createDeckScorer(buildSynergyIndex(poolEntries.map((e) => e.card)));
+
+  const reserve = (deck: readonly PoolCard[]) => {
+    const used = new Map(deck.map(({ card, qty }) => [card.id, qty]));
+    return pool
+      .map(({ card, qty }) => ({ card, qty: qty - (used.get(card.id) ?? 0) }))
+      .filter((p) => p.qty > 0);
+  };
+
+  return {
+    analyze: (deck) => toProposal(evaluateDeck(toEntries(deck), scorer), poolEntries, seed),
+    reserve,
+    swapOptions(deck, cardId, limit = 5) {
+      const entries = toEntries(deck);
+      const out = entries.find((e) => e.card.id === cardId);
+      if (out === undefined) return [];
+      const current = evaluateDeck(entries, scorer);
+      const others = entries.filter((e) => e !== out);
+      return toEntries(reserve(deck))
+        .filter((e, i, all) => all.findIndex((o) => o.card.id === e.card.id) === i)
+        .filter((e) => e.evaluation.kind !== 'land')
+        .map((add) => {
+          const next = evaluateDeck([...others, add], scorer);
+          const delta = Math.round((next.score.total - current.score.total) * 100) / 100;
+          return {
+            card: add.card,
+            delta,
+            reason: delta > 0 ? swapReason(add, out, current.score, next.score) : undefined,
+          };
+        })
+        .sort((a, b) => b.delta - a.delta)
+        .slice(0, limit);
+    },
+  };
 }

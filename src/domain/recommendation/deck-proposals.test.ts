@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PoolCard } from '../collection/pool';
 import { fakeCard, fictionalPool } from '../../test/fictional-pool';
 import {
+  createDeckAnalyzer,
   deckName,
   plural,
   recommendDecks,
@@ -178,5 +179,49 @@ describe('plural', () => {
     expect(plural(0, 'carte')).toBe('0 carte');
     expect(plural(1, 'carte')).toBe('1 carte');
     expect(plural(3, 'créature')).toBe('3 créatures');
+  });
+});
+
+describe('createDeckAnalyzer', () => {
+  const pool = fictionalPool();
+  const analyzer = createDeckAnalyzer(pool, 'analyse');
+  const [best] = recommendDecks(pool, 'analyse');
+  const deck = (best?.spells ?? []).map(({ card, qty }) => ({ card, qty }));
+
+  it('retrouve la même analyse qu’à la proposition', () => {
+    const again = analyzer.analyze(deck);
+    expect(again.id).toBe(best?.id);
+    expect(again.basics).toEqual(best?.basics);
+    expect(again.stats.curve).toEqual(best?.stats.curve);
+    expect(again.adjustments).toEqual([]);
+  });
+
+  it('calcule la réserve : le lot moins le deck', () => {
+    const reserve = analyzer.reserve(deck);
+    const total = (list: { qty: number }[]) => list.reduce((s, p) => s + p.qty, 0);
+    expect(total(reserve)).toBe(total(pool) - 23);
+    expect(reserve.every((p) => p.qty > 0)).toBe(true);
+  });
+
+  it('propose les meilleurs remplaçants d’une carte, du meilleur au moins bon', () => {
+    const weakest = [...(best?.spells ?? [])].sort((a, b) => a.score - b.score)[0];
+    const options = analyzer.swapOptions(deck, weakest?.card.id ?? '', 3);
+    expect(options).toHaveLength(3);
+    const deltas = options.map((o) => o.delta);
+    expect([...deltas].sort((a, b) => b - a)).toEqual(deltas);
+    for (const o of options) {
+      if (o.delta > 0) expect(o.reason).toMatch(/ remplace /);
+      else expect(o.reason).toBeUndefined();
+    }
+    expect(analyzer.swapOptions(deck, 'absente')).toEqual([]);
+  });
+
+  it('remarque une couleur légère dans un deck modifié à la main', () => {
+    const black = pool.find((p) => p.card.name === 'Ombre Errant');
+    if (black === undefined) throw new Error('carte manquante');
+    const touched = analyzer.analyze([{ card: black.card, qty: 1 }, ...deck.slice(1)]);
+    expect(touched.splash).toBe('B');
+    expect(touched.id).toBe('RG+b');
+    expect(touched.basics.B).toBeGreaterThanOrEqual(2);
   });
 });

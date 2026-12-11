@@ -77,6 +77,14 @@ export function MyCardsPage() {
         </p>
       )}
 
+      {total > 0 && (
+        <p className="my-cards__decks">
+          <Link to={`/extensions/${setCode}/decks`} className="button-like">
+            Voir les decks proposés
+          </Link>
+        </p>
+      )}
+
       {pools.length > 0 && (
         <ul className="my-cards__list">
           {pools.map((pool) => (

@@ -3,6 +3,8 @@ import { CardPage } from '../cards/CardPage';
 import { GalleryPage } from '../cards/GalleryPage';
 import { MyCardsPage } from '../collection/MyCardsPage';
 import { PoolPage } from '../collection/PoolPage';
+import { ProposalPage, SavedDeckPage } from '../decks/DeckPages';
+import { DecksPage } from '../decks/DecksPage';
 import { SettingsPage } from '../offline/SettingsPage';
 import { SetsPage } from '../sets/SetsPage';
 import { Layout } from './Layout';
@@ -18,6 +20,9 @@ export const routes: RouteObject[] = [
       { path: 'extensions/:code/cartes/:number', element: <CardPage /> },
       { path: 'extensions/:code/mes-cartes', element: <MyCardsPage /> },
       { path: 'extensions/:code/mes-cartes/:poolId', element: <PoolPage /> },
+      { path: 'extensions/:code/decks', element: <DecksPage /> },
+      { path: 'extensions/:code/decks/proposition/:proposalId', element: <ProposalPage /> },
+      { path: 'extensions/:code/decks/:deckId', element: <SavedDeckPage /> },
       { path: 'reglages', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

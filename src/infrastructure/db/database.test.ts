@@ -47,12 +47,34 @@ describe('CompagnonDatabase', () => {
     const v3 = new CompagnonDatabase(nom);
     await v3.open();
 
-    expect(v3.verno).toBe(3);
+    expect(v3.verno).toBeGreaterThanOrEqual(3);
     expect(v3.tables.map((t) => t.name)).toContain('pools');
     expect(await v3.cards.get('c1')).toMatchObject({ set: 'tst' });
     expect(await v3.downloads.get('tst')).toMatchObject({ bytes: 10 });
     expect(await v3.pools.count()).toBe(0);
 
     await v3.delete();
+  });
+
+  it('migre une base de la version 3 vers la version 4 sans perdre les lots', async () => {
+    const nom = 'migration-v3-v4';
+
+    // Base telle que la première moitié de la v0.3 l'a laissée.
+    const v3 = new Dexie(nom);
+    v3.version(1).stores({ sets: 'code, releasedAt', meta: 'key' });
+    v3.version(2).stores({ cards: 'id, set', downloads: 'set', symbols: 'symbol' });
+    v3.version(3).stores({ pools: 'id, set' });
+    await v3.table('pools').put({ id: 'lot-1', set: 'tst', cards: [{ cardId: 'c1', qty: 2 }] });
+    v3.close();
+
+    const v4 = new CompagnonDatabase(nom);
+    await v4.open();
+
+    expect(v4.verno).toBe(4);
+    expect(v4.tables.map((t) => t.name)).toContain('decks');
+    expect(await v4.pools.get('lot-1')).toMatchObject({ set: 'tst' });
+    expect(await v4.decks.count()).toBe(0);
+
+    await v4.delete();
   });
 });

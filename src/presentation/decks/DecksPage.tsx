@@ -1,0 +1,109 @@
+import { useMemo } from 'react';
+import { Link, useParams } from 'react-router';
+import { poolSize } from '../../domain/collection/pool';
+import { useDecksStore } from '../app/services';
+import { formatCardCount, formatShortDate } from '../format';
+import { myCardsPath } from '../collection/MyCardsPage';
+import { ManaCurve } from './ManaCurve';
+import { useProposals, useReserve } from './use-reserve';
+
+/** Adresses des decks d'une extension. */
+export const decksPath = (setCode: string) => `/extensions/${setCode}/decks`;
+export const proposalPath = (setCode: string, proposalId: string) =>
+  `${decksPath(setCode)}/proposition/${encodeURIComponent(proposalId)}`;
+export const savedDeckPath = (setCode: string, deckId: string) =>
+  `${decksPath(setCode)}/${encodeURIComponent(deckId)}`;
+
+/** Au-dessous, la réserve est trop petite pour un deck de 23 sorts : on prévient. */
+const MIN_RESERVE = 23;
+
+/** Écran des decks d'une extension : les trois propositions et les decks gardés. */
+export function DecksPage() {
+  const setCode = (useParams().code ?? '').toLowerCase();
+  const { entry, setInfo, reserve, seed, ready } = useReserve(setCode);
+  const total = poolSize(reserve.map(({ card, qty }) => ({ cardId: card.id, qty })));
+  const proposals = useProposals(reserve, seed, ready && total > 0);
+  const allDecks = useDecksStore((s) => s.decks);
+  const saved = useMemo(() => allDecks.filter((d) => d.set === setCode), [allDecks, setCode]);
+  const title = setInfo?.name ?? setCode.toUpperCase();
+
+  return (
+    <section className="decks" aria-labelledby="titre-decks">
+      <p>
+        <Link to={myCardsPath(setCode)}>← Mes cartes</Link>
+      </p>
+      <h2 id="titre-decks">Decks : {title}</h2>
+
+      {entry?.status === 'error' && (
+        <p role="alert" className="notice notice--error">
+          {entry.errorMessage}
+        </p>
+      )}
+      {!ready && entry?.status !== 'error' && <p role="status">Chargement…</p>}
+
+      {ready && total === 0 && (
+        <p>
+          Aucune carte saisie pour cette extension.{' '}
+          <Link to={myCardsPath(setCode)}>Saisis tes cartes</Link> : l'appli te proposera ensuite
+          trois decks.
+        </p>
+      )}
+
+      {ready && total > 0 && (
+        <>
+          <p>
+            Construits à partir de tes {formatCardCount(total)} (tous tes lots de cette extension).
+            Suggestions indicatives, à adapter à ton jeu.
+          </p>
+          {total < MIN_RESERVE && (
+            <p className="notice">
+              Il faut au moins 23 sorts pour un deck de 40 cartes : les propositions seront
+              incomplètes tant que tu n'as pas saisi plus de cartes.
+            </p>
+          )}
+          {proposals === null ? (
+            <p role="status">Calcul des decks en cours…</p>
+          ) : proposals.length === 0 ? (
+            <p>Aucun sort dans tes cartes : impossible de proposer un deck.</p>
+          ) : (
+            <ol className="decks__proposals">
+              {proposals.map((p, i) => (
+                <li key={p.id} className="decks__proposal">
+                  <h3>
+                    <span className="decks__rank">{i + 1}.</span>{' '}
+                    <Link to={proposalPath(setCode, p.id)}>{p.name}</Link>
+                  </h3>
+                  <ManaCurve curve={p.stats.curve} />
+                  <ul className="deck__reasons">
+                    {p.reasons.slice(0, 3).map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                  <p>
+                    <Link to={proposalPath(setCode, p.id)} className="button-like">
+                      Voir le deck
+                    </Link>
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+
+      <h3>Mes decks gardés</h3>
+      {saved.length === 0 ? (
+        <p>Aucun deck gardé pour l'instant. Ouvre une proposition et touche « Garder ce deck ».</p>
+      ) : (
+        <ul className="my-cards__list">
+          {saved.map((d) => (
+            <li key={d.id} className="my-cards__item">
+              <Link to={savedDeckPath(setCode, d.id)}>{d.name}</Link>
+              <span className="my-cards__meta">gardé le {formatShortDate(d.createdAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
