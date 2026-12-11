@@ -170,127 +170,135 @@ export function DeckView({
         </div>
       </dl>
 
-      <section aria-labelledby="titre-raisons">
-        <h3 id="titre-raisons">Pourquoi ce deck</h3>
-        <ul className="deck__reasons">
-          {proposal.reasons.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
-      </section>
+      {/* Sur grand écran : les cartes à gauche, l'analyse du deck à droite. */}
+      <div className="deck__layout">
+        <div className="deck__main">
+          <section aria-labelledby="titre-cartes">
+            <h3 id="titre-cartes">Les {spellCount} cartes</h3>
+            <p className="deck__muted">
+              Touche une carte pour voir pourquoi elle est là, ou l'échanger.
+            </p>
+            <div className="deck__piles">
+              {byCost(proposal.spells).map(([cost, items]) => (
+                <div key={cost} className="deck__group">
+                  <h4>
+                    <span>{costGroupLabel(cost)}</span>
+                    <span>{formatCardCount(items.reduce((sum, i) => sum + i.qty, 0))}</span>
+                  </h4>
+                  <ul className="tile-grid tile-grid--compact">
+                    {items.map((item) => {
+                      const name = displayName(item.card);
+                      return (
+                        <li key={item.card.id} className="tile-grid__item">
+                          <CardTile
+                            card={item.card}
+                            {...(item.qty > 1 ? { qty: item.qty } : {})}
+                            label={`${name}, ${String(item.qty)} exemplaire${item.qty > 1 ? 's' : ''} : détail et échange`}
+                            onOpen={() => {
+                              setOpenId(item.card.id);
+                            }}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
 
-      <section aria-labelledby="titre-reperes">
-        <h3 id="titre-reperes">Repères</h3>
-        <ul className="deck__checks">
-          {checks.map((c) => (
-            <li key={c.message} className={`deck__check deck__check--${c.level}`}>
-              <span aria-hidden="true">
-                {c.level === 'ok' ? '✓' : c.level === 'error' ? '✕' : '!'}
-              </span>{' '}
-              {c.message}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="titre-courbe">
-        <h3 id="titre-courbe">Courbe de mana</h3>
-        <ManaCurve curve={stats.curve} />
-        <p className="deck__summary">
-          {stats.creatures} créatures, {spellCount - stats.creatures} autres sorts,{' '}
-          {basicsTotal + nonbasicTotal} terrains · coût moyen {average.format(stats.averageCmc)}
-        </p>
-      </section>
-
-      <section aria-labelledby="titre-terrains">
-        <h3 id="titre-terrains">Terrains à ajouter</h3>
-        <ul className="deck__lands">
-          {COLORS.filter((c) => proposal.basics[c] > 0).map((c) => (
-            <li key={c}>{basicLandLabel(c, proposal.basics[c])}</li>
-          ))}
-          {proposal.nonbasicLands.map((l) => (
-            <li key={l.card.id}>
-              {l.qty} {displayName(l.card)} <span className="deck__muted">(de ton lot)</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="titre-cartes">
-        <h3 id="titre-cartes">Les {spellCount} cartes</h3>
-        <p className="deck__muted">
-          Touche une carte pour voir pourquoi elle est là, ou l'échanger.
-        </p>
-        {byCost(proposal.spells).map(([cost, items]) => (
-          <div key={cost} className="deck__group">
-            <h4>
-              <span>{costGroupLabel(cost)}</span>
-              <span>{formatCardCount(items.reduce((sum, i) => sum + i.qty, 0))}</span>
-            </h4>
-            <ul className="tile-grid tile-grid--compact">
-              {items.map((item) => {
-                const name = displayName(item.card);
-                return (
-                  <li key={item.card.id} className="tile-grid__item">
-                    <CardTile
-                      card={item.card}
-                      {...(item.qty > 1 ? { qty: item.qty } : {})}
-                      label={`${name}, ${String(item.qty)} exemplaire${item.qty > 1 ? 's' : ''} : détail et échange`}
-                      onOpen={() => {
-                        setOpenId(item.card.id);
-                      }}
-                    />
-                  </li>
-                );
-              })}
+          <section aria-labelledby="titre-terrains">
+            <h3 id="titre-terrains">Terrains à ajouter</h3>
+            <ul className="deck__lands">
+              {COLORS.filter((c) => proposal.basics[c] > 0).map((c) => (
+                <li key={c}>{basicLandLabel(c, proposal.basics[c])}</li>
+              ))}
+              {proposal.nonbasicLands.map((l) => (
+                <li key={l.card.id}>
+                  {l.qty} {displayName(l.card)} <span className="deck__muted">(de ton lot)</span>
+                </li>
+              ))}
             </ul>
-          </div>
-        ))}
-      </section>
+          </section>
 
-      <section aria-labelledby="titre-probabilites">
-        <h3 id="titre-probabilites">Probabilités</h3>
-        <ul className="deck__probabilities">
-          <li>
-            {percent.format(stats.colorsByTurnThree)} de chances d'avoir{' '}
-            {proposal.colors.length >= 2 ? 'ses deux couleurs' : 'sa couleur'} et 3 terrains au tour
-            3 (calcul exact).
-          </li>
-          <li>
-            Sur {sim.games} débuts de partie simulés : main de 7 gardée{' '}
-            {percent.format(sim.keepRate)} du temps, moins de 3 terrains au tour 4 dans{' '}
-            {percent.format(sim.screwRate)} des parties, trop de terrains dans{' '}
-            {percent.format(sim.floodRate)}, une carte à 2 manas jouée au tour 2 dans{' '}
-            {percent.format(sim.twoDropOnTurnTwo)}.
-          </li>
-        </ul>
-      </section>
+          {children}
+        </div>
+        <aside className="deck__aside" aria-label="Analyse du deck">
+          <section aria-labelledby="titre-raisons">
+            <h3 id="titre-raisons">Pourquoi ce deck</h3>
+            <ul className="deck__reasons">
+              {proposal.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </section>
 
-      {proposal.leftOut.length > 0 && (
-        <section aria-labelledby="titre-ecartees">
-          <h3 id="titre-ecartees">Bonnes cartes laissées de côté</h3>
-          <ul className="deck__left-out">
-            {proposal.leftOut.map((l) => (
-              <li key={l.card.id}>
-                <strong>{displayName(l.card)}</strong> : {l.reason}
+          <section aria-labelledby="titre-courbe">
+            <h3 id="titre-courbe">Courbe de mana</h3>
+            <ManaCurve curve={stats.curve} />
+            <p className="deck__summary">
+              {stats.creatures} créatures, {spellCount - stats.creatures} autres sorts,{' '}
+              {basicsTotal + nonbasicTotal} terrains · coût moyen {average.format(stats.averageCmc)}
+            </p>
+          </section>
+
+          <section aria-labelledby="titre-reperes">
+            <h3 id="titre-reperes">Repères</h3>
+            <ul className="deck__checks">
+              {checks.map((c) => (
+                <li key={c.message} className={`deck__check deck__check--${c.level}`}>
+                  <span aria-hidden="true">
+                    {c.level === 'ok' ? '✓' : c.level === 'error' ? '✕' : '!'}
+                  </span>{' '}
+                  {c.message}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section aria-labelledby="titre-probabilites">
+            <h3 id="titre-probabilites">Probabilités</h3>
+            <ul className="deck__probabilities">
+              <li>
+                {percent.format(stats.colorsByTurnThree)} de chances d'avoir{' '}
+                {proposal.colors.length >= 2 ? 'ses deux couleurs' : 'sa couleur'} et 3 terrains au
+                tour 3 (calcul exact).
               </li>
-            ))}
-          </ul>
-        </section>
-      )}
+              <li>
+                Sur {sim.games} débuts de partie simulés : main de 7 gardée{' '}
+                {percent.format(sim.keepRate)} du temps, moins de 3 terrains au tour 4 dans{' '}
+                {percent.format(sim.screwRate)} des parties, trop de terrains dans{' '}
+                {percent.format(sim.floodRate)}, une carte à 2 manas jouée au tour 2 dans{' '}
+                {percent.format(sim.twoDropOnTurnTwo)}.
+              </li>
+            </ul>
+          </section>
 
-      {proposal.adjustments.length > 0 && (
-        <details className="deck__adjustments">
-          <summary>Ajustements faits par l'appli ({proposal.adjustments.length})</summary>
-          <ul>
-            {proposal.adjustments.map((a) => (
-              <li key={a}>{a}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+          {proposal.leftOut.length > 0 && (
+            <section aria-labelledby="titre-ecartees">
+              <h3 id="titre-ecartees">Bonnes cartes laissées de côté</h3>
+              <ul className="deck__left-out">
+                {proposal.leftOut.map((l) => (
+                  <li key={l.card.id}>
+                    <strong>{displayName(l.card)}</strong> : {l.reason}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-      {children}
+          {proposal.adjustments.length > 0 && (
+            <details className="deck__adjustments">
+              <summary>Ajustements faits par l'appli ({proposal.adjustments.length})</summary>
+              <ul>
+                {proposal.adjustments.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </aside>
+      </div>
 
       {opened && (
         <CardSheet
