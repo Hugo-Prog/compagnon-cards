@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
+import { randomIds } from '../ports/id-generator';
+import { createPoolUseCases, PoolNotFoundError } from './pools';
+
+function setup() {
+  let now = new Date('2026-12-11T10:00:00Z');
+  const store = new MemoryPoolStore();
+  const pools = createPoolUseCases({ store, clock: { now: () => now }, ids: sequentialIds() });
+  const later = (minutes: number) => {
+    now = new Date(now.getTime() + minutes * 60_000);
+  };
+  return { pools, store, later };
+}
+
+describe('pools', () => {
+  it('crée un lot vide de cartes réelles, nom nettoyé et extension en minuscules', async () => {
+    const { pools } = setup();
+    const lot = await pools.create({ set: 'SPM', name: '  Avant-première  ' });
+    expect(lot).toEqual({
+      schemaVersion: 1,
+      id: 'lot-1',
+      name: 'Avant-première',
+      set: 'spm',
+      origin: 'real',
+      createdAt: new Date('2026-12-11T10:00:00Z'),
+      updatedAt: new Date('2026-12-11T10:00:00Z'),
+      cards: [],
+    });
+    expect((await pools.create({ set: 'spm', name: '   ' })).name).toBe('Lot sans nom');
+  });
+
+  it('ajoute, retire et fixe les quantités, en datant la modification', async () => {
+    const { pools, store, later } = setup();
+    const { id } = await pools.create({ set: 'spm', name: 'Lot' });
+    later(5);
+
+    await pools.add(id, 'ours');
+    await pools.add(id, 'ours', 2);
+    await pools.add(id, 'eclair');
+    await pools.add(id, 'eclair', -1);
+    const lot = await pools.setQuantity(id, 'golem', 4);
+
+    expect(lot.cards).toEqual([
+      { cardId: 'ours', qty: 3 },
+      { cardId: 'golem', qty: 4 },
+    ]);
+    expect(lot.updatedAt).toEqual(new Date('2026-12-11T10:05:00Z'));
+    expect(store.pools.get(id)).toEqual(lot);
+  });
+
+  it('renomme et supprime un lot', async () => {
+    const { pools } = setup();
+    const { id } = await pools.create({ set: 'spm', name: 'Lot' });
+
+    expect((await pools.rename(id, 'Boosters de Noël')).name).toBe('Boosters de Noël');
+    await pools.remove(id);
+    expect(await pools.list('spm')).toEqual([]);
+  });
+
+  it('liste les lots d’une extension, le plus récent d’abord', async () => {
+    const { pools, later } = setup();
+    await pools.create({ set: 'spm', name: 'Ancien' });
+    later(60);
+    await pools.create({ set: 'spm', name: 'Récent' });
+    await pools.create({ set: 'fdn', name: 'Autre extension' });
+
+    expect((await pools.list('SPM')).map((p) => p.name)).toEqual(['Récent', 'Ancien']);
+    expect(await pools.list()).toHaveLength(3);
+  });
+
+  it('refuse de modifier un lot disparu', async () => {
+    const { pools } = setup();
+    await expect(pools.add('absent', 'ours')).rejects.toBeInstanceOf(PoolNotFoundError);
+  });
+
+  it('importe un lot sous un nouvel identifiant, doublons regroupés', async () => {
+    const { pools } = setup();
+    const lot = await pools.importPool({
+      set: 'spm',
+      name: 'Importé',
+      origin: 'real',
+      cards: [
+        { cardId: 'ours', qty: 1 },
+        { cardId: 'ours', qty: 2 },
+        { cardId: 'vide', qty: 0 },
+      ],
+    });
+    expect(lot.id).toBe('lot-1');
+    expect(lot.cards).toEqual([{ cardId: 'ours', qty: 3 }]);
+  });
+
+  it('fabrique des identifiants uniques dans le navigateur', () => {
+    expect(randomIds.next()).not.toBe(randomIds.next());
+  });
+});

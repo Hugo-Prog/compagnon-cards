@@ -1,6 +1,8 @@
 import type { RouteObject } from 'react-router';
 import { CardPage } from '../cards/CardPage';
 import { GalleryPage } from '../cards/GalleryPage';
+import { MyCardsPage } from '../collection/MyCardsPage';
+import { PoolPage } from '../collection/PoolPage';
 import { SettingsPage } from '../offline/SettingsPage';
 import { SetsPage } from '../sets/SetsPage';
 import { Layout } from './Layout';
@@ -14,6 +16,8 @@ export const routes: RouteObject[] = [
       { index: true, element: <SetsPage /> },
       { path: 'extensions/:code', element: <GalleryPage /> },
       { path: 'extensions/:code/cartes/:number', element: <CardPage /> },
+      { path: 'extensions/:code/mes-cartes', element: <MyCardsPage /> },
+      { path: 'extensions/:code/mes-cartes/:poolId', element: <PoolPage /> },
       { path: 'reglages', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

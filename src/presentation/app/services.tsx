@@ -1,8 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
+import type { PoolFileCodec } from '../../application/ports/pool-file-codec';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import type { CardsState, CardsStore } from '../cards/cards-store';
 import type { SymbolsState, SymbolsStore } from '../cards/symbols-store';
+import type { CollectionState, CollectionStore } from '../collection/collection-store';
 import type { OfflineState, OfflineStore } from '../offline/offline-store';
 import type { SetsState, SetsStore } from '../sets/sets-store';
 
@@ -15,6 +17,9 @@ export interface AppServices {
   cardsStore: CardsStore;
   symbolsStore: SymbolsStore;
   offlineStore: OfflineStore;
+  collectionStore: CollectionStore;
+  /** Écriture et lecture des fichiers d'export des lots. */
+  poolFiles: PoolFileCodec;
   keywords: readonly KeywordDefinition[];
 }
 
@@ -53,4 +58,8 @@ export function useSymbolsStore<T>(selector: (state: SymbolsState) => T): T {
 
 export function useOfflineStore<T>(selector: (state: OfflineState) => T): T {
   return useStore(useServices().offlineStore, selector);
+}
+
+export function useCollectionStore<T>(selector: (state: CollectionState) => T): T {
+  return useStore(useServices().collectionStore, selector);
 }

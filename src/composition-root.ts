@@ -3,16 +3,20 @@
  * (infrastructure) sur les cas d'usage (application) et les stores (présentation).
  */
 import { createLoadSetCards } from './application/cards/load-set-cards';
+import { createPoolUseCases } from './application/collection/pools';
+import { randomIds } from './application/ports/id-generator';
 import { systemClock } from './application/ports/clock';
 import { createGetOfflineOverview } from './application/offline/get-offline-overview';
 import { createKeepSetOffline } from './application/offline/keep-set-offline';
 import { createRemoveOfflineSet } from './application/offline/remove-offline-set';
 import { createLoadSets } from './application/sets/load-sets';
 import { createLoadSymbols } from './application/symbols/load-symbols';
+import { jsonPoolFiles } from './infrastructure/collection/pool-file';
 import { loadKeywordGlossary } from './infrastructure/content/keyword-glossary';
 import { CompagnonDatabase } from './infrastructure/db/database';
 import { DexieCardStore } from './infrastructure/db/dexie-card-store';
 import { DexieOfflineSetStore } from './infrastructure/db/dexie-offline-set-store';
+import { DexiePoolStore } from './infrastructure/db/dexie-pool-store';
 import { DexieSetCache } from './infrastructure/db/dexie-set-cache';
 import { DexieSymbolStore } from './infrastructure/db/dexie-symbol-store';
 import { createBrowserDeviceStorage } from './infrastructure/offline/browser-device-storage';
@@ -26,6 +30,7 @@ import {
 import type { AppServices } from './presentation/app/services';
 import { createCardsStore } from './presentation/cards/cards-store';
 import { createSymbolsStore } from './presentation/cards/symbols-store';
+import { createCollectionStore } from './presentation/collection/collection-store';
 import { createOfflineStore } from './presentation/offline/offline-store';
 import { createSetsStore } from './presentation/sets/sets-store';
 
@@ -75,6 +80,10 @@ export function createAppServices(): AppServices {
       removeOfflineSet: createRemoveOfflineSet({ cardStore, images, offlineSets }),
       getOfflineOverview: createGetOfflineOverview({ offlineSets, storage }),
     }),
+    collectionStore: createCollectionStore(
+      createPoolUseCases({ store: new DexiePoolStore(db), clock, ids: randomIds }),
+    ),
+    poolFiles: jsonPoolFiles,
     keywords: loadKeywordGlossary(),
   };
 }
