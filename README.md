@@ -4,15 +4,17 @@ Appli gratuite, en français, pour apprendre Magic et s'entraîner au format lim
 
 **En ligne** : https://hugo-prog.github.io/compagnon-cards/ (à partir de la v0.1.0), utilisable dans le navigateur sans rien installer.
 
-**État** : v0.3.0-beta.1, préversion de « Mes cartes » et des decks recommandés, à tester avec de vraies cartes :
+**État** : v0.3.0-beta.2, deuxième préversion de « Mes cartes » et des decks recommandés, avec le nouveau design et les guides :
 
-- « Mes cartes » : saisie de ses cartes réelles par lot (numéro de collection, nom ou galerie), sans aucun prix ; export et import d'un lot ;
+- « Mes cartes » : saisie de ses cartes réelles par lot (numéro de collection, nom ou galerie), sans aucun prix ; cartes en tuiles, filtres par couleur, fiche de chaque carte avec sa note ; export et import d'un lot ;
 - trois decks de 40 cartes proposés à partir de ses cartes, avec leurs raisons, la courbe de mana, les terrains à ajouter et les probabilités (calcul maison : rôles des cartes, synergies, loi hypergéométrique et simulation) ;
-- échange d'une carte avec la réserve, decks gardés sur l'appareil et consultables hors ligne.
+- échange d'une carte avec la réserve, decks gardés sur l'appareil et consultables hors ligne ;
+- guides : construire son deck de 40 cartes, rappel du tour de jeu, et « comment jouer ce deck » sur chaque deck ;
+- nouveau menu : barre d'onglets en bas sur téléphone, colonne à gauche sur PC.
 
 Déjà là depuis la v0.2.0 : liste des extensions, galerie filtrable, fiche de chaque carte en français avec ses symboles et ses mots-clés, « Garder hors ligne » et l'écran Réglages.
 
-Reste à faire pour la v0.3.0 : les guides (construire son deck, comment jouer chaque deck proposé, rappel du tour de jeu) et le parcours complet testé en mode avion. Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
+Reste à faire pour la v0.3.0 : le parcours complet testé en mode avion, puis le bilan. Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
 
 Compagnon Cards est un contenu de fan non officiel, autorisé dans le cadre de la Politique des contenus de fans. Ni approuvé, ni promu par Wizards. Certaines parties des matériaux utilisés sont la propriété de Wizards of the Coast. ©Wizards of the Coast LLC.
 
