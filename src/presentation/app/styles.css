@@ -139,9 +139,9 @@ body {
 
 .main-nav__list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.25rem;
-  max-width: 32rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.15rem;
+  max-width: 36rem;
   padding: 0;
   margin: 0 auto;
   list-style: none;
@@ -1605,4 +1605,91 @@ a {
     z-index: 1;
     transform: translateY(-0.5rem);
   }
+}
+
+/* --- Guides --- */
+.guides__list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .guides__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 1rem;
+  color: var(--texte);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: 1rem;
+}
+
+a.guide-card:hover {
+  border-color: var(--accent);
+}
+
+a.guide-card strong {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.guide-card span {
+  color: var(--texte-doux);
+}
+
+.guide {
+  max-width: 46rem;
+}
+
+.guide__lead {
+  font-size: 1.05rem;
+}
+
+.guide__steps {
+  padding: 0;
+  list-style: none;
+}
+
+.guide__steps h3,
+.guide .panel > h3 {
+  margin-top: 0;
+}
+
+.guide__example {
+  padding: 0.6rem 0.8rem;
+  font-size: 0.95rem;
+  background: var(--fond);
+  border-radius: var(--rayon);
+}
+
+.guide__roles div {
+  margin-bottom: 0.6rem;
+}
+
+.guide__roles dt {
+  font-weight: 700;
+}
+
+.guide__roles dd {
+  margin: 0;
+  color: var(--texte-doux);
+}
+
+.play-guide h4 {
+  margin: 1rem 0 0.25rem;
+}
+
+.play-guide ul {
+  padding-left: 1.2rem;
+  margin: 0;
 }

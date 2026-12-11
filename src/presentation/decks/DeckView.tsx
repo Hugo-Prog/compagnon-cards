@@ -11,6 +11,7 @@ import type {
 import { CardSheet } from '../cards/CardSheet';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount } from '../format';
+import { PLAY_GUIDE_ID, PlayGuideSection } from '../guides/PlayGuideSection';
 import { ManaCurve } from './ManaCurve';
 
 const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 });
@@ -150,6 +151,17 @@ export function DeckView({
     <article className="deck" aria-labelledby="titre-deck">
       <h2 id="titre-deck">{title}</h2>
       <p className="notice deck__indicative">Suggestion indicative, à adapter à ton jeu.</p>
+      <p>
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => {
+            document.getElementById(PLAY_GUIDE_ID)?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        >
+          Comment jouer ce deck
+        </button>
+      </p>
 
       <dl className="key-figures">
         <div className="key-figure">
@@ -221,6 +233,7 @@ export function DeckView({
             </ul>
           </section>
 
+          <PlayGuideSection proposal={proposal} />
           {children}
         </div>
         <aside className="deck__aside" aria-label="Analyse du deck">
