@@ -1,0 +1,25 @@
+import { offlineImagesOf } from '../../domain/offline/offline-set';
+import type { CardStore } from '../ports/card-store';
+import type { ImageCache } from '../ports/image-cache';
+import type { OfflineSetStore } from '../ports/offline-set-store';
+
+export type RemoveOfflineSet = (setCode: string) => Promise<void>;
+
+/**
+ * Cas d'usage « ne plus garder une extension hors ligne » : supprime ses images.
+ * Les données des cartes, légères, restent dans le cache habituel (7 jours).
+ */
+export function createRemoveOfflineSet(deps: {
+  cardStore: CardStore;
+  images: ImageCache;
+  offlineSets: OfflineSetStore;
+}): RemoveOfflineSet {
+  return async (setCode) => {
+    const code = setCode.toLowerCase();
+    const entry = await deps.cardStore.read(code);
+    if (entry) {
+      await deps.images.remove(offlineImagesOf(entry.cards).map((i) => i.url));
+    }
+    await deps.offlineSets.remove(code);
+  };
+}
