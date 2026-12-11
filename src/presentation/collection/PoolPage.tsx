@@ -1,0 +1,430 @@
+import { useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import {
+  colorGroupOf,
+  countByColorGroup,
+  findByCollectorNumber,
+  poolSize,
+  resolvePool,
+  searchByName,
+  toTextList,
+  type PoolCard,
+  type PoolColorGroup,
+} from '../../domain/collection/pool';
+import { useCollectionStore, useServices } from '../app/services';
+import { ManaCost } from '../cards/ManaSymbols';
+import { useSetCards } from '../cards/use-set-cards';
+import { formatCardCount } from '../format';
+import { COLOR_LABELS } from '../labels';
+import { myCardsPath } from './MyCardsPage';
+
+const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless'];
+
+/** Petite image de la carte (format `small`, sans retouche), ou son nom à défaut. */
+function Thumbnail({ card }: { card: Card }) {
+  const images = frontImages(card);
+  return images ? (
+    <img className="thumb" src={images.small} alt="" width={49} height={68} loading="lazy" />
+  ) : (
+    <span className="thumb thumb--empty" aria-hidden="true" />
+  );
+}
+
+/** Écran d'un lot : saisie des cartes, contenu, export. */
+export function PoolPage() {
+  const params = useParams();
+  const setCode = (params.code ?? '').toLowerCase();
+  const poolId = params.poolId ?? '';
+  const { entry } = useSetCards(setCode);
+  const { collectionStore } = useServices();
+  const status = useCollectionStore((s) => s.status);
+  const pool = useCollectionStore((s) => s.pools.find((p) => p.id === poolId));
+  const cards = entry?.cards;
+  const contents = useMemo(
+    () => (pool && cards ? resolvePool(pool.cards, cards) : []),
+    [pool, cards],
+  );
+
+  if (!pool) {
+    return status === 'ready' ? (
+      <section>
+        <h2>Lot introuvable</h2>
+        <p>
+          <Link to={myCardsPath(setCode)}>← Mes cartes</Link>
+        </p>
+      </section>
+    ) : (
+      <p role="status">Chargement…</p>
+    );
+  }
+
+  const add = (cardId: string, count = 1) => collectionStore.getState().add(pool.id, cardId, count);
+
+  return (
+    <section className="pool" aria-labelledby="titre-lot">
+      <p>
+        <Link to={myCardsPath(setCode)}>← Mes cartes</Link>
+      </p>
+      <PoolTitle id={pool.id} name={pool.name} />
+
+      {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
+      {entry?.status === 'error' && (
+        <p role="alert" className="notice notice--error">
+          {entry.errorMessage}
+        </p>
+      )}
+
+      {cards && entry.status === 'ready' && (
+        <>
+          <h3>Ajouter des cartes</h3>
+          <NumberEntry cards={cards} onAdd={add} />
+          <NameEntry cards={cards} onAdd={add} />
+          <p>
+            <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
+              Ajouter en touchant les cartes dans la galerie
+            </Link>
+          </p>
+
+          <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
+          <PoolContents contents={contents} poolId={pool.id} />
+          <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function PoolTitle({ id, name }: { id: string; name: string }) {
+  const { collectionStore } = useServices();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+
+  if (!editing) {
+    return (
+      <div className="pool__title">
+        <h2 id="titre-lot">{name}</h2>
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => {
+            setDraft(name);
+            setEditing(true);
+          }}
+        >
+          Renommer
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="pool__title"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void collectionStore.getState().rename(id, draft);
+        setEditing(false);
+      }}
+    >
+      <h2 id="titre-lot" className="visually-hidden">
+        {name}
+      </h2>
+      <label>
+        Nom du lot
+        <input
+          type="text"
+          value={draft}
+          maxLength={80}
+          onChange={(e) => {
+            setDraft(e.target.value);
+          }}
+        />
+      </label>
+      <button type="submit">Enregistrer</button>
+    </form>
+  );
+}
+
+/** Saisie par numéro de collection : on tape, on vérifie la miniature, on valide. */
+function NumberEntry({
+  cards,
+  onAdd,
+}: {
+  cards: readonly Card[];
+  onAdd: (cardId: string, count?: number) => Promise<void>;
+}) {
+  const [number, setNumber] = useState('');
+  const [last, setLast] = useState<Card | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const found = findByCollectorNumber(cards, number);
+
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!found) return;
+    await onAdd(found.id);
+    setLast(found);
+    setNumber('');
+    input.current?.focus();
+  };
+
+  return (
+    <form className="entry" onSubmit={(e) => void submit(e)}>
+      <label htmlFor="numero-carte">Numéro de collection (en bas de la carte)</label>
+      <div className="entry__row">
+        <input
+          id="numero-carte"
+          ref={input}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          enterKeyHint="done"
+          value={number}
+          onChange={(e) => {
+            setNumber(e.target.value);
+          }}
+        />
+        <button type="submit" disabled={!found}>
+          Ajouter
+        </button>
+      </div>
+      {found && (
+        <p className="entry__preview">
+          <Thumbnail card={found} /> N° {found.collectorNumber} :{' '}
+          <strong>{displayName(found)}</strong>
+        </p>
+      )}
+      {!found && number.trim() !== '' && (
+        <p className="entry__preview">Aucune carte n° {number.trim()} dans cette extension.</p>
+      )}
+      <p aria-live="polite" className="entry__feedback">
+        {last && (
+          <>
+            Ajoutée : {displayName(last)}.{' '}
+            <button
+              type="button"
+              className="button-link"
+              onClick={() => {
+                void onAdd(last.id, -1);
+                setLast(null);
+              }}
+            >
+              Annuler
+            </button>
+          </>
+        )}
+      </p>
+    </form>
+  );
+}
+
+/** Saisie par nom, en français ou en anglais. */
+function NameEntry({
+  cards,
+  onAdd,
+}: {
+  cards: readonly Card[];
+  onAdd: (cardId: string, count?: number) => Promise<void>;
+}) {
+  const [query, setQuery] = useState('');
+  const [last, setLast] = useState<string | null>(null);
+  const results = searchByName(cards, query);
+
+  return (
+    <div className="entry">
+      <label htmlFor="nom-carte">Ou cherche par nom</label>
+      <input
+        id="nom-carte"
+        type="search"
+        autoComplete="off"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+        }}
+      />
+      {results.length > 0 && (
+        <ul className="entry__results">
+          {results.map((card) => (
+            <li key={card.id}>
+              <button
+                type="button"
+                className="entry__result"
+                aria-label={`Ajouter ${displayName(card)} (n° ${card.collectorNumber})`}
+                onClick={() => {
+                  void onAdd(card.id);
+                  setLast(displayName(card));
+                }}
+              >
+                <Thumbnail card={card} />
+                <span>
+                  {displayName(card)} <small>n° {card.collectorNumber}</small>
+                </span>
+                <span className="entry__plus" aria-hidden="true">
+                  +
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p aria-live="polite" className="entry__feedback">
+        {last && `Ajoutée : ${last}.`}
+      </p>
+    </div>
+  );
+}
+
+/** Contenu du lot, par couleur, avec les quantités modifiables. */
+function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: string }) {
+  const { collectionStore } = useServices();
+  const counts = countByColorGroup(contents);
+
+  if (contents.length === 0) {
+    return <p>Le lot est vide : ajoute tes premières cartes ci-dessus.</p>;
+  }
+  return (
+    <>
+      <p className="pool__colors">
+        {GROUP_ORDER.filter((g) => counts[g]).map((g) => (
+          <span key={g} className="chip-static">
+            {COLOR_LABELS[g]} : {counts[g]}
+          </span>
+        ))}
+      </p>
+      {GROUP_ORDER.filter((g) => counts[g]).map((group) => (
+        <div key={group} className="pool__group">
+          <h4>{COLOR_LABELS[group]}</h4>
+          <ul className="pool__list">
+            {contents
+              .filter(({ card }) => colorGroupOf(card) === group)
+              .map(({ card, qty }) => {
+                const name = displayName(card);
+                return (
+                  <li key={card.id} className="pool__item">
+                    <Thumbnail card={card} />
+                    <span className="pool__name">
+                      {name} <ManaCost cost={card.manaCost ?? card.faces?.[0]?.manaCost} />
+                    </span>
+                    <span className="pool__qty">
+                      <button
+                        type="button"
+                        className="button-secondary"
+                        aria-label={`Retirer un exemplaire de ${name}`}
+                        onClick={() => void collectionStore.getState().add(poolId, card.id, -1)}
+                      >
+                        −
+                      </button>
+                      <span aria-label={`${String(qty)} exemplaire${qty > 1 ? 's' : ''}`}>
+                        ×{qty}
+                      </span>
+                      <button
+                        type="button"
+                        className="button-secondary"
+                        aria-label={`Ajouter un exemplaire de ${name}`}
+                        onClick={() => void collectionStore.getState().add(poolId, card.id, 1)}
+                      >
+                        +
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Export (liste texte, fichier) et suppression du lot. */
+function PoolActions({
+  contents,
+  poolId,
+  setCode,
+}: {
+  contents: PoolCard[];
+  poolId: string;
+  setCode: string;
+}) {
+  const { collectionStore, poolFiles } = useServices();
+  const pool = useCollectionStore((s) => s.pools.find((p) => p.id === poolId));
+  const navigate = useNavigate();
+  const [message, setMessage] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const text = toTextList(contents);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setMessage('Liste copiée.');
+    } catch {
+      setMessage('Copie impossible : sélectionne la liste ci-dessous.');
+    }
+  };
+
+  const download = () => {
+    if (!pool) return;
+    const numbers = new Map(contents.map(({ card }) => [card.id, card.collectorNumber]));
+    const blob = new Blob([poolFiles.write(pool, numbers)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `lot-${setCode}-${pool.createdAt.toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="pool__actions">
+      <h3>Exporter</h3>
+      <div className="pool__buttons">
+        <button type="button" disabled={contents.length === 0} onClick={() => void copy()}>
+          Copier la liste
+        </button>
+        <button type="button" className="button-secondary" onClick={download}>
+          Télécharger le fichier du lot
+        </button>
+      </div>
+      {message && <p role="status">{message}</p>}
+      {message?.startsWith('Copie impossible') && (
+        <textarea readOnly value={text} rows={8} aria-label="Liste des cartes" />
+      )}
+
+      <h3>Supprimer</h3>
+      {confirming ? (
+        <p>
+          Supprimer ce lot et toutes ses cartes ? Ce n'est pas réversible (sauf fichier exporté).{' '}
+          <button
+            type="button"
+            onClick={() => {
+              void collectionStore
+                .getState()
+                .remove(poolId)
+                .then(() => navigate(myCardsPath(setCode)));
+            }}
+          >
+            Oui, supprimer
+          </button>{' '}
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => {
+              setConfirming(false);
+            }}
+          >
+            Non
+          </button>
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => {
+            setConfirming(true);
+          }}
+        >
+          Supprimer ce lot
+        </button>
+      )}
+    </div>
+  );
+}
