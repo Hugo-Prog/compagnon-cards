@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { displayName, type Card, type CardFace, type CardImages } from '../../domain/cards/card';
+import { RARITY_LABELS } from '../labels';
+import { cardPath } from './GalleryPage';
+import { KeywordList } from './KeywordList';
+import { CardText, ManaCost } from './ManaSymbols';
+import { useSetCards } from './use-set-cards';
+
+/** Écran « Fiche » : une carte en grand, avec tout son texte. */
+export function CardPage() {
+  const params = useParams();
+  const setCode = (params.code ?? '').toLowerCase();
+  const number = params.number ?? '';
+  const { entry, visible } = useSetCards(setCode);
+  const back = (
+    <p>
+      <Link to={`/extensions/${setCode}`}>← Galerie</Link>
+    </p>
+  );
+
+  if (!entry || entry.status === 'loading') {
+    return (
+      <section>
+        {back}
+        <p role="status">Chargement de la carte…</p>
+      </section>
+    );
+  }
+
+  const card = entry.cards.find((c) => c.collectorNumber === number);
+  if (!card) {
+    return (
+      <section>
+        {back}
+        <h2>Carte introuvable</h2>
+        <p>Cette extension n'a pas de carte numéro « {number} ».</p>
+      </section>
+    );
+  }
+
+  // Précédente et suivante parmi les cartes visibles avec les filtres de la galerie.
+  const index = visible.findIndex((c) => c.id === card.id);
+  const previous = index > 0 ? visible[index - 1] : undefined;
+  const next = index >= 0 ? visible[index + 1] : undefined;
+
+  return (
+    <section className="card-page" aria-labelledby="titre-carte">
+      {back}
+      {/* La clé remet la face visible au recto quand on change de carte. */}
+      <CardDetails key={card.id} card={card} />
+      <nav className="card-page__nav" aria-label="Cartes voisines">
+        {previous && (
+          <Link to={cardPath(previous)} rel="prev">
+            ← {displayName(previous)}
+          </Link>
+        )}
+        {next && (
+          <Link to={cardPath(next)} rel="next">
+            {displayName(next)} →
+          </Link>
+        )}
+      </nav>
+    </section>
+  );
+}
+
+/** Les faces à montrer une à une : celles qui ont leur propre image (cartes recto verso). */
+function flippableFaces(card: Card): (CardFace & { images: CardImages })[] {
+  return (card.faces ?? []).filter((f): f is CardFace & { images: CardImages } => !!f.images);
+}
+
+function CardDetails({ card }: { card: Card }) {
+  const [faceIndex, setFaceIndex] = useState(0);
+  const faces = flippableFaces(card);
+  const face = faces.length > 1 ? faces[faceIndex % faces.length] : undefined;
+  const image = face?.images ?? card.images;
+  // Faces décrites ensemble (cartes partagées, aventures) ou une seule face visible.
+  const textFaces: (CardFace | Card)[] = face ? [face] : (card.faces ?? [card]);
+
+  return (
+    <div className="card-details">
+      <div className="card-details__image">
+        {image ? (
+          // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche.
+          <img src={image.normal} alt={displayName(face ?? card)} width={488} height={680} />
+        ) : (
+          <p className="gallery__placeholder">Image indisponible</p>
+        )}
+        {faces.length > 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              setFaceIndex((i) => i + 1);
+            }}
+          >
+            Retourner la carte
+          </button>
+        )}
+      </div>
+
+      <div className="card-details__text">
+        <h2 id="titre-carte">
+          {displayName(card)}
+          {card.lang !== 'fr' && (
+            <span className="lang-badge" title="Carte disponible seulement en anglais">
+              EN
+            </span>
+          )}
+        </h2>
+        {textFaces.map((f, i) => (
+          <FaceText key={i} face={f} showName={textFaces.length > 1 || f !== card} />
+        ))}
+        {card.printedText !== undefined && card.oracleText !== undefined && (
+          <details className="oracle">
+            <summary>Texte de référence (anglais)</summary>
+            <div lang="en">
+              <p>
+                <strong>{card.name}</strong> — {card.typeLine}
+              </p>
+              <CardText text={card.oracleText} />
+            </div>
+          </details>
+        )}
+        <KeywordList keywords={card.keywords} />
+        <dl className="card-details__meta">
+          <dt>Rareté</dt>
+          <dd>{RARITY_LABELS[card.rarity]}</dd>
+          <dt>Numéro</dt>
+          <dd>
+            {card.set.toUpperCase()} {card.collectorNumber}
+          </dd>
+          {card.artist && (
+            <>
+              <dt>Illustration</dt>
+              <dd>{card.artist}</dd>
+            </>
+          )}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+function FaceText({ face, showName }: { face: CardFace | Card; showName: boolean }) {
+  const stats =
+    face.power !== undefined
+      ? `${face.power}/${face.toughness ?? ''}`
+      : face.loyalty !== undefined
+        ? `Loyauté : ${face.loyalty}`
+        : face.defense !== undefined
+          ? `Défense : ${face.defense}`
+          : undefined;
+  return (
+    <div className="face">
+      {showName && <h3>{displayName(face)}</h3>}
+      <p className="face__cost">
+        <ManaCost cost={face.manaCost} />
+      </p>
+      <p className="face__type">{face.printedTypeLine ?? face.typeLine}</p>
+      <CardText text={face.printedText ?? face.oracleText} />
+      {stats && <p className="face__stats">{stats}</p>}
+    </div>
+  );
+}

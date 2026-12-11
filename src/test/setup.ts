@@ -6,3 +6,6 @@ import { afterEach } from 'vitest';
 afterEach(() => {
   cleanup();
 });
+
+// jsdom n'implémente pas le défilement ; la restauration de défilement du routeur l'appelle.
+window.scrollTo = () => undefined;

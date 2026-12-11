@@ -1,0 +1,160 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { Card } from '../../domain/cards/card';
+import type { KeywordDefinition } from '../../domain/keywords/keyword';
+import { makeCard } from '../../test/fixtures';
+import { makeServices, never, renderRoute } from '../../test/render-app';
+import { createCardsStore } from './cards-store';
+
+const vol: KeywordDefinition = {
+  en: 'Flying',
+  fr: 'Vol',
+  definition: 'Ne peut être bloquée que par des créatures avec le vol ou la portée.',
+  example: 'Un dragon passe au-dessus de tes ours.',
+};
+
+const image = (nom: string) => ({
+  small: `https://cards.example.test/small/${nom}.jpg`,
+  normal: `https://cards.example.test/normal/${nom}.jpg`,
+  artCrop: `https://cards.example.test/art/${nom}.jpg`,
+});
+
+const ours = makeCard({
+  id: 'c1',
+  collectorNumber: '1',
+  lang: 'fr',
+  name: 'Test Bear',
+  printedName: 'Ours de test',
+  printedTypeLine: 'Créature : ours',
+  printedText: 'Vol\n{T} : ajoutez {G}.',
+  oracleText: 'Flying\n{T}: Add {G}.',
+  keywords: ['Flying', 'Mystery'],
+  rarity: 'uncommon',
+});
+const loup = makeCard({
+  id: 'c2',
+  collectorNumber: '2',
+  name: 'Villager // Werewolf',
+  layout: 'transform',
+  images: undefined,
+  keywords: [],
+  faces: [
+    {
+      name: 'Villager',
+      typeLine: 'Creature — Human',
+      oracleText: 'At night, transform.',
+      power: '1',
+      toughness: '1',
+      images: image('recto'),
+    },
+    {
+      name: 'Werewolf',
+      typeLine: 'Creature — Wolf',
+      oracleText: 'Trample',
+      power: '4',
+      toughness: '4',
+      images: image('verso'),
+    },
+  ],
+});
+const planeswalker = makeCard({
+  id: 'c3',
+  collectorNumber: '3',
+  name: 'Walker',
+  power: undefined,
+  toughness: undefined,
+  loyalty: '4',
+  keywords: [],
+});
+
+function renderCard(number: string, cards: Card[] = [ours, loup, planeswalker]) {
+  const cardsStore = createCardsStore(() =>
+    Promise.resolve({ cards, fetchedAt: new Date(), source: 'cache' as const }),
+  );
+  return renderRoute(
+    `/extensions/tst/cartes/${number}`,
+    makeServices({ cardsStore, keywords: [vol] }),
+  );
+}
+
+describe('CardPage', () => {
+  it('montre l’image sans retouche et le texte français de la carte', async () => {
+    renderCard('1');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Ours de test' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Ours de test' })).toHaveAttribute(
+      'src',
+      ours.images?.normal,
+    );
+    expect(screen.getByText('Créature : ours')).toBeInTheDocument();
+    expect(screen.getByText('2/2')).toBeInTheDocument();
+    expect(screen.getByText('Inhabituelle')).toBeInTheDocument();
+    expect(screen.getByText('TST 1')).toBeInTheDocument();
+    expect(screen.getByText('Artiste Fictif')).toBeInTheDocument();
+    expect(screen.getByText('Texte de référence (anglais)')).toBeInTheDocument();
+  });
+
+  it('ouvre et referme la définition d’un mot-clé', async () => {
+    const user = userEvent.setup();
+    renderCard('1');
+    const bouton = await screen.findByRole('button', { name: 'Vol' });
+
+    await user.click(bouton);
+    expect(bouton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('region', { name: 'Vol' })).toHaveTextContent('Ne peut être bloquée');
+    expect(screen.getByText(/Exemple : Un dragon/)).toBeInTheDocument();
+
+    await user.click(bouton);
+    expect(screen.queryByRole('region', { name: 'Vol' })).toBeNull();
+    // Un mot-clé sans définition reste affiché, sans bouton.
+    expect(screen.getByText('Mystery')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mystery' })).toBeNull();
+  });
+
+  it('retourne une carte recto verso', async () => {
+    const user = userEvent.setup();
+    renderCard('2');
+    expect(await screen.findByRole('img', { name: 'Villager' })).toHaveAttribute(
+      'src',
+      image('recto').normal,
+    );
+    expect(screen.getByText('EN')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+    expect(screen.getByRole('img', { name: 'Werewolf' })).toHaveAttribute(
+      'src',
+      image('verso').normal,
+    );
+    expect(screen.getByText('4/4')).toBeInTheDocument();
+  });
+
+  it('affiche la loyauté d’un planeswalker', async () => {
+    renderCard('3');
+    expect(await screen.findByText('Loyauté : 4')).toBeInTheDocument();
+  });
+
+  it('navigue vers les cartes voisines', async () => {
+    const user = userEvent.setup();
+    renderCard('2');
+    await screen.findByRole('img', { name: 'Villager' });
+    expect(screen.getByRole('link', { name: /Ours de test/ })).toHaveAttribute(
+      'href',
+      '/extensions/tst/cartes/1',
+    );
+
+    await user.click(screen.getByRole('link', { name: /Walker/ }));
+    expect(await screen.findByText('Loyauté : 4')).toBeInTheDocument();
+  });
+
+  it('signale une carte introuvable', async () => {
+    renderCard('999');
+    expect(await screen.findByRole('heading', { name: 'Carte introuvable' })).toBeInTheDocument();
+  });
+
+  it('affiche le chargement', () => {
+    renderRoute('/extensions/tst/cartes/1', makeServices({ cardsStore: createCardsStore(never) }));
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement de la carte');
+  });
+});

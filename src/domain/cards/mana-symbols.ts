@@ -67,3 +67,9 @@ export function describeSymbol(code: string): string {
   }
   return code;
 }
+
+/** Icône d'un symbole : code sans accolades (« R », « W/U », « T ») et adresse de son image. */
+export interface ManaSymbol {
+  code: string;
+  svgUri: string;
+}

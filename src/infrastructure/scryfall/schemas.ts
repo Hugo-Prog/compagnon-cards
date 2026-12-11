@@ -108,3 +108,12 @@ export type ScryfallCardFace = z.infer<typeof scryfallCardFaceSchema>;
  * ensuite : une carte inattendue ne doit pas faire échouer toute l'extension.
  */
 export const scryfallCardPageSchema = scryfallListSchema(z.unknown());
+
+/** Objet « card_symbol » de `/symbology` : un symbole et son icône (parfois absente). */
+export const scryfallSymbolSchema = z.object({
+  object: z.literal('card_symbol'),
+  symbol: z.string(),
+  svg_uri: z.url().nullish(),
+});
+
+export const scryfallSymbolListSchema = scryfallListSchema(scryfallSymbolSchema);

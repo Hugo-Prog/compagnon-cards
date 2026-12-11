@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo } from 'react';
 import { selectSets } from '../../domain/sets/select-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { formatCardCount, formatReleaseDate, formatShortDate } from '../format';
-import { useSetsStore } from './sets-store-context';
+import { Link } from 'react-router';
+import { useSetsStore } from '../app/services';
 
 /** Écran « Extensions » : liste triée par date, recherche et filtre. */
 export function SetsPage() {
@@ -109,27 +110,29 @@ function SetsStatus() {
 function SetItem({ set }: { set: SetInfo }) {
   return (
     <li className="set-item">
-      {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
-      <img
-        className="set-item__icon"
-        src={set.iconSvgUri}
-        alt=""
-        width={32}
-        height={32}
-        loading="lazy"
-      />
-      <div className="set-item__text">
-        <span className="set-item__name">{set.name}</span>
-        <span className="set-item__meta">
-          <abbr className="set-item__code" title="Code de l'extension">
-            {set.code.toUpperCase()}
-          </abbr>
-          {' · '}
-          {formatReleaseDate(set.releasedAt)}
-          {' · '}
-          {formatCardCount(set.cardCount)}
+      <Link to={`/extensions/${set.code}`} className="set-item__link">
+        {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
+        <img
+          className="set-item__icon"
+          src={set.iconSvgUri}
+          alt=""
+          width={32}
+          height={32}
+          loading="lazy"
+        />
+        <span className="set-item__text">
+          <span className="set-item__name">{set.name}</span>
+          <span className="set-item__meta">
+            <abbr className="set-item__code" title="Code de l'extension">
+              {set.code.toUpperCase()}
+            </abbr>
+            {' · '}
+            {formatReleaseDate(set.releasedAt)}
+            {' · '}
+            {formatCardCount(set.cardCount)}
+          </span>
         </span>
-      </div>
+      </Link>
     </li>
   );
 }
