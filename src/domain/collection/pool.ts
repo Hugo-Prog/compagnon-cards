@@ -1,0 +1,161 @@
+/**
+ * Lots de cartes : les cartes ouvertes lors d'une même occasion (avant-première, boosters
+ * achetés…), en vrai ou, plus tard, simulées. Un lot ne garde que des identifiants de cartes
+ * et des quantités : jamais de copie des données Scryfall, jamais de prix.
+ */
+import { displayName, type Card } from '../cards/card';
+import { compareCollectorNumbers } from '../cards/card-filters';
+import { normalizeText } from '../sets/select-sets';
+
+export const POOL_SCHEMA_VERSION = 1;
+
+/** D'où viennent les cartes : ouvertes en vrai, ou simulées dans l'appli. */
+export type PoolOrigin = 'real' | 'virtual';
+
+export interface PoolEntry {
+  /** Identifiant Scryfall de l'impression. */
+  cardId: string;
+  qty: number;
+}
+
+export interface Pool {
+  schemaVersion: typeof POOL_SCHEMA_VERSION;
+  id: string;
+  name: string;
+  /** Code de l'extension, en minuscules. */
+  set: string;
+  origin: PoolOrigin;
+  createdAt: Date;
+  updatedAt: Date;
+  cards: PoolEntry[];
+}
+
+/** Une carte du lot, avec ses données et sa quantité. */
+export interface PoolCard {
+  card: Card;
+  qty: number;
+}
+
+/** Nombre de cartes du lot, exemplaires compris. */
+export function poolSize(entries: readonly PoolEntry[]): number {
+  return entries.reduce((sum, e) => sum + e.qty, 0);
+}
+
+/** Quantité d'une carte dans le lot (0 si absente). */
+export function quantityOf(entries: readonly PoolEntry[], cardId: string): number {
+  return entries.find((e) => e.cardId === cardId)?.qty ?? 0;
+}
+
+/**
+ * Fixe la quantité d'une carte. À 0 ou moins, la carte quitte le lot ;
+ * une carte nouvelle s'ajoute à la fin, pour garder l'ordre de saisie.
+ */
+export function withQuantity(
+  entries: readonly PoolEntry[],
+  cardId: string,
+  qty: number,
+): PoolEntry[] {
+  const wanted = Math.max(0, Math.floor(qty));
+  if (!entries.some((e) => e.cardId === cardId)) {
+    return wanted > 0 ? [...entries, { cardId, qty: wanted }] : [...entries];
+  }
+  return entries.flatMap((e) =>
+    e.cardId !== cardId ? [e] : wanted > 0 ? [{ cardId, qty: wanted }] : [],
+  );
+}
+
+/** Ajoute `count` exemplaires d'une carte (1 par défaut). */
+export function withAdded(entries: readonly PoolEntry[], cardId: string, count = 1): PoolEntry[] {
+  return withQuantity(entries, cardId, quantityOf(entries, cardId) + count);
+}
+
+/** Réunit plusieurs lots : « mes cartes » d'une extension. */
+export function mergeEntries(lots: readonly (readonly PoolEntry[])[]): PoolEntry[] {
+  return lots.reduce<PoolEntry[]>(
+    (all, entries) => entries.reduce((acc, e) => withAdded(acc, e.cardId, e.qty), all),
+    [],
+  );
+}
+
+/**
+ * Lit ce que le joueur a tapé comme numéro de collection : espaces et zéros de tête
+ * ignorés, et « 123/286 » (tel qu'imprimé sur certaines cartes) compris comme « 123 ».
+ */
+export function normalizeCollectorNumber(input: string): string {
+  const beforeSlash = input.split('/')[0] ?? '';
+  const compact = beforeSlash.replace(/\s+/g, '').toLowerCase();
+  return compact.replace(/^0+(?=.)/, '');
+}
+
+/** La carte qui porte ce numéro de collection, si elle existe. */
+export function findByCollectorNumber(cards: readonly Card[], input: string): Card | undefined {
+  const wanted = normalizeCollectorNumber(input);
+  if (wanted === '') return undefined;
+  return cards.find((c) => normalizeCollectorNumber(c.collectorNumber) === wanted);
+}
+
+/** Cartes dont le nom (français ou anglais) contient la recherche, au plus `limit`. */
+export function searchByName(cards: readonly Card[], query: string, limit = 8): Card[] {
+  const wanted = normalizeText(query);
+  if (wanted === '') return [];
+  return cards
+    .filter((c) =>
+      [c.name, c.printedName, ...(c.faces ?? []).flatMap((f) => [f.name, f.printedName])].some(
+        (n) => n !== undefined && normalizeText(n).includes(wanted),
+      ),
+    )
+    .slice(0, limit);
+}
+
+const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'] as const;
+
+/** Rang d'une carte dans le tri par couleur : blanc, bleu, noir, rouge, vert, multicolore, incolore. */
+function colorRank(card: Card): number {
+  if (card.colors.length > 1) return COLOR_ORDER.length;
+  const [only] = card.colors;
+  return only === undefined ? COLOR_ORDER.length + 1 : COLOR_ORDER.indexOf(only);
+}
+
+/**
+ * Associe chaque entrée du lot à sa carte, triées par couleur, puis coût, puis numéro.
+ * Une carte introuvable (données pas encore chargées) est ignorée.
+ */
+export function resolvePool(entries: readonly PoolEntry[], cards: readonly Card[]): PoolCard[] {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  return entries
+    .flatMap((e) => {
+      const card = byId.get(e.cardId);
+      return card ? [{ card, qty: e.qty }] : [];
+    })
+    .sort(
+      (a, b) =>
+        colorRank(a.card) - colorRank(b.card) ||
+        a.card.cmc - b.card.cmc ||
+        compareCollectorNumbers(a.card.collectorNumber, b.card.collectorNumber),
+    );
+}
+
+/** Groupe du tri par couleur, pour les intertitres de la liste. */
+export type PoolColorGroup = (typeof COLOR_ORDER)[number] | 'multicolor' | 'colorless';
+
+export function colorGroupOf(card: Card): PoolColorGroup {
+  if (card.colors.length > 1) return 'multicolor';
+  return card.colors[0] ?? 'colorless';
+}
+
+/** Nombre de cartes par groupe de couleur, exemplaires compris. */
+export function countByColorGroup(
+  pool: readonly PoolCard[],
+): Partial<Record<PoolColorGroup, number>> {
+  const counts: Partial<Record<PoolColorGroup, number>> = {};
+  for (const { card, qty } of pool) {
+    const group = colorGroupOf(card);
+    counts[group] = (counts[group] ?? 0) + qty;
+  }
+  return counts;
+}
+
+/** Liste texte « quantité nom », une ligne par carte, dans l'ordre du lot. */
+export function toTextList(pool: readonly PoolCard[]): string {
+  return pool.map(({ card, qty }) => `${String(qty)} ${displayName(card)}`).join('\n');
+}

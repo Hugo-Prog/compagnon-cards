@@ -1,7 +1,10 @@
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { displayName, frontImages, type Card } from '../../domain/cards/card';
 import { formatShortDate } from '../format';
-import { useServices } from '../app/services';
+import { useCollectionStore, useServices } from '../app/services';
+import { collectionOfSet } from '../collection/collection-store';
+import { myCardsPath, poolPath } from '../collection/MyCardsPage';
+import { poolSize, quantityOf, type Pool } from '../../domain/collection/pool';
 import { KeepOffline } from '../offline/KeepOffline';
 import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
@@ -17,6 +20,12 @@ export function GalleryPage() {
   const { cardsStore } = useServices();
   const { entry, filters, visible, setInfo } = useSetCards(setCode);
   const title = setInfo?.name ?? setCode.toUpperCase();
+  const owned = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
+  // Mode « ajouter à mon lot » : un toucher sur une carte l'ajoute au lot au lieu d'ouvrir sa fiche.
+  const [searchParams] = useSearchParams();
+  const addingTo = useCollectionStore((s) =>
+    s.pools.find((p) => p.id === searchParams.get('ajouter') && p.set === setCode),
+  );
 
   return (
     <section className="gallery" aria-labelledby="titre-galerie">
@@ -24,6 +33,17 @@ export function GalleryPage() {
         <Link to="/">← Extensions</Link>
       </p>
       <h2 id="titre-galerie">{title}</h2>
+      <p>
+        <Link to={myCardsPath(setCode)} className="gallery__my-cards">
+          Mes cartes{owned > 0 ? ` (${String(owned)})` : ''}
+        </Link>
+      </p>
+      {addingTo && (
+        <div role="status" className="notice notice--adding">
+          <p>Ajout au lot « {addingTo.name} » : touche une carte pour en ajouter un exemplaire.</p>
+          <Link to={poolPath(setCode, addingTo.id)}>Terminer</Link>
+        </div>
+      )}
 
       {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
 
@@ -67,7 +87,7 @@ export function GalleryPage() {
           ) : (
             <ul className="gallery__grid">
               {visible.map((card) => (
-                <GalleryItem key={card.id} card={card} />
+                <GalleryItem key={card.id} card={card} addingTo={addingTo} />
               ))}
             </ul>
           )}
@@ -77,23 +97,46 @@ export function GalleryPage() {
   );
 }
 
-function GalleryItem({ card }: { card: Card }) {
+function GalleryItem({ card, addingTo }: { card: Card; addingTo: Pool | undefined }) {
+  const { collectionStore } = useServices();
   const images = frontImages(card);
   const name = displayName(card);
+  const content = (
+    <>
+      {images ? (
+        // Image de la carte servie par Scryfall, affichée sans retouche.
+        <img src={images.small} alt={name} width={146} height={204} loading="lazy" />
+      ) : (
+        <span className="gallery__placeholder">{name}</span>
+      )}
+      {card.lang !== 'fr' && (
+        <span className="lang-badge" title="Carte disponible seulement en anglais">
+          EN
+        </span>
+      )}
+    </>
+  );
+
+  if (addingTo) {
+    const qty = quantityOf(addingTo.cards, card.id);
+    return (
+      <li className="gallery__item">
+        <button
+          type="button"
+          className="gallery__link gallery__add"
+          aria-label={`Ajouter ${name} au lot${qty > 0 ? ` (déjà ${String(qty)})` : ''}`}
+          onClick={() => void collectionStore.getState().add(addingTo.id, card.id)}
+        >
+          {content}
+          {qty > 0 && <span className="gallery__qty">×{qty}</span>}
+        </button>
+      </li>
+    );
+  }
   return (
     <li className="gallery__item">
       <Link to={cardPath(card)} className="gallery__link">
-        {images ? (
-          // Image de la carte servie par Scryfall, affichée sans retouche.
-          <img src={images.small} alt={name} width={146} height={204} loading="lazy" />
-        ) : (
-          <span className="gallery__placeholder">{name}</span>
-        )}
-        {card.lang !== 'fr' && (
-          <span className="lang-badge" title="Carte disponible seulement en anglais">
-            EN
-          </span>
-        )}
+        {content}
       </Link>
     </li>
   );

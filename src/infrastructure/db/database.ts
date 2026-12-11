@@ -17,6 +17,30 @@ export interface DownloadRecord {
   bytes: number;
 }
 
+/** Lot de cartes tel qu'il est rangé : dates en texte ISO, identifiants de cartes seulement. */
+export interface PoolRecord {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  set: string;
+  origin: 'real' | 'virtual';
+  createdAt: string;
+  updatedAt: string;
+  cards: { cardId: string; qty: number }[];
+}
+
+/** Deck gardé tel qu'il est rangé : dates en texte ISO, identifiants de cartes seulement. */
+export interface DeckRecord {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  set: string;
+  poolIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  cards: { cardId: string; qty: number }[];
+}
+
 /** Symbole de mana ou d'action (« {R} », « {T} ») et l'adresse de son icône. */
 export interface SymbolRecord {
   symbol: string;
@@ -35,6 +59,8 @@ export class CompagnonDatabase extends Dexie {
   cards!: EntityTable<Card, 'id'>;
   downloads!: EntityTable<DownloadRecord, 'set'>;
   symbols!: EntityTable<SymbolRecord, 'symbol'>;
+  pools!: EntityTable<PoolRecord, 'id'>;
+  decks!: EntityTable<DeckRecord, 'id'>;
 
   constructor(name: string = DATABASE_NAME) {
     super(name);
@@ -49,6 +75,15 @@ export class CompagnonDatabase extends Dexie {
       cards: 'id, set',
       downloads: 'set',
       symbols: 'symbol',
+    });
+    // Version 3 (v0.3) : lots de cartes (« Mes cartes »), index par extension.
+    // Ajout d'une table seulement : rien ne change pour les données existantes.
+    this.version(3).stores({
+      pools: 'id, set',
+    });
+    // Version 4 (v0.3) : decks gardés, index par extension. Ajout d'une table seulement.
+    this.version(4).stores({
+      decks: 'id, set',
     });
   }
 }

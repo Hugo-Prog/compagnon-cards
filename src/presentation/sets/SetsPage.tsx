@@ -3,7 +3,8 @@ import { selectSets } from '../../domain/sets/select-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { formatCardCount, formatReleaseDate, formatShortDate } from '../format';
 import { Link } from 'react-router';
-import { useSetsStore } from '../app/services';
+import { useCollectionStore, useSetsStore } from '../app/services';
+import { cardCountBySet } from '../collection/collection-store';
 
 /** Écran « Extensions » : liste triée par date, recherche et filtre. */
 export function SetsPage() {
@@ -108,6 +109,7 @@ function SetsStatus() {
 }
 
 function SetItem({ set }: { set: SetInfo }) {
+  const owned = useCollectionStore((s) => cardCountBySet(s.pools).get(set.code) ?? 0);
   return (
     <li className="set-item">
       <Link to={`/extensions/${set.code}`} className="set-item__link">
@@ -131,6 +133,9 @@ function SetItem({ set }: { set: SetInfo }) {
             {' · '}
             {formatCardCount(set.cardCount)}
           </span>
+          {owned > 0 && (
+            <span className="set-item__owned">Mes cartes : {formatCardCount(owned)}</span>
+          )}
         </span>
       </Link>
     </li>

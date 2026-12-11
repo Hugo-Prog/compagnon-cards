@@ -1,0 +1,332 @@
+import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { createPoolUseCases } from '../../application/collection/pools';
+import type { Card } from '../../domain/cards/card';
+import { makeCard, makeSet } from '../../test/fixtures';
+import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
+import { makeServices, renderRoute } from '../../test/render-app';
+import { createCardsStore } from '../cards/cards-store';
+import { createSetsStore } from '../sets/sets-store';
+import { createCollectionStore } from './collection-store';
+
+const images = (n: string) => ({
+  small: `https://images.test/small/${n}.jpg`,
+  normal: `https://images.test/normal/${n}.jpg`,
+  artCrop: `https://images.test/art/${n}.jpg`,
+});
+const ours = makeCard({
+  id: 'ours',
+  collectorNumber: '12',
+  name: 'Test Bear',
+  printedName: 'Ours de test',
+  lang: 'fr',
+  colors: ['G'],
+  images: images('12'),
+});
+const eclair = makeCard({
+  id: 'eclair',
+  collectorNumber: '7',
+  name: 'Bolt',
+  printedName: 'Éclair',
+  lang: 'fr',
+  colors: ['R'],
+  cmc: 1,
+  manaCost: '{R}',
+  images: images('7'),
+});
+const ange = makeCard({
+  id: 'ange',
+  collectorNumber: '3',
+  name: 'Angel',
+  colors: ['W'],
+  cmc: 5,
+  images: undefined,
+});
+const cartes: Card[] = [ours, eclair, ange];
+
+async function setup(
+  path: string,
+  prepare?: (pools: ReturnType<typeof createPoolUseCases>) => Promise<void>,
+) {
+  const memoire = new MemoryPoolStore();
+  const pools = createPoolUseCases({
+    store: memoire,
+    clock: { now: () => new Date(2026, 11, 11, 10) },
+    ids: sequentialIds(),
+  });
+  await prepare?.(pools);
+  const services = makeServices({
+    collectionStore: createCollectionStore(pools),
+    cardsStore: createCardsStore(() =>
+      Promise.resolve({ cards: cartes, fetchedAt: new Date(), source: 'cache' }),
+    ),
+    setsStore: createSetsStore(() =>
+      Promise.resolve({
+        sets: [makeSet({ code: 'tst', name: 'Terres de Test' })],
+        fetchedAt: new Date(),
+        source: 'cache',
+      }),
+    ),
+  });
+  return { ...renderRoute(path, services), memoire, user: userEvent.setup() };
+}
+
+describe('Mes cartes', () => {
+  it('s’ouvre depuis la galerie, crée un lot et y mène', async () => {
+    const { user, router } = await setup('/extensions/tst');
+
+    await user.click(await screen.findByRole('link', { name: 'Mes cartes' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Mes cartes : Terres de Test' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Aucun prix ici/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Nouveau lot'), 'Avant-première');
+    await user.click(screen.getByRole('button', { name: 'Créer le lot' }));
+
+    expect(await screen.findByRole('heading', { name: 'Avant-première' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/extensions/tst/mes-cartes/lot-1');
+  });
+
+  it('liste les lots avec leur total, et le total de l’extension', async () => {
+    await setup('/extensions/tst/mes-cartes', async (pools) => {
+      const lot = await pools.create({ set: 'tst', name: 'Avant-première' });
+      await pools.add(lot.id, 'ours', 3);
+    });
+
+    const lien = await screen.findByRole('link', { name: 'Avant-première' });
+    expect(lien).toHaveAttribute('href', '/extensions/tst/mes-cartes/lot-1');
+    expect(screen.getByText('3 cartes', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText(/3 cartes · créé le 11\/12\/2026/)).toBeInTheDocument();
+  });
+
+  it('montre dans la liste des extensions celles où j’ai des cartes', async () => {
+    await setup('/', async (pools) => {
+      const lot = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.add(lot.id, 'ours', 2);
+    });
+
+    expect(await screen.findByText('Mes cartes : 2 cartes')).toBeInTheDocument();
+  });
+
+  it('importe un fichier de lot, et refuse un fichier abîmé ou d’une autre extension', async () => {
+    await setup('/extensions/tst/mes-cartes');
+    const champ = await screen.findByLabelText(/Importer un lot/);
+    const fichier = (contenu: string) =>
+      new File([contenu], 'lot.json', { type: 'application/json' });
+
+    fireEvent.change(champ, { target: { files: [fichier('pas du json')] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent("n'est pas un lot");
+
+    const autre = {
+      format: 'compagnon-cards/lot',
+      version: 1,
+      name: 'X',
+      set: 'fdn',
+      origin: 'real',
+      cards: [],
+    };
+    fireEvent.change(champ, { target: { files: [fichier(JSON.stringify(autre))] } });
+    expect(await screen.findByText(/autre extension \(FDN\)/)).toBeInTheDocument();
+
+    const bon = { ...autre, name: 'Importé', set: 'tst', cards: [{ cardId: 'ours', qty: 2 }] };
+    fireEvent.change(champ, { target: { files: [fichier(JSON.stringify(bon))] } });
+    expect(await screen.findByRole('heading', { name: 'Importé' })).toBeInTheDocument();
+  });
+
+  it('ne fait rien si aucun fichier n’est choisi', async () => {
+    await setup('/extensions/tst/mes-cartes');
+    fireEvent.change(await screen.findByLabelText(/Importer un lot/), { target: { files: [] } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('Écran d’un lot', () => {
+  const avecLot = (path = '/extensions/tst/mes-cartes/lot-1') =>
+    setup(path, async (pools) => {
+      await pools.create({ set: 'tst', name: 'Avant-première' });
+    });
+
+  it('ajoute une carte par son numéro, montre la miniature et permet d’annuler', async () => {
+    const { user, memoire } = await avecLot();
+    const champ = await screen.findByLabelText(/Numéro de collection/);
+
+    await user.type(champ, '99');
+    expect(screen.getByText('Aucune carte n° 99 dans cette extension.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
+
+    await user.clear(champ);
+    await user.type(champ, '012');
+    expect(screen.getByText('Ours de test')).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText(/Ajoutée : Ours de test/)).toBeInTheDocument();
+    expect(champ).toHaveValue('');
+    expect(champ).toHaveFocus();
+    expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);
+
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([]);
+    });
+  });
+
+  it('ne perd aucune carte quand on enchaîne les numéros sans attendre', async () => {
+    const { memoire } = await avecLot();
+    const champ = await screen.findByLabelText(/Numéro de collection/);
+    // Saisie très rapide : chaque numéro est validé avant la fin de l'enregistrement précédent.
+    for (const n of ['12', '7', '12', '3', '7', '12']) {
+      fireEvent.change(champ, { target: { value: n } });
+      fireEvent.submit(champ);
+    }
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([
+        { cardId: 'ours', qty: 3 },
+        { cardId: 'eclair', qty: 2 },
+        { cardId: 'ange', qty: 1 },
+      ]);
+    });
+  });
+
+  it('garde le numéro tapé pendant l’enregistrement du précédent', async () => {
+    const { memoire } = await avecLot();
+    const champ = await screen.findByLabelText(/Numéro de collection/);
+    fireEvent.change(champ, { target: { value: '12' } });
+    fireEvent.submit(champ);
+    // Le joueur tape déjà le suivant, avant la fin de l'enregistrement.
+    fireEvent.change(champ, { target: { value: '7' } });
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);
+    });
+    expect(champ).toHaveValue('7');
+  });
+
+  it('ajoute une carte par son nom', async () => {
+    const { user, memoire } = await avecLot();
+
+    await user.type(await screen.findByLabelText('Ou cherche par nom'), 'eclair');
+    await user.click(screen.getByRole('button', { name: /Éclair/ }));
+
+    expect(await screen.findByText('Ajoutée : Éclair.')).toBeInTheDocument();
+    expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'eclair', qty: 1 }]);
+  });
+
+  it('montre le contenu par couleur et modifie les quantités', async () => {
+    const { user } = await setup('/extensions/tst/mes-cartes/lot-1', async (pools) => {
+      const lot = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.add(lot.id, 'ours', 2);
+      await pools.add(lot.id, 'eclair');
+      await pools.add(lot.id, 'ange');
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Contenu du lot : 4 cartes' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Blanc',
+      'Rouge',
+      'Vert',
+    ]);
+    expect(screen.getByText('Vert : 2')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter un exemplaire de Éclair' }));
+    // L'Ours en avait déjà 2 ; l'Éclair passe à 2 à son tour.
+    expect(await screen.findAllByLabelText('2 exemplaires', { selector: 'span' })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Retirer un exemplaire de Angel' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Contenu du lot : 4 cartes' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Angel')).not.toBeInTheDocument();
+  });
+
+  it('propose d’ajouter les cartes depuis la galerie, en mode ajout', async () => {
+    const { user, memoire } = await avecLot();
+
+    await user.click(
+      await screen.findByRole('link', { name: /en touchant les cartes dans la galerie/ }),
+    );
+    expect(await screen.findByText(/Ajout au lot « Avant-première »/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter Ours de test au lot' }));
+    expect(
+      await screen.findByRole('button', { name: 'Ajouter Ours de test au lot (déjà 1)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('×1')).toBeInTheDocument();
+    expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);
+
+    await user.click(screen.getByRole('link', { name: 'Terminer' }));
+    expect(await screen.findByRole('heading', { name: 'Avant-première' })).toBeInTheDocument();
+  });
+
+  it('renomme le lot', async () => {
+    const { user } = await avecLot();
+
+    await user.click(await screen.findByRole('button', { name: 'Renommer' }));
+    const champ = screen.getByLabelText('Nom du lot');
+    await user.clear(champ);
+    await user.type(champ, 'Avant-première Spider-Man');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Avant-première Spider-Man' }),
+    ).toBeInTheDocument();
+  });
+
+  it('copie la liste, ou l’affiche si la copie est impossible', async () => {
+    const { user } = await setup('/extensions/tst/mes-cartes/lot-1', async (pools) => {
+      const lot = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.add(lot.id, 'ours', 2);
+    });
+    const ecrire = vi.spyOn(navigator.clipboard, 'writeText');
+
+    await user.click(await screen.findByRole('button', { name: 'Copier la liste' }));
+    expect(await screen.findByText('Liste copiée.')).toBeInTheDocument();
+    expect(ecrire).toHaveBeenCalledWith('2 Ours de test');
+
+    ecrire.mockRejectedValueOnce(new Error('refus'));
+    await user.click(screen.getByRole('button', { name: 'Copier la liste' }));
+    expect(await screen.findByLabelText('Liste des cartes')).toHaveValue('2 Ours de test');
+  });
+
+  it('télécharge le fichier du lot', async () => {
+    const { user } = await avecLot();
+    const creer = vi.fn(() => 'blob:lot');
+    URL.createObjectURL = creer;
+    URL.revokeObjectURL = vi.fn();
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    await user.click(await screen.findByRole('button', { name: 'Télécharger le fichier du lot' }));
+
+    expect(creer).toHaveBeenCalled();
+    expect(clic).toHaveBeenCalled();
+  });
+
+  it('supprime le lot après confirmation', async () => {
+    const { user, router, memoire } = await avecLot();
+
+    await user.click(await screen.findByRole('button', { name: 'Supprimer ce lot' }));
+    await user.click(screen.getByRole('button', { name: 'Non' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer ce lot' }));
+    await user.click(screen.getByRole('button', { name: 'Oui, supprimer' }));
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe('/extensions/tst/mes-cartes');
+    });
+    expect(memoire.pools.size).toBe(0);
+  });
+
+  it('indique un lot introuvable', async () => {
+    await setup('/extensions/tst/mes-cartes/absent');
+    expect(await screen.findByRole('heading', { name: 'Lot introuvable' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Mes cartes' })).toHaveAttribute(
+      'href',
+      '/extensions/tst/mes-cartes',
+    );
+  });
+
+  it('affiche un lot vide', async () => {
+    await avecLot();
+    expect(await screen.findByText(/Le lot est vide/)).toBeInTheDocument();
+  });
+});

@@ -3,10 +3,12 @@
 9 décembre 2026
 
 > Export du doc en ligne « Cahier des charges — Appli pour joueurs de Magic: The Gathering » (10 décembre 2026). Si le doc change, ré-exporte-le et remplace ce fichier.
+>
+> **Révision du 11 décembre 2026, décidée par Hugo et faite dans ce fichier** (à reporter dans le doc en ligne avant tout nouvel export) : gestion de la collection réelle, sans aucun prix ; decks recommandés et expliqués dès la v0.3 ; guides pour jouer chaque deck ; nouvel ordre de la feuille de route. Détail dans `docs/versions/v0.3.0.md`.
 
 ## Résumé et objectifs
 
-L'application est une PWA gratuite, en français, pour apprendre Magic: The Gathering et s'entraîner au format limité avant de jouer avec ses vraies cartes : encyclopédie du jeu, explorateur d'extensions, ouverture de boosters simulée, construction de deck, guides, puis parties contre une IA. Les données et images des cartes viennent de l'API Scryfall.
+L'application est une PWA gratuite, en français, pour apprendre Magic: The Gathering et s'entraîner au format limité avant de jouer avec ses vraies cartes : encyclopédie du jeu, explorateur d'extensions, collection de ses cartes réelles, decks recommandés et expliqués, ouverture de boosters simulée, construction de deck, guides, puis parties contre une IA. C'est un pur compagnon de jeu : aucune valeur marchande des cartes n'y apparaît. Les données et images des cartes viennent de l'API Scryfall.
 
 Objectifs mesurables :
 
@@ -18,7 +20,9 @@ Objectifs mesurables :
 
 4.  Rester gratuit, sans compte obligatoire, conforme à la Politique des contenus de fans.
 
-Hors périmètre : le jeu en ligne entre joueurs, la cote et le prix des cartes, la gestion de collection réelle et les formats construits compétitifs avancés.
+5.  Saisir les cartes réellement ouvertes (avant-première, boosters entre amis) et recevoir plusieurs propositions de decks de 40 cartes, avec les raisons de chaque choix et un guide pour les jouer.
+
+Hors périmètre : le jeu en ligne entre joueurs, la cote, le prix et toute valeur marchande des cartes (l'appli ne parle jamais d'argent), et les formats construits compétitifs avancés. La gestion de la collection réelle, d'abord exclue, est dans le périmètre depuis le 11 décembre 2026.
 
 Nom de l'appli et du dépôt : compagnon-cards (affiché « Compagnon Cards »), sans « Magic », « The Gathering » ni logo de Wizards of the Coast. L'appli se présente comme un contenu de fan non officiel.
 
@@ -56,17 +60,18 @@ Le nouveau joueur qui prépare une soirée scellé ou draft entre amis est la pr
 
 ## Périmètre fonctionnel
 
-Le MVP couvre le parcours d'une soirée scellé : apprendre, découvrir l'extension, ouvrir 6 boosters, construire 40 cartes, tester sa main. Le draft arrive en V2, l'IA adverse en V2 puis V3.
+Le MVP couvre le parcours d'une soirée scellé, avec de vraies cartes ou des boosters simulés : apprendre, découvrir l'extension, saisir ou ouvrir 6 boosters, recevoir des decks recommandés, construire 40 cartes, apprendre à jouer son deck, tester sa main. La saisie des cartes réelles et la recommandation sont une même brique pour les cartes possédées en vrai et pour les pools virtuels. Le draft arrive en V2, l'IA adverse en V2 puis V3.
 
 | Module                   | MVP (jusqu'à v1.0)                                                                                                                        | V2                                                                                           | V3                                         |
 |--------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|--------------------------------------------|
 | Encyclopédie du jeu      | Couleurs et mana, types de cartes, zones, tour de jeu, combat, pile ; mots-clés ; formats expliqués (scellé, draft, Standard, Commander…) | Tutoriel interactif sur un plateau fictif                                                    | Quiz de règles                             |
 | Explorateur d'extensions | Liste des extensions ; galerie filtrable (couleur, rareté, type, coût) ; fiche détaillée d'une carte                                      | Mécaniques et 10 archétypes bicolores par extension, rédigés par nous                        | Comparaison entre extensions               |
+| Mes cartes (collection)  | Cartes réelles saisies par lot (avant-première, boosters…) : par numéro de collection, par nom ou dans la galerie ; quantités ; sans aucun prix | Vue de toute la collection, toutes extensions ; decks construits depuis la collection          | —                                          |
 | Ouverture de boosters    | Play Boosters de 14 cartes pour les extensions récentes, révélation carte par carte                                                       | Statistiques d'ouverture, anciens formats de boosters                                        | —                                          |
 | Scellé                   | 6 boosters ouverts, pool trié, deck de 40 cartes, terrains de base à volonté                                                              | Plusieurs pools sauvegardés et comparés                                                      | —                                          |
 | Draft                    | —                                                                                                                                         | Draft à 8 avec 7 bots, 3 boosters chacun                                                     | Bots aux styles différents                 |
-| Construction de deck     | Courbe de mana, répartition des couleurs, nombre de terrains suggéré, alertes (moins de 40 cartes, trop de couleurs)                      | Decks construits (60 cartes, Commander 100) avec légalités ; import / export au format texte | Suggestions de cartes                      |
-| Guides                   | Construire un deck limité pas à pas ; conseils contextuels pendant la construction                                                        | Guides par format (Standard, Commander)                                                      | —                                          |
+| Construction de deck     | Trois decks recommandés et expliqués à partir d'un pool (calcul maison : rôles des cartes, synergies, probabilités) ; éditeur avec recommandations à chaque modification ; courbe de mana, répartition des couleurs, terrains suggérés, alertes | Decks construits (60 cartes, Commander 100) avec légalités ; import / export au format texte | Recommandations affinées par extension     |
+| Guides                   | Construire un deck limité pas à pas ; comment jouer chaque deck proposé ; rappel du tour de jeu ; conseils contextuels pendant la construction | Guides par format (Standard, Commander)                                                      | —                                          |
 | Test en solo             | Main de départ, mulligan, pioche des premiers tours                                                                                       | Jouer les premiers tours seul (terrains, sorts)                                              | —                                          |
 | IA adverse               | —                                                                                                                                         | Moteur de règles simplifié sur une extension, IA facile                                      | IA moyenne et difficile, autres extensions |
 | Sauvegarde               | Pools et decks en local, export JSON et liste texte                                                                                       | —                                                                                            | Synchronisation optionnelle                |
@@ -74,7 +79,7 @@ Le MVP couvre le parcours d'une soirée scellé : apprendre, découvrir l'extens
 
 ## User stories du MVP
 
-Treize stories couvrent le MVP ; chacune est terminée quand ses critères passent en test automatisé.
+Dix-sept stories couvrent le MVP (US-14 à US-17 ajoutées le 11 décembre 2026) ; chacune est terminée quand ses critères passent en test automatisé.
 
 | ID    | En tant que joueur, je veux…                                  | Critères d'acceptation                                                                                                 |
 |-------|---------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
@@ -91,6 +96,10 @@ Treize stories couvrent le MVP ; chacune est terminée quand ses critères passe
 | US-11 | tester ma main de départ                                      | 7 cartes tirées au hasard ; mulligan à la londonienne (repiocher 7, en remettre N dessous) ; pioche des tours suivants |
 | US-12 | exporter mon deck                                             | Liste texte « quantité nom » copiable ; JSON complet réimportable                                                      |
 | US-13 | utiliser l'appli sans réseau après avoir choisi une extension | Données et images de l'extension téléchargées à la demande et gardées en cache                                         |
+| US-14 | saisir les cartes que j'ai réellement ouvertes                | Saisie par numéro de collection avec aperçu, par nom ou dans la galerie ; quantités modifiables ; lots nommés ; aucun prix |
+| US-15 | recevoir des propositions de decks à partir de mes cartes      | Trois decks de 40 cartes différents, terrains répartis, courbe, raisons du deck et de chaque carte, cartes fortes écartées expliquées |
+| US-16 | savoir comment jouer le deck proposé                           | Plan de jeu, mulligan, cartes clés et pièges courants, en français simple, accessible depuis le deck                   |
+| US-17 | être conseillé à chaque modification de mon deck               | Après chaque ajout ou retrait : effet sur la note, la courbe, les probabilités de mana, et meilleure alternative dans la réserve |
 
 ## Règles métier
 
@@ -223,7 +232,7 @@ booster-profiles/  composition par extension (JSON)
 
 On ne garde de Scryfall que les champs utiles, dans IndexedDB ; les images restent dans le cache du service worker. Pools et decks ne stockent que des identifiants de cartes, jamais de copie des données.
 
-- IndexedDB (Dexie) : tables sets, cards, pools, decks.
+- IndexedDB (Dexie) : tables sets, cards, pools (lots de cartes réelles ou virtuelles), decks.
 
 - Cache Storage : images des cartes, par extension.
 
@@ -264,8 +273,11 @@ interface BoosterProfile {
                       filter?: string }[] }[];
 }
 
-interface Pool {
-  id: string; set: string; mode: 'sealed' | 'draft';
+interface Pool { // lot de cartes : ouvertes en vrai, ou simulées
+  schemaVersion: 1;
+  id: string; name: string; set: string;
+  origin: 'real' | 'virtual'; mode: 'sealed' | 'draft' | 'collection';
+  cards: { cardId: string; qty: number }[]; // identifiants seulement, jamais de prix
   seed: string; // rejoue l'ouverture à l'identique
   boosters: string[][]; // ids de cartes
   createdAt: string;
@@ -380,6 +392,13 @@ Le MVP sort en sept versions courtes, sans date imposée : chaque version est li
 
 La v1.0 ne sort qu'après une soirée scellé réelle préparée avec l'appli ; l'IA ne démarre qu'une fois le MVP stable.
 
+**Révision du 11 décembre 2026** (le schéma ci-dessus est antérieur) : après la v0.1 (socle) et la v0.2 (explorateur d'extensions), l'ordre devient :
+
+1. v0.3 : mes cartes et decks recommandés, avec le guide pour construire et le guide pour jouer chaque deck ;
+2. éditeur de deck avec recommandations à chaque modification, test de main ;
+3. ouverture de boosters simulée et scellé virtuel, qui réutilisent la saisie, la recommandation et l'éditeur ;
+4. encyclopédie, export, finitions jusqu'à la v1.0.
+
 ## Risques et parades
 
 Le risque majeur est l'IA adverse : sans périmètre ferme, elle peut absorber tout le projet. C'est pour cela qu'elle n'entre pas dans le MVP.
@@ -400,7 +419,9 @@ Ces décisions ne bloquent pas le démarrage, mais doivent être tranchées avan
 
 - [x] Nom de l'appli : compagnon-cards, décidé le 10 décembre 2026
 
-- [ ] Extensions prises en charge au lancement : les plus récentes uniquement, ou une sélection (Foundations, Star Trek…) ? (avant v0.3)
+- [ ] Extensions prises en charge au lancement : les plus récentes uniquement, ou une sélection (Foundations, Star Trek…) ? (avant l'ouverture de boosters simulée)
+
+- [x] Collection réelle : oui, sans aucun prix ; notes des cartes calculées par nous plutôt que reprises de sites externes, décidé le 11 décembre 2026
 
 - [ ] Faut-il rédiger nous-mêmes les archétypes de chaque extension, ou se limiter aux mécaniques ? (avant V2)
 

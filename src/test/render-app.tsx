@@ -5,6 +5,13 @@ import { ServicesProvider, type AppServices } from '../presentation/app/services
 import { createCardsStore } from '../presentation/cards/cards-store';
 import { createSymbolsStore } from '../presentation/cards/symbols-store';
 import { createOfflineStore } from '../presentation/offline/offline-store';
+import { createCollectionStore } from '../presentation/collection/collection-store';
+import { createPoolUseCases } from '../application/collection/pools';
+import { createDeckUseCases } from '../application/decks/decks';
+import { createDecksStore } from '../presentation/decks/decks-store';
+import { MemoryDeckStore } from './memory-deck-store';
+import { jsonPoolFiles } from '../infrastructure/collection/pool-file';
+import { MemoryPoolStore, sequentialIds } from './memory-pool-store';
 import { createSetsStore } from '../presentation/sets/sets-store';
 
 /** Promesse qui ne se résout jamais : un chargement « en cours » pour toujours. */
@@ -22,6 +29,21 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
       getOfflineOverview: () =>
         Promise.resolve({ sets: [], totalBytes: 0, storage: null, persisted: false }),
     }),
+    collectionStore: createCollectionStore(
+      createPoolUseCases({
+        store: new MemoryPoolStore(),
+        clock: { now: () => new Date(2026, 11, 11, 10) },
+        ids: sequentialIds(),
+      }),
+    ),
+    decksStore: createDecksStore(
+      createDeckUseCases({
+        store: new MemoryDeckStore(),
+        clock: { now: () => new Date(2026, 11, 11, 10) },
+        ids: sequentialIds('deck'),
+      }),
+    ),
+    poolFiles: jsonPoolFiles,
     keywords: [],
     ...overrides,
   };
