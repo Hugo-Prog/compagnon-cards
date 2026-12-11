@@ -172,6 +172,36 @@ describe('Écran d’un lot', () => {
     });
   });
 
+  it('ne perd aucune carte quand on enchaîne les numéros sans attendre', async () => {
+    const { memoire } = await avecLot();
+    const champ = await screen.findByLabelText(/Numéro de collection/);
+    // Saisie très rapide : chaque numéro est validé avant la fin de l'enregistrement précédent.
+    for (const n of ['12', '7', '12', '3', '7', '12']) {
+      fireEvent.change(champ, { target: { value: n } });
+      fireEvent.submit(champ);
+    }
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([
+        { cardId: 'ours', qty: 3 },
+        { cardId: 'eclair', qty: 2 },
+        { cardId: 'ange', qty: 1 },
+      ]);
+    });
+  });
+
+  it('garde le numéro tapé pendant l’enregistrement du précédent', async () => {
+    const { memoire } = await avecLot();
+    const champ = await screen.findByLabelText(/Numéro de collection/);
+    fireEvent.change(champ, { target: { value: '12' } });
+    fireEvent.submit(champ);
+    // Le joueur tape déjà le suivant, avant la fin de l'enregistrement.
+    fireEvent.change(champ, { target: { value: '7' } });
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);
+    });
+    expect(champ).toHaveValue('7');
+  });
+
   it('ajoute une carte par son nom', async () => {
     const { user, memoire } = await avecLot();
 

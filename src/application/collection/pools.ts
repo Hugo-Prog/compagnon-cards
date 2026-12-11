@@ -7,6 +7,7 @@ import {
   type PoolOrigin,
 } from '../../domain/collection/pool';
 import type { Clock } from '../ports/clock';
+import { createKeyedQueue } from '../shared/keyed-queue';
 import type { IdGenerator } from '../ports/id-generator';
 import type { PoolStore } from '../ports/pool-store';
 
@@ -47,11 +48,17 @@ export function createPoolUseCases(deps: {
     if (!pool) throw new PoolNotFoundError(id);
     return pool;
   };
-  const update = async (id: string, change: (pool: Pool) => Partial<Pool>) => {
-    const pool = await load(id);
-    const next: Pool = { ...pool, ...change(pool), updatedAt: deps.clock.now() };
-    await deps.store.save(next);
-    return next;
+  // Les modifications d'un même lot passent l'une après l'autre : sans cela, deux ajouts
+  // rapprochés (saisie rapide) liraient le même lot et le second effacerait le premier.
+  const enqueue = createKeyedQueue();
+  const update = (id: string, change: (pool: Pool) => Partial<Pool>): Promise<Pool> => {
+    const run = async () => {
+      const pool = await load(id);
+      const next: Pool = { ...pool, ...change(pool), updatedAt: deps.clock.now() };
+      await deps.store.save(next);
+      return next;
+    };
+    return enqueue(id, run);
   };
   const cleanName = (name: string) => name.trim() || 'Lot sans nom';
   const newPool = (input: {
