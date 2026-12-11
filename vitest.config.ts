@@ -1,4 +1,4 @@
-import { defineConfig, mergeConfig } from 'vitest/config';
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 import viteConfig from './vite.config.ts';
 
 // Configuration des tests : reprend celle de Vite et ajoute jsdom et la couverture.
@@ -7,6 +7,8 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
+      // Les tests de bout en bout (e2e/) tournent avec Playwright, pas avec Vitest.
+      exclude: [...configDefaults.exclude, 'e2e/**'],
       setupFiles: ['./src/test/setup.ts'],
       restoreMocks: true,
       coverage: {
