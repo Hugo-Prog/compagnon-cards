@@ -6,11 +6,12 @@ import { useCollectionStore, useServices, useSetsStore } from './services';
 export const FAN_CONTENT_NOTICE =
   'Compagnon Cards est un contenu de fan non officiel autorisé dans le cadre de la Politique des contenus de fans. Ni approuvé, ni promu par Wizards. Certaines parties des matériaux utilisés sont la propriété de Wizards of the Coast. ©Wizards of the Coast LLC.';
 
-type Section = 'extensions' | 'cartes' | 'decks' | 'reglages';
+type Section = 'extensions' | 'cartes' | 'decks' | 'guides' | 'reglages';
 
 /** Rubrique du menu correspondant à l'adresse courante. */
 export function sectionOf(pathname: string): Section {
   if (pathname.startsWith('/reglages')) return 'reglages';
+  if (pathname.startsWith('/guides')) return 'guides';
   if (/^\/extensions\/[^/]+\/mes-cartes/.test(pathname)) return 'cartes';
   if (/^\/extensions\/[^/]+\/decks/.test(pathname)) return 'decks';
   return 'extensions';
@@ -57,6 +58,12 @@ const ICONS: Record<Section, ReactNode> = {
       <path d="M7 3h10v12" />
     </>
   ),
+  guides: (
+    <>
+      <path d="M4 3h9l3 3v11H4z" />
+      <path d="M7 9h6M7 13h4" />
+    </>
+  ),
   reglages: (
     <>
       <circle cx="10" cy="10" r="3" />
@@ -73,6 +80,7 @@ function MainNav({ pathname }: { pathname: string }) {
     { id: 'extensions', label: 'Extensions', to: '/' },
     { id: 'cartes', label: 'Mes cartes', to: setCode ? `/extensions/${setCode}/mes-cartes` : '/' },
     { id: 'decks', label: 'Decks', to: setCode ? `/extensions/${setCode}/decks` : '/' },
+    { id: 'guides', label: 'Guides', to: '/guides' },
     { id: 'reglages', label: 'Réglages', to: '/reglages' },
   ];
   return (

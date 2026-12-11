@@ -5,6 +5,9 @@ import { MyCardsPage } from '../collection/MyCardsPage';
 import { PoolPage } from '../collection/PoolPage';
 import { ProposalPage, SavedDeckPage } from '../decks/DeckPages';
 import { DecksPage } from '../decks/DecksPage';
+import { BuildGuidePage } from '../guides/BuildGuidePage';
+import { GuidesPage } from '../guides/GuidesPage';
+import { TurnGuidePage } from '../guides/TurnGuidePage';
 import { SettingsPage } from '../offline/SettingsPage';
 import { SetsPage } from '../sets/SetsPage';
 import { Layout } from './Layout';
@@ -23,6 +26,9 @@ export const routes: RouteObject[] = [
       { path: 'extensions/:code/decks', element: <DecksPage /> },
       { path: 'extensions/:code/decks/proposition/:proposalId', element: <ProposalPage /> },
       { path: 'extensions/:code/decks/:deckId', element: <SavedDeckPage /> },
+      { path: 'guides', element: <GuidesPage /> },
+      { path: 'guides/construire', element: <BuildGuidePage /> },
+      { path: 'guides/tour-de-jeu', element: <TurnGuidePage /> },
       { path: 'reglages', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

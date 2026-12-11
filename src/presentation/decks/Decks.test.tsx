@@ -78,6 +78,15 @@ describe('écrans des decks', () => {
     expect(terrains?.textContent).toMatch(/\d+ Forêts/);
     expect(screen.getByText(/3 terrains au tour 3 \(calcul exact\)/)).toBeVisible();
 
+    // Comment jouer ce deck : le bouton mène à la section, qui donne plan, main et cartes clés.
+    const defiler = vi.fn();
+    Element.prototype.scrollIntoView = defiler;
+    await user.click(screen.getByRole('button', { name: 'Comment jouer ce deck' }));
+    expect(defiler).toHaveBeenCalled();
+    const jouer = screen.getByRole('region', { name: 'Comment jouer ce deck' });
+    expect(jouer).toHaveTextContent(/Avec 17 terrains sur 40 cartes/);
+    expect(jouer).toHaveTextContent('Les cartes clés');
+
     // Échange : la carte de la réserve entre dans le deck.
     await user.click(premier(screen.getAllByRole('button', { name: /: détail et échange$/ })));
     expect(screen.getByRole('dialog')).toBeVisible();
