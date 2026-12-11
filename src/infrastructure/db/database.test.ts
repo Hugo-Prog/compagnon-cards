@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { describe, expect, it } from 'vitest';
-import { makeSet } from '../../test/fixtures';
+import { makeCard, makeSet } from '../../test/fixtures';
 import { CompagnonDatabase } from './database';
 
 describe('CompagnonDatabase', () => {
@@ -19,18 +19,40 @@ describe('CompagnonDatabase', () => {
     const v2 = new CompagnonDatabase(nom);
     await v2.open();
 
-    expect(v2.verno).toBe(2);
-    expect(v2.tables.map((t) => t.name).sort()).toEqual([
-      'cards',
-      'downloads',
-      'meta',
-      'sets',
-      'symbols',
-    ]);
+    // La base s'ouvre directement à la dernière version : les tables de la v2 sont là.
+    expect(v2.verno).toBeGreaterThanOrEqual(2);
+    expect(v2.tables.map((t) => t.name)).toEqual(
+      expect.arrayContaining(['cards', 'downloads', 'meta', 'sets', 'symbols']),
+    );
     expect(await v2.sets.get('old')).toMatchObject({ code: 'old' });
     expect(await v2.meta.get('sets.fetchedAt')).toBeDefined();
     expect(await v2.cards.count()).toBe(0);
 
     await v2.delete();
+  });
+
+  it('migre une base de la version 2 vers la version 3 sans perdre cartes ni téléchargements', async () => {
+    const nom = 'migration-v2-v3';
+
+    // Base telle que la v0.2 l'a laissée.
+    const v2 = new Dexie(nom);
+    v2.version(1).stores({ sets: 'code, releasedAt', meta: 'key' });
+    v2.version(2).stores({ cards: 'id, set', downloads: 'set', symbols: 'symbol' });
+    await v2.table('cards').put(makeCard({ id: 'c1', set: 'tst' }));
+    await v2
+      .table('downloads')
+      .put({ set: 'tst', downloadedAt: '2026-12-11T00:00:00.000Z', imageCount: 2, bytes: 10 });
+    v2.close();
+
+    const v3 = new CompagnonDatabase(nom);
+    await v3.open();
+
+    expect(v3.verno).toBe(3);
+    expect(v3.tables.map((t) => t.name)).toContain('pools');
+    expect(await v3.cards.get('c1')).toMatchObject({ set: 'tst' });
+    expect(await v3.downloads.get('tst')).toMatchObject({ bytes: 10 });
+    expect(await v3.pools.count()).toBe(0);
+
+    await v3.delete();
   });
 });
