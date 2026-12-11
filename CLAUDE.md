@@ -8,11 +8,13 @@ PWA gratuite en français pour apprendre Magic: The Gathering et s'entraîner au
 
 - une encyclopédie du jeu ;
 - un explorateur d'extensions ;
+- « Mes cartes » : la collection de cartes réelles, saisie par lots, **sans aucun prix** (pur compagnon de jeu) ;
+- des decks recommandés et expliqués à partir de ses cartes (calculs maison : rôles, synergies, probabilités), avec un guide pour jouer chaque deck ;
 - l'ouverture de Play Boosters simulée ;
 - le scellé (6 boosters) et la construction d'un deck de 40 cartes avec conseils ;
 - le test de main.
 
-Ensuite viennent le draft (V2) et une IA adverse facile, moyenne puis difficile (V2 et V3). La référence est `docs/cahier-des-charges.md`. Ne t'en écarte pas sans le dire.
+Saisie, recommandation et deck forment une seule brique, réutilisée pour les cartes réelles et pour les boosters simulés. Ensuite viennent le draft (V2) et une IA adverse facile, moyenne puis difficile (V2 et V3). La référence est `docs/cahier-des-charges.md` (révisé le 11 décembre 2026) ; le périmètre de la version en cours est dans `docs/versions/`. Ne t'en écarte pas sans le dire.
 
 ## Avec qui tu travailles
 
