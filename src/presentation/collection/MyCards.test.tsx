@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
@@ -76,7 +76,9 @@ describe('Mes cartes', () => {
   it('s’ouvre depuis la galerie, crée un lot et y mène', async () => {
     const { user, router } = await setup('/extensions/tst');
 
-    await user.click(await screen.findByRole('link', { name: 'Mes cartes' }));
+    await user.click(
+      await within(screen.getByRole('main')).findByRole('link', { name: 'Mes cartes' }),
+    );
     expect(
       await screen.findByRole('heading', { name: 'Mes cartes : Terres de Test' }),
     ).toBeInTheDocument();
@@ -223,12 +225,32 @@ describe('Écran d’un lot', () => {
     expect(
       await screen.findByRole('heading', { name: 'Contenu du lot : 4 cartes' }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
-      'Blanc',
-      'Rouge',
-      'Vert',
-    ]);
-    expect(screen.getByText('Vert : 2')).toBeInTheDocument();
+    // Filtres par couleur : toutes les cartes, puis une seule couleur.
+    const filtres = screen.getByRole('group', { name: 'Filtrer par couleur' });
+    expect(
+      within(filtres)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Toutes 4', 'Blanc 1', 'Rouge 1', 'Vert 2']);
+    await user.click(within(filtres).getByRole('button', { name: 'Vert 2' }));
+    expect(screen.getAllByRole('button', { name: /: voir la fiche$/ })).toHaveLength(1);
+    await user.click(within(filtres).getByRole('button', { name: 'Toutes 4' }));
+    expect(screen.getAllByRole('button', { name: /: voir la fiche$/ })).toHaveLength(3);
+
+    // Fiche d'une carte : quantité modifiable, fermeture par Échap.
+    await user.click(
+      screen.getByRole('button', { name: 'Ours de test, 2 exemplaires : voir la fiche' }),
+    );
+    const fiche = screen.getByRole('dialog', { name: 'Ours de test' });
+    await user.click(
+      within(fiche).getByRole('button', { name: 'Ajouter un exemplaire de Ours de test' }),
+    );
+    expect(await within(fiche).findByLabelText('3 exemplaires')).toBeInTheDocument();
+    await user.click(
+      within(fiche).getByRole('button', { name: 'Retirer un exemplaire de Ours de test' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ajouter un exemplaire de Éclair' }));
     // L'Ours en avait déjà 2 ; l'Éclair passe à 2 à son tour.

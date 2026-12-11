@@ -1,0 +1,121 @@
+import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { evaluateCard, ROLE_LABELS } from '../../domain/recommendation/card-evaluation';
+import { cardPath } from './GalleryPage';
+import { ManaCost } from './ManaSymbols';
+
+const score = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
+/** Note sur 5 en étoiles (demi-étoiles comprises), lue en clair par les lecteurs d'écran. */
+export function Stars({ value }: { value: number }) {
+  const label = `Note : ${score.format(value)} sur 5`;
+  return (
+    <span className="stars" role="img" aria-label={label} title={label}>
+      <span className="stars__empty" aria-hidden="true">
+        ★★★★★
+      </span>
+      <span
+        className="stars__full"
+        aria-hidden="true"
+        style={{ width: `${String((Math.max(0, Math.min(5, value)) / 5) * 100)}%` }}
+      >
+        ★★★★★
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Fiche d'une carte, ouverte en bas de l'écran (au centre sur grand écran) : grande image, note,
+ * rôles et raisons calculés par l'appli, puis les actions propres à l'écran (quantité, échange…).
+ * Échap, le fond ou « Fermer » la referment ; le focus revient alors à la tuile touchée.
+ */
+export function CardSheet({
+  card,
+  reasons,
+  onClose,
+  children,
+}: {
+  card: Card;
+  /** Raisons à afficher à la place de celles de l'évaluation (celles du deck, par exemple). */
+  reasons?: readonly string[];
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  const titleId = useId();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const evaluation = useMemo(() => evaluateCard(card), [card]);
+  const images = frontImages(card);
+  const name = displayName(card);
+  const shown = reasons ?? evaluation.reasons;
+
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButton.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      opener?.focus();
+    };
+  }, [onClose]);
+
+  return (
+    <div className="sheet">
+      <button
+        type="button"
+        className="sheet__backdrop"
+        aria-label="Fermer la fiche"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <section className="sheet__panel" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <span className="sheet__handle" aria-hidden="true" />
+        <div className="sheet__head">
+          {images ? (
+            <img className="sheet__image" src={images.normal} alt="" width={488} height={680} />
+          ) : null}
+          <div className="sheet__summary">
+            <h2 id={titleId} className="sheet__title">
+              {name}
+            </h2>
+            <p className="sheet__meta">
+              <ManaCost cost={card.manaCost ?? card.faces?.[0]?.manaCost} />
+            </p>
+            <p className="sheet__meta">
+              {card.typeLine} · n° {card.collectorNumber}
+            </p>
+            {evaluation.kind !== 'land' && <Stars value={evaluation.score} />}
+            {evaluation.roles.length > 0 && (
+              <ul className="sheet__roles">
+                {evaluation.roles.map((r) => (
+                  <li key={r}>{ROLE_LABELS[r]}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        {shown.length > 0 && (
+          <ul className="sheet__reasons">
+            {shown.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        )}
+        <p className="sheet__hint">Note et raisons calculées par l'appli, à titre indicatif.</p>
+        {children}
+        <div className="sheet__footer">
+          <Link to={cardPath(card)} className="button-like button-secondary">
+            Fiche complète
+          </Link>
+          <button type="button" ref={closeButton} onClick={onClose}>
+            Fermer
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
