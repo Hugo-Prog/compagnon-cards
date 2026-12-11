@@ -49,6 +49,22 @@ describe('pools', () => {
     expect(store.pools.get(id)).toEqual(lot);
   });
 
+  it('ne perd aucun ajout quand la saisie est très rapide', async () => {
+    const { pools } = setup();
+    const lot = await pools.create({ set: 'spm', name: 'Rapide' });
+    // Huit ajouts lancés sans attendre : chacun doit voir le résultat du précédent.
+    await Promise.all(
+      ['a', 'b', 'a', 'c', 'b', 'a', 'd', 'c'].map((cardId) => pools.add(lot.id, cardId)),
+    );
+    const [saved] = await pools.list('spm');
+    expect(saved?.cards).toEqual([
+      { cardId: 'a', qty: 3 },
+      { cardId: 'b', qty: 2 },
+      { cardId: 'c', qty: 2 },
+      { cardId: 'd', qty: 1 },
+    ]);
+  });
+
   it('renomme et supprime un lot', async () => {
     const { pools } = setup();
     const { id } = await pools.create({ set: 'spm', name: 'Lot' });

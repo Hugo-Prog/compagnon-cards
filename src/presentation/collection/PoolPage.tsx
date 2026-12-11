@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { displayName, type Card } from '../../domain/cards/card';
 import {
   colorGroupOf,
   countByColorGroup,
@@ -14,22 +14,13 @@ import {
 } from '../../domain/collection/pool';
 import { useCollectionStore, useServices } from '../app/services';
 import { ManaCost } from '../cards/ManaSymbols';
+import { Thumbnail } from '../cards/Thumbnail';
 import { useSetCards } from '../cards/use-set-cards';
 import { formatCardCount } from '../format';
 import { COLOR_LABELS } from '../labels';
 import { myCardsPath } from './MyCardsPage';
 
 const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless'];
-
-/** Petite image de la carte (format `small`, sans retouche), ou son nom à défaut. */
-function Thumbnail({ card }: { card: Card }) {
-  const images = frontImages(card);
-  return images ? (
-    <img className="thumb" src={images.small} alt="" width={49} height={68} loading="lazy" />
-  ) : (
-    <span className="thumb thumb--empty" aria-hidden="true" />
-  );
-}
 
 /** Écran d'un lot : saisie des cartes, contenu, export. */
 export function PoolPage() {
@@ -161,10 +152,12 @@ function NumberEntry({
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!found) return;
-    await onAdd(found.id);
+    // On vide le champ tout de suite, avant l'enregistrement : sinon un numéro tapé entre-temps
+    // (saisie rapide) serait effacé à la fin de l'enregistrement précédent, et jamais ajouté.
     setLast(found);
     setNumber('');
     input.current?.focus();
+    await onAdd(found.id);
   };
 
   return (

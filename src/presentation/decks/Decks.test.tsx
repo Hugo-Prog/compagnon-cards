@@ -1,0 +1,155 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { createPoolUseCases } from '../../application/collection/pools';
+import { makeSet } from '../../test/fixtures';
+import { fictionalPool } from '../../test/fictional-pool';
+import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
+import { makeServices, renderRoute } from '../../test/render-app';
+import { createCardsStore } from '../cards/cards-store';
+import { createCollectionStore } from '../collection/collection-store';
+import { createSetsStore } from '../sets/sets-store';
+
+const pool = fictionalPool();
+const cards = pool.map((p) => p.card);
+const attente = { timeout: 5000 };
+
+/** Premier élément d'une liste, ou une erreur claire. */
+function premier<T>(items: readonly T[]): T {
+  const [item] = items;
+  if (item === undefined) throw new Error('liste vide');
+  return item;
+}
+
+async function setup(path: string, withCards = true) {
+  const pools = createPoolUseCases({
+    store: new MemoryPoolStore(),
+    clock: { now: () => new Date(2026, 11, 11, 10) },
+    ids: sequentialIds(),
+  });
+  if (withCards) {
+    const lot = await pools.create({ set: 'tst', name: 'Avant-première' });
+    for (const { card, qty } of pool) await pools.add(lot.id, card.id, qty);
+  }
+  const services = makeServices({
+    collectionStore: createCollectionStore(pools),
+    cardsStore: createCardsStore(() =>
+      Promise.resolve({ cards, fetchedAt: new Date(), source: 'cache' }),
+    ),
+    setsStore: createSetsStore(() =>
+      Promise.resolve({
+        sets: [makeSet({ code: 'tst', name: 'Terres de Test' })],
+        fetchedAt: new Date(),
+        source: 'cache',
+      }),
+    ),
+  });
+  return renderRoute(path, services);
+}
+
+describe('écrans des decks', () => {
+  it('invite à saisir ses cartes quand il n’y en a aucune', async () => {
+    await setup('/extensions/tst/decks', false);
+    expect(await screen.findByText(/Aucune carte saisie pour cette extension/)).toBeVisible();
+    expect(screen.getByText(/Aucun deck gardé pour l'instant/)).toBeVisible();
+  });
+
+  it('mène de « Mes cartes » aux trois decks proposés', async () => {
+    const user = userEvent.setup();
+    await setup('/extensions/tst/mes-cartes');
+    await user.click(await screen.findByRole('link', { name: 'Voir les decks proposés' }));
+    expect(await screen.findByRole('heading', { name: 'Decks : Terres de Test' })).toBeVisible();
+    const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
+    expect(liens).toHaveLength(3);
+    expect(screen.getByRole('link', { name: /^Rouge-vert / })).toBeVisible();
+    expect(screen.getAllByRole('img', { name: /^Courbe de mana/ })).toHaveLength(3);
+  });
+
+  it('montre un deck expliqué, échange une carte puis garde le deck', async () => {
+    const user = userEvent.setup();
+    const { services, router } = await setup('/extensions/tst/decks/proposition/RG');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /^Rouge-vert / }, attente),
+    ).toBeVisible();
+    expect(screen.getByText('Suggestion indicative, à adapter à ton jeu.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Les 23 cartes' })).toBeVisible();
+    const terrains = screen.getByRole('heading', { name: 'Terrains à ajouter' }).nextElementSibling;
+    expect(terrains?.textContent).toMatch(/\d+ Montagnes/);
+    expect(terrains?.textContent).toMatch(/\d+ Forêts/);
+    expect(screen.getByText(/3 terrains au tour 3 \(calcul exact\)/)).toBeVisible();
+
+    // Échange : la carte de la réserve entre dans le deck.
+    await user.click(premier(screen.getAllByRole('button', { name: /^Échanger / })));
+    const option = premier(screen.getAllByRole('button', { name: /^Prendre / }));
+    const choix = option.getAttribute('aria-label')?.replace('Prendre ', '') ?? '';
+    await user.click(option);
+    expect(screen.getByText(/Tu as modifié cette proposition/)).toBeVisible();
+    expect(screen.getByRole('link', { name: choix })).toBeVisible();
+
+    // Garder : le deck est rangé et s'ouvre à sa propre adresse.
+    await user.click(screen.getByRole('button', { name: 'Garder ce deck' }));
+    expect(await screen.findByRole('heading', { name: 'Ce deck' })).toBeVisible();
+    const decks = services.decksStore.getState().decks;
+    expect(decks).toHaveLength(1);
+    expect(router.state.location.pathname).toBe(`/extensions/tst/decks/${decks[0]?.id ?? ''}`);
+    expect(decks[0]?.cards.some((c) => cards.find((k) => k.id === c.cardId)?.name === choix)).toBe(
+      true,
+    );
+  });
+
+  it('renomme, échange, copie et supprime un deck gardé', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { services, router } = await setup('/extensions/tst/decks');
+    const deck = await services.decksStore.getState().create({
+      set: 'tst',
+      name: 'Mon deck',
+      poolIds: ['lot-1'],
+      cards: pool.slice(0, 23).map(({ card }) => ({ cardId: card.id, qty: 1 })),
+    });
+    await user.click(await screen.findByRole('link', { name: 'Mon deck' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Mon deck' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Renommer' }));
+    const champ = screen.getByLabelText('Nom du deck');
+    await user.clear(champ);
+    await user.type(champ, 'Braise et sève');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Braise et sève' })).toBeVisible();
+
+    await user.click(premier(screen.getAllByRole('button', { name: /^Échanger / })));
+    await user.click(premier(screen.getAllByRole('button', { name: /^Prendre / })));
+    const avant = deck.cards.map((c) => c.cardId).sort();
+    const apres = () =>
+      (services.decksStore.getState().decks[0]?.cards ?? []).map((c) => c.cardId).sort();
+    await vi.waitFor(() => {
+      expect(apres()).not.toEqual(avant);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Copier la liste' }));
+    expect(await screen.findByText('Liste copiée.')).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^1 /));
+
+    await user.click(screen.getByRole('button', { name: 'Supprimer ce deck' }));
+    await user.click(screen.getByRole('button', { name: 'Oui, supprimer' }));
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe('/extensions/tst/decks');
+    });
+    expect(services.decksStore.getState().decks).toEqual([]);
+  });
+
+  it('dit quand une proposition ou un deck n’existe pas', async () => {
+    await setup('/extensions/tst/decks/proposition/WUBRG');
+    expect(await screen.findByText('Proposition introuvable', {}, attente)).toBeVisible();
+  });
+
+  it('dit quand un deck gardé n’existe pas', async () => {
+    await setup('/extensions/tst/decks/inconnu');
+    await screen.findByRole('heading', { name: 'Deck introuvable' });
+    expect(screen.getByRole('link', { name: '← Tous les decks' })).toHaveAttribute(
+      'href',
+      '/extensions/tst/decks',
+    );
+  });
+});

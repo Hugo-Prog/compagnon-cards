@@ -7,6 +7,9 @@ import { createSymbolsStore } from '../presentation/cards/symbols-store';
 import { createOfflineStore } from '../presentation/offline/offline-store';
 import { createCollectionStore } from '../presentation/collection/collection-store';
 import { createPoolUseCases } from '../application/collection/pools';
+import { createDeckUseCases } from '../application/decks/decks';
+import { createDecksStore } from '../presentation/decks/decks-store';
+import { MemoryDeckStore } from './memory-deck-store';
 import { jsonPoolFiles } from '../infrastructure/collection/pool-file';
 import { MemoryPoolStore, sequentialIds } from './memory-pool-store';
 import { createSetsStore } from '../presentation/sets/sets-store';
@@ -31,6 +34,13 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
         store: new MemoryPoolStore(),
         clock: { now: () => new Date(2026, 11, 11, 10) },
         ids: sequentialIds(),
+      }),
+    ),
+    decksStore: createDecksStore(
+      createDeckUseCases({
+        store: new MemoryDeckStore(),
+        clock: { now: () => new Date(2026, 11, 11, 10) },
+        ids: sequentialIds('deck'),
       }),
     ),
     poolFiles: jsonPoolFiles,

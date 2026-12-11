@@ -8,15 +8,16 @@ export const FAN_CONTENT_NOTICE =
 
 /** Mise en page commune : en-tête, écran courant, pied de page avec les mentions. */
 export function Layout() {
-  const { symbolsStore, offlineStore, collectionStore } = useServices();
+  const { symbolsStore, offlineStore, collectionStore, decksStore } = useServices();
 
-  // Icônes de mana, extensions gardées hors ligne et lots de cartes servent sur plusieurs
-  // écrans : on les charge une fois.
+  // Icônes de mana, extensions gardées hors ligne, lots de cartes et decks gardés servent sur
+  // plusieurs écrans : on les charge une fois.
   useEffect(() => {
     void symbolsStore.getState().load();
     void offlineStore.getState().refresh();
     void collectionStore.getState().load();
-  }, [symbolsStore, offlineStore, collectionStore]);
+    void decksStore.getState().load();
+  }, [symbolsStore, offlineStore, collectionStore, decksStore]);
 
   return (
     <div className="layout">

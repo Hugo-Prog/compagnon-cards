@@ -1,0 +1,50 @@
+/**
+ * Un deck gardé : son nom, son extension, les lots d'où viennent ses cartes, et ses cartes
+ * (sorts et terrains spéciaux) par identifiant seulement. Les terrains de base ne sont pas
+ * rangés : ils se recalculent à partir des symboles de mana (voir mana-base.ts).
+ */
+import { COLORS, displayName, type Card, type Color } from '../cards/card';
+import type { PoolEntry } from '../collection/pool';
+import type { ColorCounts } from './mana-base';
+
+export const DECK_SCHEMA_VERSION = 1;
+
+export interface Deck {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  /** Code de l'extension, en minuscules. */
+  set: string;
+  /** Lots dont viennent les cartes (la réserve). */
+  poolIds: string[];
+  createdAt: Date;
+  updatedAt: Date;
+  cards: PoolEntry[];
+}
+
+/** Noms des terrains de base, au singulier et au pluriel. */
+export const BASIC_LAND_NAMES: Record<Color, { one: string; many: string }> = {
+  W: { one: 'Plaine', many: 'Plaines' },
+  U: { one: 'Île', many: 'Îles' },
+  B: { one: 'Marais', many: 'Marais' },
+  R: { one: 'Montagne', many: 'Montagnes' },
+  G: { one: 'Forêt', many: 'Forêts' },
+};
+
+/** « 9 Montagnes », « 1 Plaine ». */
+export function basicLandLabel(color: Color, count: number): string {
+  const names = BASIC_LAND_NAMES[color];
+  return `${String(count)} ${count > 1 ? names.many : names.one}`;
+}
+
+/** Liste texte du deck, une ligne « quantité nom » par carte, terrains de base à la fin. */
+export function deckToText(
+  cards: readonly { card: Card; qty: number }[],
+  basics: ColorCounts,
+): string {
+  const lines = cards.map(({ card, qty }) => `${String(qty)} ${displayName(card)}`);
+  for (const c of COLORS) {
+    if (basics[c] > 0) lines.push(`${String(basics[c])} ${BASIC_LAND_NAMES[c].one}`);
+  }
+  return lines.join('\n');
+}

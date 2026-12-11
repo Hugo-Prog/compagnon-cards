@@ -5,6 +5,7 @@ import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import type { CardsState, CardsStore } from '../cards/cards-store';
 import type { SymbolsState, SymbolsStore } from '../cards/symbols-store';
 import type { CollectionState, CollectionStore } from '../collection/collection-store';
+import type { DecksState, DecksStore } from '../decks/decks-store';
 import type { OfflineState, OfflineStore } from '../offline/offline-store';
 import type { SetsState, SetsStore } from '../sets/sets-store';
 
@@ -18,6 +19,7 @@ export interface AppServices {
   symbolsStore: SymbolsStore;
   offlineStore: OfflineStore;
   collectionStore: CollectionStore;
+  decksStore: DecksStore;
   /** Écriture et lecture des fichiers d'export des lots. */
   poolFiles: PoolFileCodec;
   keywords: readonly KeywordDefinition[];
@@ -62,4 +64,8 @@ export function useOfflineStore<T>(selector: (state: OfflineState) => T): T {
 
 export function useCollectionStore<T>(selector: (state: CollectionState) => T): T {
   return useStore(useServices().collectionStore, selector);
+}
+
+export function useDecksStore<T>(selector: (state: DecksState) => T): T {
+  return useStore(useServices().decksStore, selector);
 }

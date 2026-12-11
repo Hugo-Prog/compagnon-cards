@@ -66,7 +66,12 @@ export function fixesColor(entry: Entry, color: Color): boolean {
 }
 
 /** Explique un échange par ce qui s'est le plus amélioré. */
-function swapReason(added: Entry, removed: Entry, before: DeckScore, after: DeckScore): string {
+export function swapReason(
+  added: Entry,
+  removed: Entry,
+  before: DeckScore,
+  after: DeckScore,
+): string {
   const gains: [number, string][] = [
     [after.quality - before.quality, 'carte mieux notée'],
     [after.synergy - before.synergy, 'meilleures synergies'],
