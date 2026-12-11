@@ -69,29 +69,40 @@ export function PoolPage() {
       )}
 
       {cards && entry.status === 'ready' && (
-        <>
-          <div className="panel pool__entry">
-            <h3>Ajouter des cartes</h3>
-            <NumberEntry cards={cards} onAdd={add} />
-            <NameEntry cards={cards} onAdd={add} />
-            <p>
-              <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
-                Ajouter en touchant les cartes dans la galerie
-              </Link>
-            </p>
+        <div className="pool__layout">
+          <div className="pool__main">
+            <div className="panel pool__entry">
+              <h3>Ajouter des cartes</h3>
+              <NumberEntry cards={cards} onAdd={add} />
+              <NameEntry cards={cards} onAdd={add} />
+              <p>
+                <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
+                  Ajouter en touchant les cartes dans la galerie
+                </Link>
+              </p>
+            </div>
+
+            <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
+            <PoolContents contents={contents} poolId={pool.id} />
           </div>
 
-          <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
-          <PoolContents contents={contents} poolId={pool.id} />
-          {contents.length > 0 && (
-            <p>
-              <Link to={decksPath(setCode)} className="button-like button-primary">
-                Voir les decks proposés
-              </Link>
-            </p>
-          )}
-          <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
-        </>
+          <aside className="pool__aside" aria-label="Résumé du lot">
+            {contents.length > 0 && <ColorSummary contents={contents} />}
+            {contents.length > 0 && (
+              <div className="panel panel--dark">
+                <h3>Prêt à construire</h3>
+                <p>
+                  Avec {formatCardCount(poolSize(pool.cards))}, l'appli te propose trois decks de 40
+                  cartes, expliqués carte par carte.
+                </p>
+                <Link to={decksPath(setCode)} className="button-like button-primary">
+                  Voir les decks proposés
+                </Link>
+              </div>
+            )}
+            <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
+          </aside>
+        </div>
       )}
     </section>
   );
@@ -372,6 +383,32 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
   );
 }
 
+/** Répartition des couleurs du lot, en barres (sur grand écran, à côté des cartes). */
+function ColorSummary({ contents }: { contents: PoolCard[] }) {
+  const counts = countByColorGroup(contents);
+  const max = Math.max(1, ...GROUP_ORDER.map((g) => counts[g] ?? 0));
+  return (
+    <div className="panel color-summary">
+      <h3>Couleurs du lot</h3>
+      <ul className="color-summary__list">
+        {GROUP_ORDER.filter((g) => counts[g]).map((g) => (
+          <li key={g} className="color-summary__row">
+            <span className={`color-dot color-dot--${g}`} aria-hidden="true" />
+            <span className="color-summary__label">{COLOR_LABELS[g]}</span>
+            <span className="color-summary__track" aria-hidden="true">
+              <span
+                className={`color-summary__bar tile__frame--${g}`}
+                style={{ width: `${String(((counts[g] ?? 0) / max) * 100)}%` }}
+              />
+            </span>
+            <span className="color-summary__count">{counts[g]}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Boutons − et + autour de la quantité d'une carte. */
 function QuantityControls({
   name,
@@ -449,7 +486,7 @@ function PoolActions({
   };
 
   return (
-    <div className="pool__actions">
+    <div className="panel pool__actions">
       <h3>Exporter</h3>
       <div className="pool__buttons">
         <button type="button" disabled={contents.length === 0} onClick={() => void copy()}>
