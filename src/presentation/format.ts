@@ -18,3 +18,13 @@ export function formatShortDate(date: Date): string {
 export function formatCardCount(count: number): string {
   return `${nombre.format(count)} carte${count > 1 ? 's' : ''}`;
 }
+
+const taille = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
+/** Taille lisible, en unités décimales comme les estimations : « 850 Ko », « 28,4 Mo », « 1,2 Go ». */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1_000) return `${taille.format(bytes)} o`;
+  if (bytes < 1_000_000) return `${taille.format(bytes / 1_000)} Ko`;
+  if (bytes < 1_000_000_000) return `${taille.format(bytes / 1_000_000)} Mo`;
+  return `${taille.format(bytes / 1_000_000_000)} Go`;
+}

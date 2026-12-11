@@ -1,20 +1,22 @@
-import { SetsPage } from '../sets/SetsPage';
-import type { SetsStore } from '../sets/sets-store';
-import { SetsStoreProvider } from '../sets/sets-store-context';
-import { Layout } from './Layout';
+import { useState } from 'react';
+import { createHashRouter, RouterProvider } from 'react-router';
+import { routes } from './routes';
+import { ServicesProvider, type AppServices } from './services';
 import './styles.css';
 
 export interface AppProps {
-  setsStore: SetsStore;
+  services: AppServices;
 }
 
-/** Racine de l'interface. Les stores sont fournis par la racine de composition. */
-export function App({ setsStore }: AppProps) {
+/**
+ * Racine de l'interface. Routeur en mode « hash » (…/#/extensions/fdn) : GitHub Pages
+ * ne sert qu'index.html, et tout ce qui suit le « # » reste dans le navigateur.
+ */
+export function App({ services }: AppProps) {
+  const [router] = useState(() => createHashRouter(routes));
   return (
-    <SetsStoreProvider store={setsStore}>
-      <Layout>
-        <SetsPage />
-      </Layout>
-    </SetsStoreProvider>
+    <ServicesProvider services={services}>
+      <RouterProvider router={router} />
+    </ServicesProvider>
   );
 }

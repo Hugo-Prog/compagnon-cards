@@ -39,3 +39,81 @@ export const scryfallSetSchema = z.object({
 export type ScryfallSet = z.infer<typeof scryfallSetSchema>;
 
 export const scryfallSetListSchema = scryfallListSchema(scryfallSetSchema);
+
+/** Couleurs de Scryfall. */
+const colorSchema = z.enum(['W', 'U', 'B', 'R', 'G']);
+
+/** Adresses des images d'une carte (seuls les formats utilisés par l'appli). */
+const imageUrisSchema = z.object({
+  small: z.url(),
+  normal: z.url(),
+  art_crop: z.url(),
+});
+
+/** Une face d'une carte à plusieurs faces (recto verso, partagée, aventure…). */
+export const scryfallCardFaceSchema = z.object({
+  name: z.string(),
+  printed_name: z.string().optional(),
+  mana_cost: z.string().optional(),
+  type_line: z.string().optional(),
+  printed_type_line: z.string().optional(),
+  oracle_text: z.string().optional(),
+  printed_text: z.string().optional(),
+  power: z.string().optional(),
+  toughness: z.string().optional(),
+  loyalty: z.string().optional(),
+  defense: z.string().optional(),
+  colors: z.array(colorSchema).optional(),
+  image_uris: imageUrisSchema.optional(),
+});
+
+/** Objet « card » : une impression d'une carte. */
+export const scryfallCardSchema = z.object({
+  object: z.literal('card'),
+  id: z.string(),
+  oracle_id: z.string().optional(),
+  lang: z.string(),
+  set: z.string(),
+  collector_number: z.string(),
+  name: z.string(),
+  printed_name: z.string().optional(),
+  mana_cost: z.string().optional(),
+  cmc: z.number().optional(),
+  colors: z.array(colorSchema).optional(),
+  color_identity: z.array(colorSchema),
+  type_line: z.string().optional(),
+  printed_type_line: z.string().optional(),
+  oracle_text: z.string().optional(),
+  printed_text: z.string().optional(),
+  power: z.string().optional(),
+  toughness: z.string().optional(),
+  loyalty: z.string().optional(),
+  defense: z.string().optional(),
+  keywords: z.array(z.string()).default([]),
+  rarity: z.enum(['common', 'uncommon', 'rare', 'mythic', 'special', 'bonus']),
+  booster: z.boolean(),
+  artist: z.string().optional(),
+  layout: z.string(),
+  /** « highres_scan », « lowres », « placeholder » ou « missing ». */
+  image_status: z.string().optional(),
+  image_uris: imageUrisSchema.optional(),
+  card_faces: z.array(scryfallCardFaceSchema).optional(),
+});
+
+export type ScryfallCard = z.infer<typeof scryfallCardSchema>;
+export type ScryfallCardFace = z.infer<typeof scryfallCardFaceSchema>;
+
+/**
+ * Page de résultats d'une recherche de cartes. Les cartes sont validées une par une
+ * ensuite : une carte inattendue ne doit pas faire échouer toute l'extension.
+ */
+export const scryfallCardPageSchema = scryfallListSchema(z.unknown());
+
+/** Objet « card_symbol » de `/symbology` : un symbole et son icône (parfois absente). */
+export const scryfallSymbolSchema = z.object({
+  object: z.literal('card_symbol'),
+  symbol: z.string(),
+  svg_uri: z.url().nullish(),
+});
+
+export const scryfallSymbolListSchema = scryfallListSchema(scryfallSymbolSchema);

@@ -175,3 +175,376 @@ button {
   outline: 3px solid #c8553d;
   outline-offset: 2px;
 }
+
+/* --- Liens et en-tête --- */
+a {
+  color: var(--accent);
+}
+
+.layout__home {
+  color: inherit;
+  text-decoration: none;
+}
+
+.set-item {
+  padding: 0;
+}
+
+.set-item__link {
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.set-item__link:hover .set-item__name {
+  text-decoration: underline;
+}
+
+.button-secondary {
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+}
+
+/* --- Symboles de mana --- */
+.mana-symbol {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0 0.05em;
+  vertical-align: -0.15em;
+}
+
+.mana-symbol--text {
+  width: auto;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+/* --- Galerie --- */
+.gallery-filters {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.gallery-filters input[type='search'] {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  border: 1px solid var(--bordure);
+  border-radius: 0.5rem;
+}
+
+.gallery-filters .button-secondary {
+  justify-self: start;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+
+.chips legend {
+  width: 100%;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.chip {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: 999px;
+}
+
+/* La case reste accessible au clavier et aux lecteurs d'écran, mais invisible. */
+.chip input {
+  position: absolute;
+  opacity: 0;
+}
+
+.chip:has(input:checked) {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.chip:has(input:focus-visible) {
+  outline: 3px solid #c8553d;
+  outline-offset: 2px;
+}
+
+.gallery__count {
+  color: var(--texte-doux);
+}
+
+.gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 36rem) {
+  .gallery__grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 56rem) {
+  .gallery__grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.gallery__link {
+  position: relative;
+  display: block;
+}
+
+/* Les images gardent leurs proportions : aucune déformation ni recadrage. */
+.gallery__link img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4.75% / 3.5%;
+}
+
+.gallery__placeholder {
+  display: grid;
+  aspect-ratio: 488 / 680;
+  place-items: center;
+  padding: 0.5rem;
+  text-align: center;
+  background: var(--surface);
+  border: 1px dashed var(--bordure);
+  border-radius: 0.5rem;
+}
+
+.lang-badge {
+  display: inline-block;
+  padding: 0 0.35rem;
+  margin-left: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fff;
+  vertical-align: middle;
+  background: var(--texte-doux);
+  border-radius: 0.25rem;
+}
+
+.gallery__link .lang-badge {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+}
+
+/* --- Fiche de carte --- */
+.card-details {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 48rem) {
+  .card-details {
+    grid-template-columns: minmax(0, 488px) 1fr;
+    align-items: start;
+  }
+}
+
+.card-details__image {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+
+.card-details__image img {
+  width: 100%;
+  max-width: 488px;
+  height: auto;
+  border-radius: 4.75% / 3.5%;
+}
+
+.card-details__text h2 {
+  margin-top: 0;
+}
+
+.face {
+  margin-bottom: 1rem;
+}
+
+.face h3 {
+  margin-bottom: 0.25rem;
+}
+
+.face__cost,
+.face__type {
+  margin: 0.25rem 0;
+}
+
+.face__type {
+  font-style: italic;
+}
+
+.card-text p {
+  margin: 0.4rem 0;
+}
+
+.face__stats {
+  font-weight: 700;
+}
+
+.oracle {
+  margin: 1rem 0;
+  color: var(--texte-doux);
+}
+
+.keywords__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.keyword {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+}
+
+.keyword--plain {
+  display: inline-block;
+  color: var(--texte);
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+}
+
+.keyword-definition {
+  padding: 0.75rem 1rem;
+  margin-top: 0.5rem;
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+}
+
+.keyword-definition__example {
+  color: var(--texte-doux);
+}
+
+.card-details__meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.card-details__meta dt {
+  font-weight: 600;
+}
+
+.card-details__meta dd {
+  margin: 0;
+}
+
+.card-page__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.card-page__nav [rel='next'] {
+  margin-left: auto;
+}
+
+.gallery-filters__panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.gallery-filters__panel summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gallery-filters__panel[open] summary {
+  margin-bottom: 0.5rem;
+}
+
+.gallery-filters__panel .chips + .chips {
+  margin-top: 0.75rem;
+}
+
+/* --- Hors ligne et réglages --- */
+.layout__nav a {
+  color: #fff;
+}
+
+.offline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0.75rem 0;
+}
+
+.offline p {
+  margin: 0;
+}
+
+.offline__progress {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 12rem;
+}
+
+.offline__progress progress {
+  width: 100%;
+  height: 0.75rem;
+}
+
+.offline__hint {
+  flex-basis: 100%;
+  color: var(--texte-doux);
+}
+
+.offline__message {
+  flex-basis: 100%;
+}
+
+.settings__list {
+  padding: 0;
+  list-style: none;
+}
+
+.settings__item {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem;
+  margin-bottom: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: 0.5rem;
+}
+
+.settings__meta {
+  margin: 0.25rem 0 0;
+  color: var(--texte-doux);
+}
