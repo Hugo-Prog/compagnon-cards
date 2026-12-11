@@ -46,3 +46,34 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  parcours:
+    name: Parcours dans le navigateur (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v5
+
+      - name: Installer Node (version de .nvmrc)
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Installer Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+
+      # Liste → galerie → fiche → mot-clé, puis « Garder hors ligne » et mode avion.
+      - name: Tests de bout en bout
+        run: npm run e2e
+
+      - name: Garder le rapport en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: playwright-report/
+          retention-days: 7
