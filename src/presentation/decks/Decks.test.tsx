@@ -78,13 +78,24 @@ describe('écrans des decks', () => {
     expect(terrains?.textContent).toMatch(/\d+ Forêts/);
     expect(screen.getByText(/3 terrains au tour 3 \(calcul exact\)/)).toBeVisible();
 
+    // Comment jouer ce deck : le bouton mène à la section, qui donne plan, main et cartes clés.
+    const defiler = vi.fn();
+    Element.prototype.scrollIntoView = defiler;
+    await user.click(screen.getByRole('button', { name: 'Comment jouer ce deck' }));
+    expect(defiler).toHaveBeenCalled();
+    const jouer = screen.getByRole('region', { name: 'Comment jouer ce deck' });
+    expect(jouer).toHaveTextContent(/Avec 17 terrains sur 40 cartes/);
+    expect(jouer).toHaveTextContent('Les cartes clés');
+
     // Échange : la carte de la réserve entre dans le deck.
-    await user.click(premier(screen.getAllByRole('button', { name: /^Échanger / })));
+    await user.click(premier(screen.getAllByRole('button', { name: /: détail et échange$/ })));
+    expect(screen.getByRole('dialog')).toBeVisible();
     const option = premier(screen.getAllByRole('button', { name: /^Prendre / }));
     const choix = option.getAttribute('aria-label')?.replace('Prendre ', '') ?? '';
     await user.click(option);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText(/Tu as modifié cette proposition/)).toBeVisible();
-    expect(screen.getByRole('link', { name: choix })).toBeVisible();
+    expect(screen.getByRole('button', { name: new RegExp(`^${choix}, `) })).toBeVisible();
 
     // Garder : le deck est rangé et s'ouvre à sa propre adresse.
     await user.click(screen.getByRole('button', { name: 'Garder ce deck' }));
@@ -118,7 +129,7 @@ describe('écrans des decks', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Braise et sève' })).toBeVisible();
 
-    await user.click(premier(screen.getAllByRole('button', { name: /^Échanger / })));
+    await user.click(premier(screen.getAllByRole('button', { name: /: détail et échange$/ })));
     await user.click(premier(screen.getAllByRole('button', { name: /^Prendre / })));
     const avant = deck.cards.map((c) => c.cardId).sort();
     const apres = () =>

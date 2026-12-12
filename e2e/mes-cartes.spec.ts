@@ -11,7 +11,7 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await simulerScryfall(context);
   await page.goto('./');
   await page.getByRole('link', { name: new RegExp(EXTENSION.nom) }).click();
-  await page.getByRole('link', { name: 'Mes cartes' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
 
   await page.getByLabel('Nouveau lot').fill('Avant-première');
   await page.getByRole('button', { name: 'Créer le lot' }).click();

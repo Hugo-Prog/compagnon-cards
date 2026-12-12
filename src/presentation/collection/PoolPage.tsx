@@ -13,11 +13,13 @@ import {
   type PoolColorGroup,
 } from '../../domain/collection/pool';
 import { useCollectionStore, useServices } from '../app/services';
-import { ManaCost } from '../cards/ManaSymbols';
+import { CardSheet } from '../cards/CardSheet';
+import { CardTile } from '../cards/CardTile';
 import { Thumbnail } from '../cards/Thumbnail';
 import { useSetCards } from '../cards/use-set-cards';
 import { formatCardCount } from '../format';
 import { COLOR_LABELS } from '../labels';
+import { decksPath } from '../decks/DecksPage';
 import { myCardsPath } from './MyCardsPage';
 
 const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless'];
@@ -67,20 +69,40 @@ export function PoolPage() {
       )}
 
       {cards && entry.status === 'ready' && (
-        <>
-          <h3>Ajouter des cartes</h3>
-          <NumberEntry cards={cards} onAdd={add} />
-          <NameEntry cards={cards} onAdd={add} />
-          <p>
-            <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
-              Ajouter en touchant les cartes dans la galerie
-            </Link>
-          </p>
+        <div className="pool__layout">
+          <div className="pool__main">
+            <div className="panel pool__entry">
+              <h3>Ajouter des cartes</h3>
+              <NumberEntry cards={cards} onAdd={add} />
+              <NameEntry cards={cards} onAdd={add} />
+              <p>
+                <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
+                  Ajouter en touchant les cartes dans la galerie
+                </Link>
+              </p>
+            </div>
 
-          <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
-          <PoolContents contents={contents} poolId={pool.id} />
-          <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
-        </>
+            <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
+            <PoolContents contents={contents} poolId={pool.id} />
+          </div>
+
+          <aside className="pool__aside" aria-label="Résumé du lot">
+            {contents.length > 0 && <ColorSummary contents={contents} />}
+            {contents.length > 0 && (
+              <div className="panel panel--dark">
+                <h3>Prêt à construire</h3>
+                <p>
+                  Avec {formatCardCount(poolSize(pool.cards))}, l'appli te propose trois decks de 40
+                  cartes, expliqués carte par carte.
+                </p>
+                <Link to={decksPath(setCode)} className="button-like button-primary">
+                  Voir les decks proposés
+                </Link>
+              </div>
+            )}
+            <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
+          </aside>
+        </div>
       )}
     </section>
   );
@@ -266,65 +288,162 @@ function NameEntry({
   );
 }
 
-/** Contenu du lot, par couleur, avec les quantités modifiables. */
+/** Contenu du lot : filtres par couleur, cartes en tuiles, quantités modifiables, fiche. */
 function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: string }) {
   const { collectionStore } = useServices();
+  const [filter, setFilter] = useState<PoolColorGroup | 'all'>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
   const counts = countByColorGroup(contents);
+  const groups = GROUP_ORDER.filter((g) => counts[g]);
+  const active = filter !== 'all' && !counts[filter] ? 'all' : filter;
+  const shown = contents
+    .filter(({ card }) => active === 'all' || colorGroupOf(card) === active)
+    .sort(
+      (a, b) =>
+        GROUP_ORDER.indexOf(colorGroupOf(a.card)) - GROUP_ORDER.indexOf(colorGroupOf(b.card)),
+    );
+  const opened = contents.find(({ card }) => card.id === openId);
+  const change = (cardId: string, count: number) =>
+    void collectionStore.getState().add(poolId, cardId, count);
 
   if (contents.length === 0) {
     return <p>Le lot est vide : ajoute tes premières cartes ci-dessus.</p>;
   }
   return (
     <>
-      <p className="pool__colors">
-        {GROUP_ORDER.filter((g) => counts[g]).map((g) => (
-          <span key={g} className="chip-static">
-            {COLOR_LABELS[g]} : {counts[g]}
-          </span>
+      <div className="filter-chips" role="group" aria-label="Filtrer par couleur">
+        <button
+          type="button"
+          className="filter-chip"
+          aria-pressed={active === 'all'}
+          onClick={() => {
+            setFilter('all');
+          }}
+        >
+          Toutes {contents.reduce((sum, { qty }) => sum + qty, 0)}
+        </button>
+        {groups.map((g) => (
+          <button
+            key={g}
+            type="button"
+            className="filter-chip"
+            aria-pressed={active === g}
+            onClick={() => {
+              setFilter(g);
+            }}
+          >
+            <span className={`color-dot color-dot--${g}`} aria-hidden="true" />
+            {COLOR_LABELS[g]} {counts[g]}
+          </button>
         ))}
-      </p>
-      {GROUP_ORDER.filter((g) => counts[g]).map((group) => (
-        <div key={group} className="pool__group">
-          <h4>{COLOR_LABELS[group]}</h4>
-          <ul className="pool__list">
-            {contents
-              .filter(({ card }) => colorGroupOf(card) === group)
-              .map(({ card, qty }) => {
-                const name = displayName(card);
-                return (
-                  <li key={card.id} className="pool__item">
-                    <Thumbnail card={card} />
-                    <span className="pool__name">
-                      {name} <ManaCost cost={card.manaCost ?? card.faces?.[0]?.manaCost} />
-                    </span>
-                    <span className="pool__qty">
-                      <button
-                        type="button"
-                        className="button-secondary"
-                        aria-label={`Retirer un exemplaire de ${name}`}
-                        onClick={() => void collectionStore.getState().add(poolId, card.id, -1)}
-                      >
-                        −
-                      </button>
-                      <span aria-label={`${String(qty)} exemplaire${qty > 1 ? 's' : ''}`}>
-                        ×{qty}
-                      </span>
-                      <button
-                        type="button"
-                        className="button-secondary"
-                        aria-label={`Ajouter un exemplaire de ${name}`}
-                        onClick={() => void collectionStore.getState().add(poolId, card.id, 1)}
-                      >
-                        +
-                      </button>
-                    </span>
-                  </li>
-                );
-              })}
-          </ul>
-        </div>
-      ))}
+      </div>
+      <ul className="tile-grid">
+        {shown.map(({ card, qty }) => {
+          const name = displayName(card);
+          const copies = `${String(qty)} exemplaire${qty > 1 ? 's' : ''}`;
+          return (
+            <li key={card.id} className="tile-grid__item">
+              <CardTile
+                card={card}
+                qty={qty}
+                label={`${name}, ${copies} : voir la fiche`}
+                onOpen={() => {
+                  setOpenId(card.id);
+                }}
+              />
+              <QuantityControls
+                name={name}
+                qty={qty}
+                onChange={(count) => {
+                  change(card.id, count);
+                }}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      {opened && (
+        <CardSheet
+          card={opened.card}
+          onClose={() => {
+            setOpenId(null);
+          }}
+        >
+          <QuantityControls
+            name={displayName(opened.card)}
+            qty={opened.qty}
+            large
+            onChange={(count) => {
+              change(opened.card.id, count);
+            }}
+          />
+        </CardSheet>
+      )}
     </>
+  );
+}
+
+/** Répartition des couleurs du lot, en barres (sur grand écran, à côté des cartes). */
+function ColorSummary({ contents }: { contents: PoolCard[] }) {
+  const counts = countByColorGroup(contents);
+  const max = Math.max(1, ...GROUP_ORDER.map((g) => counts[g] ?? 0));
+  return (
+    <div className="panel color-summary">
+      <h3>Couleurs du lot</h3>
+      <ul className="color-summary__list">
+        {GROUP_ORDER.filter((g) => counts[g]).map((g) => (
+          <li key={g} className="color-summary__row">
+            <span className={`color-dot color-dot--${g}`} aria-hidden="true" />
+            <span className="color-summary__label">{COLOR_LABELS[g]}</span>
+            <span className="color-summary__track" aria-hidden="true">
+              <span
+                className={`color-summary__bar tile__frame--${g}`}
+                style={{ width: `${String(((counts[g] ?? 0) / max) * 100)}%` }}
+              />
+            </span>
+            <span className="color-summary__count">{counts[g]}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Boutons − et + autour de la quantité d'une carte. */
+function QuantityControls({
+  name,
+  qty,
+  large = false,
+  onChange,
+}: {
+  name: string;
+  qty: number;
+  large?: boolean;
+  onChange: (count: number) => void;
+}) {
+  return (
+    <span className={large ? 'qty qty--large' : 'qty'}>
+      <button
+        type="button"
+        className="button-secondary"
+        aria-label={`Retirer un exemplaire de ${name}`}
+        onClick={() => {
+          onChange(-1);
+        }}
+      >
+        −
+      </button>
+      <span aria-label={`${String(qty)} exemplaire${qty > 1 ? 's' : ''}`}>×{qty}</span>
+      <button
+        type="button"
+        aria-label={`Ajouter un exemplaire de ${name}`}
+        onClick={() => {
+          onChange(1);
+        }}
+      >
+        +
+      </button>
+    </span>
   );
 }
 
@@ -367,7 +486,7 @@ function PoolActions({
   };
 
   return (
-    <div className="pool__actions">
+    <div className="panel pool__actions">
       <h3>Exporter</h3>
       <div className="pool__buttons">
         <button type="button" disabled={contents.length === 0} onClick={() => void copy()}>
