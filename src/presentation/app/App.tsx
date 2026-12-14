@@ -3,6 +3,7 @@ import { createHashRouter, RouterProvider } from 'react-router';
 import { routes } from './routes';
 import { ServicesProvider, type AppServices } from './services';
 import './styles.css';
+import './arcane.css';
 
 export interface AppProps {
   services: AppServices;

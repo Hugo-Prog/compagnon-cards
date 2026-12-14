@@ -4,6 +4,7 @@ import { poolSize } from '../../domain/collection/pool';
 import { useDecksStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { myCardsPath } from '../collection/MyCardsPage';
+import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
 import { useProposals, useReserve } from './use-reserve';
 
@@ -68,7 +69,11 @@ export function DecksPage() {
           ) : (
             <ol className="decks__proposals">
               {proposals.map((p, i) => (
-                <li key={p.id} className="decks__proposal">
+                <li
+                  key={p.id}
+                  className="decks__proposal deck-aura"
+                  style={deckAuraStyle(p.colors)}
+                >
                   <h3>
                     <span className="decks__rank">{i + 1}.</span>{' '}
                     <Link to={proposalPath(setCode, p.id)}>{p.name}</Link>
