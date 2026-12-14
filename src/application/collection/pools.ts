@@ -1,6 +1,8 @@
 import {
   POOL_SCHEMA_VERSION,
   withAdded,
+  withExtraSet,
+  withoutExtraSet,
   withQuantity,
   type Pool,
   type PoolEntry,
@@ -27,10 +29,15 @@ export interface PoolUseCases {
   /** Ajoute `count` exemplaires (1 par défaut ; négatif pour en retirer). */
   add(id: string, cardId: string, count?: number): Promise<Pool>;
   setQuantity(id: string, cardId: string, qty: number): Promise<Pool>;
+  /** Ajoute une extension complémentaire au lot (« Marvel Universe »…). */
+  addExtraSet(id: string, setCode: string): Promise<Pool>;
+  /** Retire une extension complémentaire du lot. */
+  removeExtraSet(id: string, setCode: string): Promise<Pool>;
   remove(id: string): Promise<void>;
   /** Enregistre un lot importé d'un fichier, sous un nouvel identifiant. */
   importPool(input: {
     set: string;
+    extraSets?: string[];
     name: string;
     origin: PoolOrigin;
     cards: PoolEntry[];
@@ -63,6 +70,7 @@ export function createPoolUseCases(deps: {
   const cleanName = (name: string) => name.trim() || 'Lot sans nom';
   const newPool = (input: {
     set: string;
+    extraSets?: string[];
     name: string;
     origin: PoolOrigin;
     cards: PoolEntry[];
@@ -73,6 +81,10 @@ export function createPoolUseCases(deps: {
       id: deps.ids.next(),
       name: cleanName(input.name),
       set: input.set.toLowerCase(),
+      extraSets: (input.extraSets ?? []).reduce<string[]>(
+        (codes, code) => withExtraSet({ set: input.set.toLowerCase(), extraSets: codes }, code),
+        [],
+      ),
       origin: input.origin,
       createdAt: now,
       updatedAt: now,
@@ -95,6 +107,9 @@ export function createPoolUseCases(deps: {
       update(id, (p) => ({ cards: withAdded(p.cards, cardId, count) })),
     setQuantity: (id, cardId, qty) =>
       update(id, (p) => ({ cards: withQuantity(p.cards, cardId, qty) })),
+    addExtraSet: (id, setCode) => update(id, (p) => ({ extraSets: withExtraSet(p, setCode) })),
+    removeExtraSet: (id, setCode) =>
+      update(id, (p) => ({ extraSets: withoutExtraSet(p, setCode) })),
     remove: (id) => deps.store.remove(id),
     async importPool(input) {
       const cards = input.cards.reduce<PoolEntry[]>(

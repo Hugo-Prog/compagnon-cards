@@ -70,11 +70,39 @@ describe('CompagnonDatabase', () => {
     const v4 = new CompagnonDatabase(nom);
     await v4.open();
 
-    expect(v4.verno).toBe(4);
+    expect(v4.verno).toBeGreaterThanOrEqual(4);
     expect(v4.tables.map((t) => t.name)).toContain('decks');
     expect(await v4.pools.get('lot-1')).toMatchObject({ set: 'tst' });
     expect(await v4.decks.count()).toBe(0);
 
     await v4.delete();
+  });
+
+  it('migre une base de la version 4 vers la version 5 : lots au schéma 2, sans extension complémentaire', async () => {
+    const nom = 'migration-v4-v5';
+    const v4 = new Dexie(nom);
+    v4.version(1).stores({ sets: 'code, releasedAt', meta: 'key' });
+    v4.version(2).stores({ cards: 'id, set', downloads: 'set', symbols: 'symbol' });
+    v4.version(3).stores({ pools: 'id, set' });
+    v4.version(4).stores({ decks: 'id, set' });
+    await v4.table('pools').put({
+      schemaVersion: 1,
+      id: 'lot-1',
+      set: 'spm',
+      cards: [{ cardId: 'c1', qty: 2 }],
+    });
+    v4.close();
+
+    const v5 = new CompagnonDatabase(nom);
+    await v5.open();
+
+    expect(v5.verno).toBe(5);
+    expect(await v5.pools.get('lot-1')).toMatchObject({
+      schemaVersion: 2,
+      extraSets: [],
+      cards: [{ cardId: 'c1', qty: 2 }],
+    });
+
+    await v5.delete();
   });
 });

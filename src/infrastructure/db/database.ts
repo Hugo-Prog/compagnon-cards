@@ -23,6 +23,8 @@ export interface PoolRecord {
   id: string;
   name: string;
   set: string;
+  /** Extensions complémentaires ; absent avant la version 5 de la base. */
+  extraSets?: string[];
   origin: 'real' | 'virtual';
   createdAt: string;
   updatedAt: string;
@@ -85,5 +87,18 @@ export class CompagnonDatabase extends Dexie {
     this.version(4).stores({
       decks: 'id, set',
     });
+    // Version 5 (v0.3) : lots multi-extensions. Chaque lot reçoit une liste vide
+    // d'extensions complémentaires et passe au schéma 2 ; ses cartes ne changent pas.
+    this.version(5)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table<PoolRecord>('pools')
+          .toCollection()
+          .modify((pool) => {
+            pool.extraSets ??= [];
+            pool.schemaVersion = 2;
+          }),
+      );
   }
 }

@@ -7,6 +7,8 @@ const toPool = (r: PoolRecord): Pool => ({
   id: r.id,
   name: r.name,
   set: r.set,
+  // Un lot de la version 1 (pas encore migré) n'a pas d'extension complémentaire.
+  extraSets: [...(r.extraSets ?? [])],
   origin: r.origin,
   createdAt: new Date(r.createdAt),
   updatedAt: new Date(r.updatedAt),
@@ -19,6 +21,7 @@ const toRecord = (p: Pool): PoolRecord => ({
   id: p.id,
   name: p.name,
   set: p.set,
+  extraSets: [...p.extraSets],
   origin: p.origin,
   createdAt: p.createdAt.toISOString(),
   updatedAt: p.updatedAt.toISOString(),

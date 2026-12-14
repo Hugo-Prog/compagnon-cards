@@ -12,6 +12,8 @@ export interface CollectionState {
   rename: (id: string, name: string) => Promise<void>;
   add: (id: string, cardId: string, count?: number) => Promise<void>;
   setQuantity: (id: string, cardId: string, qty: number) => Promise<void>;
+  addExtraSet: (id: string, setCode: string) => Promise<void>;
+  removeExtraSet: (id: string, setCode: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
   importPool: (file: ImportedPool) => Promise<Pool>;
 }
@@ -77,6 +79,12 @@ export function createCollectionStore(pools: PoolUseCases) {
       },
       async setQuantity(id, cardId, qty) {
         put(await pools.setQuantity(id, cardId, qty));
+      },
+      async addExtraSet(id, setCode) {
+        put(await pools.addExtraSet(id, setCode));
+      },
+      async removeExtraSet(id, setCode) {
+        put(await pools.removeExtraSet(id, setCode));
       },
       async remove(id) {
         await pools.remove(id);

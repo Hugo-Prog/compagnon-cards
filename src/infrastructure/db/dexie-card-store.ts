@@ -7,6 +7,9 @@ export const cardsFetchedAtKey = (setCode: string) => `cards.${setCode}.fetchedA
 /** Clé des codes des extensions bonus téléchargées avec une extension, dans `meta`. */
 export const cardsBonusSetsKey = (setCode: string) => `cards.${setCode}.bonusSets`;
 
+/** Clé de la version du format des cartes gardées pour une extension, dans `meta`. */
+export const cardsFormatKey = (setCode: string) => `cards.${setCode}.format`;
+
 /** Lit la liste enregistrée « abc,def » ; absente pour un cache plus ancien. */
 function parseCodes(value: string | undefined): string[] | undefined {
   return value?.split(',').filter((code) => code !== '');
@@ -33,17 +36,23 @@ export class DexieCardStore implements CardStore {
         .where('set')
         .anyOf([setCode, ...(bonusSets ?? [])])
         .toArray();
-      return { cards, fetchedAt, bonusSets };
+      const format = Number((await this.db.meta.get(cardsFormatKey(setCode)))?.value);
+      return { cards, fetchedAt, bonusSets, format: Number.isNaN(format) ? undefined : format };
     });
   }
 
-  async write(setCode: string, { cards, fetchedAt, bonusSets = [] }: CachedCards): Promise<void> {
+  async write(
+    setCode: string,
+    { cards, fetchedAt, bonusSets = [], format }: CachedCards,
+  ): Promise<void> {
     // Tout ou rien : les cartes de l'extension et leur date changent ensemble.
     await this.db.transaction('rw', this.db.cards, this.db.meta, async () => {
       await this.db.cards.where('set').equals(setCode).delete();
       await this.db.cards.bulkPut(cards);
       await this.db.meta.put({ key: cardsFetchedAtKey(setCode), value: fetchedAt.toISOString() });
       await this.db.meta.put({ key: cardsBonusSetsKey(setCode), value: bonusSets.join(',') });
+      if (format === undefined) await this.db.meta.delete(cardsFormatKey(setCode));
+      else await this.db.meta.put({ key: cardsFormatKey(setCode), value: String(format) });
     });
   }
 }

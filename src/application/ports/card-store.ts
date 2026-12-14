@@ -9,6 +9,8 @@ export interface CachedCards {
    * avant leur prise en charge (11 décembre 2026) : il sera alors renouvelé.
    */
   bonusSets?: string[] | undefined;
+  /** Version du format des cartes (`CARDS_FORMAT`) ; absente avant la version 2. */
+  format?: number | undefined;
 }
 
 /** Port : stockage local des cartes, par extension. */

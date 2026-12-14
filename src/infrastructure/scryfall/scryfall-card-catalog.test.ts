@@ -47,6 +47,22 @@ describe('ScryfallCardCatalog', () => {
     ]);
   });
 
+  it('garde le nom de collection, celui de l’anglaise si la française n’en a pas', async () => {
+    const { catalog } = fakeClient(
+      fakeList([
+        fakeScryfallCard({ collector_number: '1', flavor_name: 'Armed Octopus' }),
+        fakeScryfallCard({ collector_number: '2', flavor_name: 'Other Octopus' }),
+      ]),
+      fakeList([
+        fakeFrenchCard({ collector_number: '1', flavor_name: 'Pieuvre armée' }),
+        fakeFrenchCard({ collector_number: '2' }),
+      ]),
+    );
+    const cards = await catalog.fetchSetCards('tst');
+
+    expect(cards.map((c) => c.flavorName)).toEqual(['Pieuvre armée', 'Other Octopus']);
+  });
+
   it('préfère l’impression française et garde l’anglaise sinon', async () => {
     const { catalog } = fakeClient(
       fakeList([

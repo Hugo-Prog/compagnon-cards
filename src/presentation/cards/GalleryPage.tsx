@@ -28,7 +28,12 @@ export function GalleryPage() {
   // Mode « ajouter à mon lot » : un toucher sur une carte l'ajoute au lot au lieu d'ouvrir sa fiche.
   const [searchParams] = useSearchParams();
   const addingTo = useCollectionStore((s) =>
-    s.pools.find((p) => p.id === searchParams.get('ajouter') && p.set === setCode),
+    // Le lot peut être d'une autre extension, dont celle-ci est une extension complémentaire.
+    s.pools.find(
+      (p) =>
+        p.id === searchParams.get('ajouter') &&
+        (p.set === setCode || p.extraSets.includes(setCode)),
+    ),
   );
 
   return (
@@ -45,7 +50,7 @@ export function GalleryPage() {
       {addingTo && (
         <div role="status" className="notice notice--adding">
           <p>Ajout au lot « {addingTo.name} » : touche une carte pour en ajouter un exemplaire.</p>
-          <Link to={poolPath(setCode, addingTo.id)}>Terminer</Link>
+          <Link to={poolPath(addingTo.set, addingTo.id)}>Terminer</Link>
         </div>
       )}
 

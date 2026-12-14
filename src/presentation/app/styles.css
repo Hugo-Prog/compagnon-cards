@@ -813,6 +813,7 @@ a {
 
 .my-cards__new input,
 .entry input,
+.extra-sets input,
 .pool__title input {
   padding: 0.5rem;
   font: inherit;
@@ -1692,4 +1693,44 @@ a.guide-card strong {
 .play-guide ul {
   padding-left: 1.2rem;
   margin: 0;
+}
+
+/* Nom de jeu (celui des règles) d'une carte qui affiche un nom de collection. */
+.card-details__game-name {
+  margin-top: -0.25rem;
+  color: var(--texte-doux);
+}
+
+/* Extensions du lot : la principale et les complémentaires (feuilles bonus…). */
+.extra-sets__list {
+  padding: 0;
+  list-style: none;
+}
+
+.extra-sets__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.extra-sets__list li > span {
+  flex: 1;
+}
+
+.extra-sets input {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+/* Fiche d'une carte : le balayage horizontal passe à la carte voisine, le vertical défile. */
+.card-page__swipe {
+  touch-action: pan-y pinch-zoom;
+}
+
+.card-page__hint {
+  font-size: 0.875rem;
+  color: var(--texte-doux);
 }

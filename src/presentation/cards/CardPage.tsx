@@ -1,11 +1,18 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { displayName, type Card, type CardFace, type CardImages } from '../../domain/cards/card';
-import { findByCollectorNumber } from '../../domain/collection/pool';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import {
+  displayName,
+  gameName,
+  type Card,
+  type CardFace,
+  type CardImages,
+} from '../../domain/cards/card';
+import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { RARITY_LABELS } from '../labels';
 import { cardPath } from './GalleryPage';
 import { KeywordList } from './KeywordList';
 import { CardText, ManaCost } from './ManaSymbols';
+import { useCardSwipe } from './swipe';
 import { useSetCards } from './use-set-cards';
 
 /** Écran « Fiche » : une carte en grand, avec tout son texte. */
@@ -14,6 +21,19 @@ export function CardPage() {
   const setCode = (params.code ?? '').toLowerCase();
   const number = params.number ?? '';
   const { entry, visible } = useSetCards(setCode);
+  const navigate = useNavigate();
+  const card =
+    entry?.status === 'ready' ? findByCollectorNumber(entry.cards, number, setCode) : undefined;
+  // Précédente et suivante parmi les cartes visibles avec les filtres de la galerie.
+  const index = card ? visible.findIndex((c) => c.id === card.id) : -1;
+  const previous = index > 0 ? visible[index - 1] : undefined;
+  const next = index >= 0 ? visible[index + 1] : undefined;
+  // Balayage et flèches du clavier : la carte voisine remplace celle-ci dans l'historique,
+  // pour que « retour » ramène à la galerie et non à chaque carte vue.
+  const swipe = useCardSwipe((direction) => {
+    const target = direction === 'next' ? next : previous;
+    if (target) void navigate(cardPath(target, setCode), { replace: true });
+  });
   const back = (
     <p>
       <Link to={`/extensions/${setCode}`}>← Galerie</Link>
@@ -29,7 +49,12 @@ export function CardPage() {
     );
   }
 
-  const card = findByCollectorNumber(entry.cards, number, setCode);
+  // Carte d'une extension complémentaire d'un lot (« MAR 12 ») : sa fiche est dans son extension.
+  const other = parseCollectorInput(number).set;
+  if (!card && entry.status === 'ready' && other !== undefined && other !== setCode) {
+    const target = `/extensions/${other}/cartes/${encodeURIComponent(parseCollectorInput(number).number)}`;
+    return <Navigate to={target} replace />;
+  }
   if (!card) {
     return (
       <section>
@@ -40,16 +65,19 @@ export function CardPage() {
     );
   }
 
-  // Précédente et suivante parmi les cartes visibles avec les filtres de la galerie.
-  const index = visible.findIndex((c) => c.id === card.id);
-  const previous = index > 0 ? visible[index - 1] : undefined;
-  const next = index >= 0 ? visible[index + 1] : undefined;
-
   return (
     <section className="card-page" aria-labelledby="titre-carte">
       {back}
       {/* La clé remet la face visible au recto quand on change de carte. */}
-      <CardDetails key={card.id} card={card} />
+      <div className="card-page__swipe" {...swipe}>
+        <CardDetails key={card.id} card={card} />
+      </div>
+      {(previous ?? next) && (
+        <p className="card-page__hint">
+          Glisse la carte vers la gauche ou la droite (ou utilise les flèches du clavier) pour
+          passer à la suivante.
+        </p>
+      )}
       <nav className="card-page__nav" aria-label="Cartes voisines">
         {previous && (
           <Link to={cardPath(previous, setCode)} rel="prev">
@@ -109,6 +137,11 @@ function CardDetails({ card }: { card: Card }) {
             </span>
           )}
         </h2>
+        {gameName(card) !== undefined && (
+          <p className="card-details__game-name">
+            Nom de jeu : <strong>{gameName(card)}</strong>
+          </p>
+        )}
         {textFaces.map((f, i) => (
           <FaceText key={i} face={f} showName={textFaces.length > 1 || f !== card} />
         ))}

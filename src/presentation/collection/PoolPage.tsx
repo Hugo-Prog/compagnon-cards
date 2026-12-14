@@ -12,15 +12,20 @@ import {
   type PoolCard,
   type PoolColorGroup,
 } from '../../domain/collection/pool';
-import { useCollectionStore, useServices } from '../app/services';
+import { useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { CardSheet } from '../cards/CardSheet';
 import { CardTile } from '../cards/CardTile';
 import { Thumbnail } from '../cards/Thumbnail';
-import { useSetCards } from '../cards/use-set-cards';
+import { useCardsOfSets } from '../cards/use-set-cards';
+import { selectSets } from '../../domain/sets/select-sets';
+import type { Pool } from '../../domain/collection/pool';
 import { formatCardCount } from '../format';
 import { COLOR_LABELS } from '../labels';
 import { decksPath } from '../decks/DecksPage';
 import { myCardsPath } from './MyCardsPage';
+
+/** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
+const NO_EXTRA_SETS: readonly string[] = [];
 
 const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless'];
 
@@ -29,11 +34,11 @@ export function PoolPage() {
   const params = useParams();
   const setCode = (params.code ?? '').toLowerCase();
   const poolId = params.poolId ?? '';
-  const { entry } = useSetCards(setCode);
   const { collectionStore } = useServices();
   const status = useCollectionStore((s) => s.status);
   const pool = useCollectionStore((s) => s.pools.find((p) => p.id === poolId));
-  const cards = entry?.cards;
+  // Cartes de l'extension principale, puis de ses extensions complémentaires.
+  const { entry, cards, failedExtras } = useCardsOfSets(setCode, pool?.extraSets ?? NO_EXTRA_SETS);
   const contents = useMemo(
     () => (pool && cards ? resolvePool(pool.cards, cards) : []),
     [pool, cards],
@@ -68,7 +73,14 @@ export function PoolPage() {
         </p>
       )}
 
-      {cards && entry.status === 'ready' && (
+      {failedExtras.length > 0 && (
+        <p role="alert" className="notice notice--error">
+          Cartes indisponibles pour {failedExtras.map((c) => c.toUpperCase()).join(', ')} : vérifie
+          ta connexion.
+        </p>
+      )}
+
+      {cards && (
         <div className="pool__layout">
           <div className="pool__main">
             <div className="panel pool__entry">
@@ -81,6 +93,8 @@ export function PoolPage() {
                 </Link>
               </p>
             </div>
+
+            <ExtraSetsPanel pool={pool} contents={contents} />
 
             <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
             <PoolContents contents={contents} poolId={pool.id} />
@@ -541,6 +555,94 @@ function PoolActions({
           Supprimer ce lot
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Extensions du lot : la principale, et les extensions complémentaires que le joueur
+ * ajoute pour y saisir des cartes rangées à part (feuilles bonus partagées, invités…).
+ */
+function ExtraSetsPanel({ pool, contents }: { pool: Pool; contents: readonly PoolCard[] }) {
+  const { collectionStore } = useServices();
+  const sets = useSetsStore((s) => s.sets);
+  const [query, setQuery] = useState('');
+  const nameOf = (code: string) => sets.find((s) => s.code === code)?.name ?? code.toUpperCase();
+  const results =
+    query.trim() === ''
+      ? []
+      : selectSets(sets, { query, showAll: true })
+          .filter((s) => s.code !== pool.set && !pool.extraSets.includes(s.code))
+          .slice(0, 6);
+
+  return (
+    <div className="panel extra-sets">
+      <h3>Extensions du lot</h3>
+      <p className="deck__muted">
+        Une carte rangée dans une autre extension (feuille bonus comme « Marvel Universe », cartes
+        invitées…) ? Ajoute son extension au lot, puis saisis-la par son nom ou par « MAR 12 ».
+      </p>
+      <ul className="extra-sets__list">
+        <li>
+          <strong>{nameOf(pool.set)}</strong> <small>(principale)</small>
+        </li>
+        {pool.extraSets.map((code) => {
+          const used = contents.some(({ card }) => card.set === code);
+          return (
+            <li key={code}>
+              <span>
+                {nameOf(code)} <small>{code.toUpperCase()}</small>
+              </span>
+              <Link to={`/extensions/${code}?ajouter=${encodeURIComponent(pool.id)}`}>Galerie</Link>
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={used}
+                title={used ? 'Retire d’abord ses cartes du lot' : undefined}
+                aria-label={`Retirer ${nameOf(code)} du lot`}
+                onClick={() => void collectionStore.getState().removeExtraSet(pool.id, code)}
+              >
+                Retirer
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <label htmlFor="ajout-extension">Ajouter une extension au lot</label>
+      <input
+        id="ajout-extension"
+        type="search"
+        autoComplete="off"
+        placeholder="Nom ou code, par exemple MAR"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+        }}
+      />
+      {results.length > 0 && (
+        <ul className="entry__results">
+          {results.map((set) => (
+            <li key={set.code}>
+              <button
+                type="button"
+                className="entry__result"
+                onClick={() => {
+                  setQuery('');
+                  void collectionStore.getState().addExtraSet(pool.id, set.code);
+                }}
+              >
+                <span>
+                  {set.name} <small>{set.code.toUpperCase()}</small>
+                </span>
+                <span className="entry__plus" aria-hidden="true">
+                  +
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {query.trim() !== '' && results.length === 0 && <p>Aucune extension trouvée.</p>}
     </div>
   );
 }

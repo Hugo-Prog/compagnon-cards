@@ -45,6 +45,12 @@ export interface Card {
   name: string;
   /** Nom imprimé dans la langue de la carte. */
   printedName?: string | undefined;
+  /**
+   * Nom de collection, imprimé en gros sur certaines cartes « réhabillées » (Universes
+   * Beyond, feuilles bonus) : « Doc Ock, armé et dangereux » sur une carte Lorthos.
+   * Le nom de jeu (celui des règles) reste `printedName` / `name`.
+   */
+  flavorName?: string | undefined;
   manaCost?: string | undefined;
   /** Valeur de mana (coût converti). */
   cmc: number;
@@ -85,9 +91,21 @@ export function collectorLabel(
     : `${card.set.toUpperCase()} ${card.collectorNumber}`;
 }
 
-/** Nom à afficher : le nom imprimé (français) s'il existe, sinon le nom de référence. */
-export function displayName(card: Pick<Card, 'name' | 'printedName'>): string {
-  return card.printedName ?? card.name;
+/**
+ * Nom à afficher : le nom de collection s'il existe (celui que le joueur lit en gros
+ * sur sa carte), sinon le nom imprimé (français), sinon le nom de référence.
+ */
+export function displayName(
+  card: Pick<Card, 'name' | 'printedName'> & { flavorName?: string | undefined },
+): string {
+  return card.flavorName ?? card.printedName ?? card.name;
+}
+
+/** Nom de jeu (celui des règles), quand la carte affiche un nom de collection. */
+export function gameName(
+  card: Pick<Card, 'name' | 'printedName' | 'flavorName'>,
+): string | undefined {
+  return card.flavorName === undefined ? undefined : (card.printedName ?? card.name);
 }
 
 /** Images de la face visible : celles de la carte, sinon celles de sa première face. */
