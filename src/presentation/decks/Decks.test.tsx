@@ -54,6 +54,40 @@ describe('écrans des decks', () => {
     expect(screen.getByText(/Aucun deck gardé pour l'instant/)).toBeVisible();
   });
 
+  it('compte dans la réserve les cartes des extensions complémentaires des lots', async () => {
+    const pools = createPoolUseCases({
+      store: new MemoryPoolStore(),
+      clock: { now: () => new Date(2026, 11, 11, 10) },
+      ids: sequentialIds(),
+    });
+    const lot = await pools.create({ set: 'tst', name: 'Lot' });
+    await pools.addExtraSet(lot.id, 'bon');
+    for (const { card, qty } of pool) await pools.add(lot.id, card.id, qty);
+    // La moitié des cartes n'arrive qu'avec l'extension complémentaire « bon ».
+    const moitie = Math.floor(cards.length / 2);
+    const charger = vi.fn((code: string) =>
+      Promise.resolve({
+        cards: code === 'bon' ? cards.slice(moitie) : cards.slice(0, moitie),
+        fetchedAt: new Date(),
+        source: 'cache' as const,
+      }),
+    );
+    renderRoute(
+      '/extensions/tst/decks',
+      makeServices({
+        collectionStore: createCollectionStore(pools),
+        cardsStore: createCardsStore(charger),
+        setsStore: createSetsStore(() =>
+          Promise.resolve({ sets: [makeSet()], fetchedAt: new Date(), source: 'cache' }),
+        ),
+      }),
+    );
+
+    const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
+    expect(liens).toHaveLength(3);
+    expect(charger).toHaveBeenCalledWith('bon');
+  });
+
   it('mène de « Mes cartes » aux trois decks proposés', async () => {
     const user = userEvent.setup();
     await setup('/extensions/tst/mes-cartes');

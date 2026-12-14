@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import {
   displayName,
   gameName,
@@ -7,7 +7,7 @@ import {
   type CardFace,
   type CardImages,
 } from '../../domain/cards/card';
-import { findByCollectorNumber } from '../../domain/collection/pool';
+import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { RARITY_LABELS } from '../labels';
 import { cardPath } from './GalleryPage';
 import { KeywordList } from './KeywordList';
@@ -36,6 +36,12 @@ export function CardPage() {
   }
 
   const card = findByCollectorNumber(entry.cards, number, setCode);
+  // Carte d'une extension complémentaire d'un lot (« MAR 12 ») : sa fiche est dans son extension.
+  const other = parseCollectorInput(number).set;
+  if (!card && entry.status === 'ready' && other !== undefined && other !== setCode) {
+    const target = `/extensions/${other}/cartes/${encodeURIComponent(parseCollectorInput(number).number)}`;
+    return <Navigate to={target} replace />;
+  }
   if (!card) {
     return (
       <section>

@@ -46,6 +46,7 @@ describe('collection-store', () => {
     const importe = await store.getState().importPool({
       name: 'Importé',
       set: 'spm',
+      extraSets: [],
       origin: 'real',
       cards: [{ cardId: 'x', qty: 1 }],
     });

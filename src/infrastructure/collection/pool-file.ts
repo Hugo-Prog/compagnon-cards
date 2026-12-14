@@ -8,13 +8,15 @@ import type { Pool } from '../../domain/collection/pool';
  * aucune donnée de carte, aucun prix.
  */
 export const POOL_FILE_FORMAT = 'compagnon-cards/lot';
-export const POOL_FILE_VERSION = 1;
+/** Version 2 (14 décembre 2026) : extensions complémentaires. La version 1 se lit encore. */
+export const POOL_FILE_VERSION = 2;
 
 const poolFileSchema = z.object({
   format: z.literal(POOL_FILE_FORMAT),
-  version: z.literal(POOL_FILE_VERSION),
+  version: z.union([z.literal(1), z.literal(POOL_FILE_VERSION)]),
   name: z.string().max(200),
   set: z.string().min(1).max(20),
+  extraSets: z.array(z.string().min(1).max(20)).max(50).default([]),
   origin: z.enum(['real', 'virtual']),
   cards: z
     .array(
@@ -45,6 +47,7 @@ export function writePoolFile(
     version: POOL_FILE_VERSION,
     name: pool.name,
     set: pool.set,
+    extraSets: pool.extraSets,
     origin: pool.origin,
     cards: pool.cards.map(({ cardId, qty }) => {
       const collectorNumber = collectorNumbers.get(cardId);
@@ -66,10 +69,11 @@ export function readPoolFile(text: string): ImportedPool {
   if (!parsed.success) {
     throw new InvalidPoolFileError(z.prettifyError(parsed.error));
   }
-  const { name, set, origin, cards } = parsed.data;
+  const { name, set, extraSets, origin, cards } = parsed.data;
   return {
     name,
     set: set.toLowerCase(),
+    extraSets: extraSets.map((code) => code.toLowerCase()),
     origin,
     cards: cards.map(({ cardId, qty }) => ({ cardId, qty })),
   };

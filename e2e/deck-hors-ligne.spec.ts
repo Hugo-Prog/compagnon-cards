@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { EXTENSION_BONUS, GRANDE_EXTENSION, simulerScryfall } from './scryfall-simule.ts';
+import {
+  EXTENSION_BONUS,
+  EXTENSION_INVITES,
+  GRANDE_EXTENSION,
+  simulerScryfall,
+} from './scryfall-simule.ts';
 
 /**
  * Parcours complet de la v0.3 : garder l'extension hors ligne, saisir un lot (cartes
@@ -43,6 +48,17 @@ test('parcours complet : lot, trois decks, guide, deck gardé puis consulté en 
   await page.getByLabel('Ou cherche par nom').fill('bbx-1');
   await page.getByRole('button', { name: /\(n° BBX 1\)$/ }).click();
   await expect(page.getByRole('heading', { name: /Contenu du lot : 51 cartes/ })).toBeVisible();
+
+  // Extension complémentaire, rattachée à aucune autre : on l'ajoute au lot, puis sa carte.
+  await page.getByLabel('Ajouter une extension au lot').fill('invités');
+  await page.getByRole('button', { name: new RegExp(EXTENSION_INVITES.nom) }).click();
+  await expect(
+    page.getByRole('button', { name: `Retirer ${EXTENSION_INVITES.nom} du lot` }),
+  ).toBeVisible();
+  await numero.fill('INV 2');
+  await expect(page.locator('.entry__preview strong')).toBeVisible();
+  await numero.press('Enter');
+  await expect(page.getByRole('heading', { name: /Contenu du lot : 52 cartes/ })).toBeVisible();
 
   // Trois propositions, puis la première et son guide de jeu.
   await page.getByRole('link', { name: 'Voir les decks proposés' }).click();
