@@ -1,6 +1,12 @@
 import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { collectorLabel, displayName, frontImages, type Card } from '../../domain/cards/card';
+import {
+  collectorLabel,
+  displayName,
+  frontImages,
+  gameName,
+  type Card,
+} from '../../domain/cards/card';
 import { evaluateCard, ROLE_LABELS } from '../../domain/recommendation/card-evaluation';
 import { cardPath } from './GalleryPage';
 import { ManaCost } from './ManaSymbols';
@@ -84,6 +90,9 @@ export function CardSheet({
             <h2 id={titleId} className="sheet__title">
               {name}
             </h2>
+            {gameName(card) !== undefined && (
+              <p className="sheet__meta">Nom de jeu : {gameName(card)}</p>
+            )}
             <p className="sheet__meta">
               <ManaCost cost={card.manaCost ?? card.faces?.[0]?.manaCost} />
             </p>

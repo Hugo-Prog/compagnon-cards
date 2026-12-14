@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeCard, makeSet } from '../../test/fixtures';
 import type { CachedCards, CardStore } from '../ports/card-store';
-import { createLoadSetCards } from './load-set-cards';
+import { CARDS_FORMAT, createLoadSetCards } from './load-set-cards';
 
 const JOUR = 24 * 60 * 60 * 1000;
 const maintenant = new Date('2026-12-10T12:00:00Z');
@@ -39,6 +39,7 @@ describe('createLoadSetCards', () => {
       tst: {
         cards: [makeCard({ id: 'en-cache' })],
         fetchedAt: new Date(maintenant.getTime() - 6 * JOUR),
+        format: CARDS_FORMAT,
       },
     });
     const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
@@ -119,5 +120,16 @@ describe('createLoadSetCards', () => {
     await load('tst');
 
     expect(fetchSetCards).toHaveBeenCalledWith('tst', []);
+  });
+
+  it('renouvelle un cache récent d’un ancien format', async () => {
+    const fetchSetCards = vi.fn(() => Promise.resolve([makeCard({ id: 'neuve' })]));
+    const store = memoryStore({
+      tst: { cards: [makeCard({ id: 'vieille' })], fetchedAt: maintenant, format: 1 },
+    });
+    const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
+
+    expect(result.cards[0]?.id).toBe('neuve');
+    expect(store.entries.tst?.format).toBe(CARDS_FORMAT);
   });
 });

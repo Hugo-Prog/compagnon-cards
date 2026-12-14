@@ -62,6 +62,7 @@ export function toCard(card: ScryfallCard): Card {
     lang: card.lang,
     name: card.name,
     printedName: card.printed_name,
+    flavorName: card.flavor_name,
     manaCost: card.mana_cost,
     cmc: card.cmc ?? 0,
     colors: cardColors(card),
@@ -95,7 +96,15 @@ function lacksImage(card: ScryfallCard): boolean {
  * Une impression française sans image scannée garde ses textes français mais prend
  * les images de l'impression anglaise.
  */
-export function pickLocalized(english: ScryfallCard | undefined, french: ScryfallCard | undefined) {
+export function pickLocalized(
+  english: ScryfallCard | undefined,
+  frenchPrint: ScryfallCard | undefined,
+) {
+  // Nom de collection absent de l'impression française : celui de l'anglaise.
+  const french = frenchPrint && {
+    ...frenchPrint,
+    flavor_name: frenchPrint.flavor_name ?? english?.flavor_name,
+  };
   if (!french) return english;
   if (!english || !lacksImage(french)) return french;
   return {

@@ -24,6 +24,13 @@ export interface LoadSetCardsDependencies {
   listSets?: () => Promise<readonly SetInfo[]>;
 }
 
+/**
+ * Version du format des cartes gardées en cache. À augmenter quand une carte gagne un
+ * champ utile (2 : nom de collection, 14 décembre 2026) : les caches plus anciens sont
+ * alors renouvelés au prochain chargement en ligne.
+ */
+export const CARDS_FORMAT = 2;
+
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((code, i) => code === b[i]);
@@ -54,12 +61,13 @@ export function createLoadSetCards({
         const entry = await store.read(code);
         if (!entry) return null;
         cachedAt = entry.fetchedAt;
-        // Un cache sans les bonus attendus est périmé : il reste servi hors ligne.
-        const complete = sameCodes(entry.bonusSets ?? [], bonus);
+        // Un cache d'un ancien format ou sans les bonus attendus est périmé :
+        // il reste servi hors ligne.
+        const complete = entry.format === CARDS_FORMAT && sameCodes(entry.bonusSets ?? [], bonus);
         return { data: entry.cards, fetchedAt: complete ? entry.fetchedAt : new Date(0) };
       },
       write: ({ data, fetchedAt }) =>
-        store.write(code, { cards: data, fetchedAt, bonusSets: bonus }),
+        store.write(code, { cards: data, fetchedAt, bonusSets: bonus, format: CARDS_FORMAT }),
       fetch: () => catalog.fetchSetCards(code, bonus),
       clock,
       ...(maxAgeMs === undefined ? {} : { maxAgeMs }),

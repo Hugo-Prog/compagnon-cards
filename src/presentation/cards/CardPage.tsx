@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { displayName, type Card, type CardFace, type CardImages } from '../../domain/cards/card';
+import {
+  displayName,
+  gameName,
+  type Card,
+  type CardFace,
+  type CardImages,
+} from '../../domain/cards/card';
 import { findByCollectorNumber } from '../../domain/collection/pool';
 import { RARITY_LABELS } from '../labels';
 import { cardPath } from './GalleryPage';
@@ -109,6 +115,11 @@ function CardDetails({ card }: { card: Card }) {
             </span>
           )}
         </h2>
+        {gameName(card) !== undefined && (
+          <p className="card-details__game-name">
+            Nom de jeu : <strong>{gameName(card)}</strong>
+          </p>
+        )}
         {textFaces.map((f, i) => (
           <FaceText key={i} face={f} showName={textFaces.length > 1 || f !== card} />
         ))}
