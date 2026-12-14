@@ -1,7 +1,7 @@
 {
   "name": "compagnon-cards",
   "private": true,
-  "version": "0.3.0-beta.1",
+  "version": "0.3.0-beta.2",
   "description": "Compagnon Cards : appli gratuite pour apprendre le jeu et s'entraîner au format limité (contenu de fan non officiel).",
   "license": "MIT",
   "type": "module",
