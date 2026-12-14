@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
-import { collectorLabel, displayName, frontImages } from './card';
+import { collectorLabel, displayName, frontImages, gameName } from './card';
 
 describe('Card', () => {
   it('affiche le nom imprimé (français) en priorité', () => {
@@ -25,5 +25,16 @@ describe('Card', () => {
     const carte = makeCard({ set: 'bon', collectorNumber: '7' });
     expect(collectorLabel(carte, 'bon')).toBe('7');
     expect(collectorLabel(carte, 'tst')).toBe('BON 7');
+  });
+
+  it('affiche le nom de collection et garde le nom de jeu à part', () => {
+    const carte = makeCard({
+      name: 'Tide Lord',
+      printedName: 'Seigneur des marées',
+      flavorName: 'Pieuvre armée',
+    });
+    expect(displayName(carte)).toBe('Pieuvre armée');
+    expect(gameName(carte)).toBe('Seigneur des marées');
+    expect(gameName(makeCard({ printedName: 'Ours' }))).toBeUndefined();
   });
 });

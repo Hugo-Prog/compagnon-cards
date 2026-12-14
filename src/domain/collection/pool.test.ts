@@ -177,4 +177,9 @@ describe('affichage du lot', () => {
     expect(findByCollectorNumber(cartes, 'xyz 12', 'tst')).toBeUndefined();
     expect(findByCollectorNumber(cartes, 'bon ', 'tst')).toBeUndefined();
   });
+
+  it('trouve une carte par son nom de collection', () => {
+    const pieuvre = makeCard({ id: 'p', name: 'Tide Lord', flavorName: 'Pieuvre armée' });
+    expect(searchByName([pieuvre], 'pieuvre arm')).toEqual([pieuvre]);
+  });
 });

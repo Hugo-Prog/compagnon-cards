@@ -78,6 +78,8 @@ export const scryfallCardSchema = z.object({
   collector_number: z.string(),
   name: z.string(),
   printed_name: z.string().optional(),
+  /** Nom de collection imprimé en gros sur certaines cartes (« Doc Ock… » sur une carte Lorthos). */
+  flavor_name: z.string().optional(),
   mana_cost: z.string().optional(),
   cmc: z.number().optional(),
   colors: z.array(colorSchema).optional(),

@@ -1693,3 +1693,9 @@ a.guide-card strong {
   padding-left: 1.2rem;
   margin: 0;
 }
+
+/* Nom de jeu (celui des règles) d'une carte qui affiche un nom de collection. */
+.card-details__game-name {
+  margin-top: -0.25rem;
+  color: var(--texte-doux);
+}

@@ -118,9 +118,12 @@ export function searchByName(cards: readonly Card[], query: string, limit = 8): 
   if (wanted === '') return [];
   return cards
     .filter((c) =>
-      [c.name, c.printedName, ...(c.faces ?? []).flatMap((f) => [f.name, f.printedName])].some(
-        (n) => n !== undefined && normalizeText(n).includes(wanted),
-      ),
+      [
+        c.name,
+        c.printedName,
+        c.flavorName,
+        ...(c.faces ?? []).flatMap((f) => [f.name, f.printedName]),
+      ].some((n) => n !== undefined && normalizeText(n).includes(wanted)),
     )
     .slice(0, limit);
 }

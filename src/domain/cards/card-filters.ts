@@ -54,7 +54,12 @@ function matchesColor(card: Card, filter: ColorFilter): boolean {
 function matchesQuery(card: Card, query: string): boolean {
   const wanted = normalizeText(query);
   if (wanted === '') return true;
-  const names = [card.name, card.printedName, ...(card.faces ?? []).map((f) => f.printedName)];
+  const names = [
+    card.name,
+    card.printedName,
+    card.flavorName,
+    ...(card.faces ?? []).map((f) => f.printedName),
+  ];
   return names.some((name) => name !== undefined && normalizeText(name).includes(wanted));
 }
 
