@@ -18,6 +18,7 @@ export function toSetInfo(set: ScryfallSet): SetInfo {
     cardCount: set.card_count,
     iconSvgUri: set.icon_svg_uri,
     digital: set.digital,
+    parentSetCode: set.parent_set_code,
   };
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
-import { Link } from 'react-router';
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { Link, useParams } from 'react-router';
+import { collectorLabel, displayName, frontImages, type Card } from '../../domain/cards/card';
 import { evaluateCard, ROLE_LABELS } from '../../domain/recommendation/card-evaluation';
 import { cardPath } from './GalleryPage';
 import { ManaCost } from './ManaSymbols';
@@ -44,6 +44,8 @@ export function CardSheet({
   children?: ReactNode;
 }) {
   const titleId = useId();
+  // Extension de l'écran : une carte bonus y garde son code (« MAR 12 »).
+  const setCode = (useParams().code ?? card.set).toLowerCase();
   const closeButton = useRef<HTMLButtonElement>(null);
   const evaluation = useMemo(() => evaluateCard(card), [card]);
   const images = frontImages(card);
@@ -86,7 +88,7 @@ export function CardSheet({
               <ManaCost cost={card.manaCost ?? card.faces?.[0]?.manaCost} />
             </p>
             <p className="sheet__meta">
-              {card.typeLine} · n° {card.collectorNumber}
+              {card.typeLine} · n° {collectorLabel(card, setCode)}
             </p>
             {evaluation.kind !== 'land' && <Stars value={evaluation.score} />}
             {evaluation.roles.length > 0 && (
@@ -108,7 +110,7 @@ export function CardSheet({
         <p className="sheet__hint">Note et raisons calculées par l'appli, à titre indicatif.</p>
         {children}
         <div className="sheet__footer">
-          <Link to={cardPath(card)} className="button-like button-secondary">
+          <Link to={cardPath(card, setCode)} className="button-like button-secondary">
             Fiche complète
           </Link>
           <button type="button" ref={closeButton} onClick={onClose}>

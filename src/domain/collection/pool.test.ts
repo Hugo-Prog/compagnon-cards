@@ -165,4 +165,16 @@ describe('affichage du lot', () => {
     ];
     expect(resolvePool(entries, [a, b]).map((p) => p.card.id)).toEqual(['b', 'a']);
   });
+
+  it('trouve une carte bonus par le code de son extension, l’extension principale sinon', () => {
+    const principale = makeCard({ id: 'p', set: 'tst', collectorNumber: '12' });
+    const bonus = makeCard({ id: 'b', set: 'bon', collectorNumber: '12' });
+    const cartes = [bonus, principale];
+
+    expect(findByCollectorNumber(cartes, '12', 'tst')).toBe(principale);
+    expect(findByCollectorNumber(cartes, 'BON 12', 'tst')).toBe(bonus);
+    expect(findByCollectorNumber(cartes, 'bon-012', 'tst')).toBe(bonus);
+    expect(findByCollectorNumber(cartes, 'xyz 12', 'tst')).toBeUndefined();
+    expect(findByCollectorNumber(cartes, 'bon ', 'tst')).toBeUndefined();
+  });
 });

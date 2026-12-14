@@ -15,4 +15,9 @@ export interface SetInfo {
   iconSvgUri: string;
   /** Vrai pour une extension uniquement numérique (sans cartes physiques). */
   digital: boolean;
+  /**
+   * Code de l'extension « parente », pour une extension rattachée à une autre
+   * (feuille bonus des boosters, cartes promotionnelles, jetons…). Absent sinon.
+   */
+  parentSetCode?: string | undefined;
 }

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { displayName, type Card } from '../../domain/cards/card';
+import { collectorLabel, displayName, type Card } from '../../domain/cards/card';
 import {
   colorGroupOf,
   countByColorGroup,
@@ -73,8 +73,8 @@ export function PoolPage() {
           <div className="pool__main">
             <div className="panel pool__entry">
               <h3>Ajouter des cartes</h3>
-              <NumberEntry cards={cards} onAdd={add} />
-              <NameEntry cards={cards} onAdd={add} />
+              <NumberEntry cards={cards} setCode={setCode} onAdd={add} />
+              <NameEntry cards={cards} setCode={setCode} onAdd={add} />
               <p>
                 <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
                   Ajouter en touchant les cartes dans la galerie
@@ -161,15 +161,17 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
 /** Saisie par numéro de collection : on tape, on vérifie la miniature, on valide. */
 function NumberEntry({
   cards,
+  setCode,
   onAdd,
 }: {
   cards: readonly Card[];
+  setCode: string;
   onAdd: (cardId: string, count?: number) => Promise<void>;
 }) {
   const [number, setNumber] = useState('');
   const [last, setLast] = useState<Card | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const found = findByCollectorNumber(cards, number);
+  const found = findByCollectorNumber(cards, number, setCode);
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -204,7 +206,7 @@ function NumberEntry({
       </div>
       {found && (
         <p className="entry__preview">
-          <Thumbnail card={found} /> N° {found.collectorNumber} :{' '}
+          <Thumbnail card={found} /> N° {collectorLabel(found, setCode)} :{' '}
           <strong>{displayName(found)}</strong>
         </p>
       )}
@@ -235,9 +237,11 @@ function NumberEntry({
 /** Saisie par nom, en français ou en anglais. */
 function NameEntry({
   cards,
+  setCode,
   onAdd,
 }: {
   cards: readonly Card[];
+  setCode: string;
   onAdd: (cardId: string, count?: number) => Promise<void>;
 }) {
   const [query, setQuery] = useState('');
@@ -263,7 +267,7 @@ function NameEntry({
               <button
                 type="button"
                 className="entry__result"
-                aria-label={`Ajouter ${displayName(card)} (n° ${card.collectorNumber})`}
+                aria-label={`Ajouter ${displayName(card)} (n° ${collectorLabel(card, setCode)})`}
                 onClick={() => {
                   void onAdd(card.id);
                   setLast(displayName(card));
@@ -271,7 +275,7 @@ function NameEntry({
               >
                 <Thumbnail card={card} />
                 <span>
-                  {displayName(card)} <small>n° {card.collectorNumber}</small>
+                  {displayName(card)} <small>n° {collectorLabel(card, setCode)}</small>
                 </span>
                 <span className="entry__plus" aria-hidden="true">
                   +
@@ -475,7 +479,7 @@ function PoolActions({
 
   const download = () => {
     if (!pool) return;
-    const numbers = new Map(contents.map(({ card }) => [card.id, card.collectorNumber]));
+    const numbers = new Map(contents.map(({ card }) => [card.id, collectorLabel(card, setCode)]));
     const blob = new Blob([poolFiles.write(pool, numbers)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
