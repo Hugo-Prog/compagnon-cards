@@ -72,6 +72,19 @@ export interface Card {
   faces?: CardFace[] | undefined;
 }
 
+/**
+ * Numéro de collection à afficher dans une extension : « 12 » pour une carte de
+ * l'extension, « MAR 12 » pour une carte d'une extension bonus.
+ */
+export function collectorLabel(
+  card: Pick<Card, 'set' | 'collectorNumber'>,
+  mainSet: string,
+): string {
+  return card.set.toLowerCase() === mainSet.toLowerCase()
+    ? card.collectorNumber
+    : `${card.set.toUpperCase()} ${card.collectorNumber}`;
+}
+
 /** Nom à afficher : le nom imprimé (français) s'il existe, sinon le nom de référence. */
 export function displayName(card: Pick<Card, 'name' | 'printedName'>): string {
   return card.printedName ?? card.name;

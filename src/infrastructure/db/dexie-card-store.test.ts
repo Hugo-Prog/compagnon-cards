@@ -43,6 +43,23 @@ describe('DexieCardStore', () => {
     expect((await store.read('bbb'))?.cards.map((c) => c.id)).toEqual(['b1']);
   });
 
+  it('relit avec une extension les cartes bonus enregistrées avec elle', async () => {
+    const store = newStore();
+    const fetchedAt = new Date('2026-12-10T12:00:00Z');
+    const cards = [makeCard({ id: 'a1', set: 'aaa' }), makeCard({ id: 'x1', set: 'bon' })];
+    await store.write('aaa', { cards, fetchedAt, bonusSets: ['bon'] });
+
+    const relu = await store.read('aaa');
+    expect(relu?.bonusSets).toEqual(['bon']);
+    expect(relu?.cards.map((c) => c.id).sort()).toEqual(['a1', 'x1']);
+  });
+
+  it('signale un cache écrit avant les cartes bonus', async () => {
+    const store = newStore();
+    await db.meta.put({ key: cardsFetchedAtKey('tst'), value: new Date().toISOString() });
+    expect((await store.read('tst'))?.bonusSets).toBeUndefined();
+  });
+
   it('ignore une date corrompue', async () => {
     const store = newStore();
     await db.meta.put({ key: cardsFetchedAtKey('tst'), value: 'n’importe quoi' });

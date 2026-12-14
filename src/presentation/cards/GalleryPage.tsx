@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router';
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { collectorLabel, displayName, frontImages, type Card } from '../../domain/cards/card';
 import { formatShortDate } from '../format';
 import { useCollectionStore, useServices } from '../app/services';
 import { collectionOfSet } from '../collection/collection-store';
@@ -10,8 +10,12 @@ import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
 
 /** Adresse de la fiche d'une carte. */
-export function cardPath(card: Pick<Card, 'set' | 'collectorNumber'>): string {
-  return `/extensions/${card.set}/cartes/${encodeURIComponent(card.collectorNumber)}`;
+/**
+ * Adresse de la fiche d'une carte, vue depuis une extension (la sienne par défaut).
+ * Une carte bonus garde l'extension principale : « …/spm/cartes/MAR%2012 ».
+ */
+export function cardPath(card: Pick<Card, 'set' | 'collectorNumber'>, setCode = card.set): string {
+  return `/extensions/${setCode}/cartes/${encodeURIComponent(collectorLabel(card, setCode))}`;
 }
 
 /** Écran « Galerie » : toutes les cartes d'une extension, filtrables. */
@@ -98,6 +102,7 @@ export function GalleryPage() {
 }
 
 function GalleryItem({ card, addingTo }: { card: Card; addingTo: Pool | undefined }) {
+  const setCode = (useParams().code ?? card.set).toLowerCase();
   const { collectionStore } = useServices();
   const images = frontImages(card);
   const name = displayName(card);
@@ -135,7 +140,7 @@ function GalleryItem({ card, addingTo }: { card: Card; addingTo: Pool | undefine
   }
   return (
     <li className="gallery__item">
-      <Link to={cardPath(card)} className="gallery__link">
+      <Link to={cardPath(card, setCode)} className="gallery__link">
         {content}
       </Link>
     </li>

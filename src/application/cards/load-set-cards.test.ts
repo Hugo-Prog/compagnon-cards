@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { makeCard } from '../../test/fixtures';
+import { makeCard, makeSet } from '../../test/fixtures';
 import type { CachedCards, CardStore } from '../ports/card-store';
 import { createLoadSetCards } from './load-set-cards';
 
@@ -28,7 +28,7 @@ describe('createLoadSetCards', () => {
     const store = memoryStore();
     const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('TST');
 
-    expect(fetchSetCards).toHaveBeenCalledWith('tst');
+    expect(fetchSetCards).toHaveBeenCalledWith('tst', []);
     expect(result).toMatchObject({ source: 'network', fetchedAt: maintenant });
     expect(store.entries.tst?.cards).toHaveLength(1);
   });
@@ -55,5 +55,69 @@ describe('createLoadSetCards', () => {
     const catalog = { fetchSetCards: () => Promise.resolve([makeCard()]) };
     const result = await createLoadSetCards({ catalog, store, clock, maxAgeMs: JOUR })('tst');
     expect(result.source).toBe('network');
+  });
+
+  const sets = [
+    makeSet({ code: 'tst' }),
+    makeSet({ code: 'bon', parentSetCode: 'tst', setType: 'masterpiece' }),
+  ];
+
+  it('charge avec l’extension ses cartes bonus et le note dans le cache', async () => {
+    const fetchSetCards = vi.fn(() => Promise.resolve([makeCard()]));
+    const store = memoryStore();
+    const load = createLoadSetCards({
+      catalog: { fetchSetCards },
+      store,
+      clock,
+      listSets: () => Promise.resolve(sets),
+    });
+    await load('tst');
+
+    expect(fetchSetCards).toHaveBeenCalledWith('tst', ['bon']);
+    expect(store.entries.tst?.bonusSets).toEqual(['bon']);
+  });
+
+  it('renouvelle un cache récent écrit sans les cartes bonus', async () => {
+    const fetchSetCards = vi.fn(() => Promise.resolve([makeCard({ id: 'neuve' })]));
+    const store = memoryStore({
+      tst: { cards: [makeCard({ id: 'vieille' })], fetchedAt: maintenant },
+    });
+    const load = createLoadSetCards({
+      catalog: { fetchSetCards },
+      store,
+      clock,
+      listSets: () => Promise.resolve(sets),
+    });
+    const result = await load('tst');
+
+    expect(result.source).toBe('network');
+    expect(result.cards[0]?.id).toBe('neuve');
+  });
+
+  it('hors ligne, sert ce cache incomplet avec sa vraie date', async () => {
+    const hier = new Date(maintenant.getTime() - JOUR);
+    const store = memoryStore({ tst: { cards: [makeCard()], fetchedAt: hier } });
+    const load = createLoadSetCards({
+      catalog: { fetchSetCards: () => Promise.reject(new Error('hors ligne')) },
+      store,
+      clock,
+      listSets: () => Promise.resolve(sets),
+    });
+    const result = await load('tst');
+
+    expect(result).toMatchObject({ source: 'stale-cache', fetchedAt: hier });
+  });
+
+  it('sans liste des extensions, charge l’extension seule', async () => {
+    const fetchSetCards = vi.fn(() => Promise.resolve([]));
+    const load = createLoadSetCards({
+      catalog: { fetchSetCards },
+      store: memoryStore(),
+      clock,
+      listSets: () => Promise.reject(new Error('hors ligne')),
+    });
+    await load('tst');
+
+    expect(fetchSetCards).toHaveBeenCalledWith('tst', []);
   });
 });
