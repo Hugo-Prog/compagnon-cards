@@ -54,6 +54,16 @@ const pieuvre = makeCard({
   images: undefined,
 });
 const cartes: Card[] = [pieuvre, ours, eclair, ange];
+// Carte d'une extension complémentaire, ajoutée au lot à la main.
+const invitee = makeCard({
+  id: 'invitee',
+  set: 'inv',
+  collectorNumber: '5',
+  name: 'Guest',
+  printedName: 'Invitée de test',
+  colors: ['B'],
+  images: undefined,
+});
 
 async function setup(
   path: string,
@@ -68,12 +78,22 @@ async function setup(
   await prepare?.(pools);
   const services = makeServices({
     collectionStore: createCollectionStore(pools),
-    cardsStore: createCardsStore(() =>
-      Promise.resolve({ cards: cartes, fetchedAt: new Date(), source: 'cache' }),
+    cardsStore: createCardsStore((code) =>
+      code === 'err'
+        ? Promise.reject(new Error('hors ligne'))
+        : Promise.resolve({
+            cards: code === 'inv' ? [invitee] : cartes,
+            fetchedAt: new Date(),
+            source: 'cache',
+          }),
     ),
     setsStore: createSetsStore(() =>
       Promise.resolve({
-        sets: [makeSet({ code: 'tst', name: 'Terres de Test' })],
+        sets: [
+          makeSet({ code: 'tst', name: 'Terres de Test' }),
+          makeSet({ code: 'inv', name: 'Invités de Test', setType: 'masterpiece' }),
+          makeSet({ code: 'err', name: 'Extension en panne', setType: 'masterpiece' }),
+        ],
         fetchedAt: new Date(),
         source: 'cache',
       }),
@@ -227,6 +247,44 @@ describe('Écran d’un lot', () => {
     await user.keyboard('{Enter}');
     await vi.waitFor(() => {
       expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'pieuvre', qty: 2 }]);
+    });
+  });
+
+  it('ajoute une extension complémentaire au lot et y saisit ses cartes', async () => {
+    const { user, memoire } = await avecLot();
+
+    await user.type(await screen.findByLabelText('Ajouter une extension au lot'), 'invit');
+    await user.click(screen.getByRole('button', { name: /Invités de Test/ }));
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.extraSets).toEqual(['inv']);
+    });
+    const retirer = await screen.findByRole('button', { name: 'Retirer Invités de Test du lot' });
+    expect(retirer).toBeEnabled();
+
+    await user.type(screen.getByLabelText('Ou cherche par nom'), 'invitee');
+    await user.click(
+      await screen.findByRole('button', { name: 'Ajouter Invitée de test (n° INV 5)' }),
+    );
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'invitee', qty: 1 }]);
+    });
+    expect(retirer).toBeDisabled();
+
+    await user.type(screen.getByLabelText('Ajouter une extension au lot'), 'zzz');
+    expect(screen.getByText('Aucune extension trouvée.')).toBeInTheDocument();
+  });
+
+  it('retire une extension complémentaire, et signale celle qui ne se charge pas', async () => {
+    const { user, memoire } = await setup('/extensions/tst/mes-cartes/lot-1', async (pools) => {
+      const lot = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.addExtraSet(lot.id, 'inv');
+      await pools.addExtraSet(lot.id, 'err');
+    });
+
+    expect(await screen.findByText(/Cartes indisponibles pour ERR/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retirer Invités de Test du lot' }));
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.extraSets).toEqual(['err']);
     });
   });
 

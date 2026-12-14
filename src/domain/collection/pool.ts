@@ -7,7 +7,11 @@ import { displayName, type Card } from '../cards/card';
 import { compareCollectorNumbers } from '../cards/card-filters';
 import { normalizeText } from '../sets/select-sets';
 
-export const POOL_SCHEMA_VERSION = 1;
+/**
+ * Version du schéma d'un lot. 2 (14 décembre 2026) : extensions complémentaires
+ * (`extraSets`) ; un lot de la version 1 en a zéro.
+ */
+export const POOL_SCHEMA_VERSION = 2;
 
 /** D'où viennent les cartes : ouvertes en vrai, ou simulées dans l'appli. */
 export type PoolOrigin = 'real' | 'virtual';
@@ -22,8 +26,14 @@ export interface Pool {
   schemaVersion: typeof POOL_SCHEMA_VERSION;
   id: string;
   name: string;
-  /** Code de l'extension, en minuscules. */
+  /** Code de l'extension principale, en minuscules. */
   set: string;
+  /**
+   * Extensions complémentaires choisies par le joueur, en minuscules : feuilles bonus
+   * partagées entre plusieurs extensions (« Marvel Universe », « Special Guests »…).
+   * Leurs cartes peuvent entrer dans le lot comme celles de l'extension principale.
+   */
+  extraSets: string[];
   origin: PoolOrigin;
   createdAt: Date;
   updatedAt: Date;
@@ -34,6 +44,23 @@ export interface Pool {
 export interface PoolCard {
   card: Card;
   qty: number;
+}
+
+/** Ajoute une extension complémentaire (sans doublon, ni l'extension principale). */
+export function withExtraSet(pool: Pick<Pool, 'set' | 'extraSets'>, setCode: string): string[] {
+  const code = setCode.trim().toLowerCase();
+  if (code === '' || code === pool.set || pool.extraSets.includes(code)) return pool.extraSets;
+  return [...pool.extraSets, code];
+}
+
+/** Retire une extension complémentaire. */
+export function withoutExtraSet(pool: Pick<Pool, 'extraSets'>, setCode: string): string[] {
+  return pool.extraSets.filter((code) => code !== setCode.toLowerCase());
+}
+
+/** Toutes les extensions complémentaires de plusieurs lots, sans doublon, triées. */
+export function extraSetsOf(pools: readonly Pick<Pool, 'extraSets'>[]): string[] {
+  return [...new Set(pools.flatMap((p) => p.extraSets))].sort();
 }
 
 /** Nombre de cartes du lot, exemplaires compris. */
@@ -90,6 +117,14 @@ export function normalizeCollectorNumber(input: string): string {
 /** « MAR 12 », « mar-12 » ou « mar:12 » : un code d'extension, puis le numéro. */
 const SET_PREFIX = /^([a-z][a-z0-9]{1,5})\s*[\s:-]\s*(\S.*)$/i;
 
+/** Sépare « MAR 12 » en extension (« mar ») et numéro (« 12 ») ; sans code, pas d'extension. */
+export function parseCollectorInput(input: string): { set?: string; number: string } {
+  const prefixed = SET_PREFIX.exec(input.trim());
+  const set = prefixed?.[1]?.toLowerCase();
+  const number = normalizeCollectorNumber(prefixed?.[2] ?? input);
+  return set === undefined ? { number } : { set, number };
+}
+
 /**
  * La carte qui porte ce numéro de collection, si elle existe. Une carte d'une extension
  * bonus se saisit avec le code de son extension devant (« MAR 12 ») ; sans code, la
@@ -100,9 +135,7 @@ export function findByCollectorNumber(
   input: string,
   mainSet?: string,
 ): Card | undefined {
-  const prefixed = SET_PREFIX.exec(input.trim());
-  const set = prefixed?.[1]?.toLowerCase();
-  const wanted = normalizeCollectorNumber(prefixed?.[2] ?? input);
+  const { set, number: wanted } = parseCollectorInput(input);
   if (wanted === '') return undefined;
   const matching = cards.filter(
     (c) =>

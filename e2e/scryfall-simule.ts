@@ -2,7 +2,8 @@
  * Scryfall simulé pour les tests de bout en bout, avec de fausses images en SVG :
  * - « Aube des Cendres » (aaa), 8 cartes écrites à la main ;
  * - « Brumes de Test » (bbb), 60 cartes fabriquées, assez pour proposer des decks,
- *   et son extension bonus « Bonus des Brumes » (bbx), 2 cartes.
+ *   et son extension bonus « Bonus des Brumes » (bbx), 2 cartes ;
+ * - « Invités des Brumes » (inv), 3 cartes, rattachée à aucune extension.
  * Aucune donnée réelle de Scryfall.
  */
 import type { BrowserContext } from '@playwright/test';
@@ -73,6 +74,8 @@ const CARTES_FR = [
 
 export const GRANDE_EXTENSION = { code: 'bbb', nom: 'Brumes de Test', cartes: 60 };
 export const EXTENSION_BONUS = { code: 'bbx', nom: 'Bonus des Brumes', cartes: 2 };
+/** Extension d'invités partagée, rattachée à aucune autre : à ajouter au lot à la main. */
+export const EXTENSION_INVITES = { code: 'inv', nom: 'Invités des Brumes', cartes: 3 };
 
 const NOMS_GRANDE = [
   'Braise Vive',
@@ -127,6 +130,7 @@ const CARTES_PAR_EXTENSION: Record<string, unknown[]> = {
   [EXTENSION.code]: CARTES_EN,
   [GRANDE_EXTENSION.code]: fabriquer(GRANDE_EXTENSION.code, GRANDE_EXTENSION.cartes),
   [EXTENSION_BONUS.code]: fabriquer(EXTENSION_BONUS.code, EXTENSION_BONUS.cartes),
+  [EXTENSION_INVITES.code]: fabriquer(EXTENSION_INVITES.code, EXTENSION_INVITES.cartes),
 };
 
 /** Recherche « (set:bbb or set:bbx) lang:en » : les cartes des extensions demandées. */
@@ -165,6 +169,9 @@ function reponseApi(url: URL): unknown {
         extension(EXTENSION_BONUS.code, EXTENSION_BONUS.nom, EXTENSION_BONUS.cartes, {
           set_type: 'masterpiece',
           parent_set_code: GRANDE_EXTENSION.code,
+        }),
+        extension(EXTENSION_INVITES.code, EXTENSION_INVITES.nom, EXTENSION_INVITES.cartes, {
+          set_type: 'masterpiece',
         }),
       ]);
     case '/symbology':

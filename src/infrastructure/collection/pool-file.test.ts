@@ -3,10 +3,11 @@ import type { Pool } from '../../domain/collection/pool';
 import { InvalidPoolFileError, readPoolFile, writePoolFile } from './pool-file';
 
 const lot: Pool = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'lot-1',
   name: 'Avant-première',
   set: 'spm',
+  extraSets: ['mar'],
   origin: 'real',
   createdAt: new Date('2026-12-11T10:00:00Z'),
   updatedAt: new Date('2026-12-11T10:00:00Z'),
@@ -22,7 +23,8 @@ describe('fichier de lot', () => {
 
     expect(JSON.parse(texte)).toMatchObject({
       format: 'compagnon-cards/lot',
-      version: 1,
+      version: 2,
+      extraSets: ['mar'],
       cards: [
         { cardId: 'ours', qty: 2, collectorNumber: '12' },
         { cardId: 'eclair', qty: 1 },
@@ -31,6 +33,7 @@ describe('fichier de lot', () => {
     expect(readPoolFile(texte)).toEqual({
       name: 'Avant-première',
       set: 'spm',
+      extraSets: ['mar'],
       origin: 'real',
       cards: lot.cards,
     });
@@ -51,5 +54,17 @@ describe('fichier de lot', () => {
       cards: [{ cardId: 'a', qty: 0 }],
     };
     expect(() => readPoolFile(JSON.stringify(abime))).toThrow(InvalidPoolFileError);
+  });
+
+  it('relit un fichier de la version 1, sans extension complémentaire', () => {
+    const v1 = {
+      format: 'compagnon-cards/lot',
+      version: 1,
+      name: 'Ancien',
+      set: 'SPM',
+      origin: 'real',
+      cards: [{ cardId: 'a', qty: 1 }],
+    };
+    expect(readPoolFile(JSON.stringify(v1))).toMatchObject({ set: 'spm', extraSets: [] });
   });
 });

@@ -11,10 +11,11 @@ afterEach(async () => {
 });
 
 const lot = (id: string, set: string): Pool => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   name: `Lot ${id}`,
   set,
+  extraSets: ['bon'],
   origin: 'real',
   createdAt: new Date('2026-12-11T10:00:00Z'),
   updatedAt: new Date('2026-12-11T11:00:00Z'),
@@ -50,5 +51,21 @@ describe('DexiePoolStore', () => {
     const brut = await db.pools.get('a');
     expect(brut?.cards).toEqual([{ cardId: 'ours', qty: 2 }]);
     expect(brut?.createdAt).toBe('2026-12-11T10:00:00.000Z');
+  });
+
+  it('relit un lot rangé sans extension complémentaire', async () => {
+    db = new CompagnonDatabase('test-pools-ancien');
+    const store = new DexiePoolStore(db);
+    await db.pools.put({
+      schemaVersion: 1,
+      id: 'ancien',
+      name: 'Ancien',
+      set: 'tst',
+      origin: 'real',
+      createdAt: '2026-12-11T10:00:00.000Z',
+      updatedAt: '2026-12-11T10:00:00.000Z',
+      cards: [],
+    });
+    expect((await store.get('ancien'))?.extraSets).toEqual([]);
   });
 });

@@ -3,7 +3,11 @@ import { makeCard } from '../../test/fixtures';
 import {
   colorGroupOf,
   countByColorGroup,
+  extraSetsOf,
   findByCollectorNumber,
+  parseCollectorInput,
+  withExtraSet,
+  withoutExtraSet,
   mergeEntries,
   normalizeCollectorNumber,
   poolSize,
@@ -181,5 +185,22 @@ describe('affichage du lot', () => {
   it('trouve une carte par son nom de collection', () => {
     const pieuvre = makeCard({ id: 'p', name: 'Tide Lord', flavorName: 'Pieuvre armée' });
     expect(searchByName([pieuvre], 'pieuvre arm')).toEqual([pieuvre]);
+  });
+
+  it('gère les extensions complémentaires d’un lot', () => {
+    const lot = { set: 'spm', extraSets: ['mar'] };
+    expect(withExtraSet(lot, ' SPG ')).toEqual(['mar', 'spg']);
+    expect(withExtraSet(lot, 'spm')).toBe(lot.extraSets);
+    expect(withExtraSet(lot, '')).toBe(lot.extraSets);
+    expect(withoutExtraSet(lot, 'MAR')).toEqual([]);
+    expect(extraSetsOf([{ extraSets: ['spg', 'mar'] }, { extraSets: ['mar'] }])).toEqual([
+      'mar',
+      'spg',
+    ]);
+  });
+
+  it('sépare le code d’extension du numéro', () => {
+    expect(parseCollectorInput('MAR 012')).toEqual({ set: 'mar', number: '12' });
+    expect(parseCollectorInput('12')).toEqual({ number: '12' });
   });
 });

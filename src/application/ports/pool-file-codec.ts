@@ -4,6 +4,8 @@ import type { Pool, PoolEntry, PoolOrigin } from '../../domain/collection/pool';
 export interface ImportedPool {
   name: string;
   set: string;
+  /** Extensions complémentaires (absentes d'un fichier de la version 1). */
+  extraSets: string[];
   origin: PoolOrigin;
   cards: PoolEntry[];
 }

@@ -18,10 +18,11 @@ describe('pools', () => {
     const { pools } = setup();
     const lot = await pools.create({ set: 'SPM', name: '  Avant-première  ' });
     expect(lot).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: 'lot-1',
       name: 'Avant-première',
       set: 'spm',
+      extraSets: [],
       origin: 'real',
       createdAt: new Date('2026-12-11T10:00:00Z'),
       updatedAt: new Date('2026-12-11T10:00:00Z'),
@@ -108,5 +109,27 @@ describe('pools', () => {
 
   it('fabrique des identifiants uniques dans le navigateur', () => {
     expect(randomIds.next()).not.toBe(randomIds.next());
+  });
+
+  it('ajoute et retire des extensions complémentaires, sans doublon ni extension principale', async () => {
+    const { pools } = setup();
+    const lot = await pools.create({ set: 'spm', name: 'Lot' });
+    await pools.addExtraSet(lot.id, 'MAR');
+    await pools.addExtraSet(lot.id, 'mar');
+    await pools.addExtraSet(lot.id, 'spm');
+    expect((await pools.addExtraSet(lot.id, 'spg')).extraSets).toEqual(['mar', 'spg']);
+    expect((await pools.removeExtraSet(lot.id, 'MAR')).extraSets).toEqual(['spg']);
+  });
+
+  it('importe un lot avec ses extensions complémentaires', async () => {
+    const { pools } = setup();
+    const lot = await pools.importPool({
+      set: 'SPM',
+      extraSets: ['mar', 'spm', 'mar'],
+      name: 'Importé',
+      origin: 'real',
+      cards: [],
+    });
+    expect(lot.extraSets).toEqual(['mar']);
   });
 });
