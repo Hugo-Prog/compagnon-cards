@@ -54,6 +54,8 @@ export function createAppServices(): AppServices {
     catalog: new ScryfallCardCatalog(scryfall),
     store: cardStore,
     clock,
+    // Pour charger avec une extension ses cartes bonus (« Marvel Universe » pour Spider-Man…).
+    listSets: async () => (await loadSets()).sets,
   });
   const loadSymbols = createLoadSymbols({
     catalog: new ScryfallSymbolCatalog(scryfall),

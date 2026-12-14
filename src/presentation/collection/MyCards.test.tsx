@@ -43,7 +43,17 @@ const ange = makeCard({
   cmc: 5,
   images: undefined,
 });
-const cartes: Card[] = [ours, eclair, ange];
+// Carte d'une extension bonus (feuille bonus des boosters), même numéro que l'ours.
+const pieuvre = makeCard({
+  id: 'pieuvre',
+  set: 'bon',
+  collectorNumber: '12',
+  name: 'Bonus Octopus',
+  printedName: 'Pieuvre bonus',
+  colors: ['U'],
+  images: undefined,
+});
+const cartes: Card[] = [pieuvre, ours, eclair, ange];
 
 async function setup(
   path: string,
@@ -202,6 +212,22 @@ describe('Écran d’un lot', () => {
       expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);
     });
     expect(champ).toHaveValue('7');
+  });
+
+  it('ajoute une carte bonus par son nom ou par le code de son extension', async () => {
+    const { user, memoire } = await avecLot();
+
+    await user.type(await screen.findByLabelText('Ou cherche par nom'), 'pieuvre');
+    await user.click(screen.getByRole('button', { name: 'Ajouter Pieuvre bonus (n° BON 12)' }));
+    expect(await screen.findByText('Ajoutée : Pieuvre bonus.')).toBeInTheDocument();
+
+    const champ = screen.getByLabelText(/Numéro de collection/);
+    await user.type(champ, 'bon 12');
+    expect(screen.getByText(/N° BON 12/)).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'pieuvre', qty: 2 }]);
+    });
   });
 
   it('ajoute une carte par son nom', async () => {

@@ -34,6 +34,7 @@ export const scryfallSetSchema = z.object({
   card_count: z.number().int().nonnegative(),
   digital: z.boolean(),
   icon_svg_uri: z.url(),
+  parent_set_code: z.string().optional(),
 });
 
 export type ScryfallSet = z.infer<typeof scryfallSetSchema>;

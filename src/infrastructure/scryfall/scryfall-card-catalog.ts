@@ -11,6 +11,7 @@ const MAX_PAGES = 30;
 /**
  * Adaptateur : réalise le port CardCatalog avec la recherche de Scryfall.
  * Deux recherches par extension : les impressions anglaises, puis les françaises.
+ * Les extensions bonus sont cherchées en même temps : « (set:spm or set:mar) ».
  */
 export class ScryfallCardCatalog implements CardCatalog {
   private readonly client: ScryfallClient;
@@ -19,18 +20,27 @@ export class ScryfallCardCatalog implements CardCatalog {
     this.client = client;
   }
 
-  async fetchSetCards(setCode: string): Promise<Card[]> {
-    const english = await this.search(`set:${setCode} lang:en game:paper`);
-    const french = await this.search(`set:${setCode} lang:fr game:paper`);
+  async fetchSetCards(setCode: string, bonusSetCodes: readonly string[] = []): Promise<Card[]> {
+    const codes = [setCode, ...bonusSetCodes];
+    const sets =
+      codes.length === 1 ? `set:${setCode}` : `(${codes.map((c) => `set:${c}`).join(' or ')})`;
+    const english = await this.search(`${sets} lang:en game:paper`);
+    const french = await this.search(`${sets} lang:fr game:paper`);
 
-    const frenchByNumber = new Map(french.map((card) => [card.collector_number, card]));
-    const numbers = new Set([...english, ...french].map((card) => card.collector_number));
-    const englishByNumber = new Map(english.map((card) => [card.collector_number, card]));
+    // Deux extensions peuvent avoir le même numéro : la clé est « extension/numéro ».
+    const keyOf = (card: ScryfallCard) => `${card.set}/${card.collector_number}`;
+    const frenchByKey = new Map(french.map((card) => [keyOf(card), card]));
+    const englishByKey = new Map(english.map((card) => [keyOf(card), card]));
+    const keys = new Set([...english, ...french].map(keyOf));
+    const rank = (key: string) => codes.indexOf(key.split('/')[0] ?? '');
 
-    return [...numbers].flatMap((number) => {
-      const chosen = pickLocalized(englishByNumber.get(number), frenchByNumber.get(number));
-      return chosen ? [toCard(chosen)] : [];
-    });
+    // L'extension demandée d'abord, puis ses bonus, chacune dans l'ordre de Scryfall.
+    return [...keys]
+      .sort((a, b) => rank(a) - rank(b))
+      .flatMap((key) => {
+        const chosen = pickLocalized(englishByKey.get(key), frenchByKey.get(key));
+        return chosen ? [toCard(chosen)] : [];
+      });
   }
 
   /** Toutes les pages d'une recherche ; une recherche sans résultat renvoie une liste vide. */

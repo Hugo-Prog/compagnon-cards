@@ -28,6 +28,25 @@ describe('ScryfallCardCatalog', () => {
     expect(query(getJson.mock.calls[0]?.[0]).get('unique')).toBe('prints');
   });
 
+  it('cherche aussi les extensions bonus et distingue les numéros identiques', async () => {
+    const { catalog, getJson } = fakeClient(
+      fakeList([
+        fakeScryfallCard({ set: 'bon', collector_number: '1', id: 'bon-1', name: 'Bonus' }),
+        fakeScryfallCard({ collector_number: '1' }),
+      ]),
+      fakeList([fakeFrenchCard({ collector_number: '1' })]),
+    );
+    const cards = await catalog.fetchSetCards('tst', ['bon']);
+
+    expect(query(getJson.mock.calls[0]?.[0]).get('q')).toBe(
+      '(set:tst or set:bon) lang:en game:paper',
+    );
+    expect(cards.map((c) => [c.set, c.collectorNumber, c.lang])).toEqual([
+      ['tst', '1', 'fr'],
+      ['bon', '1', 'en'],
+    ]);
+  });
+
   it('préfère l’impression française et garde l’anglaise sinon', async () => {
     const { catalog } = fakeClient(
       fakeList([

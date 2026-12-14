@@ -4,11 +4,16 @@ import type { Card } from '../../domain/cards/card';
 export interface CachedCards {
   cards: Card[];
   fetchedAt: Date;
+  /**
+   * Codes des extensions bonus téléchargées avec elle. Absent pour un cache écrit
+   * avant leur prise en charge (11 décembre 2026) : il sera alors renouvelé.
+   */
+  bonusSets?: string[] | undefined;
 }
 
 /** Port : stockage local des cartes, par extension. */
 export interface CardStore {
   read(setCode: string): Promise<CachedCards | null>;
-  /** Remplace toutes les cartes gardées pour cette extension. */
+  /** Remplace toutes les cartes gardées pour cette extension (bonus comprises). */
   write(setCode: string, entry: CachedCards): Promise<void>;
 }

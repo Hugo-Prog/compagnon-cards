@@ -1,6 +1,9 @@
 /**
- * Scryfall simulé pour les tests de bout en bout : une extension fictive de 8 cartes,
- * écrite à la main, avec de fausses images en SVG. Aucune donnée réelle de Scryfall.
+ * Scryfall simulé pour les tests de bout en bout, avec de fausses images en SVG :
+ * - « Aube des Cendres » (aaa), 8 cartes écrites à la main ;
+ * - « Brumes de Test » (bbb), 60 cartes fabriquées, assez pour proposer des decks,
+ *   et son extension bonus « Bonus des Brumes » (bbx), 2 cartes.
+ * Aucune donnée réelle de Scryfall.
  */
 import type { BrowserContext } from '@playwright/test';
 
@@ -68,22 +71,101 @@ const CARTES_FR = [
   },
 ];
 
+export const GRANDE_EXTENSION = { code: 'bbb', nom: 'Brumes de Test', cartes: 60 };
+export const EXTENSION_BONUS = { code: 'bbx', nom: 'Bonus des Brumes', cartes: 2 };
+
+const NOMS_GRANDE = [
+  'Braise Vive',
+  'Loup des Brumes',
+  'Golem de Pierre',
+  'Druide Sauvage',
+  'Faucon Clair',
+  'Sphinx Rêveur',
+  'Goule Patiente',
+  'Dragonnet',
+  'Sylve Ancienne',
+  'Héraut Céleste',
+];
+const COULEURS_GRANDE = ['R', 'G', 'R', 'G', 'W', 'U', 'B', 'R', 'G', 'W'] as const;
+
+/** Carte fabriquée de « Brumes de Test » ou de son extension bonus. */
+function carteFabriquee(set: string, n: number) {
+  const couleur = COULEURS_GRANDE[n % COULEURS_GRANDE.length] ?? 'R';
+  const cmc = (n % 5) + 1;
+  const creature = n % 4 !== 0;
+  const nom = `${NOMS_GRANDE[n % NOMS_GRANDE.length] ?? ''} ${set.toUpperCase()}-${String(n)}`;
+  const image = (format: string) => `https://cards.scryfall.io/${format}/${set}-${String(n)}.svg`;
+  return {
+    object: 'card',
+    id: `${set}-0000-0000-0000-${String(n).padStart(12, '0')}`,
+    lang: 'en',
+    set,
+    collector_number: String(n),
+    name: sansAccents(nom),
+    mana_cost: cmc === 1 ? `{${couleur}}` : `{${String(cmc - 1)}}{${couleur}}`,
+    cmc,
+    colors: [couleur],
+    color_identity: [couleur],
+    type_line: creature ? 'Creature — Beast' : 'Instant',
+    oracle_text: creature ? (n % 3 === 0 ? 'Flying' : '') : 'Deal 3 damage to any target.',
+    ...(creature ? { power: String(cmc + (n % 2)), toughness: String(cmc) } : {}),
+    keywords: creature && n % 3 === 0 ? ['Flying'] : [],
+    rarity: ['common', 'common', 'uncommon', 'rare'][n % 4],
+    booster: true,
+    artist: 'Artiste Fictif',
+    layout: 'normal',
+    image_status: 'highres_scan',
+    image_uris: { small: image('small'), normal: image('normal'), art_crop: image('art_crop') },
+  };
+}
+
+const fabriquer = (set: string, nombre: number) =>
+  Array.from({ length: nombre }, (_, i) => carteFabriquee(set, i + 1));
+
+/** Cartes anglaises de chaque extension simulée. */
+const CARTES_PAR_EXTENSION: Record<string, unknown[]> = {
+  [EXTENSION.code]: CARTES_EN,
+  [GRANDE_EXTENSION.code]: fabriquer(GRANDE_EXTENSION.code, GRANDE_EXTENSION.cartes),
+  [EXTENSION_BONUS.code]: fabriquer(EXTENSION_BONUS.code, EXTENSION_BONUS.cartes),
+};
+
+/** Recherche « (set:bbb or set:bbx) lang:en » : les cartes des extensions demandées. */
+function rechercher(q: string): unknown[] {
+  if (q.includes('lang:fr')) return q.includes(`set:${EXTENSION.code}`) ? CARTES_FR : [];
+  return [...q.matchAll(/set:(\w+)/g)].flatMap(
+    ([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? [],
+  );
+}
+
+const extension = (
+  code: string,
+  name: string,
+  card_count: number,
+  autres: Record<string, unknown> = {},
+) => ({
+  object: 'set',
+  code,
+  name,
+  released_at: '2026-11-14',
+  set_type: 'expansion',
+  card_count,
+  digital: false,
+  icon_svg_uri: `https://svgs.scryfall.io/sets/${code}.svg`,
+  ...autres,
+});
+
 const liste = (data: unknown[]) => ({ object: 'list', has_more: false, data });
 
 function reponseApi(url: URL): unknown {
   switch (url.pathname) {
     case '/sets':
       return liste([
-        {
-          object: 'set',
-          code: EXTENSION.code,
-          name: EXTENSION.nom,
-          released_at: '2026-11-14',
-          set_type: 'expansion',
-          card_count: EXTENSION.cartes,
-          digital: false,
-          icon_svg_uri: `https://svgs.scryfall.io/sets/${EXTENSION.code}.svg`,
-        },
+        extension(EXTENSION.code, EXTENSION.nom, EXTENSION.cartes),
+        extension(GRANDE_EXTENSION.code, GRANDE_EXTENSION.nom, GRANDE_EXTENSION.cartes),
+        extension(EXTENSION_BONUS.code, EXTENSION_BONUS.nom, EXTENSION_BONUS.cartes, {
+          set_type: 'masterpiece',
+          parent_set_code: GRANDE_EXTENSION.code,
+        }),
       ]);
     case '/symbology':
       return liste(
@@ -94,7 +176,7 @@ function reponseApi(url: URL): unknown {
         })),
       );
     case '/cards/search':
-      return liste(url.searchParams.get('q')?.includes('lang:fr') ? CARTES_FR : CARTES_EN);
+      return liste(rechercher(url.searchParams.get('q') ?? ''));
     default:
       return { object: 'error', status: 404 };
   }
@@ -121,7 +203,7 @@ export async function simulerScryfall(context: BrowserContext): Promise<string[]
   });
   await context.route('https://cards.scryfall.io/**', (route) => {
     imagesServies.push(route.request().url());
-    const n = Number(route.request().url().split('/').pop()?.replace('.svg', ''));
+    const n = Number(/(\d+)\.svg$/.exec(route.request().url())?.[1] ?? 0);
     return route.fulfill({ body: fausseImage(n), contentType: 'image/svg+xml', headers: CORS });
   });
   return imagesServies;

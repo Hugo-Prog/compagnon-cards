@@ -87,11 +87,29 @@ export function normalizeCollectorNumber(input: string): string {
   return compact.replace(/^0+(?=.)/, '');
 }
 
-/** La carte qui porte ce numéro de collection, si elle existe. */
-export function findByCollectorNumber(cards: readonly Card[], input: string): Card | undefined {
-  const wanted = normalizeCollectorNumber(input);
+/** « MAR 12 », « mar-12 » ou « mar:12 » : un code d'extension, puis le numéro. */
+const SET_PREFIX = /^([a-z][a-z0-9]{1,5})\s*[\s:-]\s*(\S.*)$/i;
+
+/**
+ * La carte qui porte ce numéro de collection, si elle existe. Une carte d'une extension
+ * bonus se saisit avec le code de son extension devant (« MAR 12 ») ; sans code, la
+ * carte de l'extension principale passe avant celle d'une extension bonus.
+ */
+export function findByCollectorNumber(
+  cards: readonly Card[],
+  input: string,
+  mainSet?: string,
+): Card | undefined {
+  const prefixed = SET_PREFIX.exec(input.trim());
+  const set = prefixed?.[1]?.toLowerCase();
+  const wanted = normalizeCollectorNumber(prefixed?.[2] ?? input);
   if (wanted === '') return undefined;
-  return cards.find((c) => normalizeCollectorNumber(c.collectorNumber) === wanted);
+  const matching = cards.filter(
+    (c) =>
+      normalizeCollectorNumber(c.collectorNumber) === wanted &&
+      (set === undefined || c.set.toLowerCase() === set),
+  );
+  return matching.find((c) => c.set === mainSet?.toLowerCase()) ?? matching[0];
 }
 
 /** Cartes dont le nom (français ou anglais) contient la recherche, au plus `limit`. */

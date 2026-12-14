@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { displayName, type Card, type CardFace, type CardImages } from '../../domain/cards/card';
+import { findByCollectorNumber } from '../../domain/collection/pool';
 import { RARITY_LABELS } from '../labels';
 import { cardPath } from './GalleryPage';
 import { KeywordList } from './KeywordList';
@@ -28,7 +29,7 @@ export function CardPage() {
     );
   }
 
-  const card = entry.cards.find((c) => c.collectorNumber === number);
+  const card = findByCollectorNumber(entry.cards, number, setCode);
   if (!card) {
     return (
       <section>
@@ -51,12 +52,12 @@ export function CardPage() {
       <CardDetails key={card.id} card={card} />
       <nav className="card-page__nav" aria-label="Cartes voisines">
         {previous && (
-          <Link to={cardPath(previous)} rel="prev">
+          <Link to={cardPath(previous, setCode)} rel="prev">
             ← {displayName(previous)}
           </Link>
         )}
         {next && (
-          <Link to={cardPath(next)} rel="next">
+          <Link to={cardPath(next, setCode)} rel="next">
             {displayName(next)} →
           </Link>
         )}

@@ -4,6 +4,14 @@ import type { CompagnonDatabase } from './database';
 /** Clé de la date du dernier téléchargement des cartes d'une extension, dans `meta`. */
 export const cardsFetchedAtKey = (setCode: string) => `cards.${setCode}.fetchedAt`;
 
+/** Clé des codes des extensions bonus téléchargées avec une extension, dans `meta`. */
+export const cardsBonusSetsKey = (setCode: string) => `cards.${setCode}.bonusSets`;
+
+/** Lit la liste enregistrée « abc,def » ; absente pour un cache plus ancien. */
+function parseCodes(value: string | undefined): string[] | undefined {
+  return value?.split(',').filter((code) => code !== '');
+}
+
 /** Adaptateur : réalise le port CardStore avec IndexedDB (Dexie). */
 export class DexieCardStore implements CardStore {
   private readonly db: CompagnonDatabase;
@@ -19,16 +27,23 @@ export class DexieCardStore implements CardStore {
       if (!fetchedAt || Number.isNaN(fetchedAt.getTime())) {
         return null;
       }
-      return { cards: await this.db.cards.where('set').equals(setCode).toArray(), fetchedAt };
+      const bonusSets = parseCodes((await this.db.meta.get(cardsBonusSetsKey(setCode)))?.value);
+      // Les cartes bonus sont rangées sous leur propre code d'extension (« mar »…).
+      const cards = await this.db.cards
+        .where('set')
+        .anyOf([setCode, ...(bonusSets ?? [])])
+        .toArray();
+      return { cards, fetchedAt, bonusSets };
     });
   }
 
-  async write(setCode: string, { cards, fetchedAt }: CachedCards): Promise<void> {
+  async write(setCode: string, { cards, fetchedAt, bonusSets = [] }: CachedCards): Promise<void> {
     // Tout ou rien : les cartes de l'extension et leur date changent ensemble.
     await this.db.transaction('rw', this.db.cards, this.db.meta, async () => {
       await this.db.cards.where('set').equals(setCode).delete();
       await this.db.cards.bulkPut(cards);
       await this.db.meta.put({ key: cardsFetchedAtKey(setCode), value: fetchedAt.toISOString() });
+      await this.db.meta.put({ key: cardsBonusSetsKey(setCode), value: bonusSets.join(',') });
     });
   }
 }
