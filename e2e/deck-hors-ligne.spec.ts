@@ -1,0 +1,81 @@
+import { expect, test } from '@playwright/test';
+import { EXTENSION_BONUS, GRANDE_EXTENSION, simulerScryfall } from './scryfall-simule.ts';
+
+/**
+ * Parcours complet de la v0.3 : garder l'extension hors ligne, saisir un lot (cartes
+ * bonus comprises), voir les trois propositions, lire le guide, garder un deck, puis
+ * le retrouver en mode avion le jour de la partie.
+ */
+test('parcours complet : lot, trois decks, guide, deck gardé puis consulté en mode avion', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  const erreurs: string[] = [];
+  page.on('pageerror', (erreur) => erreurs.push(erreur.message));
+  await simulerScryfall(context);
+
+  // Premier passage : le service worker s'installe, puis prend la main au rechargement.
+  await page.goto('./');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+
+  // L'extension et son extension bonus : 60 + 2 cartes, gardées hors ligne.
+  await page.getByRole('link', { name: new RegExp(GRANDE_EXTENSION.nom) }).click();
+  const total = GRANDE_EXTENSION.cartes + EXTENSION_BONUS.cartes;
+  await expect(page.getByText(`${String(total)} cartes sur ${String(total)}`)).toBeVisible();
+  await page.getByRole('button', { name: 'Garder hors ligne' }).click();
+  await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
+
+  // Saisie du lot : 46 numéros, quelques doublons, et une carte bonus par son nom.
+  await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
+  await page.getByLabel('Nouveau lot').fill('Scellé du vendredi');
+  await page.getByRole('button', { name: 'Créer le lot' }).click();
+  const numero = page.getByLabel(/Numéro de collection/);
+  const numeros = [...Array.from({ length: 46 }, (_, i) => String(i + 1)), '2', '3', '5', '7'];
+  for (const n of numeros) {
+    await numero.fill(n);
+    await numero.press('Enter');
+    await expect(numero).toHaveValue('');
+  }
+  await page.getByLabel('Ou cherche par nom').fill('bbx-1');
+  await page.getByRole('button', { name: /\(n° BBX 1\)$/ }).click();
+  await expect(page.getByRole('heading', { name: /Contenu du lot : 51 cartes/ })).toBeVisible();
+
+  // Trois propositions, puis la première et son guide de jeu.
+  await page.getByRole('link', { name: 'Voir les decks proposés' }).click();
+  const voir = page.getByRole('link', { name: 'Voir le deck' });
+  await expect(voir).toHaveCount(3, { timeout: 30_000 });
+  await voir.first().click();
+  await expect(page).toHaveURL(/\/decks\/proposition\//);
+  const titre = page.locator('#titre-deck');
+  await expect(titre).toBeVisible({ timeout: 30_000 });
+  const nomDuDeck = (await titre.textContent()) ?? '';
+  await page.getByRole('button', { name: 'Comment jouer ce deck' }).click();
+  const guide = page.getByRole('region', { name: 'Comment jouer ce deck' });
+  await expect(guide).toBeInViewport();
+  await expect(guide.getByText(/terrains sur 40 cartes/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Garder ce deck' }).click();
+  await expect(page.getByRole('heading', { name: 'Ce deck', exact: true })).toBeVisible();
+
+  // Mode avion : plus de Scryfall simulé, plus de réseau du tout.
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  await context.setOffline(true);
+  await page.goto('./#/');
+  await page.reload();
+
+  // L'onglet « Decks » vise l'extension du dernier lot modifié, même après rechargement.
+  await page
+    .getByRole('navigation', { name: 'Menu principal' })
+    .getByRole('link', { name: 'Decks' })
+    .click();
+  await page.getByRole('link', { name: nomDuDeck, exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Ce deck', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Les \d+ cartes$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Terrains à ajouter' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Comment jouer ce deck' })).toBeVisible();
+  expect(erreurs).toEqual([]);
+});
