@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../../domain/cards/card';
@@ -145,6 +145,40 @@ describe('CardPage', () => {
     );
 
     await user.click(screen.getByRole('link', { name: /Walker/ }));
+    expect(await screen.findByText('Loyauté : 4')).toBeInTheDocument();
+  });
+
+  it('passe à la carte voisine par un balayage ou les flèches du clavier', async () => {
+    const { router } = renderCard('2');
+    const image = await screen.findByRole('img', { name: 'Villager' });
+    const balayer = (de: number, a: number, vertical = 0) => {
+      fireEvent.touchStart(image, { touches: [{ clientX: de, clientY: 100 }] });
+      fireEvent.touchEnd(image, { changedTouches: [{ clientX: a, clientY: 100 + vertical }] });
+    };
+
+    // Geste trop court, ou surtout vertical : on reste sur la carte.
+    balayer(200, 170);
+    balayer(200, 100, 300);
+    expect(router.state.location.pathname).toBe('/extensions/tst/cartes/2');
+
+    // Le doigt part vers la gauche : carte suivante, sans empiler l'historique.
+    balayer(300, 100);
+    expect(await screen.findByText('Loyauté : 4')).toBeInTheDocument();
+    expect(router.state.historyAction).toBe('REPLACE');
+
+    // Flèche gauche : carte précédente ; une flèche tapée dans un champ ne compte pas.
+    const champ = document.createElement('input');
+    document.body.append(champ);
+    fireEvent.keyDown(champ, { key: 'ArrowLeft' });
+    expect(router.state.location.pathname).toBe('/extensions/tst/cartes/3');
+    champ.remove();
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(await screen.findByRole('img', { name: 'Villager' })).toBeInTheDocument();
+
+    // Plus de carte à droite de la dernière : rien ne bouge.
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(await screen.findByText('Loyauté : 4')).toBeInTheDocument();
   });
 
