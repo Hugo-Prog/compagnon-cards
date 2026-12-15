@@ -1,3 +1,4 @@
+import { CardsLoadError } from './CardsLoadError';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import {
@@ -49,9 +50,18 @@ export function CardPage() {
     );
   }
 
+  if (entry.status === 'error') {
+    return (
+      <section>
+        {back}
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
+      </section>
+    );
+  }
+
   // Carte d'une extension complémentaire d'un lot (« MAR 12 ») : sa fiche est dans son extension.
   const other = parseCollectorInput(number).set;
-  if (!card && entry.status === 'ready' && other !== undefined && other !== setCode) {
+  if (!card && other !== undefined && other !== setCode) {
     const target = `/extensions/${other}/cartes/${encodeURIComponent(parseCollectorInput(number).number)}`;
     return <Navigate to={target} replace />;
   }
