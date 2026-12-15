@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../../domain/cards/card';
@@ -79,6 +79,25 @@ function renderCard(number: string, cards: Card[] = [ours, loup, planeswalker]) 
 }
 
 describe('CardPage', () => {
+  it('dit que Scryfall est injoignable, sans parler de carte introuvable, et réessaie', async () => {
+    const user = userEvent.setup();
+    let essais = 0;
+    const cardsStore = createCardsStore(() => {
+      essais += 1;
+      return essais === 1
+        ? Promise.reject(new Error('Scryfall est injoignable.'))
+        : Promise.resolve({ cards: [ours], fetchedAt: new Date(), source: 'cache' as const });
+    });
+    renderRoute('/extensions/tst/cartes/1', makeServices({ cardsStore, keywords: [vol] }));
+
+    const alerte = await screen.findByRole('alert');
+    expect(screen.queryByText('Carte introuvable')).not.toBeInTheDocument();
+    await user.click(within(alerte).getByRole('button', { name: 'Réessayer' }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Ours de test' }),
+    ).toBeInTheDocument();
+  });
+
   it('montre l’image sans retouche et le texte français de la carte', async () => {
     renderCard('1');
     expect(

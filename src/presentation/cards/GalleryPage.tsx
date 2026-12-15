@@ -1,3 +1,4 @@
+import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { collectorLabel, displayName, frontImages, type Card } from '../../domain/cards/card';
 import { formatShortDate } from '../format';
@@ -57,18 +58,7 @@ export function GalleryPage() {
       {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
 
       {entry?.status === 'error' && (
-        <div role="alert" className="notice notice--error">
-          <p>{entry.errorMessage}</p>
-          <button
-            type="button"
-            onClick={() => {
-              cardsStore.setState((s) => ({ bySet: { ...s.bySet, [setCode]: undefined } }));
-              void cardsStore.getState().load(setCode);
-            }}
-          >
-            Réessayer
-          </button>
-        </div>
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
       )}
 
       {entry?.status === 'ready' && (

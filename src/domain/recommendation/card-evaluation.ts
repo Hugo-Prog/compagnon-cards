@@ -220,8 +220,10 @@ export function evaluateCard(card: Card): CardEvaluation {
 
   // Le corps d'une créature, comparé à son coût.
   if (kind === 'creature') {
-    const power = statOf(card.power);
-    const toughness = statOf(card.toughness);
+    // Carte recto verso : la force et l'endurance ne sont que sur les faces ; on lit le recto.
+    const front = card.faces?.[0];
+    const power = statOf(card.power ?? front?.power);
+    const toughness = statOf(card.toughness ?? front?.toughness);
     const ratio = (power + toughness) / bodyBenchmark(card.cmc);
     const body = `${power}/${toughness} pour ${card.cmc}`;
     if (ratio >= 1) {

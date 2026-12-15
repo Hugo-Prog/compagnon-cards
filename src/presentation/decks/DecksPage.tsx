@@ -52,8 +52,8 @@ export function DecksPage() {
       {ready && total > 0 && (
         <>
           <p>
-            Construits à partir de tes {formatCardCount(total)} (tous tes lots de cette extension).
-            Suggestions indicatives, à adapter à ton jeu.
+            Construits à partir de {total > 1 ? `tes ${formatCardCount(total)}` : 'ta seule carte'}{' '}
+            (tous tes lots de cette extension). Suggestions indicatives, à adapter à ton jeu.
           </p>
           {total < MIN_RESERVE && (
             <p className="notice">

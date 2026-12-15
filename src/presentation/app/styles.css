@@ -1290,6 +1290,10 @@ a {
   border-radius: 0;
 }
 
+.sheet__panel:focus {
+  outline: none;
+}
+
 .sheet__panel {
   position: relative;
   max-height: 88vh;
@@ -1496,6 +1500,27 @@ a {
   margin-top: 0;
 }
 
+/* Liens de retour (« ← Mes cartes ») : une cible de toucher d'au moins 24 px de haut. */
+.layout__main > section > p:first-child > a:only-child {
+  display: inline-block;
+  padding-block: 0.3rem;
+}
+
+.pool__contents-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.pool__decks-shortcut {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 700;
+}
+
 /* Le résumé des couleurs double les filtres : on ne le montre qu'à côté des cartes. */
 .color-summary {
   display: none;
@@ -1556,6 +1581,11 @@ a {
 }
 
 @media (min-width: 80rem) {
+  /* Sur grand écran, le bouton du résumé est déjà en vue, à côté des cartes. */
+  .pool__decks-shortcut {
+    display: none;
+  }
+
   .pool__layout,
   .deck__layout {
     display: grid;

@@ -52,21 +52,28 @@ export function CardSheet({
   const titleId = useId();
   // Extension de l'écran : une carte bonus y garde son code (« MAR 12 »).
   const setCode = (useParams().code ?? card.set).toLowerCase();
-  const closeButton = useRef<HTMLButtonElement>(null);
   const evaluation = useMemo(() => evaluateCard(card), [card]);
   const images = frontImages(card);
   const name = displayName(card);
   const shown = reasons ?? evaluation.reasons;
 
+  const panel = useRef<HTMLElement>(null);
+
+  // Fenêtre modale : le focus va au panneau (sans le faire défiler, pour garder le nom de la
+  // carte en vue), Tab tourne à l'intérieur, la page dessous ne défile plus, Échap referme.
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButton.current?.focus();
+    panel.current?.focus({ preventScroll: true });
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
+      if (event.key === 'Tab' && panel.current) trapTab(event, panel.current);
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
       opener?.focus();
     };
   }, [onClose]);
@@ -80,7 +87,14 @@ export function CardSheet({
         tabIndex={-1}
         onClick={onClose}
       />
-      <section className="sheet__panel" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <section
+        ref={panel}
+        className="sheet__panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <span className="sheet__handle" aria-hidden="true" />
         <div className="sheet__head">
           {images ? (
@@ -122,11 +136,37 @@ export function CardSheet({
           <Link to={cardPath(card, setCode)} className="button-like button-secondary">
             Fiche complète
           </Link>
-          <button type="button" ref={closeButton} onClick={onClose}>
+          <button type="button" onClick={onClose}>
             Fermer
           </button>
         </div>
       </section>
     </div>
   );
+}
+
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select, textarea, [tabindex="0"]';
+
+/**
+ * Garde le focus dans le panneau : Tab après le dernier élément revient au premier, Maj+Tab
+ * avant le premier va au dernier. Si le focus est sorti du panneau (bouton disparu), il y revient.
+ */
+export function trapTab(event: KeyboardEvent, container: HTMLElement): void {
+  const items = [...container.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (!first || !last) {
+    event.preventDefault();
+    return;
+  }
+  const active = document.activeElement;
+  const outside = !(active instanceof Node) || !container.contains(active) || active === container;
+  if (event.shiftKey && (outside || active === first)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (outside || active === last)) {
+    event.preventDefault();
+    first.focus();
+  }
 }
