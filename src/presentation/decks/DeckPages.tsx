@@ -56,8 +56,11 @@ export function ProposalPage() {
   const { decksStore } = useServices();
   const navigate = useNavigate();
 
-  if (!ready || proposals === null) {
-    return <p role="status">{ready ? 'Calcul des decks en cours…' : 'Chargement…'}</p>;
+  if (!ready) return <p role="status">Chargement…</p>;
+  // Plus aucune carte pour cette extension (lot supprimé, puis retour arrière ou favori) :
+  // rien à calculer, la proposition n'existe plus.
+  if (reserve.length > 0 && proposals === null) {
+    return <p role="status">Calcul des decks en cours…</p>;
   }
   if (!original || !proposal) {
     return (
@@ -190,8 +193,20 @@ export function SavedDeckPage() {
                 onChange={(e) => {
                   setName(e.target.value);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setName(null);
+                }}
               />
               <button type="submit">Enregistrer</button>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => {
+                  setName(null);
+                }}
+              >
+                Annuler
+              </button>
             </form>
           )}
           <div className="pool__buttons">

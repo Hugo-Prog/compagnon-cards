@@ -159,6 +159,30 @@ describe('evaluateCard', () => {
     expect(rulesText(card)).toBe('~ deals 2 damage to any target.\ntrample');
     expect(evaluateCard(card).colors).toEqual(['R']);
   });
+
+  it('juge le corps d’une créature recto verso sur son recto', () => {
+    const card = makeCard({
+      name: 'Louveteau // Loup',
+      cmc: 2,
+      power: undefined,
+      toughness: undefined,
+      oracleText: undefined,
+      typeLine: 'Creature — Wolf // Creature — Werewolf',
+      faces: [
+        {
+          name: 'Louveteau',
+          manaCost: '{1}{G}',
+          typeLine: 'Creature — Wolf',
+          power: '3',
+          toughness: '3',
+        },
+        { name: 'Loup', typeLine: 'Creature — Werewolf', power: '4', toughness: '4' },
+      ],
+    });
+    const reasons = evaluateCard(card).reasons.join(' ');
+    expect(reasons).toContain('Corps efficace pour son coût (3/3 pour 2)');
+    expect(reasons).not.toContain('0/0');
+  });
 });
 
 describe('outils', () => {

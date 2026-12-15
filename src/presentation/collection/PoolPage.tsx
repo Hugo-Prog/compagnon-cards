@@ -21,6 +21,7 @@ import { selectSets } from '../../domain/sets/select-sets';
 import type { Pool } from '../../domain/collection/pool';
 import { formatCardCount } from '../format';
 import { COLOR_LABELS } from '../labels';
+import { CardsLoadError } from '../cards/CardsLoadError';
 import { decksPath } from '../decks/DecksPage';
 import { myCardsPath } from './MyCardsPage';
 
@@ -68,9 +69,7 @@ export function PoolPage() {
 
       {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
       {entry?.status === 'error' && (
-        <p role="alert" className="notice notice--error">
-          {entry.errorMessage}
-        </p>
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
       )}
 
       {failedExtras.length > 0 && (
@@ -96,7 +95,15 @@ export function PoolPage() {
 
             <ExtraSetsPanel pool={pool} contents={contents} />
 
-            <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
+            <div className="pool__contents-head">
+              <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
+              {/* Raccourci pour téléphone : le résumé, avec son bouton, est sous toutes les cartes. */}
+              {contents.length > 0 && (
+                <Link to={decksPath(setCode)} className="pool__decks-shortcut">
+                  Decks proposés →
+                </Link>
+              )}
+            </div>
             <PoolContents contents={contents} poolId={pool.id} />
           </div>
 
@@ -165,9 +172,21 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
           onChange={(e) => {
             setDraft(e.target.value);
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setEditing(false);
+          }}
         />
       </label>
       <button type="submit">Enregistrer</button>
+      <button
+        type="button"
+        className="button-secondary"
+        onClick={() => {
+          setEditing(false);
+        }}
+      >
+        Annuler
+      </button>
     </form>
   );
 }

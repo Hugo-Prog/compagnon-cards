@@ -186,7 +186,9 @@ export function DeckView({
       <div className="deck__layout">
         <div className="deck__main">
           <section aria-labelledby="titre-cartes">
-            <h3 id="titre-cartes">Les {spellCount} cartes</h3>
+            <h3 id="titre-cartes">
+              {spellCount > 1 ? `Les ${String(spellCount)} cartes` : 'La carte'}
+            </h3>
             <p className="deck__muted">
               Touche une carte pour voir pourquoi elle est là, ou l'échanger.
             </p>

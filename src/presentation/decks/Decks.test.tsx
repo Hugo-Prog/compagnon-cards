@@ -99,6 +99,13 @@ describe('écrans des decks', () => {
     expect(screen.getAllByRole('img', { name: /^Courbe de mana/ })).toHaveLength(3);
   });
 
+  it('offre un raccourci vers les decks en haut du contenu d’un lot', async () => {
+    const user = userEvent.setup();
+    await setup('/extensions/tst/mes-cartes/lot-1');
+    await user.click(await screen.findByRole('link', { name: 'Decks proposés →' }, attente));
+    expect(await screen.findByRole('heading', { name: 'Decks : Terres de Test' })).toBeVisible();
+  });
+
   it('montre un deck expliqué, échange une carte puis garde le deck', async () => {
     const user = userEvent.setup();
     const { services, router } = await setup('/extensions/tst/decks/proposition/RG');
@@ -157,6 +164,12 @@ describe('écrans des decks', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Mon deck' })).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Renommer' }));
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Renommer' }));
+    await user.type(screen.getByLabelText('Nom du deck'), '{Escape}');
+    expect(screen.queryByLabelText('Nom du deck')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Renommer' }));
     const champ = screen.getByLabelText('Nom du deck');
     await user.clear(champ);
     await user.type(champ, 'Braise et sève');
@@ -187,6 +200,12 @@ describe('écrans des decks', () => {
   it('dit quand une proposition ou un deck n’existe pas', async () => {
     await setup('/extensions/tst/decks/proposition/WUBRG');
     expect(await screen.findByText('Proposition introuvable', {}, attente)).toBeVisible();
+  });
+
+  it('ne calcule pas sans fin une proposition quand il ne reste aucune carte', async () => {
+    await setup('/extensions/tst/decks/proposition/RG', false);
+    expect(await screen.findByText('Proposition introuvable', {}, attente)).toBeVisible();
+    expect(screen.queryByText('Calcul des decks en cours…')).not.toBeInTheDocument();
   });
 
   it('dit quand un deck gardé n’existe pas', async () => {

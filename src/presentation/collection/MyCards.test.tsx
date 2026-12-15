@@ -379,6 +379,20 @@ describe('Écran d’un lot', () => {
     ).toBeInTheDocument();
   });
 
+  it('annule le renommage avec Échap ou « Annuler »', async () => {
+    const { user } = await avecLot();
+
+    await user.click(await screen.findByRole('button', { name: 'Renommer' }));
+    await user.type(screen.getByLabelText('Nom du lot'), ' bis{Escape}');
+    expect(screen.queryByLabelText('Nom du lot')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Renommer' }));
+    await user.type(screen.getByLabelText('Nom du lot'), ' bis');
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByText(/bis$/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2 })).not.toHaveTextContent('bis');
+  });
+
   it('copie la liste, ou l’affiche si la copie est impossible', async () => {
     const { user } = await setup('/extensions/tst/mes-cartes/lot-1', async (pools) => {
       const lot = await pools.create({ set: 'tst', name: 'Lot' });
