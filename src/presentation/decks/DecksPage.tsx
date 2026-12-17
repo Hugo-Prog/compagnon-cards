@@ -4,6 +4,7 @@ import { poolSize } from '../../domain/collection/pool';
 import { useDecksStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { myCardsPath } from '../collection/MyCardsPage';
+import { CardsLoadError } from '../cards/CardsLoadError';
 import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
 import { useProposals, useReserve } from './use-reserve';
@@ -36,9 +37,7 @@ export function DecksPage() {
       <h2 id="titre-decks">Decks : {title}</h2>
 
       {entry?.status === 'error' && (
-        <p role="alert" className="notice notice--error">
-          {entry.errorMessage}
-        </p>
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
       )}
       {!ready && entry?.status !== 'error' && <p role="status">Chargement…</p>}
 
@@ -67,31 +66,40 @@ export function DecksPage() {
           ) : proposals.length === 0 ? (
             <p>Aucun sort dans tes cartes : impossible de proposer un deck.</p>
           ) : (
-            <ol className="decks__proposals">
-              {proposals.map((p, i) => (
-                <li
-                  key={p.id}
-                  className="decks__proposal deck-aura"
-                  style={deckAuraStyle(p.colors)}
-                >
-                  <h3>
-                    <span className="decks__rank">{i + 1}.</span>{' '}
-                    <Link to={proposalPath(setCode, p.id)}>{p.name}</Link>
-                  </h3>
-                  <ManaCurve curve={p.stats.curve} />
-                  <ul className="deck__reasons">
-                    {p.reasons.slice(0, 3).map((r) => (
-                      <li key={r}>{r}</li>
-                    ))}
-                  </ul>
-                  <p>
-                    <Link to={proposalPath(setCode, p.id)} className="button-like">
-                      Voir le deck
-                    </Link>
-                  </p>
-                </li>
-              ))}
-            </ol>
+            <>
+              {proposals.length < 3 && (
+                <p className="notice">
+                  {proposals.length === 1 ? 'Une seule proposition' : 'Deux propositions'} : les
+                  autres decks possibles reprenaient presque les mêmes cartes, ou manquaient de
+                  sorts. Des cartes d'autres couleurs donneront plus de choix.
+                </p>
+              )}
+              <ol className="decks__proposals">
+                {proposals.map((p, i) => (
+                  <li
+                    key={p.id}
+                    className="decks__proposal deck-aura"
+                    style={deckAuraStyle(p.colors)}
+                  >
+                    <h3>
+                      <span className="decks__rank">{i + 1}.</span>{' '}
+                      <Link to={proposalPath(setCode, p.id)}>{p.name}</Link>
+                    </h3>
+                    <ManaCurve curve={p.stats.curve} />
+                    <ul className="deck__reasons">
+                      {p.reasons.slice(0, 3).map((r) => (
+                        <li key={r}>{r}</li>
+                      ))}
+                    </ul>
+                    <p>
+                      <Link to={proposalPath(setCode, p.id)} className="button-like">
+                        Voir le deck
+                      </Link>
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </>
           )}
         </>
       )}

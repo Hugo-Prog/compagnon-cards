@@ -131,9 +131,12 @@ export function GalleryFilters({ filters, onChange, onReset }: GalleryFiltersPro
           }}
         />
       </details>
-      <button type="button" className="button-secondary" onClick={onReset}>
-        Effacer les filtres
-      </button>
+      {/* Rien à effacer tant qu'aucun filtre ni aucune recherche n'est en cours. */}
+      {(active > 0 || filters.query.trim() !== '') && (
+        <button type="button" className="button-secondary" onClick={onReset}>
+          Effacer les filtres
+        </button>
+      )}
     </div>
   );
 }

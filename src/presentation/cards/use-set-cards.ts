@@ -22,7 +22,10 @@ export function useSetCards(setCode: string) {
     if (setStatus === 'idle') void loadSets();
   }, [setStatus, loadSets]);
 
-  const visible = useMemo(() => selectCards(entry?.cards ?? [], filters), [entry, filters]);
+  const visible = useMemo(
+    () => selectCards(entry?.cards ?? [], filters, setCode),
+    [entry, filters, setCode],
+  );
 
   return { entry, filters, visible, setInfo };
 }

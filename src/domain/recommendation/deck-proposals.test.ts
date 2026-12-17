@@ -196,6 +196,11 @@ describe('createDeckAnalyzer', () => {
     expect(again.adjustments).toEqual([]);
   });
 
+  it('donne les mêmes chiffres de simulation, quel que soit l’ordre des cartes', () => {
+    expect(analyzer.analyze(deck).stats.simulation).toEqual(best?.stats.simulation);
+    expect(analyzer.analyze([...deck].reverse()).stats.simulation).toEqual(best?.stats.simulation);
+  });
+
   it('calcule la réserve : le lot moins le deck', () => {
     const reserve = analyzer.reserve(deck);
     const total = (list: { qty: number }[]) => list.reduce((s, p) => s + p.qty, 0);

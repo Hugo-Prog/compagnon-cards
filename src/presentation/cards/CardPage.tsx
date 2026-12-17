@@ -142,9 +142,17 @@ function CardDetails({ card }: { card: Card }) {
         <h2 id="titre-carte">
           {displayName(card)}
           {card.lang !== 'fr' && (
-            <span className="lang-badge" title="Carte disponible seulement en anglais">
-              EN
-            </span>
+            <>
+              {/* Pour un lecteur d'écran : « …, en anglais » plutôt que « …BBB-3EN ». */}
+              <span className="visually-hidden">, en anglais</span>
+              <span
+                className="lang-badge"
+                title="Carte disponible seulement en anglais"
+                aria-hidden="true"
+              >
+                EN
+              </span>
+            </>
           )}
         </h2>
         {gameName(card) !== undefined && (

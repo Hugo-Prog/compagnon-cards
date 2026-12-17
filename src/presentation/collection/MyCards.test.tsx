@@ -121,6 +121,13 @@ describe('Mes cartes', () => {
     expect(router.state.location.pathname).toBe('/extensions/tst/mes-cartes/lot-1');
   });
 
+  it('refuse de créer un lot dans une extension inconnue', async () => {
+    await setup('/extensions/zzz/mes-cartes');
+    expect(await screen.findByRole('heading', { name: 'Extension inconnue' })).toBeVisible();
+    expect(screen.getByText(/Aucune extension n'a le code « ZZZ »/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Créer le lot' })).not.toBeInTheDocument();
+  });
+
   it('liste les lots avec leur total, et le total de l’extension', async () => {
     await setup('/extensions/tst/mes-cartes', async (pools) => {
       const lot = await pools.create({ set: 'tst', name: 'Avant-première' });
@@ -234,6 +241,12 @@ describe('Écran d’un lot', () => {
     expect(champ).toHaveValue('7');
   });
 
+  it('dit quand la recherche par nom ne trouve rien', async () => {
+    const { user } = await avecLot();
+    await user.type(await screen.findByLabelText('Ou cherche par nom'), 'zzzz');
+    expect(screen.getByText('Aucune carte ne contient « zzzz » dans son nom.')).toBeInTheDocument();
+  });
+
   it('ajoute une carte bonus par son nom ou par le code de son extension', async () => {
     const { user, memoire } = await avecLot();
 
@@ -272,6 +285,26 @@ describe('Écran d’un lot', () => {
 
     await user.type(screen.getByLabelText('Ajouter une extension au lot'), 'zzz');
     expect(screen.getByText('Aucune extension trouvée.')).toBeInTheDocument();
+  });
+
+  it('propose d’ajouter l’extension d’un numéro préfixé qui n’est pas dans le lot', async () => {
+    const { user, memoire } = await avecLot();
+
+    const champ = await screen.findByLabelText(/Numéro de collection/);
+    await user.type(champ, 'INV 5');
+    expect(screen.getByText(/Aucune carte n° INV 5 dans cette extension/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ajouter Invités de Test au lot' }));
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.extraSets).toEqual(['inv']);
+    });
+
+    // L'extension chargée, le même numéro trouve sa carte.
+    expect(await screen.findByText(/N° INV 5/)).toBeInTheDocument();
+    await user.click(champ);
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'invitee', qty: 1 }]);
+    });
   });
 
   it('retire une extension complémentaire, et signale celle qui ne se charge pas', async () => {
@@ -344,6 +377,15 @@ describe('Écran d’un lot', () => {
       await screen.findByRole('heading', { name: 'Contenu du lot : 4 cartes' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Angel')).not.toBeInTheDocument();
+    // Le retrait est annoncé ; le focus va sur « Annuler », qui remet la carte.
+    expect(screen.getByText(/Retirée du lot : Angel\./)).toBeInTheDocument();
+    const annuler = screen.getByRole('button', { name: 'Annuler' });
+    expect(annuler).toHaveFocus();
+    await user.click(annuler);
+    expect(
+      await screen.findByRole('heading', { name: 'Contenu du lot : 5 cartes' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Retirée du lot/)).not.toBeInTheDocument();
   });
 
   it('propose d’ajouter les cartes depuis la galerie, en mode ajout', async () => {
@@ -356,7 +398,7 @@ describe('Écran d’un lot', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ajouter Ours de test au lot' }));
     expect(
-      await screen.findByRole('button', { name: 'Ajouter Ours de test au lot (déjà 1)' }),
+      await screen.findByRole('button', { name: 'Ajouter Ours de test au lot : déjà ×1' }),
     ).toBeInTheDocument();
     expect(screen.getByText('×1')).toBeInTheDocument();
     expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);

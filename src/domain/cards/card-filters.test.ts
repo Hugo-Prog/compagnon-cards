@@ -102,4 +102,16 @@ describe('selectCards', () => {
     ]);
     expect(toutes).toEqual(copie);
   });
+
+  it('range les cartes bonus après celles de l’extension principale', () => {
+    const carte = (set: string, collectorNumber: string) =>
+      makeCard({ id: `${set}-${collectorNumber}`, set, collectorNumber });
+    const melange = [carte('bbb', '1'), carte('bbx', '1'), carte('bbb', '2'), carte('aab', '1')];
+    expect(selectCards(melange, NO_FILTERS, 'bbb').map((c) => c.id)).toEqual([
+      'bbb-1',
+      'bbb-2',
+      'aab-1',
+      'bbx-1',
+    ]);
+  });
 });

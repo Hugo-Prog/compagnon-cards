@@ -1849,3 +1849,19 @@ a.guide-card strong {
   font-size: 0.875rem;
   color: var(--texte-doux);
 }
+
+/* Cibles de toucher sur téléphone : 44 px de haut au moins (pastilles, liens isolés). */
+@media (max-width: 63.99rem) {
+  .chip,
+  .filter-chip {
+    min-height: 2.75rem;
+  }
+
+  .notice--adding a,
+  .extra-sets a,
+  .card-page__nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}

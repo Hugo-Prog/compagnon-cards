@@ -1,8 +1,8 @@
-# Idée : le « deck au coup de cœur » (à valider)
+# Idée : « Jeu, set et match » (validée dans ses grandes lignes)
 
-Proposée par Hugo le 14 décembre 2026. Ce document met l'idée au clair. Rien n'est codé ; il faut d'abord la valider, puis la placer dans une version (`docs/versions/`).
+Proposée par Hugo le 14 décembre 2026 ; ses réponses aux questions ouvertes datent du 17 décembre (voir « Décisions » en fin de document). Rien n'est codé : il reste à placer l'idée dans une version (`docs/versions/`).
 
-Nom de travail : « deck au coup de cœur ». On évite le nom d'une marque existante dans l'appli.
+Nom retenu par Hugo : **« Jeu, set et match »**, provisoire jusqu'à la recette. L'expression vient du tennis ; « match » fait aussi un clin d'œil aux applis de rencontre, dont on ne cite aucune marque dans l'appli. Premier nom de travail : « deck au coup de cœur ».
 
 ## Le principe
 
@@ -24,7 +24,7 @@ Pour construire son propre deck à partir d'un lot, sans passer par les proposit
 
 C'est la suite naturelle de l'écran du deck de la v0.3.
 
-## 2. Le mode de jeu : construire au coup de cœur (le nouveau mode)
+## 2. Le mode de jeu : « Jeu, set et match » (le nouveau mode)
 
 C'est l'invention de Hugo : construire un deck avec de l'enjeu, en pariant sur les cartes à venir.
 
@@ -36,11 +36,11 @@ C'est l'invention de Hugo : construire un deck avec de l'enjeu, en pariant sur l
 2. Les cartes arrivent une à une, **au hasard** (tirage piloté par une graine, pour pouvoir rejouer la même partie).
 3. Chaque choix est **définitif** : une carte prise ne sort plus du deck, une carte passée ne revient plus.
 4. La partie s'arrête quand le deck a ses 23 sorts, ou quand la pile est vide. Les 17 terrains de base sont ajoutés automatiquement selon les couleurs prises.
-5. Option de difficulté : un nombre limité de « Je passe » (par exemple 15). Le joueur doit alors accepter des cartes moyennes.
+5. Niveau de difficulté, au choix : un nombre limité de « Je passe » (par exemple 15). Le joueur doit alors accepter des cartes moyennes. Par défaut, les « Je passe » sont illimités.
 
 **Les probabilités, au service du suspense**
 
-À chaque carte, l'appli peut afficher (en option, pour apprendre) :
+À chaque carte, l'appli peut afficher, **seulement si l'option « pour apprendre » est cochée** :
 
 - ce qu'il reste dans la pile : « encore 34 cartes, dont 9 créatures rouges » ;
 - la chance de revoir une carte au moins aussi bonne dans sa couleur, d'ici la fin. C'est un calcul hypergéométrique, déjà codé dans `probability.ts` (`atLeast`) ;
@@ -73,8 +73,8 @@ Je recommande la première : elle réutilise le simulateur de boosters du MVP au
 - **L'outil « trier son lot »** : dans la v0.4, avec les boosters et le scellé, parce qu'il sert aussi à construire son deck scellé soi-même.
 - **Le mode de jeu** : juste après le scellé, la pile venant d'un lot ou de 6 boosters simulés. Ses choix définitifs, une carte après l'autre, en font un excellent entraînement au draft prévu en V2, avec la même mécanique de « pick ».
 
-## Questions pour Hugo
+## Décisions (17 décembre 2026)
 
-1. Le mode de jeu montre-t-il les probabilités par défaut, ou seulement en option « pour apprendre » ?
-2. Faut-il une limite de « Je passe » dès le départ, ou seulement comme niveau de difficulté ?
-3. Le nom « deck au coup de cœur » te va-t-il ? Autres pistes : « Pile ou deck », « Le pari », « Un pour tous ».
+1. **Probabilités** : affichées seulement avec l'option « pour apprendre ». Par défaut, le joueur parie à l'aveugle, ce qui garde le suspense.
+2. **Limite de « Je passe »** : seulement comme niveau de difficulté, pas dans la règle de base. À revoir après une première recette fonctionnelle.
+3. **Nom** : « Jeu, set et match », provisoire. Idée pour coller au nom : quand une carte est prise, un court « Match ! » s'affiche (désactivé avec « Animations réduites »).

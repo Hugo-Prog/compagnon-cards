@@ -205,8 +205,13 @@ function toSimCards(result: SearchResult): SimCard[] {
       cards.push({ kind: 'land', cmc: 0, pips: { W: 0, U: 0, B: 0, R: 0, G: 0 }, produces: [c] });
     }
   }
-  return cards;
+  // Ordre canonique avant le mélange : le même deck donne les mêmes chiffres, que ses cartes
+  // viennent de la recherche (proposition) ou de l'enregistrement (deck gardé).
+  return cards.sort((a, b) => simKey(a).localeCompare(simKey(b)));
 }
+
+const simKey = (c: SimCard) =>
+  [c.kind, String(c.cmc), ...COLORS.map((k) => String(c.pips[k])), c.produces.join('')].join('|');
 
 /** Chances d'avoir chaque couleur principale et 3 terrains au tour 3 (terrains de base). */
 function colorsByTurnThree(result: SearchResult, colors: readonly Color[]): number {
