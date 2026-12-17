@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import { NO_FILTERS } from '../../domain/cards/card-filters';
-import { CARDS_ERROR_MESSAGE, createCardsStore, filtersOf } from './cards-store';
+import {
+  CARDS_ERROR_MESSAGE,
+  CARDS_OFFLINE_MESSAGE,
+  createCardsStore,
+  filtersOf,
+} from './cards-store';
 
 const resultat = { cards: [makeCard()], fetchedAt: new Date(), source: 'network' as const };
 
@@ -23,6 +28,14 @@ describe('createCardsStore', () => {
       status: 'error',
       errorMessage: CARDS_ERROR_MESSAGE,
     });
+  });
+
+  it('dit que l’appareil est hors ligne quand le navigateur le sait', async () => {
+    const enLigne = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const store = createCardsStore(() => Promise.reject(new Error('réseau')));
+    await store.getState().load('tst');
+    expect(store.getState().bySet.tst?.errorMessage).toBe(CARDS_OFFLINE_MESSAGE);
+    enLigne.mockRestore();
   });
 
   it('garde des filtres séparés par extension', () => {

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { poolSize } from '../../domain/collection/pool';
-import { useCollectionStore, useServices } from '../app/services';
+import { useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { useSetCards } from '../cards/use-set-cards';
 import { collectionOfSet, poolsOfSet } from './collection-store';
@@ -26,6 +26,10 @@ export function MyCardsPage() {
   const [name, setName] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const title = setInfo?.name ?? setCode.toUpperCase();
+  // Code absent de la liste des extensions (adresse tapée à la main, lien cassé) : on ne
+  // propose pas d'y créer un lot. Des lots déjà là (importés) restent affichés.
+  const setsStatus = useSetsStore((s) => s.status);
+  const unknown = setsStatus === 'ready' && setInfo === undefined && pools.length === 0;
 
   const create = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -53,6 +57,18 @@ export function MyCardsPage() {
       setImportError("Ce fichier n'est pas un lot de Compagnon Cards lisible.");
     }
   };
+
+  if (unknown) {
+    return (
+      <section className="my-cards" aria-labelledby="titre-mes-cartes">
+        <h2 id="titre-mes-cartes">Extension inconnue</h2>
+        <p>
+          Aucune extension n'a le code « {setCode.toUpperCase()} ».{' '}
+          <Link to="/">Revenir à la liste des extensions</Link>
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="my-cards" aria-labelledby="titre-mes-cartes">

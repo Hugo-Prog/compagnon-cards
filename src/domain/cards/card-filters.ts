@@ -88,8 +88,19 @@ export function compareCollectorNumbers(a: string, b: string): number {
 }
 
 /** Filtre puis trie par numéro de collection. Ne modifie pas la liste reçue. */
-export function selectCards(cards: readonly Card[], filters: CardFilters): Card[] {
+export function selectCards(
+  cards: readonly Card[],
+  filters: CardFilters,
+  mainSet?: string,
+): Card[] {
+  // Les cartes de l'extension principale d'abord, puis celles des extensions bonus, chacune
+  // dans l'ordre de ses numéros : BBB 1, BBB 2… puis BBX 1, BBX 2…
+  const setRank = (card: Card) => (card.set === mainSet ? '' : card.set);
   return cards
     .filter((card) => matchesFilters(card, filters))
-    .sort((a, b) => compareCollectorNumbers(a.collectorNumber, b.collectorNumber));
+    .sort(
+      (a, b) =>
+        setRank(a).localeCompare(setRank(b)) ||
+        compareCollectorNumbers(a.collectorNumber, b.collectorNumber),
+    );
 }

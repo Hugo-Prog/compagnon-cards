@@ -25,6 +25,15 @@ export interface CardsState {
 export const CARDS_ERROR_MESSAGE =
   'Impossible de charger les cartes de cette extension. Vérifie ta connexion, puis réessaie.';
 
+/** Hors ligne, pour une extension jamais ouverte sur cet appareil : rien à montrer. */
+export const CARDS_OFFLINE_MESSAGE =
+  'Tu es hors ligne, et cette extension n’a pas encore été ouverte sur cet appareil. Ouvre-la une fois avec une connexion (ou garde-la hors ligne) pour la consulter en mode avion.';
+
+/** Le navigateur se sait hors ligne (mode avion, réseau coupé). */
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && !navigator.onLine;
+}
+
 /** Filtres en cours pour une extension (aucun filtre par défaut). */
 export function filtersOf(state: CardsState, setCode: string): CardFilters {
   return state.filtersBySet[setCode] ?? NO_FILTERS;
@@ -53,7 +62,7 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           cards: [],
           fetchedAt: null,
           source: null,
-          errorMessage: CARDS_ERROR_MESSAGE,
+          errorMessage: isOffline() ? CARDS_OFFLINE_MESSAGE : CARDS_ERROR_MESSAGE,
         });
       }
     },

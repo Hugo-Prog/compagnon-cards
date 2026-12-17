@@ -74,6 +74,7 @@ describe('GalleryPage', () => {
     const user = userEvent.setup();
     renderGallery(() => Promise.resolve(result()));
     await screen.findByText('3 cartes sur 3');
+    expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Rouge' }));
     expect(screen.getByText('1 carte sur 3')).toBeInTheDocument();
@@ -84,6 +85,7 @@ describe('GalleryPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
     expect(screen.getByText('3 cartes sur 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).not.toBeInTheDocument();
   });
 
   it('cherche par nom français ou anglais, et filtre par rareté et coût', async () => {

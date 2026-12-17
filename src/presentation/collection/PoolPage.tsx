@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { collectorLabel, displayName, type Card } from '../../domain/cards/card';
 import {
   colorGroupOf,
   countByColorGroup,
   findByCollectorNumber,
+  parseCollectorInput,
   poolSize,
   resolvePool,
   searchByName,
@@ -84,7 +85,7 @@ export function PoolPage() {
           <div className="pool__main">
             <div className="panel pool__entry">
               <h3>Ajouter des cartes</h3>
-              <NumberEntry cards={cards} setCode={setCode} onAdd={add} />
+              <NumberEntry cards={cards} setCode={setCode} pool={pool} onAdd={add} />
               <NameEntry cards={cards} setCode={setCode} onAdd={add} />
               <p>
                 <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
@@ -195,16 +196,27 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
 function NumberEntry({
   cards,
   setCode,
+  pool,
   onAdd,
 }: {
   cards: readonly Card[];
   setCode: string;
+  pool: Pool;
   onAdd: (cardId: string, count?: number) => Promise<void>;
 }) {
+  const { collectionStore } = useServices();
+  const sets = useSetsStore((s) => s.sets);
   const [number, setNumber] = useState('');
   const [last, setLast] = useState<Card | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const found = findByCollectorNumber(cards, number, setCode);
+  // « MAR 12 » tapé alors que Marvel Universe n'est pas encore dans le lot : on propose de
+  // l'ajouter, plutôt que de dire seulement que la carte n'existe pas.
+  const prefix = parseCollectorInput(number).set;
+  const missingSet =
+    !found && prefix !== undefined && prefix !== setCode && !pool.extraSets.includes(prefix)
+      ? sets.find((s) => s.code === prefix)
+      : undefined;
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -244,7 +256,24 @@ function NumberEntry({
         </p>
       )}
       {!found && number.trim() !== '' && (
-        <p className="entry__preview">Aucune carte n° {number.trim()} dans cette extension.</p>
+        <p className="entry__preview">
+          Aucune carte n° {number.trim()} dans cette extension.
+          {missingSet && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="button-link"
+                onClick={() => {
+                  void collectionStore.getState().addExtraSet(pool.id, missingSet.code);
+                  input.current?.focus();
+                }}
+              >
+                Ajouter {missingSet.name} au lot
+              </button>
+            </>
+          )}
+        </p>
       )}
       <p aria-live="polite" className="entry__feedback">
         {last && (
@@ -319,7 +348,9 @@ function NameEntry({
         </ul>
       )}
       <p aria-live="polite" className="entry__feedback">
-        {last && `Ajoutée : ${last}.`}
+        {query.trim() !== '' && results.length === 0
+          ? `Aucune carte ne contient « ${query.trim()} » dans son nom.`
+          : last && `Ajoutée : ${last}.`}
       </p>
     </div>
   );
@@ -340,14 +371,51 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
         GROUP_ORDER.indexOf(colorGroupOf(a.card)) - GROUP_ORDER.indexOf(colorGroupOf(b.card)),
     );
   const opened = contents.find(({ card }) => card.id === openId);
-  const change = (cardId: string, count: number) =>
+  // Dernier exemplaire retiré : la tuile disparaît (et la fiche se ferme). On le dit, avec
+  // « Annuler », et le focus va sur ce bouton plutôt que de se perdre dans la page.
+  const [removed, setRemoved] = useState<Card | null>(null);
+  const undo = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (removed) undo.current?.focus();
+  }, [removed]);
+  const change = (cardId: string, count: number) => {
+    const entry = contents.find(({ card }) => card.id === cardId);
+    if (entry && entry.qty + count <= 0) setRemoved(entry.card);
+    else setRemoved(null);
     void collectionStore.getState().add(poolId, cardId, count);
+  };
+  const feedback = (
+    <p aria-live="polite" className="entry__feedback">
+      {removed && (
+        <>
+          Retirée du lot : {displayName(removed)}.{' '}
+          <button
+            ref={undo}
+            type="button"
+            className="button-link"
+            onClick={() => {
+              void collectionStore.getState().add(poolId, removed.id, 1);
+              setRemoved(null);
+            }}
+          >
+            Annuler
+          </button>
+        </>
+      )}
+    </p>
+  );
 
   if (contents.length === 0) {
-    return <p>Le lot est vide : ajoute tes premières cartes ci-dessus.</p>;
+    return (
+      <>
+        {feedback}
+        <p>Le lot est vide : ajoute tes premières cartes ci-dessus.</p>
+      </>
+    );
   }
   return (
     <>
+      {feedback}
       <div className="filter-chips" role="group" aria-label="Filtrer par couleur">
         <button
           type="button"

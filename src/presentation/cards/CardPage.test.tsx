@@ -140,6 +140,8 @@ describe('CardPage', () => {
       image('recto').normal,
     );
     expect(screen.getByText('EN')).toBeInTheDocument();
+    // Le lecteur d'écran entend « …, en anglais », pas « …WerewolfEN ».
+    expect(screen.getByRole('heading', { level: 2 })).toHaveAccessibleName(/, en anglais$/);
 
     await user.click(screen.getByRole('button', { name: 'Retourner la carte' }));
     expect(screen.getByRole('img', { name: 'Werewolf' })).toHaveAttribute(

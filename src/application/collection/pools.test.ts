@@ -107,6 +107,16 @@ describe('pools', () => {
     expect(lot.cards).toEqual([{ cardId: 'ours', qty: 3 }]);
   });
 
+  it('donne un nom distinct à un lot importé deux fois', async () => {
+    const { pools } = setup();
+    const fichier = { set: 'spm', name: 'Export', origin: 'real' as const, cards: [] };
+    await pools.importPool(fichier);
+    expect((await pools.importPool(fichier)).name).toBe('Export (2)');
+    expect((await pools.importPool(fichier)).name).toBe('Export (3)');
+    // Dans une autre extension, le nom reste libre.
+    expect((await pools.importPool({ ...fichier, set: 'fdn' })).name).toBe('Export');
+  });
+
   it('fabrique des identifiants uniques dans le navigateur', () => {
     expect(randomIds.next()).not.toBe(randomIds.next());
   });
