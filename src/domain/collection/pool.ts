@@ -64,6 +64,18 @@ export function extraSetsOf(pools: readonly Pick<Pool, 'extraSets'>[]): string[]
 }
 
 /** Nombre de cartes du lot, exemplaires compris. */
+/**
+ * Nom libre pour un lot : le même s'il n'est pas pris, sinon « Nom (2) », « Nom (3) »…
+ * Sert à l'import, pour qu'un fichier importé deux fois ne donne pas deux lots indiscernables.
+ */
+export function uniquePoolName(name: string, taken: readonly string[]): string {
+  const names = new Set(taken);
+  if (!names.has(name)) return name;
+  let n = 2;
+  while (names.has(`${name} (${String(n)})`)) n += 1;
+  return `${name} (${String(n)})`;
+}
+
 export function poolSize(entries: readonly PoolEntry[]): number {
   return entries.reduce((sum, e) => sum + e.qty, 0);
 }

@@ -21,7 +21,7 @@ function premier<T>(items: readonly T[]): T {
   return item;
 }
 
-async function setup(path: string, withCards = true) {
+async function setup(path: string, withCards = true, cartes = pool) {
   const pools = createPoolUseCases({
     store: new MemoryPoolStore(),
     clock: { now: () => new Date(2026, 11, 11, 10) },
@@ -29,7 +29,7 @@ async function setup(path: string, withCards = true) {
   });
   if (withCards) {
     const lot = await pools.create({ set: 'tst', name: 'Avant-première' });
-    for (const { card, qty } of pool) await pools.add(lot.id, card.id, qty);
+    for (const { card, qty } of cartes) await pools.add(lot.id, card.id, qty);
   }
   const services = makeServices({
     collectionStore: createCollectionStore(pools),
@@ -99,6 +99,14 @@ describe('écrans des decks', () => {
     expect(screen.getAllByRole('img', { name: /^Courbe de mana/ })).toHaveLength(3);
   });
 
+  it('explique pourquoi il y a moins de trois propositions', async () => {
+    const rouges = pool.filter(({ card }) => card.colors.every((c) => c === 'R'));
+    await setup('/extensions/tst/decks', true, rouges);
+    const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
+    expect(liens.length).toBeLessThan(3);
+    expect(screen.getByText(/reprenaient presque les mêmes cartes/)).toBeVisible();
+  });
+
   it('offre un raccourci vers les decks en haut du contenu d’un lot', async () => {
     const user = userEvent.setup();
     await setup('/extensions/tst/mes-cartes/lot-1');
@@ -144,6 +152,8 @@ describe('écrans des decks', () => {
     const decks = services.decksStore.getState().decks;
     expect(decks).toHaveLength(1);
     expect(router.state.location.pathname).toBe(`/extensions/tst/decks/${decks[0]?.id ?? ''}`);
+    // Le deck gardé a remplacé la proposition dans l'historique.
+    expect(router.state.historyAction).toBe('REPLACE');
     expect(decks[0]?.cards.some((c) => cards.find((k) => k.id === c.cardId)?.name === choix)).toBe(
       true,
     );

@@ -124,7 +124,7 @@ function GalleryItem({ card, addingTo }: { card: Card; addingTo: Pool | undefine
         <button
           type="button"
           className="gallery__link gallery__add"
-          aria-label={`Ajouter ${name} au lot${qty > 0 ? ` (déjà ${String(qty)})` : ''}`}
+          aria-label={addLabel(name, card.lang !== 'fr', qty)}
           onClick={() => void collectionStore.getState().add(addingTo.id, card.id)}
         >
           {content}
@@ -140,4 +140,13 @@ function GalleryItem({ card, addingTo }: { card: Card; addingTo: Pool | undefine
       </Link>
     </li>
   );
+}
+
+/**
+ * Nom du bouton d'ajout d'une tuile. Il reprend le texte visible de la tuile (« EN », « ×2 »),
+ * pour qu'une commande vocale qui lit l'écran trouve le bouton.
+ */
+function addLabel(name: string, english: boolean, qty: number): string {
+  const lang = english ? ' (EN)' : '';
+  return `Ajouter ${name} au lot${lang}${qty > 0 ? ` : déjà ×${String(qty)}` : ''}`;
 }

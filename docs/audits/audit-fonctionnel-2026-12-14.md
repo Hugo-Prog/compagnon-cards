@@ -40,7 +40,27 @@ Corrigé dans la branche `feature/corrections-audit` (15 décembre 2026) :
 | M8      | « Annuler » et Échap pour renommer un lot ou un deck.                                                                                                           |
 | M11     | Liens de retour : 24 px de haut au moins.                                                                                                                       |
 
-Restent ouverts : M2 (message), M3 (Decks), M4, M5, M7, M9, M10, M12, M13, M14 et les suggestions.
+Corrigé ensuite dans la branche `feature/audit-mineurs` (17 décembre 2026) :
+
+| Constat | Correction                                                                                                        |
+| ------- | ----------------------------------------------------------------------------------------------------------------- |
+| M2      | Retirer le dernier exemplaire d'une carte affiche « Retirée du lot : … » avec « Annuler », qui prend le focus.    |
+| M3      | « Réessayer » aussi sur l'écran Decks.                                                                            |
+| M4      | Hors ligne, le message dit que l'extension n'a pas encore été ouverte sur l'appareil.                             |
+| M5      | Moins de trois propositions : une phrase explique pourquoi.                                                       |
+| M7      | La simulation trie les cartes avant de les mélanger : la proposition et le deck gardé donnent les mêmes chiffres. |
+| M9      | La recherche par nom dit quand elle ne trouve rien.                                                               |
+| M10     | Un lot importé deux fois prend le nom « Nom (2) ».                                                                |
+| M11     | Sur téléphone, pastilles et liens isolés font 44 px de haut.                                                      |
+| M12     | Le titre d'une carte en anglais se lit « …, en anglais ».                                                         |
+| M13     | Le nom du bouton d'ajout reprend le texte visible (« (EN) », « déjà ×2 »).                                        |
+| M14     | Une extension inconnue affiche « Extension inconnue », sans création de lot.                                      |
+| S1      | Les cartes bonus viennent après celles de l'extension principale.                                                 |
+| S2      | « MAR 12 » tapé sans l'extension dans le lot propose « Ajouter Marvel Universe au lot ».                          |
+| S3      | « Effacer les filtres » n'apparaît qu'avec un filtre actif.                                                       |
+| S6      | « Garder ce deck » remplace la proposition dans l'historique.                                                     |
+
+Restent ouverts : S4 (calcul de l'analyseur pendant l'affichage, à reprendre avec le Web Worker prévu en V2) et S5 (« Annuler » partout).
 
 ---
 

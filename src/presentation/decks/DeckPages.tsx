@@ -80,7 +80,9 @@ export function ProposalPage() {
       poolIds,
       cards: toEntries(deckCards),
     });
-    await navigate(savedDeckPath(setCode, deck.id));
+    // Le deck gardé remplace la proposition dans l'historique : « retour » mène aux decks,
+    // pas à la proposition d'origine, qui a perdu les échanges faits avant de garder.
+    await navigate(savedDeckPath(setCode, deck.id), { replace: true });
   };
 
   return (
