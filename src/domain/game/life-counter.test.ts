@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { change, flipCoin, formatDelta, hasLost, newGame, rollDie, undo } from './life-counter';
+import {
+  change,
+  flipCoin,
+  formatDelta,
+  hasLost,
+  lifeSteps,
+  newGame,
+  rollDie,
+  undo,
+  winnerOf,
+} from './life-counter';
 
 describe('compteur de points de vie', () => {
   it('commence à 20 points de vie, sans poison, pour deux joueurs', () => {
@@ -69,5 +79,28 @@ describe('compteur de points de vie', () => {
     expect(rollDie(() => 0)).toBe(1);
     expect(rollDie(() => 0.999999)).toBe(6);
     expect(rollDie(() => 0.5, 20)).toBe(11);
+  });
+
+  it('donne l’historique d’un joueur comme une feuille de score', () => {
+    let partie = change(newGame(), 0, 'life', -3);
+    partie = change(partie, 1, 'life', -1);
+    partie = change(partie, 0, 'life', -2);
+    partie = change(partie, 0, 'poison', 1);
+    partie = change(partie, 0, 'life', 1);
+    expect(lifeSteps(partie, 0)).toEqual([
+      { before: 20, delta: -3 },
+      { before: 17, delta: -2 },
+      { before: 15, delta: 1 },
+    ]);
+    expect(lifeSteps(partie, 1)).toEqual([{ before: 20, delta: -1 }]);
+    expect(lifeSteps(newGame(), 0)).toEqual([]);
+  });
+
+  it('désigne le gagnant de la manche quand un seul joueur reste debout', () => {
+    expect(winnerOf(newGame())).toBeNull();
+    const fin = change(newGame(), 0, 'life', -20);
+    expect(winnerOf(fin)).toBe(1);
+    expect(winnerOf(change(fin, 1, 'poison', 10))).toBeNull();
+    expect(winnerOf(change(newGame(1), 0, 'life', -1))).toBeNull();
   });
 });

@@ -29,11 +29,14 @@ describe('partie gardée sur l’appareil', () => {
           { name: '', color: 'violet' },
         ],
         showPoison: true,
+        wins: [1, -2],
       }),
     );
     expect(relue.game).toEqual(game);
     expect(relue.sides).toEqual([{ name: 'Hugo', color: 'G' }, DEFAULT_SIDES[1]]);
     expect(relue.showPoison).toBe(true);
+    // Une manche gagnée se relit ; une valeur impossible repart de zéro.
+    expect(relue.wins).toEqual([1, 0]);
   });
 
   it('enregistre puis recharge la partie', () => {

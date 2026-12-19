@@ -42,3 +42,25 @@ Un écran « Partie », téléphone posé à plat entre les deux joueurs :
 3. **Pas de main de départ conseillée sur l'écran de partie** : en partie réelle, les deux
    joueurs la verraient. À garder pour les modes virtuels contre l'IA, et pour l'écran d'un
    deck, où des conseils de bonnes mains de départ seraient utiles avant la partie.
+
+## Mise en page retenue (19 décembre 2026)
+
+Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en restant original :
+
+- **Deux moitiés plein écran**, celle du haut retournée pour l'adversaire. Dans chacune : un très
+  grand total en chiffres étroits, le nom du joueur sur son bord, et à côté l'historique de ses
+  changements (l'ancien total barré, puis le changement en rouge ou en vert).
+- **+ et −** : deux petits ronds empilés sur le côté. Toute la moitié haute de la zone ajoute un
+  point, toute la moitié basse en retire un ; **un appui long répète** (un pas toutes les
+  120 ms), ce qui remplace les anciens boutons ±5.
+- **Pile ou face et dé** : deux boutons ronds avec une icône (pièce, dé), dans l'angle gauche de
+  la ligne de partage. Le résultat s'affiche au milieu, lisible des deux côtés (le texte est écrit
+  à l'endroit pour chacun ; une face de dé se lit dans les deux sens). Le toucher le referme. Le
+  dé à 20 faces reste dans le menu.
+- **Annuler et Menu** dans un bandeau discret en bas.
+- **Manches** : quand un joueur a perdu, « Manche suivante » donne le point à l'autre et remet
+  tout le monde à 20. Le score des manches apparaît au milieu dès la première manche gagnée.
+- **Pas d'illustration de carte en fond** : les règles d'utilisation des images Scryfall
+  interdisent de les assombrir ou de les filtrer, et une illustration recadrée (`art_crop`)
+  demande d'afficher l'artiste à côté. Le fond prend la couleur choisie par chaque joueur, et
+  l'ambiance de l'extension quand la partie est lancée depuis un deck.

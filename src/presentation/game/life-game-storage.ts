@@ -15,6 +15,8 @@ export interface SavedGame {
   game: LifeGame;
   sides: Side[];
   showPoison: boolean;
+  /** Manches gagnées par chaque côté, pour un match en deux manches gagnantes. */
+  wins: number[];
 }
 
 const KEY = 'compagnon-cards.partie';
@@ -27,7 +29,7 @@ export const DEFAULT_SIDES: Side[] = [
 ];
 
 export function defaultGame(): SavedGame {
-  return { game: newGame(), sides: DEFAULT_SIDES, showPoison: false };
+  return { game: newGame(), sides: DEFAULT_SIDES, showPoison: false, wins: [0, 0] };
 }
 
 const isCount = (v: unknown): v is { life: number; poison: number } =>
@@ -53,7 +55,16 @@ export function parseSavedGame(raw: string | null): SavedGame {
         color: side && COLORS.includes(side.color) ? side.color : fallback.color,
       };
     });
-    return { game: { players, history }, sides, showPoison: value.showPoison === true };
+    const wins = DEFAULT_SIDES.map((_, i) => {
+      const w = value.wins?.[i];
+      return typeof w === 'number' && Number.isInteger(w) && w >= 0 ? w : 0;
+    });
+    return {
+      game: { players, history },
+      sides,
+      showPoison: value.showPoison === true,
+      wins,
+    };
   } catch {
     return defaultGame();
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { Color } from '../../domain/cards/card';
 import {
@@ -6,19 +6,27 @@ import {
   flipCoin,
   formatDelta,
   hasLost,
+  lifeSteps,
   newGame,
   rollDie,
   undo,
+  winnerOf,
+  type CoinSide,
   type Counter,
+  type LifeStep,
+  type PlayerCount,
 } from '../../domain/game/life-counter';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
 import { useExtensionAmbiance } from '../app/use-extension-ambiance';
 import { COLOR_LABELS } from '../labels';
-import { loadSavedGame, storeSavedGame, type SavedGame } from './life-game-storage';
+import { loadSavedGame, storeSavedGame, type SavedGame, type Side } from './life-game-storage';
 
 export const LIFE_COUNTER_PATH = '/partie';
 
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
+
+/** Combien de changements l'historique de chaque moitié montre : les plus récents. */
+const VISIBLE_STEPS = 6;
 
 /** Garde l'écran allumé pendant la partie, si le navigateur le permet. */
 function useWakeLock() {
@@ -48,15 +56,332 @@ function useWakeLock() {
 }
 
 /**
- * Compteur de points de vie pour une partie réelle : écran coupé en deux, la moitié du haut
- * retournée pour l'adversaire assis en face. Une grande zone « − » et une « + » par joueur,
- * des boutons ±5, le poison en option, l'historique, pile ou face et dé.
+ * Un toucher compte un point ; un appui long répète le pas tant que le doigt reste posé,
+ * pour enlever sept points sans taper sept fois. Le clavier garde le simple clic.
+ */
+function useRepeatPress(step: () => void) {
+  const timer = useRef<number | null>(null);
+  const repeated = useRef(false);
+  const stop = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  const schedule = (run: () => void, delay: number) => {
+    timer.current = window.setTimeout(() => {
+      repeated.current = true;
+      run();
+      schedule(run, 120);
+    }, delay);
+  };
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      repeated.current = false;
+      stop();
+      schedule(step, 450);
+    },
+    onPointerUp: stop,
+    onPointerLeave: stop,
+    onPointerCancel: stop,
+    // Pas de menu contextuel du navigateur pendant un appui long.
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+    },
+    onClick: () => {
+      // L'appui long a déjà compté ses points : le clic qui le termine ne compte pas.
+      if (repeated.current) {
+        repeated.current = false;
+        return;
+      }
+      step();
+    },
+  };
+}
+
+function ZoneButton(props: { className: string; label: string; step: () => void; sign: string }) {
+  const press = useRepeatPress(props.step);
+  return (
+    <button type="button" className={props.className} aria-label={props.label} {...press}>
+      <span className="partie__signe" aria-hidden="true">
+        {props.sign}
+      </span>
+    </button>
+  );
+}
+
+/* --- Icônes dessinées à la main, en SVG --- */
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Une pièce vue de biais : sa face et sa tranche. */
+function CoinIcon() {
+  return (
+    <Icon>
+      <ellipse cx="12" cy="9" rx="8" ry="4" />
+      <path d="M4 9v5c0 2.2 3.6 4 8 4s8-1.8 8-4V9" />
+      <path d="M9.5 8.2c.8.5 4.2.5 5 0" />
+    </Icon>
+  );
+}
+
+const PIPS: Record<number, [number, number][]> = {
+  1: [[12, 12]],
+  2: [
+    [7.5, 7.5],
+    [16.5, 16.5],
+  ],
+  3: [
+    [7.5, 7.5],
+    [12, 12],
+    [16.5, 16.5],
+  ],
+  4: [
+    [7.5, 7.5],
+    [16.5, 7.5],
+    [7.5, 16.5],
+    [16.5, 16.5],
+  ],
+  5: [
+    [7.5, 7.5],
+    [16.5, 7.5],
+    [12, 12],
+    [7.5, 16.5],
+    [16.5, 16.5],
+  ],
+  6: [
+    [7.5, 7],
+    [16.5, 7],
+    [7.5, 12],
+    [16.5, 12],
+    [7.5, 17],
+    [16.5, 17],
+  ],
+};
+
+/** Une face de dé à six faces. Elle se lit dans les deux sens : rien à retourner. */
+function DieFace({ value, className }: { value: number; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      width="24"
+      height="24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect
+        x="3"
+        y="3"
+        width="18"
+        height="18"
+        rx="4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      {(PIPS[value] ?? []).map(([cx, cy]) => (
+        <circle key={`${String(cx)}-${String(cy)}`} cx={cx} cy={cy} r="1.7" fill="currentColor" />
+      ))}
+    </svg>
+  );
+}
+
+function UndoIcon() {
+  return (
+    <Icon>
+      <path d="M8 5 4 9l4 4" />
+      <path d="M4 9h10.5a5 5 0 0 1 0 10H11" />
+    </Icon>
+  );
+}
+
+function MenuIcon() {
+  return (
+    <Icon>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </Icon>
+  );
+}
+
+/* --- Tirages : pièce et dés --- */
+
+type DrawOutcome = { kind: 'piece'; side: CoinSide } | { kind: 'de'; sides: number; value: number };
+type Draw = DrawOutcome & { id: number };
+
+function drawText(draw: Draw): string {
+  if (draw.kind === 'piece') return draw.side === 'pile' ? 'Pile !' : 'Face !';
+  return draw.sides === 6
+    ? `Dé : ${String(draw.value)}`
+    : `Dé à ${String(draw.sides)} faces : ${String(draw.value)}`;
+}
+
+/**
+ * Le résultat s'affiche au milieu, entre les deux joueurs. Le texte est écrit deux fois, une fois
+ * à l'endroit pour chacun ; la face du dé, elle, se lit des deux côtés.
+ */
+function DrawResult({ draw, onClose }: { draw: Draw; onClose: () => void }) {
+  const text =
+    draw.kind === 'piece' ? (draw.side === 'pile' ? 'Pile' : 'Face') : String(draw.value);
+  const d6 = draw.kind === 'de' && draw.sides === 6;
+  return (
+    <button
+      type="button"
+      className={`partie__resultat partie__resultat--${d6 ? 'de' : 'piece'}`}
+      aria-label={`${drawText(draw)} Fermer`}
+      onClick={onClose}
+    >
+      {d6 ? (
+        <DieFace value={draw.value} className="partie__face" />
+      ) : (
+        <>
+          <span className="partie__resultat-haut" aria-hidden="true">
+            {text}
+          </span>
+          <span className="partie__resultat-bas" aria-hidden="true">
+            {text}
+          </span>
+        </>
+      )}
+    </button>
+  );
+}
+
+/* --- Une moitié de l'écran --- */
+
+interface PlayerHalfProps {
+  side: Side;
+  count: PlayerCount;
+  steps: LifeStep[];
+  top: boolean;
+  showPoison: boolean;
+  onChange: (counter: Counter, delta: number) => void;
+  /** Présent quand ce joueur a perdu la manche et qu'un autre l'a gagnée. */
+  onNextRound: (() => void) | undefined;
+}
+
+function PlayerHalf({
+  side,
+  count,
+  steps,
+  top,
+  showPoison,
+  onChange,
+  onNextRound,
+}: PlayerHalfProps) {
+  const lost = hasLost(count);
+  const shown = steps.slice(-VISIBLE_STEPS);
+  const firstShown = steps.length - shown.length;
+  return (
+    <section
+      className={`partie__joueur${top ? ' partie__joueur--face' : ''}`}
+      style={{ '--couleur-joueur': `var(--mana-${side.color})` } as React.CSSProperties}
+      aria-label={side.name}
+    >
+      {/* Deux grandes zones : la moitié haute ajoute un point, la basse en retire un. */}
+      <ZoneButton
+        className="partie__zone partie__zone--plus"
+        label={`Ajouter un point de vie : ${side.name}`}
+        sign="+"
+        step={() => {
+          onChange('life', 1);
+        }}
+      />
+      <ZoneButton
+        className="partie__zone partie__zone--moins"
+        label={`Retirer un point de vie : ${side.name}`}
+        sign="−"
+        step={() => {
+          onChange('life', -1);
+        }}
+      />
+
+      {shown.length > 0 && (
+        <ol className="partie__suivi" aria-label={`Derniers changements de ${side.name}`}>
+          {shown.map((s, i) => (
+            <li key={firstShown + i}>
+              <s>{s.before}</s>{' '}
+              <span className={`partie__delta partie__delta--${s.delta < 0 ? 'moins' : 'plus'}`}>
+                {formatDelta(s.delta)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <div className="partie__centre">
+        <p className="partie__vie" aria-live="polite">
+          <span className="visually-hidden">{side.name} : </span>
+          <span className="partie__chiffre">{count.life}</span>
+          <span className="visually-hidden"> points de vie</span>
+        </p>
+        {lost && <p className="partie__perdu">a perdu</p>}
+        {lost && onNextRound && (
+          <button type="button" onClick={onNextRound}>
+            Manche suivante
+          </button>
+        )}
+        {showPoison && (
+          <div className="partie__poison">
+            <button
+              type="button"
+              aria-label={`Retirer un marqueur poison : ${side.name}`}
+              onClick={() => {
+                onChange('poison', -1);
+              }}
+            >
+              −
+            </button>
+            <span aria-live="polite">Poison {count.poison}</span>
+            <button
+              type="button"
+              aria-label={`Ajouter un marqueur poison : ${side.name}`}
+              onClick={() => {
+                onChange('poison', 1);
+              }}
+            >
+              +
+            </button>
+          </div>
+        )}
+      </div>
+
+      <p className="partie__nom" aria-hidden="true">
+        {side.name}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Compteur de points de vie pour une partie réelle : l'écran est coupé en deux, la moitié du
+ * haut retournée pour l'adversaire assis en face. Chaque moitié : un très grand total, le nom du
+ * joueur sur son bord, l'historique de ses changements, + et − sur le côté. Pile ou face et dé
+ * au milieu ; Annuler et Menu dans un bandeau discret en bas.
  */
 export function LifeCounterPage() {
   const [saved, setSaved] = useState<SavedGame>(loadSavedGame);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [draw, setDraw] = useState<string | null>(null);
+  const [draw, setDraw] = useState<Draw | null>(null);
+  const drawCount = useRef(0);
   useWakeLock();
   // Lancée depuis un deck (?extension=spm), la partie prend l'ambiance de son extension.
   const [params] = useSearchParams();
@@ -65,125 +390,106 @@ export function LifeCounterPage() {
     storeSavedGame(saved);
   }, [saved]);
 
-  const { game, sides, showPoison } = saved;
+  const { game, sides, showPoison, wins } = saved;
   const update = (next: Partial<SavedGame>) => {
     setSaved((s) => ({ ...s, ...next }));
   };
   const apply = (player: number, counter: Counter, delta: number) => {
     setSaved((s) => ({ ...s, game: change(s.game, player, counter, delta) }));
   };
+  const newDraw = (outcome: DrawOutcome) => {
+    drawCount.current += 1;
+    // Un identifiant neuf rejoue l'animation, même si le résultat est le même.
+    setDraw({ ...outcome, id: drawCount.current });
+  };
   const last = game.history[game.history.length - 1];
+  const winner = winnerOf(game);
+  const nextRound = () => {
+    if (winner === null) return;
+    update({ game: newGame(), wins: wins.map((w, i) => (i === winner ? w + 1 : w)) });
+    setDraw(null);
+  };
 
-  const renderPlayer = (player: number) => {
+  const half = (player: number) => {
     const count = game.players[player];
     const side = sides[player];
     if (!count || !side) return null;
-    const lost = hasLost(count);
     return (
-      <section
+      <PlayerHalf
         key={player}
-        className={`partie__joueur${player === 1 ? ' partie__joueur--face' : ''}`}
-        style={{ '--couleur-joueur': `var(--mana-${side.color})` } as React.CSSProperties}
-        aria-label={side.name}
-      >
-        <button
-          type="button"
-          className="partie__zone partie__zone--moins"
-          aria-label={`Retirer un point de vie : ${side.name}`}
-          onClick={() => {
-            apply(player, 'life', -1);
-          }}
-        >
-          <span aria-hidden="true">−</span>
-        </button>
-        <div className="partie__centre">
-          <p className="partie__nom">{side.name}</p>
-          <p
-            className="partie__vie"
-            aria-live="polite"
-            aria-label={`${side.name} : ${String(count.life)} points de vie`}
-          >
-            {count.life}
-          </p>
-          {lost && <p className="partie__perdu">a perdu</p>}
-          <div className="partie__petits">
-            <button
-              type="button"
-              aria-label={`Retirer 5 points de vie : ${side.name}`}
-              onClick={() => {
-                apply(player, 'life', -5);
-              }}
-            >
-              −5
-            </button>
-            <button
-              type="button"
-              aria-label={`Ajouter 5 points de vie : ${side.name}`}
-              onClick={() => {
-                apply(player, 'life', 5);
-              }}
-            >
-              +5
-            </button>
-          </div>
-          {showPoison && (
-            <div className="partie__poison">
-              <button
-                type="button"
-                aria-label={`Retirer un marqueur poison : ${side.name}`}
-                onClick={() => {
-                  apply(player, 'poison', -1);
-                }}
-              >
-                −
-              </button>
-              <span aria-live="polite">Poison {count.poison}</span>
-              <button
-                type="button"
-                aria-label={`Ajouter un marqueur poison : ${side.name}`}
-                onClick={() => {
-                  apply(player, 'poison', 1);
-                }}
-              >
-                +
-              </button>
-            </div>
-          )}
-        </div>
-        <button
-          type="button"
-          className="partie__zone partie__zone--plus"
-          aria-label={`Ajouter un point de vie : ${side.name}`}
-          onClick={() => {
-            apply(player, 'life', 1);
-          }}
-        >
-          <span aria-hidden="true">+</span>
-        </button>
-      </section>
+        side={side}
+        count={count}
+        steps={lifeSteps(game, player)}
+        top={player === 1}
+        showPoison={showPoison}
+        onChange={(counter, delta) => {
+          apply(player, counter, delta);
+        }}
+        onNextRound={winner !== null && winner !== player ? nextRound : undefined}
+      />
     );
   };
 
   return (
     <div className="partie">
-      {renderPlayer(1)}
-      <div className="partie__barre" role="toolbar" aria-label="Partie">
-        <button
-          type="button"
-          onClick={() => {
-            setDraw(flipCoin(Math.random) === 'pile' ? 'Pile !' : 'Face !');
-          }}
-        >
-          Pile ou face
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setDraw(`Dé : ${String(rollDie(Math.random))}`);
-          }}
-        >
-          Dé
-        </button>
+      {half(1)}
+
+      <div className="partie__milieu">
+        <div className="partie__outils" role="group" aria-label="Tirages">
+          <button
+            type="button"
+            className="partie__rond"
+            aria-label="Pile ou face"
+            title="Pile ou face"
+            onClick={() => {
+              newDraw({ kind: 'piece', side: flipCoin(Math.random) });
+            }}
+          >
+            <CoinIcon />
+          </button>
+          <button
+            type="button"
+            className="partie__rond"
+            aria-label="Lancer un dé"
+            title="Lancer un dé"
+            onClick={() => {
+              newDraw({ kind: 'de', sides: 6, value: rollDie(Math.random) });
+            }}
+          >
+            <DieFace value={5} />
+          </button>
+        </div>
+        {/* Les manches gagnées, dès la première : chaque chiffre tourné vers son joueur. */}
+        {wins.some((w) => w > 0) && (
+          <p className="partie__score" title="Manches gagnées">
+            <span className="partie__score-haut" aria-hidden="true">
+              {wins[1]}
+            </span>
+            <span className="partie__score-bas" aria-hidden="true">
+              {wins[0]}
+            </span>
+            <span className="visually-hidden">
+              Manches gagnées : {sides[0]?.name} {wins[0]}, {sides[1]?.name} {wins[1]}
+            </span>
+          </p>
+        )}
+        {draw && (
+          <DrawResult
+            key={draw.id}
+            draw={draw}
+            onClose={() => {
+              setDraw(null);
+            }}
+          />
+        )}
+        <p className="visually-hidden" role="status">
+          {draw ? drawText(draw) : ''}
+        </p>
+      </div>
+
+      {half(0)}
+
+      <div className="partie__bandeau">
         <button
           type="button"
           disabled={!last}
@@ -196,7 +502,8 @@ export function LifeCounterPage() {
             update({ game: undo(game) });
           }}
         >
-          Annuler
+          <UndoIcon />
+          <span>Annuler</span>
         </button>
         <button
           type="button"
@@ -207,14 +514,10 @@ export function LifeCounterPage() {
             setConfirmReset(false);
           }}
         >
-          Menu
+          <MenuIcon />
+          <span>Menu</span>
         </button>
-        <p className="partie__tirage" role="status">
-          {draw}
-        </p>
       </div>
-
-      {renderPlayer(0)}
 
       {menuOpen && (
         <div
@@ -240,11 +543,11 @@ export function LifeCounterPage() {
           <div className="pool__buttons">
             {confirmReset ? (
               <>
-                <span>Recommencer à 20 points de vie ?</span>
+                <span>Tout reprendre à zéro : 20 points de vie, aucune manche gagnée ?</span>
                 <button
                   type="button"
                   onClick={() => {
-                    update({ game: newGame() });
+                    update({ game: newGame(), wins: [0, 0] });
                     setConfirmReset(false);
                     setDraw(null);
                   }}
@@ -275,7 +578,8 @@ export function LifeCounterPage() {
               type="button"
               className="button-secondary"
               onClick={() => {
-                setDraw(`Dé à 20 faces : ${String(rollDie(Math.random, 20))}`);
+                newDraw({ kind: 'de', sides: 20, value: rollDie(Math.random, 20) });
+                setMenuOpen(false);
               }}
             >
               Dé à 20 faces

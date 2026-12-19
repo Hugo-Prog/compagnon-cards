@@ -1,7 +1,16 @@
-import { screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderRoute } from '../../test/render-app';
+
+/** Le total d'un joueur, tel qu'un lecteur d'écran le lit : « Moi : 20 points de vie ». */
+function total(nom: string, vie: number) {
+  return screen.getByText(
+    (_, el) =>
+      el?.classList.contains('partie__vie') === true &&
+      el.textContent === `${nom} : ${String(vie)} points de vie`,
+  );
+}
 
 afterEach(() => {
   localStorage.clear();
@@ -9,45 +18,91 @@ afterEach(() => {
 });
 
 describe('compteur de points de vie', () => {
-  it('compte les points de vie des deux joueurs, ±1 et ±5, et annule', async () => {
+  it('compte les points de vie des deux joueurs, avec leur historique, et annule', async () => {
     const user = userEvent.setup();
     renderRoute('/partie');
     const moi = screen.getByRole('region', { name: 'Moi' });
     const adversaire = screen.getByRole('region', { name: 'Adversaire' });
-    expect(within(moi).getByText('20')).toBeInTheDocument();
+    expect(total('Moi', 20)).toBeInTheDocument();
+    expect(within(moi).queryByRole('list')).not.toBeInTheDocument();
 
     await user.click(within(moi).getByRole('button', { name: 'Retirer un point de vie : Moi' }));
     await user.click(within(moi).getByRole('button', { name: 'Retirer un point de vie : Moi' }));
     await user.click(
-      within(adversaire).getByRole('button', { name: 'Ajouter 5 points de vie : Adversaire' }),
+      within(adversaire).getByRole('button', { name: 'Ajouter un point de vie : Adversaire' }),
     );
-    expect(within(moi).getByText('18')).toBeInTheDocument();
-    expect(within(adversaire).getByText('25')).toBeInTheDocument();
+    await user.click(within(moi).getByRole('button', { name: 'Ajouter un point de vie : Moi' }));
+    expect(total('Moi', 19)).toBeInTheDocument();
+    expect(total('Adversaire', 21)).toBeInTheDocument();
 
+    // L'historique de chaque moitié : l'ancien total barré, puis le changement.
+    const suivi = within(moi).getByRole('list', { name: 'Derniers changements de Moi' });
+    const lignes = within(suivi).getAllByRole('listitem');
+    expect(lignes.map((l) => l.textContent)).toEqual(['20 −2', '18 +1']);
+
+    await user.click(screen.getByRole('button', { name: 'Annuler +1 points de vie de Moi' }));
+    expect(total('Moi', 18)).toBeInTheDocument();
     await user.click(
-      screen.getByRole('button', { name: 'Annuler +5 points de vie de Adversaire' }),
+      screen.getByRole('button', { name: 'Annuler +1 points de vie de Adversaire' }),
     );
-    expect(within(adversaire).getByText('20')).toBeInTheDocument();
-
-    await user.click(within(moi).getByRole('button', { name: 'Retirer 5 points de vie : Moi' }));
-    await user.click(within(moi).getByRole('button', { name: 'Retirer 5 points de vie : Moi' }));
-    await user.click(within(moi).getByRole('button', { name: 'Retirer 5 points de vie : Moi' }));
-    expect(within(moi).getByText('3')).toBeInTheDocument();
-    await user.click(within(moi).getByRole('button', { name: 'Retirer 5 points de vie : Moi' }));
-    expect(within(moi).getByText('a perdu')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Annuler −2 points de vie de Moi' }));
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled();
   });
 
-  it('lance une pièce et des dés', async () => {
+  it('répète le pas avec un appui long, puis passe à la manche suivante', () => {
+    vi.useFakeTimers();
+    try {
+      renderRoute('/partie');
+      const moi = screen.getByRole('region', { name: 'Moi' });
+      const retirer = within(moi).getByRole('button', { name: 'Retirer un point de vie : Moi' });
+
+      // Un appui long : un premier pas après 450 ms, puis un toutes les 120 ms.
+      fireEvent.pointerDown(retirer, { button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(450 + 19 * 120);
+      });
+      fireEvent.pointerUp(retirer);
+      // Le clic qui termine l'appui long ne compte pas un point de plus.
+      fireEvent.click(retirer);
+      expect(total('Moi', 0)).toBeInTheDocument();
+      expect(within(moi).getByText('a perdu')).toBeInTheDocument();
+      // Pas de score tant qu'aucune manche n'est gagnée.
+      expect(screen.queryByText(/Manches gagnées/)).not.toBeInTheDocument();
+
+      // Un autre bouton que le principal ne lance pas de répétition.
+      fireEvent.pointerDown(retirer, { button: 2 });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      fireEvent.pointerUp(retirer);
+      expect(total('Moi', 0)).toBeInTheDocument();
+
+      // Le perdant lance la manche suivante : un point pour l'adversaire, tout le monde à 20.
+      fireEvent.click(within(moi).getByRole('button', { name: 'Manche suivante' }));
+      expect(screen.getByText('Manches gagnées : Moi 0, Adversaire 1')).toBeInTheDocument();
+      expect(total('Moi', 20)).toBeInTheDocument();
+      expect(within(moi).queryByText('a perdu')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lance une pièce et des dés, au milieu de l’écran', async () => {
     const user = userEvent.setup();
     vi.spyOn(Math, 'random').mockReturnValue(0.2);
     renderRoute('/partie');
     await user.click(screen.getByRole('button', { name: 'Pile ou face' }));
     expect(screen.getByRole('status')).toHaveTextContent('Pile !');
-    await user.click(screen.getByRole('button', { name: 'Dé' }));
+    expect(screen.getByRole('button', { name: 'Pile ! Fermer' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lancer un dé' }));
     expect(screen.getByRole('status')).toHaveTextContent('Dé : 2');
+    // Toucher le résultat le referme.
+    await user.click(screen.getByRole('button', { name: 'Dé : 2 Fermer' }));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     await user.click(screen.getByRole('button', { name: 'Menu' }));
     await user.click(screen.getByRole('button', { name: 'Dé à 20 faces' }));
     expect(screen.getByRole('status')).toHaveTextContent('Dé à 20 faces : 5');
+    expect(screen.queryByRole('region', { name: 'Menu de la partie' })).not.toBeInTheDocument();
   });
 
   it('offre poison, personnalisation, historique et nouvelle partie dans le menu', async () => {
@@ -64,6 +119,12 @@ describe('compteur de points de vie', () => {
       screen.getByRole('button', { name: 'Ajouter un marqueur poison : Adversaire' }),
     );
     expect(screen.getByText('Poison 1')).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Retirer un marqueur poison : Adversaire' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Ajouter un marqueur poison : Adversaire' }),
+    );
 
     // Nom et couleur d'un côté.
     const [nomMoi] = within(menu).getAllByLabelText('Nom');
@@ -86,9 +147,7 @@ describe('compteur de points de vie', () => {
     // Nouvelle partie, après confirmation ; la personnalisation reste.
     await user.click(within(menu).getByRole('button', { name: 'Nouvelle partie' }));
     await user.click(within(menu).getByRole('button', { name: 'Oui, nouvelle partie' }));
-    expect(
-      within(screen.getByRole('region', { name: 'Hugo' })).getByText('20'),
-    ).toBeInTheDocument();
+    expect(total('Hugo', 20)).toBeInTheDocument();
     expect(within(historique).getByText("Aucun changement pour l'instant.")).toBeInTheDocument();
 
     // Fermer le menu : par son bouton, ou avec Échap.
@@ -106,7 +165,7 @@ describe('compteur de points de vie', () => {
     await user.click(screen.getByRole('button', { name: 'Ajouter un point de vie : Moi' }));
     premier.unmount();
     renderRoute('/partie');
-    expect(within(screen.getByRole('region', { name: 'Moi' })).getByText('21')).toBeInTheDocument();
+    expect(total('Moi', 21)).toBeInTheDocument();
   });
 
   it('s’ouvre depuis les guides', async () => {
