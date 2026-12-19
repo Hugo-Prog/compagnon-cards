@@ -152,6 +152,9 @@ describe('affichage du lot', () => {
       colorless: 1,
     });
     expect(colorGroupOf(hybride)).toBe('multicolor');
+    expect(colorGroupOf(makeCard({ layout: 'token', typeLine: 'Token Creature — Spider' }))).toBe(
+      'token',
+    );
   });
 
   it('écrit la liste texte « quantité nom »', () => {

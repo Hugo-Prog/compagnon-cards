@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
-import { collectorLabel, displayName, frontImages, gameName } from './card';
+import { collectorLabel, displayName, frontImages, gameName, isToken } from './card';
 
 describe('Card', () => {
   it('affiche le nom imprimé (français) en priorité', () => {
@@ -36,5 +36,19 @@ describe('Card', () => {
     expect(displayName(carte)).toBe('Pieuvre armée');
     expect(gameName(carte)).toBe('Seigneur des marées');
     expect(gameName(makeCard({ printedName: 'Ours' }))).toBeUndefined();
+  });
+
+  it('reconnaît les jetons et autres cartes annexes', () => {
+    expect(isToken(makeCard({ layout: 'token', typeLine: 'Token Creature — Spider' }))).toBe(true);
+    expect(isToken(makeCard({ layout: 'double_faced_token', typeLine: 'Token // Token' }))).toBe(
+      true,
+    );
+    expect(isToken(makeCard({ layout: 'emblem', typeLine: 'Emblem — Ajani' }))).toBe(true);
+    expect(isToken(makeCard({ layout: 'art_series', typeLine: 'Card // Card' }))).toBe(true);
+    // Une mise en page ordinaire, mais une ligne de type de jeton.
+    expect(isToken(makeCard({ layout: 'normal', typeLine: 'Token Artifact — Treasure' }))).toBe(
+      true,
+    );
+    expect(isToken(makeCard({ layout: 'normal', typeLine: 'Creature — Bear' }))).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { isToken } from '../../domain/cards/card';
 import {
   extraSetsOf,
   mergeEntries,
@@ -29,8 +30,14 @@ export function useReserve(setCode: string) {
   const { entry, setInfo } = loaded;
   // On attend les extensions complémentaires, pour ne pas proposer deux fois de suite.
   const cards = loaded.extrasLoading ? undefined : loaded.cards;
+  // Les jetons ne font pas partie de la réserve : ils ne se jouent pas dans un deck.
   const reserve = useMemo<PoolCard[]>(
-    () => (cards ? resolvePool(mergeEntries(pools.map((p) => p.cards)), cards) : []),
+    () =>
+      cards
+        ? resolvePool(mergeEntries(pools.map((p) => p.cards)), cards).filter(
+            ({ card }) => !isToken(card),
+          )
+        : [],
     [pools, cards],
   );
   const poolIds = useMemo(() => pools.map((p) => p.id).sort(), [pools]);

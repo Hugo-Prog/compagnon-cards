@@ -136,6 +136,19 @@ describe('recommendDecks', () => {
     expect(recommendDecks([{ card: land, qty: 3 }], 'terrains')).toEqual([]);
   });
 
+  it('laisse les jetons hors des decks', () => {
+    const jeton = {
+      ...fakeCard({ name: 'Araignée', cmc: 0 }, 'G'),
+      layout: 'token',
+      typeLine: 'Token Creature — Spider',
+    };
+    expect(toEntries([{ card: jeton, qty: 3 }])).toEqual([]);
+    const pool = [...fictionalPool(), { card: jeton, qty: 3 }];
+    for (const deck of recommendDecks(pool, 'jetons')) {
+      expect(deck.spells.some(({ card }) => card.id === jeton.id)).toBe(false);
+    }
+  });
+
   it('répond vite, même pour une grosse réserve', () => {
     const big = fictionalPool().map((p) => ({ ...p, qty: p.qty * 2 }));
     const start = performance.now();

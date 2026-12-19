@@ -2,7 +2,7 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
-import { makeSet } from '../../test/fixtures';
+import { makeCard, makeSet } from '../../test/fixtures';
 import { fictionalPool } from '../../test/fictional-pool';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
 import { makeServices, renderRoute } from '../../test/render-app';
@@ -34,7 +34,12 @@ async function setup(path: string, withCards = true, cartes = pool) {
   const services = makeServices({
     collectionStore: createCollectionStore(pools),
     cardsStore: createCardsStore(() =>
-      Promise.resolve({ cards, fetchedAt: new Date(), source: 'cache' }),
+      Promise.resolve({
+        // Les cartes de l'extension, plus celles du lot qui n'y seraient pas (un jeton…).
+        cards: [...cards, ...cartes.map((p) => p.card).filter((c) => !cards.includes(c))],
+        fetchedAt: new Date(),
+        source: 'cache',
+      }),
     ),
     setsStore: createSetsStore(() =>
       Promise.resolve({
@@ -97,6 +102,20 @@ describe('écrans des decks', () => {
     expect(liens).toHaveLength(3);
     expect(screen.getByRole('link', { name: /^Rouge-vert / })).toBeVisible();
     expect(screen.getAllByRole('img', { name: /^Courbe de mana/ })).toHaveLength(3);
+  });
+
+  it('ne compte pas les jetons du lot dans la réserve', async () => {
+    const jeton = makeCard({
+      id: 'jeton',
+      name: 'Spider',
+      layout: 'token',
+      typeLine: 'Token Creature — Spider',
+    });
+    const total = pool.reduce((sum, { qty }) => sum + qty, 0);
+    await setup('/extensions/tst/decks', true, [...pool, { card: jeton, qty: 4 }]);
+    expect(
+      await screen.findByText(new RegExp(`Construits à partir de tes ${String(total)} cartes`)),
+    ).toBeVisible();
   });
 
   it('explique pourquoi il y a moins de trois propositions', async () => {

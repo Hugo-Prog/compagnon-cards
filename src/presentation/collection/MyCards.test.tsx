@@ -53,7 +53,18 @@ const pieuvre = makeCard({
   colors: ['U'],
   images: undefined,
 });
-const cartes: Card[] = [pieuvre, ours, eclair, ange];
+// Jeton glissé dans un booster : il reste dans le lot, mais hors des decks.
+const jeton = makeCard({
+  id: 'jeton',
+  collectorNumber: '20',
+  name: 'Spider',
+  printedName: 'Araignée',
+  layout: 'token',
+  typeLine: 'Token Creature — Spider',
+  colors: ['G'],
+  images: undefined,
+});
+const cartes: Card[] = [pieuvre, ours, eclair, ange, jeton];
 // Carte d'une extension complémentaire, ajoutée au lot à la main.
 const invitee = makeCard({
   id: 'invitee',
@@ -443,6 +454,23 @@ describe('Écran d’un lot', () => {
     expect(
       await screen.findByRole('heading', { name: 'Avant-première Spider-Man' }),
     ).toBeInTheDocument();
+  });
+
+  it('range les jetons à part, sans les compter dans le lot', async () => {
+    await setup('/extensions/tst/mes-cartes/lot-1', async (pools) => {
+      const lot = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.add(lot.id, 'ours', 2);
+      await pools.add(lot.id, 'jeton', 1);
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Contenu du lot : 2 cartes + 1 jeton' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Jetons 1' })).toBeInTheDocument();
+    expect(screen.getByText(/Avec 2 cartes, l'appli te propose/)).toBeInTheDocument();
+    expect(screen.getByText(/Les jetons ne comptent pas/)).toBeInTheDocument();
+    // Les couleurs du lot ne comptent pas le jeton (vert) : seulement les 2 ours.
+    const resume = screen.getByRole('heading', { name: 'Couleurs du lot' }).parentElement;
+    expect(resume).not.toHaveTextContent('Jetons');
   });
 
   it('annule le renommage avec Échap ou « Annuler »', async () => {
