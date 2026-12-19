@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import { checkDeck } from './deck-checks';
-import { basicLandLabel, deckToText } from './deck';
+import { basicLandLabel, deckToText, findSameDeck, sameCards, type Deck } from './deck';
 import { NO_COLORS } from './mana-base';
 
 describe('deck', () => {
@@ -16,6 +16,53 @@ describe('deck', () => {
     expect(deckToText([{ card, qty: 2 }], { ...NO_COLORS, G: 8, R: 9 })).toBe(
       '2 Ours\n9 Montagne\n8 Forêt',
     );
+  });
+});
+
+describe('sameCards et findSameDeck', () => {
+  const deck = (id: string, set: string, cards: Deck['cards']): Deck => ({
+    schemaVersion: 1,
+    id,
+    name: id,
+    set,
+    poolIds: [],
+    createdAt: new Date(2026, 11, 19),
+    updatedAt: new Date(2026, 11, 19),
+    cards,
+  });
+
+  it('compare les cartes, exemplaires compris, sans tenir compte de l’ordre', () => {
+    const a = [
+      { cardId: 'ours', qty: 2 },
+      { cardId: 'loup', qty: 1 },
+    ];
+    expect(
+      sameCards(a, [
+        { cardId: 'loup', qty: 1 },
+        { cardId: 'ours', qty: 2 },
+      ]),
+    ).toBe(true);
+    expect(
+      sameCards(a, [
+        { cardId: 'loup', qty: 1 },
+        { cardId: 'ours', qty: 1 },
+        { cardId: 'ours', qty: 1 },
+      ]),
+    ).toBe(true);
+    expect(sameCards(a, [{ cardId: 'ours', qty: 2 }])).toBe(false);
+    expect(
+      sameCards(a, [
+        { cardId: 'ours', qty: 1 },
+        { cardId: 'loup', qty: 1 },
+      ]),
+    ).toBe(false);
+  });
+
+  it('retrouve le deck gardé de la même extension avec les mêmes cartes', () => {
+    const cartes = [{ cardId: 'ours', qty: 1 }];
+    const decks = [deck('autre-ext', 'fdn', cartes), deck('le-bon', 'spm', cartes)];
+    expect(findSameDeck(decks, 'spm', cartes)?.id).toBe('le-bon');
+    expect(findSameDeck(decks, 'spm', [{ cardId: 'loup', qty: 1 }])).toBeUndefined();
   });
 });
 

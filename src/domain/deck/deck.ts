@@ -22,6 +22,31 @@ export interface Deck {
   cards: PoolEntry[];
 }
 
+/** Quantité par carte, exemplaires d'une même carte regroupés. */
+function countByCard(entries: readonly PoolEntry[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const { cardId, qty } of entries) {
+    if (qty > 0) counts.set(cardId, (counts.get(cardId) ?? 0) + qty);
+  }
+  return counts;
+}
+
+/** Vrai si les deux listes ont les mêmes cartes, exemplaires compris, dans n'importe quel ordre. */
+export function sameCards(a: readonly PoolEntry[], b: readonly PoolEntry[]): boolean {
+  const left = countByCard(a);
+  const right = countByCard(b);
+  return left.size === right.size && [...left].every(([id, qty]) => right.get(id) === qty);
+}
+
+/** Le deck gardé de cette extension qui a exactement ces cartes, s'il y en a un. */
+export function findSameDeck(
+  decks: readonly Deck[],
+  set: string,
+  cards: readonly PoolEntry[],
+): Deck | undefined {
+  return decks.find((d) => d.set === set && sameCards(d.cards, cards));
+}
+
 /** Noms des terrains de base, au singulier et au pluriel. */
 export const BASIC_LAND_NAMES: Record<Color, { one: string; many: string }> = {
   W: { one: 'Plaine', many: 'Plaines' },

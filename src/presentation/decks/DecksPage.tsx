@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { poolSize } from '../../domain/collection/pool';
+import { findSameDeck } from '../../domain/deck/deck';
+import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { myCardsPath } from '../collection/MyCardsPage';
@@ -15,6 +17,10 @@ export const proposalPath = (setCode: string, proposalId: string) =>
   `${decksPath(setCode)}/proposition/${encodeURIComponent(proposalId)}`;
 export const savedDeckPath = (setCode: string, deckId: string) =>
   `${decksPath(setCode)}/${encodeURIComponent(deckId)}`;
+
+/** Cartes d'une proposition (sorts et terrains spéciaux), comme les range un deck gardé. */
+const entriesOf = (p: DeckProposal) =>
+  [...p.spells, ...p.nonbasicLands].map(({ card, qty }) => ({ cardId: card.id, qty }));
 
 /** Au-dessous, la réserve est trop petite pour un deck de 23 sorts : on prévient. */
 const MIN_RESERVE = 23;
@@ -84,6 +90,9 @@ export function DecksPage() {
                     <h3>
                       <span className="decks__rank">{i + 1}.</span>{' '}
                       <Link to={proposalPath(setCode, p.id)}>{p.name}</Link>
+                      {findSameDeck(saved, setCode, entriesOf(p)) && (
+                        <span className="decks__kept"> Déjà gardé</span>
+                      )}
                     </h3>
                     <ManaCurve curve={p.stats.curve} />
                     <ul className="deck__reasons">
