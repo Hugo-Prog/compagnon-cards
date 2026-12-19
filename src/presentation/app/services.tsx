@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import type { PoolFileCodec } from '../../application/ports/pool-file-codec';
+import type { ScanCards } from '../../application/scan/scan-cards';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import type { CardsState, CardsStore } from '../cards/cards-store';
 import type { SymbolsState, SymbolsStore } from '../cards/symbols-store';
@@ -23,6 +24,8 @@ export interface AppServices {
   /** Écriture et lecture des fichiers d'export des lots. */
   poolFiles: PoolFileCodec;
   keywords: readonly KeywordDefinition[];
+  /** Scan d'une photo de cartes posées à plat. */
+  scanCards: ScanCards;
 }
 
 const ServicesContext = createContext<AppServices | null>(null);

@@ -63,3 +63,21 @@ Conséquences sur la technique : on lit une **photo** (plus de lecture en contin
 l'image ; Tesseract.js reste la solution retenue, chargé au premier scan. Le rapprochement
 (nom approché, numéro, code d'extension) est une fonction pure du domaine, testée sur des
 lectures imparfaites écrites à la main.
+
+## Réalisé (19 décembre 2026)
+
+- **Domaine** (`src/domain/scan/card-scan.ts`) : noms cherchés à l'intérieur des lignes lues (une
+  ligne peut traverser plusieurs cartes), avec une tolérance de 20 % de fautes ; numéros « 0012 M »
+  ou « 123/286 R » associés au code d'extension lu juste en dessous, le plus proche
+  horizontalement ; une carte vue par son nom et son numéro ne compte qu'une fois.
+- **Lecteur** (`src/infrastructure/ocr/tesseract-reader.ts`) : Tesseract.js (Apache 2.0), moteur
+  LSTM et données de l'anglais (modèle « best_int »), chargés au premier scan depuis `ocr/` ;
+  photo réduite à 3 000 px de côté. Les fichiers viennent de node_modules au build
+  (`ocr-assets.config.ts`), ne sont pas pré-chargés par le service worker, puis restent en cache.
+- **Écran** : dans « Ajouter des cartes » d'un lot, « Scanner des cartes (photo) » ouvre l'appareil
+  photo sur téléphone. Le rapport liste chaque carte (miniature, ce qui a été lu, « à vérifier »
+  si seul un nom approché a été lu), avec une case et la quantité, puis « Ajouter N cartes au
+  lot ». Les numéros lus sans carte sont signalés.
+- **Essais** : sur une photo de synthèse de six cartes, les six sont reconnues par leur nom et
+  leur numéro en un peu plus d'une seconde (test de bout en bout `e2e/scan.spec.ts`). Reste à
+  essayer sur de vraies photos de Hugo : reflets, angle et éclairage pèsent beaucoup.

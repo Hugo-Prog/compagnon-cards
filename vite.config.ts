@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { CONTENT_SECURITY_POLICY } from './csp.config.ts';
 import { IMAGES_RUNTIME_CACHING } from './images-cache.config.ts';
+import { OCR_RUNTIME_CACHING, ocrAssets } from './ocr-assets.config.ts';
 
 /** Insère la politique CSP dans index.html, au build uniquement. */
 function contentSecurityPolicy(): Plugin {
@@ -27,6 +28,8 @@ export default defineConfig({
   plugins: [
     react(),
     contentSecurityPolicy(),
+    // Lecteur de texte du scan de cartes, servi par l'appli (dossier ocr/).
+    ocrAssets(),
     // PWA : manifeste, fichiers de l'appli en cache, images Scryfall en « cache d'abord ».
     // Les données Scryfall restent dans IndexedDB.
     VitePWA({
@@ -55,7 +58,10 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
-        runtimeCaching: IMAGES_RUNTIME_CACHING,
+        // Le lecteur de texte (7 Mo) n'est pas pré-chargé : seul le premier scan le télécharge,
+        // puis il reste en cache pour le hors ligne.
+        globIgnores: ['**/ocr/**'],
+        runtimeCaching: [...IMAGES_RUNTIME_CACHING, OCR_RUNTIME_CACHING],
       },
     }),
   ],

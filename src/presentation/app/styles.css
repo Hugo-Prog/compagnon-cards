@@ -2395,3 +2395,108 @@ button.collection__toggle {
   font-size: 0.75rem;
   color: var(--texte-doux);
 }
+
+/* --- Scanner des cartes --- */
+.scan {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--bordure);
+}
+
+.scan__aide {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}
+
+.scan__photo {
+  justify-self: start;
+  cursor: pointer;
+}
+
+/* Le champ caché reçoit le focus : le bouton qui l'habille le montre. */
+.scan__photo:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.scan__lecture progress {
+  width: 100%;
+  accent-color: var(--or);
+}
+
+.scan__rapport h4 {
+  margin: 0;
+}
+
+.scan__liste {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.scan__ligne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+  padding: 0.35rem 0.6rem;
+  background: var(--champ);
+  border: 1px solid var(--bordure);
+  border-radius: 0.5rem;
+}
+
+.scan__ligne[data-include='false'] {
+  opacity: 0.55;
+}
+
+.scan__ligne > input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--or);
+}
+
+.scan__carte {
+  display: flex;
+  flex: 1 1 11rem;
+  flex-wrap: wrap;
+  gap: 0 0.4rem;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.scan__carte small,
+.scan__lu {
+  color: var(--texte-doux);
+}
+
+.scan__lu {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+}
+
+.scan__verifier {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--texte-alerte);
+}
+
+.scan__ligne .qty {
+  margin-left: auto;
+}
+
+.scan__ligne .qty button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+}
+
+.scan__inconnus {
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}

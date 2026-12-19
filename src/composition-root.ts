@@ -36,6 +36,8 @@ import { createCollectionStore } from './presentation/collection/collection-stor
 import { createDecksStore } from './presentation/decks/decks-store';
 import { createOfflineStore } from './presentation/offline/offline-store';
 import { createSetsStore } from './presentation/sets/sets-store';
+import { createScanCards } from './application/scan/scan-cards';
+import { createTesseractReader } from './infrastructure/ocr/tesseract-reader';
 
 export function createAppServices(): AppServices {
   const db = new CompagnonDatabase();
@@ -93,5 +95,7 @@ export function createAppServices(): AppServices {
     ),
     poolFiles: jsonPoolFiles,
     keywords: loadKeywordGlossary(),
+    // Scan de cartes : le lecteur de texte se charge au premier scan, depuis le dossier ocr/.
+    scanCards: createScanCards(createTesseractReader(`${import.meta.env.BASE_URL}ocr/`)),
   };
 }

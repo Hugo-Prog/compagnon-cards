@@ -45,6 +45,7 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
     ),
     poolFiles: jsonPoolFiles,
     keywords: [],
+    scanCards: () => Promise.resolve({ findings: [], unknown: [] }),
     ...overrides,
   };
 }
