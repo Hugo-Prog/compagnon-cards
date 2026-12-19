@@ -8,6 +8,7 @@ import { DecksPage } from '../decks/DecksPage';
 import { GatherDeckPage } from '../decks/GatherDeckPage';
 import { BuildGuidePage } from '../guides/BuildGuidePage';
 import { GuidesPage } from '../guides/GuidesPage';
+import { LexiconPage } from '../guides/LexiconPage';
 import { TurnGuidePage } from '../guides/TurnGuidePage';
 import { SettingsPage } from '../offline/SettingsPage';
 import { SetsPage } from '../sets/SetsPage';
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: 'guides', element: <GuidesPage /> },
       { path: 'guides/construire', element: <BuildGuidePage /> },
       { path: 'guides/tour-de-jeu', element: <TurnGuidePage /> },
+      { path: 'guides/capacites', element: <LexiconPage /> },
       { path: 'reglages', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

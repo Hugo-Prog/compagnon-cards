@@ -128,5 +128,8 @@ describe('CardSheet', () => {
     expect(screen.getByRole('region', { name: 'Célérité' })).toHaveTextContent(
       'Peut attaquer dès le tour où elle arrive.',
     );
+    expect(
+      screen.getByRole('link', { name: 'Voir dans le lexique des capacités' }),
+    ).toHaveAttribute('href', '/guides/capacites?q=C%C3%A9l%C3%A9rit%C3%A9');
   });
 });
