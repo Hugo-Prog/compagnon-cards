@@ -21,7 +21,13 @@ export function CardTile({
 }) {
   const images = frontImages(card);
   return (
-    <button type="button" className="tile" aria-label={label} onClick={onOpen}>
+    <button
+      type="button"
+      className="tile"
+      data-rarity={card.rarity}
+      aria-label={label}
+      onClick={onOpen}
+    >
       {images ? (
         <img
           className="tile__image"
@@ -37,7 +43,7 @@ export function CardTile({
         </span>
       )}
       {qty !== undefined && (
-        <span className="tile__qty" aria-hidden="true">
+        <span key={qty} className="tile__qty" aria-hidden="true">
           ×{qty}
         </span>
       )}

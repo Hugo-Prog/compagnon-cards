@@ -1,10 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { OfflineOverview } from '../../application/offline/get-offline-overview';
 import type { OfflineSet } from '../../domain/offline/offline-set';
 import { makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
+import { DEFAULT_APPEARANCE, setAppearance } from '../app/appearance';
 import { createSetsStore } from '../sets/sets-store';
 import { createOfflineStore } from './offline-store';
 
@@ -42,7 +43,24 @@ function renderSettings(initial: OfflineSet[], extra: Partial<OfflineOverview> =
   return renderRoute('/reglages', makeServices({ offlineStore, setsStore }));
 }
 
+afterEach(() => {
+  setAppearance(DEFAULT_APPEARANCE);
+});
+
 describe('SettingsPage', () => {
+  it("change le thème et les animations de l'appli", async () => {
+    const user = userEvent.setup();
+    renderSettings([]);
+
+    expect(await screen.findByRole('radio', { name: /Nuit arcane/ })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /Parchemin/ }));
+    await user.click(screen.getByRole('radio', { name: /Réduites/ }));
+
+    expect(screen.getByRole('radio', { name: /Parchemin/ })).toBeChecked();
+    expect(document.documentElement.dataset.theme).toBe('parchemin');
+    expect(document.documentElement.dataset.motion).toBe('reduites');
+  });
+
   it('liste les extensions gardées, leur place et le total', async () => {
     renderSettings([gardee('tst', 30_000_000), gardee('abc', 12_500_000)]);
 

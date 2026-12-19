@@ -12,6 +12,7 @@ import { CardSheet } from '../cards/CardSheet';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount } from '../format';
 import { PLAY_GUIDE_ID, PlayGuideSection } from '../guides/PlayGuideSection';
+import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
 
 const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 });
@@ -148,7 +149,11 @@ export function DeckView({
   const sim = stats.simulation;
 
   return (
-    <article className="deck" aria-labelledby="titre-deck">
+    <article
+      className="deck deck-aura"
+      style={deckAuraStyle(proposal.colors)}
+      aria-labelledby="titre-deck"
+    >
       <h2 id="titre-deck">{title}</h2>
       <p className="notice deck__indicative">Suggestion indicative, à adapter à ton jeu.</p>
       <p>

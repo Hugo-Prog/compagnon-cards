@@ -1,0 +1,697 @@
+/*
+ * Charte « Nuit arcane » : décor, lueurs et animations.
+ * Inspiration : l'univers des jeux de cartes de fantasy (grimoire, mana, cartes que l'on
+ * distribue et que l'on révèle). Tout est dessiné ici en CSS : aucune image, police ou
+ * élément graphique repris d'un autre jeu ou d'une autre appli.
+ *
+ * Règles :
+ * - les images des cartes ne sont jamais recouvertes, filtrées ni déformées : les effets
+ *   restent autour (ombres, halos, mouvement de la tuile entière) ;
+ * - toute animation s'arrête si le système demande moins de mouvement
+ *   (`prefers-reduced-motion`) ou si le joueur choisit « Animations réduites ».
+ */
+
+/* --- Décor de fond : calques du thème (nébuleuses, chaleur…) et étoiles --- */
+body {
+  background: var(--fond-decor), var(--fond);
+  background-attachment: fixed;
+}
+
+/* Étoiles (ou rien, selon le thème) : des points lumineux fixes, qui scintillent. */
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+  background-image: var(--etoiles);
+}
+
+/* Cases à cocher et boutons radio aux couleurs du thème. */
+:root {
+  accent-color: var(--accent);
+}
+
+/* --- Titres : romain à empattements, filet doré sous les titres de page --- */
+h1,
+h2,
+h3,
+.sheet__title {
+  font-family: var(--police-titres);
+  letter-spacing: var(--titres-espacement);
+}
+
+.layout__main h2 {
+  position: relative;
+  padding-bottom: 0.4rem;
+  font-size: 1.6rem;
+}
+
+.layout__main h2::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 4.5rem;
+  height: 2px;
+  content: '';
+  background: var(--filet-titre);
+  border-radius: 1px;
+}
+
+/* --- En-tête et menu (couleurs et fonds : voir styles.css et themes.css) --- */
+.layout__logo {
+  filter: drop-shadow(0 0 6px rgb(var(--lueur-rgb) / 45%));
+}
+
+.main-nav__link {
+  position: relative;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+/* L'onglet actif porte une gemme. */
+.main-nav__link[aria-current='page']::before {
+  position: absolute;
+  top: 0.15rem;
+  left: 50%;
+  width: 0.4rem;
+  height: 0.4rem;
+  content: '';
+  background: var(--onglet-gemme);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--onglet-gemme);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+@media (min-width: 64rem) {
+  .main-nav__link[aria-current='page']::before {
+    top: 50%;
+    left: 0.35rem;
+    transform: translateY(-50%) rotate(45deg);
+  }
+}
+
+/* --- Surfaces --- */
+/* Panneaux en verre (si le thème a un flou). */
+:is(
+  .panel,
+  .set-item,
+  .my-cards__item,
+  .decks__proposal,
+  .key-figure,
+  .guide-card,
+  .settings__item,
+  .deck__aside > section,
+  .entry__result,
+  .keyword--plain,
+  .filter-chip,
+  .chip
+) {
+  backdrop-filter: var(--flou-verre);
+}
+
+.set-item__icon {
+  padding: var(--icone-extension-marge);
+  background: var(--icone-extension-fond);
+  border-radius: 50%;
+  box-shadow: var(--icone-extension-lueur);
+}
+
+.set-item,
+.guide-card,
+.decks__proposal {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.set-item:hover,
+a.guide-card:hover,
+.decks__proposal:hover {
+  border-color: var(--bordure-forte);
+  box-shadow: var(--lueur);
+  transform: translateY(-2px);
+}
+
+/* --- Boutons principaux : reflet qui passe au survol, enfoncement au toucher ---
+ * Seulement les boutons sans classe (les boutons principaux de l'appli) et les liens en
+ * forme de bouton : les pastilles, tuiles, capacités… gardent leur propre style. Les couleurs
+ * viennent des variables --bouton-fond et --bouton-reflet (voir styles.css). */
+:where(button:not([class]), .button-like:not(.button-secondary)) {
+  background-image: linear-gradient(
+    110deg,
+    var(--bouton-fond) 0%,
+    var(--bouton-fond) 40%,
+    var(--bouton-reflet) 50%,
+    var(--bouton-fond) 60%,
+    var(--bouton-fond) 100%
+  );
+  background-position: 100% 0;
+  background-size: 250% 100%;
+  box-shadow: var(--bouton-ombre);
+  transition:
+    background-position 0.6s ease,
+    transform 0.1s ease,
+    box-shadow 0.2s ease;
+}
+
+:where(button:not([class]):not(:disabled), .button-like:not(.button-secondary)):hover {
+  background-position: 0 0;
+  box-shadow: var(--lueur);
+}
+
+button:active:not(:disabled),
+.button-like:active {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  background-image: none;
+  box-shadow: none;
+}
+
+.button-secondary:hover:not(:disabled) {
+  border-color: var(--or);
+  box-shadow: var(--lueur);
+}
+
+/* --- Pastilles de mana : gemmes bombées --- */
+/* Le reflet passe par une ombre intérieure : le fond reste libre pour la couleur (ou le
+   dégradé des multicolores). */
+.color-dot {
+  box-shadow:
+    inset 0.1rem 0.12rem 0.15rem rgb(255 255 255 / 55%),
+    0 0 6px rgb(0 0 0 / 30%);
+}
+
+.filter-chip[aria-pressed='true'],
+.chip:has(input:checked) {
+  box-shadow: var(--lueur);
+}
+
+/* --- Tuiles : halo selon la rareté, carte qui se soulève et s'incline --- */
+.tile {
+  transition:
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.22s ease;
+}
+
+.tile[data-rarity='uncommon'] {
+  box-shadow: var(--ombre), var(--halo-peu-commune);
+}
+
+.tile[data-rarity='rare'] {
+  box-shadow: var(--ombre), var(--halo-rare);
+}
+
+.tile[data-rarity='mythic'] {
+  box-shadow: var(--ombre), var(--halo-mythique);
+}
+
+.tile:hover,
+.tile:focus-visible {
+  transform: translateY(-4px) rotate(-1deg) scale(1.03);
+  box-shadow: var(--halo-survol);
+}
+
+/* Piles du deck (grand écran) : la carte survolée passe au-dessus de la pile. On élève
+   l'élément de liste, pas le bouton : chaque carte de la pile est dans son propre élément. */
+.deck__piles .tile-grid__item:has(.tile:hover, .tile:focus-visible) {
+  position: relative;
+  z-index: 2;
+}
+
+.deck__piles .tile:hover,
+.deck__piles .tile:focus-visible {
+  transform: translateY(-0.6rem) scale(1.04);
+}
+
+.tile__qty {
+  box-shadow: 0 0 10px rgb(var(--lueur-rgb) / 55%);
+}
+
+/* --- Fiche d'une carte (panneau) : voile flouté, liseré doré --- */
+.sheet__backdrop {
+  backdrop-filter: blur(3px);
+}
+
+.sheet__image,
+.card-details__image img {
+  box-shadow: var(--image-ombre);
+}
+
+.stars__full {
+  text-shadow: 0 0 8px rgb(var(--lueur-rgb) / 60%);
+}
+
+.sheet__roles li {
+  border: 1px solid var(--bordure);
+}
+
+/* --- Decks : aura aux couleurs du deck ---
+ * Les deux couleurs (--aura-1, --aura-2) sont posées par React, à partir des couleurs du deck
+ * (voir `deckAuraStyle`). Sans couleur, l'aura est dorée. */
+.deck-aura {
+  --aura-1: var(--or);
+  --aura-2: var(--or);
+}
+
+.decks__proposal.deck-aura {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--aura-1) 45%, transparent);
+}
+
+.decks__proposal.deck-aura::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  content: '';
+  background: linear-gradient(90deg, var(--aura-1), var(--aura-2));
+  box-shadow: 0 0 14px var(--aura-1);
+}
+
+.decks__proposal.deck-aura {
+  background:
+    radial-gradient(
+      30rem 12rem at 0% 0%,
+      color-mix(in srgb, var(--aura-1) var(--aura-intensite), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      30rem 12rem at 100% 0%,
+      color-mix(in srgb, var(--aura-2) var(--aura-intensite), transparent),
+      transparent 70%
+    ),
+    var(--surface);
+}
+
+.deck.deck-aura > h2::after {
+  left: 0.9rem;
+}
+
+.deck.deck-aura > h2 {
+  padding-left: 0.9rem;
+  border-left: 4px solid transparent;
+  border-image: linear-gradient(180deg, var(--aura-1), var(--aura-2)) 1;
+}
+
+.deck.deck-aura {
+  background: radial-gradient(
+    40rem 18rem at 10% 0%,
+    color-mix(in srgb, var(--aura-1) var(--aura-intensite-deck), transparent),
+    transparent 70%
+  );
+}
+
+.key-figure dd {
+  color: var(--chiffre-cle-couleur);
+  text-shadow: var(--chiffre-cle-lueur);
+}
+
+.mana-curve__bar {
+  fill: var(--or);
+}
+
+.color-summary__bar {
+  box-shadow: 0 0 8px currentcolor;
+}
+
+/* --- Réglages : apparence --- */
+.appearance__group {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0 0 1rem;
+  border: none;
+}
+
+.appearance__group legend {
+  margin-bottom: 0.4rem;
+  font-weight: 700;
+}
+
+.appearance__option {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+.appearance__option:has(input:checked) {
+  border-color: var(--or);
+  box-shadow: var(--lueur);
+}
+
+.appearance__option small {
+  color: var(--texte-doux);
+}
+
+.appearance__swatch {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.5rem;
+}
+
+.appearance__option--nuit .appearance__swatch {
+  background: var(--apercu-nuit);
+}
+
+.appearance__option--parchemin .appearance__swatch {
+  background: var(--apercu-parchemin);
+}
+
+/* ========================================================================
+   Animations : seulement si le système et le joueur les acceptent.
+   ======================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduites']) {
+    /* Étoiles qui scintillent (sans effet si le thème n'en a pas). */
+    body::before {
+      animation: scintille 6s ease-in-out infinite alternate;
+    }
+
+    /* Titre de l'appli : reflet doré qui passe lentement. */
+    .layout__side h1 {
+      background-size: 220% 100%;
+      animation: reflet 7s linear infinite;
+    }
+
+    /* Cartes distribuées : chaque tuile arrive l'une après l'autre. */
+    /* Seules les premières cartes s'animent : une longue galerie reste fluide. */
+    .tile-grid__item:nth-child(-n + 24),
+    .gallery__grid > li:nth-child(-n + 24) {
+      animation: distribue 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+
+    .tile-grid__item:nth-child(2),
+    .gallery__grid > li:nth-child(2) {
+      animation-delay: 30ms;
+    }
+
+    .tile-grid__item:nth-child(3),
+    .gallery__grid > li:nth-child(3) {
+      animation-delay: 60ms;
+    }
+
+    .tile-grid__item:nth-child(4),
+    .gallery__grid > li:nth-child(4) {
+      animation-delay: 90ms;
+    }
+
+    .tile-grid__item:nth-child(5),
+    .gallery__grid > li:nth-child(5) {
+      animation-delay: 120ms;
+    }
+
+    .tile-grid__item:nth-child(6),
+    .gallery__grid > li:nth-child(6) {
+      animation-delay: 150ms;
+    }
+
+    .tile-grid__item:nth-child(7),
+    .gallery__grid > li:nth-child(7) {
+      animation-delay: 180ms;
+    }
+
+    .tile-grid__item:nth-child(8),
+    .gallery__grid > li:nth-child(8) {
+      animation-delay: 210ms;
+    }
+
+    .tile-grid__item:nth-child(9),
+    .gallery__grid > li:nth-child(9) {
+      animation-delay: 240ms;
+    }
+
+    .tile-grid__item:nth-child(10),
+    .gallery__grid > li:nth-child(10) {
+      animation-delay: 270ms;
+    }
+
+    .tile-grid__item:nth-child(11),
+    .gallery__grid > li:nth-child(11) {
+      animation-delay: 300ms;
+    }
+
+    .tile-grid__item:nth-child(12),
+    .gallery__grid > li:nth-child(12) {
+      animation-delay: 330ms;
+    }
+
+    .tile-grid__item:nth-child(13),
+    .gallery__grid > li:nth-child(13) {
+      animation-delay: 360ms;
+    }
+
+    .tile-grid__item:nth-child(14),
+    .gallery__grid > li:nth-child(14) {
+      animation-delay: 390ms;
+    }
+
+    .tile-grid__item:nth-child(15),
+    .gallery__grid > li:nth-child(15) {
+      animation-delay: 420ms;
+    }
+
+    .tile-grid__item:nth-child(16),
+    .gallery__grid > li:nth-child(16) {
+      animation-delay: 450ms;
+    }
+
+    .tile-grid__item:nth-child(17),
+    .gallery__grid > li:nth-child(17) {
+      animation-delay: 480ms;
+    }
+
+    .tile-grid__item:nth-child(18),
+    .gallery__grid > li:nth-child(18) {
+      animation-delay: 510ms;
+    }
+
+    .tile-grid__item:nth-child(19),
+    .gallery__grid > li:nth-child(19) {
+      animation-delay: 540ms;
+    }
+
+    .tile-grid__item:nth-child(20),
+    .gallery__grid > li:nth-child(20) {
+      animation-delay: 570ms;
+    }
+
+    .tile-grid__item:nth-child(21),
+    .gallery__grid > li:nth-child(21) {
+      animation-delay: 600ms;
+    }
+
+    .tile-grid__item:nth-child(22),
+    .gallery__grid > li:nth-child(22) {
+      animation-delay: 630ms;
+    }
+
+    .tile-grid__item:nth-child(23),
+    .gallery__grid > li:nth-child(23) {
+      animation-delay: 660ms;
+    }
+
+    .tile-grid__item:nth-child(24),
+    .gallery__grid > li:nth-child(24) {
+      animation-delay: 690ms;
+    }
+
+    /* Propositions de decks et chiffres clés : apparition en cascade. */
+    .decks__proposal,
+    .key-figure,
+    .guides__list > li {
+      animation: surgit 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+
+    .decks__proposal:nth-child(2),
+    .key-figure:nth-child(2),
+    .guides__list > li:nth-child(2) {
+      animation-delay: 0.08s;
+    }
+
+    .decks__proposal:nth-child(3),
+    .key-figure:nth-child(3),
+    .guides__list > li:nth-child(3) {
+      animation-delay: 0.16s;
+    }
+
+    .key-figure:nth-child(4) {
+      animation-delay: 0.24s;
+    }
+
+    /* Fiche d'une carte : la carte se retourne en arrivant. */
+    .sheet__image,
+    .card-details__image img {
+      animation: revele 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+
+    .sheet__panel {
+      animation: monte 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* Quantité qui change : la pastille rebondit. */
+    .tile__qty,
+    .qty > span {
+      animation: rebond 0.32s ease-out;
+    }
+
+    /* Gemme de l'onglet actif : pulsation douce. */
+    .main-nav__link[aria-current='page']::before {
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+
+    /* Aura des propositions de decks : liseré qui respire. */
+    .decks__proposal.deck-aura::before {
+      animation: respire 3.2s ease-in-out infinite;
+    }
+
+    /* Étoiles d'une note qui s'allument. */
+    .stars__full {
+      animation: allume 0.7s ease-out backwards;
+    }
+
+    /* Barres de la courbe de mana qui montent. */
+    .mana-curve__bar {
+      transform-box: fill-box;
+      transform-origin: bottom;
+      animation: pousse 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+  }
+}
+
+@keyframes scintille {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes reflet {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -20% 0;
+  }
+}
+
+@keyframes distribue {
+  from {
+    opacity: 0;
+    transform: translateY(18px) rotate(-3deg) scale(0.92);
+  }
+}
+
+@keyframes surgit {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes revele {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(75deg) scale(0.9);
+  }
+
+  60% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(-8deg) scale(1.02);
+  }
+
+  100% {
+    transform: perspective(900px) rotateY(0) scale(1);
+  }
+}
+
+@keyframes monte {
+  from {
+    opacity: 0;
+    transform: translateY(2.5rem);
+  }
+}
+
+@keyframes rebond {
+  0% {
+    transform: scale(0.6);
+  }
+
+  60% {
+    transform: scale(1.25);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 6px var(--or);
+  }
+
+  50% {
+    box-shadow: 0 0 14px var(--or-clair);
+  }
+}
+
+@keyframes respire {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes allume {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes pousse {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Animations réduites : on coupe aussi les transitions de survol. */
+:root[data-motion='reduites'] *,
+:root[data-motion='reduites'] *::before,
+:root[data-motion='reduites'] *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

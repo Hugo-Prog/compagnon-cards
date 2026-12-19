@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { motionAllowed } from './appearance';
 import { useCollectionStore, useServices, useSetsStore } from './services';
 
 /** Mention exigée par la Politique des contenus de fans de Wizards. */
@@ -144,6 +145,15 @@ export function Layout() {
     void decksStore.getState().load();
   }, [symbolsStore, offlineStore, collectionStore, decksStore]);
 
+  // Changement d'écran : l'écran apparaît en fondu. Opacité seule : une transformation ferait
+  // de <main> le repère des panneaux en position fixe (fiche d'une carte) pendant l'animation.
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = main.current;
+    if (!el || typeof el.animate !== 'function' || !motionAllowed()) return;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }, [pathname]);
+
   return (
     <div className="layout">
       <header className="layout__side">
@@ -171,7 +181,7 @@ export function Layout() {
         <MainNav pathname={pathname} search={search} />
       </header>
       <div className="layout__content">
-        <main className="layout__main">
+        <main ref={main} className="layout__main">
           <Outlet />
         </main>
         <footer className="layout__footer">
