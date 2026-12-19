@@ -37,6 +37,8 @@ import { createDecksStore } from './presentation/decks/decks-store';
 import { createOfflineStore } from './presentation/offline/offline-store';
 import { createSetsStore } from './presentation/sets/sets-store';
 import { createScanCards } from './application/scan/scan-cards';
+import { createBackgroundImages } from './application/game/background-images';
+import { DexieBackgroundImageStore } from './infrastructure/db/dexie-background-image-store';
 import { createTesseractReader } from './infrastructure/ocr/tesseract-reader';
 
 export function createAppServices(): AppServices {
@@ -97,5 +99,6 @@ export function createAppServices(): AppServices {
     keywords: loadKeywordGlossary(),
     // Scan de cartes : le lecteur de texte se charge au premier scan, depuis le dossier ocr/.
     scanCards: createScanCards(createTesseractReader(`${import.meta.env.BASE_URL}ocr/`)),
+    backgroundImages: createBackgroundImages(new DexieBackgroundImageStore(db)),
   };
 }

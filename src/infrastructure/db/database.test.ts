@@ -125,7 +125,7 @@ describe('CompagnonDatabase', () => {
     const v6 = new CompagnonDatabase(nom);
     await v6.open();
 
-    expect(v6.verno).toBe(6);
+    expect(v6.verno).toBeGreaterThanOrEqual(6);
     expect(await v6.decks.get('deck-1')).toMatchObject({
       schemaVersion: 2,
       gathered: [],
@@ -134,5 +134,27 @@ describe('CompagnonDatabase', () => {
     });
 
     await v6.delete();
+  });
+
+  it('migre une base de la version 6 vers la version 7 : une table d’images de fond, vide', async () => {
+    const nom = 'migration-v6-v7';
+    const v6 = new Dexie(nom);
+    v6.version(1).stores({ sets: 'code, releasedAt', meta: 'key' });
+    v6.version(2).stores({ cards: 'id, set', downloads: 'set', symbols: 'symbol' });
+    v6.version(3).stores({ pools: 'id, set' });
+    v6.version(4).stores({ decks: 'id, set' });
+    v6.version(5).stores({});
+    v6.version(6).stores({});
+    await v6.table('decks').put({ schemaVersion: 2, id: 'deck-1', set: 'spm', cards: [] });
+    v6.close();
+
+    const v7 = new CompagnonDatabase(nom);
+    await v7.open();
+
+    expect(v7.verno).toBe(7);
+    expect(await v7.backgrounds.count()).toBe(0);
+    expect(await v7.decks.get('deck-1')).toMatchObject({ id: 'deck-1' });
+
+    await v7.delete();
   });
 });

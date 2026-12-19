@@ -2223,10 +2223,18 @@ button.collection__toggle {
   pointer-events: none;
 }
 
-.partie__illustration svg {
+.partie__illustration svg,
+.partie__illustration img {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* L'image choisie sur l'appareil couvre la moitié, sans être déformée, et un peu assombrie
+   pour que le total se lise (c'est l'image de la personne, pas une image de carte). */
+.partie__illustration img {
+  object-fit: cover;
+  filter: brightness(0.72);
 }
 
 /* Un voile au centre et sur le bord du nom : le total et le nom restent lisibles. */
@@ -2245,6 +2253,11 @@ button.collection__toggle {
       color-mix(in srgb, var(--illustration-fond) 65%, transparent),
       transparent 22%
     );
+}
+
+.partie__joueur--illustre .partie__suivi,
+.partie__joueur--illustre .partie__nom {
+  text-shadow: 0 1px 4px var(--illustration-fond);
 }
 
 .partie__joueur--illustre .partie__vie {
@@ -2658,6 +2671,34 @@ button.collection__toggle {
   background: var(--champ);
   border: 1px solid var(--bordure-forte);
   border-radius: 0.5rem;
+}
+
+.partie__fond {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.partie__fond label {
+  display: inline-flex;
+  flex: none;
+  cursor: pointer;
+}
+
+.partie__fond label:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.partie__fond small {
+  flex-basis: 100%;
+  color: var(--texte-doux);
+}
+
+.partie__fond-message:empty {
+  display: none;
 }
 
 .partie__couleurs {

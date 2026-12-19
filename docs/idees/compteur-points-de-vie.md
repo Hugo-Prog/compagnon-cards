@@ -71,3 +71,10 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
   Paramount ne sont pas couverts par la politique des contenus de fans de Wizards). Elles restent
   nocturnes en mode clair, avec un texte clair, et la couleur du joueur en liseré sur son bord.
   Faites de calques, elles tiennent sur un téléphone comme sur un écran large.
+- **Ton image de fond** (19 décembre 2026) : Hugo voulait de vraies illustrations Spider-Man et
+  Star Trek. Celles qu'il a trouvées montrent des personnages, un vaisseau ou un logo de Marvel
+  et de Paramount : l'appli, publique, ne peut pas les contenir. Dans le menu, pour chaque
+  extension, « Choisir une image sur l'appareil » prend une image du téléphone. Elle est réduite
+  (1 600 pixels au plus, WebP), gardée dans IndexedDB sur cet appareil seulement, jamais envoyée
+  ni mise dans le dépôt, et sert de fond à toutes les parties de cette extension, pour les deux
+  joueurs. « Reprendre le dessin » revient à notre illustration.
