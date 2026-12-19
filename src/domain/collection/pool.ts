@@ -3,7 +3,7 @@
  * achetés…), en vrai ou, plus tard, simulées. Un lot ne garde que des identifiants de cartes
  * et des quantités : jamais de copie des données Scryfall, jamais de prix.
  */
-import { displayName, type Card } from '../cards/card';
+import { displayName, isToken, type Card } from '../cards/card';
 import { compareCollectorNumbers } from '../cards/card-filters';
 import { normalizeText } from '../sets/select-sets';
 
@@ -202,9 +202,11 @@ export function resolvePool(entries: readonly PoolEntry[], cards: readonly Card[
 }
 
 /** Groupe du tri par couleur, pour les intertitres de la liste. */
-export type PoolColorGroup = (typeof COLOR_ORDER)[number] | 'multicolor' | 'colorless';
+/** Groupe d'une carte dans un lot : sa couleur, ou « jetons » pour les cartes annexes. */
+export type PoolColorGroup = (typeof COLOR_ORDER)[number] | 'multicolor' | 'colorless' | 'token';
 
 export function colorGroupOf(card: Card): PoolColorGroup {
+  if (isToken(card)) return 'token';
   if (card.colors.length > 1) return 'multicolor';
   return card.colors[0] ?? 'colorless';
 }

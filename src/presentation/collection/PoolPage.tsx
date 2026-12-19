@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { collectorLabel, displayName, type Card } from '../../domain/cards/card';
+import { collectorLabel, displayName, isToken, type Card } from '../../domain/cards/card';
 import {
   colorGroupOf,
   countByColorGroup,
@@ -21,7 +21,7 @@ import { useCardsOfSets } from '../cards/use-set-cards';
 import { selectSets } from '../../domain/sets/select-sets';
 import type { Pool } from '../../domain/collection/pool';
 import { formatCardCount } from '../format';
-import { COLOR_LABELS } from '../labels';
+import { POOL_GROUP_LABELS } from '../labels';
 import { CardsLoadError } from '../cards/CardsLoadError';
 import { decksPath } from '../decks/DecksPage';
 import { myCardsPath } from './MyCardsPage';
@@ -29,7 +29,9 @@ import { myCardsPath } from './MyCardsPage';
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];
 
-const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless'];
+const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless', 'token'];
+/** Les groupes de couleur proprement dits, sans les jetons. */
+const COLOR_GROUPS = GROUP_ORDER.filter((g) => g !== 'token');
 
 /** Écran d'un lot : saisie des cartes, contenu, export. */
 export function PoolPage() {
@@ -45,6 +47,10 @@ export function PoolPage() {
     () => (pool && cards ? resolvePool(pool.cards, cards) : []),
     [pool, cards],
   );
+  // Les jetons restent dans le lot (ce sont de vraies cartes du booster), mais ne comptent pas
+  // parmi les cartes qui construisent un deck.
+  const tokens = contents.reduce((sum, { card, qty }) => sum + (isToken(card) ? qty : 0), 0);
+  const playable = poolSize(pool?.cards ?? []) - tokens;
 
   if (!pool) {
     return status === 'ready' ? (
@@ -97,7 +103,10 @@ export function PoolPage() {
             <ExtraSetsPanel pool={pool} contents={contents} />
 
             <div className="pool__contents-head">
-              <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
+              <h3>
+                Contenu du lot : {formatCardCount(playable)}
+                {tokens > 0 && ` + ${String(tokens)} jeton${tokens > 1 ? 's' : ''}`}
+              </h3>
               {/* Raccourci pour téléphone : le résumé, avec son bouton, est sous toutes les cartes. */}
               {contents.length > 0 && (
                 <Link to={decksPath(setCode)} className="pool__decks-shortcut">
@@ -114,8 +123,9 @@ export function PoolPage() {
               <div className="panel panel--dark">
                 <h3>Prêt à construire</h3>
                 <p>
-                  Avec {formatCardCount(poolSize(pool.cards))}, l'appli te propose trois decks de 40
-                  cartes, expliqués carte par carte.
+                  Avec {formatCardCount(playable)}, l'appli te propose trois decks de 40 cartes,
+                  expliqués carte par carte.
+                  {tokens > 0 && ' Les jetons ne comptent pas : ce sont des cartes annexes.'}
                 </p>
                 <Link to={decksPath(setCode)} className="button-like button-primary">
                   Voir les decks proposés
@@ -452,7 +462,7 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
             }}
           >
             <span className={`color-dot color-dot--${g}`} aria-hidden="true" />
-            {COLOR_LABELS[g]} {counts[g]}
+            {POOL_GROUP_LABELS[g]} {counts[g]}
           </button>
         ))}
       </div>
@@ -505,15 +515,15 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
 /** Répartition des couleurs du lot, en barres (sur grand écran, à côté des cartes). */
 function ColorSummary({ contents }: { contents: PoolCard[] }) {
   const counts = countByColorGroup(contents);
-  const max = Math.max(1, ...GROUP_ORDER.map((g) => counts[g] ?? 0));
+  const max = Math.max(1, ...COLOR_GROUPS.map((g) => counts[g] ?? 0));
   return (
     <div className="panel color-summary">
       <h3>Couleurs du lot</h3>
       <ul className="color-summary__list">
-        {GROUP_ORDER.filter((g) => counts[g]).map((g) => (
+        {COLOR_GROUPS.filter((g) => counts[g]).map((g) => (
           <li key={g} className="color-summary__row">
             <span className={`color-dot color-dot--${g}`} aria-hidden="true" />
-            <span className="color-summary__label">{COLOR_LABELS[g]}</span>
+            <span className="color-summary__label">{POOL_GROUP_LABELS[g]}</span>
             <span className="color-summary__track" aria-hidden="true">
               <span
                 className={`color-summary__bar tile__frame--${g}`}

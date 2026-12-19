@@ -128,6 +128,11 @@
   --mana-G: #43b46f;
   --mana-C: #b9b3a5;
   --mana-multi: linear-gradient(135deg, #d9b24a, #c0602f);
+  --mana-jeton: repeating-linear-gradient(
+    135deg,
+    var(--mana-C) 0 0.3rem,
+    var(--surface-douce) 0.3rem 0.6rem
+  );
   /* Nom d'une carte sans image, sur le cadre clair de sa couleur (même valeur partout). */
   --cadre-texte: #1b2230;
 

@@ -4,7 +4,7 @@
  * des autres, chacun avec un nom, ses raisons, la raison de chaque carte et pourquoi les
  * bonnes cartes écartées le sont. Suggestion indicative : l'appli le dit toujours.
  */
-import { COLORS, displayName, type Card, type Color } from '../cards/card';
+import { COLORS, displayName, isToken, type Card, type Color } from '../cards/card';
 import type { PoolCard } from '../collection/pool';
 import type { ColorCounts } from '../deck/mana-base';
 import { ROLE_LABELS, evaluateCard } from './card-evaluation';
@@ -102,6 +102,8 @@ export const PROPOSAL_RULES = {
 export function toEntries(pool: readonly PoolCard[]): Entry[] {
   const entries: Entry[] = [];
   for (const { card, qty } of pool) {
+    // Les jetons et autres cartes annexes ne se jouent pas dans un deck.
+    if (isToken(card)) continue;
     const evaluation = evaluateCard(card);
     for (let k = 0; k < qty; k++) entries.push({ uid: entries.length, card, evaluation });
   }

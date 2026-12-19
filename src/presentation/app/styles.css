@@ -1157,6 +1157,12 @@ a {
   background: var(--mana-C);
 }
 
+/* Jetons : un cadre rayé, pour les distinguer des cartes incolores. */
+.color-dot--token,
+.tile__frame--token {
+  background: var(--mana-jeton);
+}
+
 /* --- Cartes en tuiles --- */
 .tile-grid {
   display: grid;
