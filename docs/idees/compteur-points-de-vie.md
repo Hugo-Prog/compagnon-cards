@@ -1,4 +1,4 @@
-# Idée : un compteur de points de vie pour la partie (à valider)
+# Idée : un compteur de points de vie pour la partie (validée, v0.4.0)
 
 Proposée par Hugo le 19 décembre 2026 : un compteur dans l'appli, personnalisé par extension et
 par joueur (une personnalisation par côté). Rien n'est codé.
@@ -33,9 +33,12 @@ Un écran « Partie », téléphone posé à plat entre les deux joueurs :
   les effets.
 - Aucune donnée Scryfall nécessaire : c'est la fonction la plus simple des trois nouvelles idées.
 
-## Questions pour Hugo
+## Décisions (19 décembre 2026)
 
-1. Seulement à deux (le duel du limité), ou jusqu'à quatre joueurs plus tard ?
-2. Faut-il le pile ou face et le dé dans le même écran ?
-3. Une partie lancée depuis un deck gardé doit-elle aussi afficher la main de départ conseillée
-   par le guide du deck ?
+1. **À deux pour l'instant** ; à quatre peut-être plus tard. Le domaine garde une liste de
+   joueurs, pour ne pas fermer la porte.
+2. **Pile ou face et dé dans le même écran** : oui, en option (on peut avoir un dé physique),
+   mais la fonction est là.
+3. **Pas de main de départ conseillée sur l'écran de partie** : en partie réelle, les deux
+   joueurs la verraient. À garder pour les modes virtuels contre l'IA, et pour l'écran d'un
+   deck, où des conseils de bonnes mains de départ seraient utiles avant la partie.

@@ -1,4 +1,4 @@
-# Idée : ajouter ses cartes en les scannant avec la caméra (à valider)
+# Idée : ajouter ses cartes en les scannant avec la caméra (validée, v0.4.0)
 
 Proposée par Hugo le 19 décembre 2026. Rien n'est codé : cette fiche pose les choix techniques.
 
@@ -45,8 +45,21 @@ gardé par le service worker pour le hors ligne.
 - Tests : la lecture du texte est simulée ; on teste à part l'analyse de la ligne lue
   (« 123/286 R SPM FR » → numéro 123, extension SPM) avec de vraies variantes de format.
 
-## Questions pour Hugo
+## Décisions (19 décembre 2026)
 
-1. Acceptes-tu ce premier chargement de 3 à 5 Mo, une seule fois, au premier scan ?
-2. Ajout automatique dès qu'une carte est reconnue, ou toujours une confirmation ?
-3. Dans quelle version : avant ou après les boosters simulés ?
+Hugo précise le besoin : il ne s'agit pas d'ajouter des cartes inconnues de l'appli, mais de
+**remplir un lot plus vite**.
+
+1. **Plusieurs cartes d'un coup** : on pose à plat 1, 10 ou 20 cartes, on prend une photo, et
+   l'appli reconnaît chaque carte en la rapprochant des cartes de l'extension (et de ses
+   extensions complémentaires), par son **nom** ou par sa **ligne du bas** (numéro, code
+   d'extension).
+2. **Rapport avant de valider** : la liste des cartes reconnues, chacune avec sa miniature et ce
+   qui a été lu, pour vérifier les rapprochements, corriger ou retirer une ligne, puis tout
+   ajouter au lot en une fois. Les zones de texte non reconnues sont signalées.
+3. **Version** : v0.4.0, car c'est un outil du compagnon de table.
+
+Conséquences sur la technique : on lit une **photo** (plus de lecture en continu), sur toute
+l'image ; Tesseract.js reste la solution retenue, chargé au premier scan. Le rapprochement
+(nom approché, numéro, code d'extension) est une fonction pure du domaine, testée sur des
+lectures imparfaites écrites à la main.
