@@ -134,7 +134,21 @@ export function DeckView({
   children?: ReactNode;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const opened = proposal.spells.find((s) => s.card.id === openId);
+  // Cartes dans l'ordre de l'écran (piles par coût), pour passer de l'une à l'autre dans la fiche.
+  const ordered = byCost(proposal.spells).flatMap(([, items]) => items);
+  const openIndex = ordered.findIndex((s) => s.card.id === openId);
+  const opened = ordered[openIndex];
+  const neighbour = (i: number) => {
+    const item = ordered[i];
+    return item
+      ? {
+          card: item.card,
+          open: () => {
+            setOpenId(item.card.id);
+          },
+        }
+      : undefined;
+  };
   const { stats } = proposal;
   const spellCount = proposal.spells.reduce((sum, c) => sum + c.qty, 0);
   const basicsTotal = COLORS.reduce((sum, c) => sum + proposal.basics[c], 0);
@@ -327,6 +341,9 @@ export function DeckView({
           onClose={() => {
             setOpenId(null);
           }}
+          previous={neighbour(openIndex - 1)}
+          next={neighbour(openIndex + 1)}
+          position={`${String(openIndex + 1)} / ${String(ordered.length)}`}
         >
           <SwapPanel
             outId={opened.card.id}

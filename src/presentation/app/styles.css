@@ -1321,6 +1321,26 @@ a {
   outline: none;
 }
 
+/* Précédente, position, suivante : en haut de la fiche, à portée du pouce. */
+.sheet__nav {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.sheet__nav button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.sheet__position {
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
 .sheet__panel {
   position: relative;
   max-height: 88vh;
