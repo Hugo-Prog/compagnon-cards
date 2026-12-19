@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
+import type { ScanCards } from '../../application/scan/scan-cards';
 import type { Card } from '../../domain/cards/card';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
@@ -79,6 +80,7 @@ const invitee = makeCard({
 async function setup(
   path: string,
   prepare?: (pools: ReturnType<typeof createPoolUseCases>) => Promise<void>,
+  scanCards?: ScanCards,
 ) {
   const memoire = new MemoryPoolStore();
   const pools = createPoolUseCases({
@@ -88,6 +90,7 @@ async function setup(
   });
   await prepare?.(pools);
   const services = makeServices({
+    ...(scanCards ? { scanCards } : {}),
     collectionStore: createCollectionStore(pools),
     cardsStore: createCardsStore((code) =>
       code === 'err'
@@ -471,6 +474,78 @@ describe('Écran d’un lot', () => {
     // Les couleurs du lot ne comptent pas le jeton (vert) : seulement les 2 ours.
     const resume = screen.getByRole('heading', { name: 'Couleurs du lot' }).parentElement;
     expect(resume).not.toHaveTextContent('Jetons');
+  });
+
+  it('scanne une photo de cartes, montre le rapport, puis ajoute ce qui est coché', async () => {
+    let finir: () => void = () => undefined;
+    const scanCards: ScanCards = ({ onProgress }) => {
+      onProgress?.(0.2, 'chargement');
+      onProgress?.(0.5, 'lecture');
+      return new Promise((resolve) => {
+        finir = () => {
+          resolve({
+            findings: [
+              {
+                card: ours,
+                qty: 2,
+                evidence: ['nom', 'numéro'],
+                read: ['ours de test'],
+                sure: true,
+              },
+              { card: eclair, qty: 1, evidence: ['nom'], read: ['eciair'], sure: false },
+            ],
+            unknown: ['TST 999'],
+          });
+        };
+      });
+    };
+    const { user, memoire } = await setup(
+      '/extensions/tst/mes-cartes/lot-1',
+      async (pools) => {
+        await pools.create({ set: 'tst', name: 'Lot' });
+      },
+      scanCards,
+    );
+
+    await user.upload(
+      await screen.findByLabelText('Scanner des cartes (photo)'),
+      new File(['photo'], 'cartes.jpg', { type: 'image/jpeg' }),
+    );
+    expect(screen.getByText('Lecture de la photo… 50 %')).toBeInTheDocument();
+    finir();
+
+    const rapport = await screen.findByRole('heading', { name: 'Rapport du scan' });
+    expect(rapport).toBeInTheDocument();
+    expect(screen.getByText(/2 cartes reconnues/)).toBeInTheDocument();
+    expect(screen.getByText('à vérifier', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(/lu : « eciair »/)).toBeInTheDocument();
+    expect(screen.getByText(/Numéros lus sans carte correspondante : TST 999/)).toBeInTheDocument();
+
+    // Une carte en moins pour l'ours, et l'éclair décoché.
+    await user.click(screen.getByRole('button', { name: 'Un exemplaire de moins : Ours de test' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Ajouter Éclair' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter 1 carte au lot' }));
+
+    expect(await screen.findByText('Ajoutées au lot : 1 carte.')).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);
+    });
+  });
+
+  it('dit quand la photo n’a pas pu être lue, et propose d’en reprendre une', async () => {
+    const { user } = await setup(
+      '/extensions/tst/mes-cartes/lot-1',
+      async (pools) => {
+        await pools.create({ set: 'tst', name: 'Lot' });
+      },
+      () => Promise.reject(new Error('lecteur absent')),
+    );
+    await user.upload(
+      await screen.findByLabelText('Scanner des cartes (photo)'),
+      new File(['photo'], 'cartes.jpg', { type: 'image/jpeg' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/La photo n'a pas pu être lue/);
+    expect(screen.getByLabelText('Reprendre une photo')).toBeInTheDocument();
   });
 
   it('annule le renommage avec Échap ou « Annuler »', async () => {

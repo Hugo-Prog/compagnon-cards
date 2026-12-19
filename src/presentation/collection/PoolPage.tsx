@@ -23,6 +23,7 @@ import type { Pool } from '../../domain/collection/pool';
 import { formatCardCount } from '../format';
 import { POOL_GROUP_LABELS } from '../labels';
 import { CardsLoadError } from '../cards/CardsLoadError';
+import { ScanPanel } from './ScanPanel';
 import { decksPath } from '../decks/DecksPage';
 import { myCardsPath } from './MyCardsPage';
 
@@ -93,6 +94,7 @@ export function PoolPage() {
               <h3>Ajouter des cartes</h3>
               <NumberEntry cards={cards} setCode={setCode} pool={pool} onAdd={add} />
               <NameEntry cards={cards} setCode={setCode} onAdd={add} />
+              <ScanPanel cards={cards} setCode={setCode} onAdd={add} />
               <p>
                 <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
                   Ajouter en touchant les cartes dans la galerie

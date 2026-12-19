@@ -22,6 +22,7 @@
     "vitest.config.ts",
     "csp.config.ts",
     "images-cache.config.ts",
+    "ocr-assets.config.ts",
     "playwright.config.ts",
     "e2e"
   ]

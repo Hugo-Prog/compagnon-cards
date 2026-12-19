@@ -22,6 +22,8 @@ Compagnon Cards est un contenu de fan non officiel, autorisé dans le cadre de l
 
 Données et images des cartes : Scryfall. Ce projet n'est ni produit ni soutenu par Scryfall.
 
+Le scan de cartes lit les photos sur l'appareil avec [Tesseract.js](https://github.com/naptha/tesseract.js) (licence Apache 2.0) ; aucune photo ne quitte l'appareil.
+
 ## Démarrer
 
 Prérequis : Node 22 (voir `.nvmrc` ; avec nvm, `nvm use`).
