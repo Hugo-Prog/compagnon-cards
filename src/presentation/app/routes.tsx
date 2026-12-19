@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { CardPage } from '../cards/CardPage';
 import { GalleryPage } from '../cards/GalleryPage';
+import { COLLECTION_PATH, CollectionPage } from '../collection/CollectionPage';
 import { MyCardsPage } from '../collection/MyCardsPage';
 import { PoolPage } from '../collection/PoolPage';
 import { ProposalPage, SavedDeckPage } from '../decks/DeckPages';
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { index: true, element: <SetsPage /> },
+      { path: COLLECTION_PATH.slice(1), element: <CollectionPage /> },
       { path: 'extensions/:code', element: <GalleryPage /> },
       { path: 'extensions/:code/cartes/:number', element: <CardPage /> },
       { path: 'extensions/:code/mes-cartes', element: <MyCardsPage /> },

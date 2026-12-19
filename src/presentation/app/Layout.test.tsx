@@ -18,6 +18,7 @@ describe('menu principal', () => {
     expect(sectionOf('/extensions/fdn/mes-cartes/lot-1')).toBe('cartes');
     expect(sectionOf('/extensions/fdn/decks/proposition/RG')).toBe('decks');
     expect(sectionOf('/reglages')).toBe('reglages');
+    expect(sectionOf('/mes-cartes')).toBe('cartes');
     expect(sectionOf('/', '?pour=decks')).toBe('decks');
     expect(sectionOf('/', '?pour=nimporte')).toBe('extensions');
     expect(setCodeOf('/extensions/FDN/decks')).toBe('fdn');
@@ -43,12 +44,9 @@ describe('menu principal', () => {
     expect(lien).toHaveAttribute('href', '/extensions/tst/decks');
   });
 
-  it("mène vers la liste tant qu'aucune extension n'est choisie", () => {
+  it('mène vers toute la collection, et vers la liste pour les decks sans extension', () => {
     renderRoute('/reglages');
-    expect(menu().getByRole('link', { name: 'Mes cartes' })).toHaveAttribute(
-      'href',
-      '/?pour=cartes',
-    );
+    expect(menu().getByRole('link', { name: 'Mes cartes' })).toHaveAttribute('href', '/mes-cartes');
     expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute('href', '/?pour=decks');
     expect(menu().getByRole('link', { name: 'Réglages' })).toHaveAttribute('aria-current', 'page');
   });
@@ -56,10 +54,7 @@ describe('menu principal', () => {
   it("garde l'extension ouverte en dernier, d'un écran à l'autre", async () => {
     const { router } = renderRoute('/extensions/tst/decks');
     expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute('aria-current', 'page');
-    expect(menu().getByRole('link', { name: 'Mes cartes' })).toHaveAttribute(
-      'href',
-      '/extensions/tst/mes-cartes',
-    );
+    expect(menu().getByRole('link', { name: 'Mes cartes' })).toHaveAttribute('href', '/mes-cartes');
     await act(() => router.navigate('/reglages'));
     expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute(
       'href',
@@ -77,9 +72,9 @@ describe('menu principal', () => {
     const services = makeServices({ collectionStore: createCollectionStore(pools) });
     await services.collectionStore.getState().load();
     renderRoute('/', services);
-    expect(menu().getByRole('link', { name: 'Mes cartes' })).toHaveAttribute(
+    expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute(
       'href',
-      '/extensions/abc/mes-cartes',
+      '/extensions/abc/decks',
     );
   });
 });

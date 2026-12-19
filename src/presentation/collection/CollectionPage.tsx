@@ -1,0 +1,441 @@
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { Link } from 'react-router';
+import { collectorLabel, displayName, isToken, type Card } from '../../domain/cards/card';
+import { compareCollectorNumbers } from '../../domain/cards/card-filters';
+import {
+  extraSetsOf,
+  groupPoolsBySet,
+  mergeEntries,
+  poolSize,
+  resolvePool,
+  searchByName,
+  type Pool,
+  type PoolCard,
+  type SetCollection,
+} from '../../domain/collection/pool';
+import { normalizeText } from '../../domain/sets/select-sets';
+import {
+  useCardsStore,
+  useCollectionStore,
+  useDecksStore,
+  useServices,
+  useSetsStore,
+} from '../app/services';
+import { CardSheet } from '../cards/CardSheet';
+import { CardTile } from '../cards/CardTile';
+import { decksPath } from '../decks/DecksPage';
+import { formatCardCount, formatShortDate } from '../format';
+import { myCardsPath, poolPath } from './MyCardsPage';
+
+/** Adresse de l'onglet « Mes cartes » : toute la collection. */
+export const COLLECTION_PATH = '/mes-cartes';
+
+const WIDE = '(min-width: 64rem)';
+
+/** Vrai sur grand écran : toutes les extensions y restent ouvertes, côte à côte. */
+function useWideScreen(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== 'function') return () => undefined;
+      const query = window.matchMedia(WIDE);
+      query.addEventListener('change', onChange);
+      return () => {
+        query.removeEventListener('change', onChange);
+      };
+    },
+    () => typeof window.matchMedia === 'function' && window.matchMedia(WIDE).matches,
+  );
+}
+
+const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
+
+/** « 84 cartes + 6 jetons » : les jetons à part, comme dans l'écran du lot. */
+function poolCountLabel(pool: Pool, cards: readonly Card[]): string {
+  const tokens = resolvePool(pool.cards, cards).reduce(
+    (sum, { card, qty }) => sum + (isToken(card) ? qty : 0),
+    0,
+  );
+  const label = formatCardCount(poolSize(pool.cards) - tokens);
+  return tokens > 0 ? `${label} + ${plural(tokens, 'jeton')}` : label;
+}
+
+/**
+ * Onglet « Mes cartes » : toute la collection, rangée par extension puis par lot, avec une
+ * recherche sur toutes les cartes, et une vue « Toutes mes cartes » en tuiles.
+ */
+export function CollectionPage() {
+  const { cardsStore } = useServices();
+  const status = useCollectionStore((s) => s.status);
+  const pools = useCollectionStore((s) => s.pools);
+  const decks = useDecksStore((s) => s.decks);
+  const sets = useSetsStore((s) => s.sets);
+  const setsStatus = useSetsStore((s) => s.status);
+  const loadSets = useSetsStore((s) => s.load);
+  const bySet = useCardsStore((s) => s.bySet);
+  const wide = useWideScreen();
+  const searchId = useId();
+  const [view, setView] = useState<'ext' | 'all'>('ext');
+  const [query, setQuery] = useState('');
+  // Téléphone : les extensions ouvertes (la première au départ) ; grand écran : toutes.
+  const [opened, setOpened] = useState<ReadonlySet<string> | null>(null);
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
+
+  const groups = useMemo(() => groupPoolsBySet(pools), [pools]);
+  // Les cartes des extensions des lots, principales et complémentaires.
+  const codes = useMemo(
+    () => [...new Set(groups.flatMap((g) => [g.set, ...extraSetsOf(g.pools)]))],
+    [groups],
+  );
+  const codesKey = codes.join(',');
+  useEffect(() => {
+    for (const code of codesKey.split(',')) {
+      if (code !== '') void cardsStore.getState().load(code);
+    }
+  }, [cardsStore, codesKey]);
+  useEffect(() => {
+    if (setsStatus === 'idle') void loadSets();
+  }, [setsStatus, loadSets]);
+
+  const cards = useMemo(() => {
+    const seen = new Map<string, Card>();
+    for (const code of codes) {
+      const entry = bySet[code];
+      if (entry?.status === 'ready') for (const c of entry.cards) seen.set(c.id, c);
+    }
+    return [...seen.values()];
+  }, [codes, bySet]);
+
+  const nameOf = (code: string) => sets.find((s) => s.code === code)?.name ?? code.toUpperCase();
+  const iconOf = (code: string) => sets.find((s) => s.code === code)?.iconSvgUri;
+  const wanted = normalizeText(query.trim());
+  const matchingCards = useMemo(
+    () => (wanted === '' ? cards : searchByName(cards, query, Number.POSITIVE_INFINITY)),
+    [cards, query, wanted],
+  );
+
+  if (status !== 'ready') return <p role="status">Chargement de tes cartes…</p>;
+
+  if (groups.length === 0) {
+    return (
+      <section className="collection" aria-labelledby="titre-collection">
+        <h2 id="titre-collection">Mes cartes</h2>
+        <p>
+          Tu n'as encore saisi aucune carte. Choisis l'extension de tes cartes pour créer ton
+          premier lot : une avant-première, des boosters ouverts entre amis…
+        </p>
+        <p>
+          <Link to="/?pour=cartes" className="button-like">
+            Choisir une extension
+          </Link>
+        </p>
+      </section>
+    );
+  }
+
+  const totalCards = groups.reduce((sum, g) => sum + g.total, 0);
+  const matchingIds = new Set(matchingCards.map((c) => c.id));
+  const shownGroups = groups.filter(
+    (g) =>
+      wanted === '' ||
+      normalizeText(nameOf(g.set)).includes(wanted) ||
+      g.set.includes(wanted) ||
+      g.pools.some(
+        (p) =>
+          normalizeText(p.name).includes(wanted) || p.cards.some((e) => matchingIds.has(e.cardId)),
+      ),
+  );
+  const isOpen = (code: string) => wide || (opened ? opened.has(code) : code === groups[0]?.set);
+  const toggle = (code: string) => {
+    const next = new Set(groups.filter((g) => isOpen(g.set)).map((g) => g.set));
+    if (next.has(code)) next.delete(code);
+    else next.add(code);
+    setOpened(next);
+  };
+
+  return (
+    <section className="collection" aria-labelledby="titre-collection">
+      <div className="collection__head">
+        <div>
+          <h2 id="titre-collection">Mes cartes</h2>
+          <p className="collection__summary">
+            {formatCardCount(totalCards)} · {plural(pools.length, 'lot')} ·{' '}
+            {plural(groups.length, 'extension')}
+          </p>
+        </div>
+        <div className="collection__tools">
+          <div className="collection__search">
+            <label htmlFor={searchId}>Chercher dans ma collection</label>
+            <input
+              id={searchId}
+              type="search"
+              value={query}
+              placeholder="Nom d'une carte, d'un lot ou d'une extension"
+              onChange={(e) => {
+                setQuery(e.target.value);
+              }}
+            />
+          </div>
+          <div className="collection__views" role="group" aria-label="Affichage">
+            <button
+              type="button"
+              className="filter-chip"
+              aria-pressed={view === 'ext'}
+              onClick={() => {
+                setView('ext');
+              }}
+            >
+              Par extension
+            </button>
+            <button
+              type="button"
+              className="filter-chip"
+              aria-pressed={view === 'all'}
+              onClick={() => {
+                setView('all');
+              }}
+            >
+              Toutes mes cartes
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {view === 'ext' ? (
+        <div className="collection__sets">
+          {shownGroups.map((g) => (
+            <SetSection
+              key={g.set}
+              group={g}
+              name={nameOf(g.set)}
+              icon={iconOf(g.set)}
+              cards={cards}
+              keptDecks={decks.filter((d) => d.set === g.set).length}
+              extraName={nameOf}
+              open={isOpen(g.set)}
+              collapsible={!wide}
+              onToggle={() => {
+                toggle(g.set);
+              }}
+            />
+          ))}
+          {shownGroups.length === 0 && (
+            <p className="collection__empty">
+              Aucune extension, aucun lot ni aucune carte ne correspond.
+            </p>
+          )}
+          <Link to="/?pour=cartes" className="collection__add">
+            + Ajouter des cartes d'une autre extension
+          </Link>
+        </div>
+      ) : (
+        <AllCards
+          groups={groups}
+          cards={cards}
+          matchingIds={matchingIds}
+          openCardId={openCardId}
+          onOpen={setOpenCardId}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Une extension : ses lots, et les raccourcis vers ses decks, un nouveau lot et sa galerie. */
+function SetSection({
+  group,
+  name,
+  icon,
+  cards,
+  keptDecks,
+  extraName,
+  open,
+  collapsible,
+  onToggle,
+}: {
+  group: SetCollection;
+  name: string;
+  icon: string | undefined;
+  cards: readonly Card[];
+  keptDecks: number;
+  extraName: (code: string) => string;
+  open: boolean;
+  collapsible: boolean;
+  onToggle: () => void;
+}) {
+  const bodyId = useId();
+  const header = (
+    <>
+      {icon ? (
+        // Symbole de l'extension fourni par Scryfall, affiché tel quel.
+        <img className="set-item__icon" src={icon} alt="" width={32} height={32} loading="lazy" />
+      ) : (
+        <span className="collection__code" aria-hidden="true">
+          {group.set.toUpperCase()}
+        </span>
+      )}
+      <span className="collection__title">
+        <span className="collection__name">{name}</span>
+        <span className="collection__meta">
+          {formatCardCount(group.total)} · {plural(group.pools.length, 'lot')}
+        </span>
+      </span>
+    </>
+  );
+  return (
+    <section className="collection__set" aria-label={name}>
+      {collapsible ? (
+        <button
+          type="button"
+          className="collection__toggle"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={onToggle}
+        >
+          {header}
+          <svg
+            className="collection__chevron"
+            viewBox="0 0 20 20"
+            width="20"
+            height="20"
+            aria-hidden="true"
+          >
+            <path
+              d="M6 8l4 4 4-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      ) : (
+        <div className="collection__toggle">{header}</div>
+      )}
+      {open && (
+        <div id={bodyId} className="collection__body">
+          <ul className="collection__lots">
+            {group.pools.map((pool) => (
+              <li key={pool.id}>
+                <Link to={poolPath(group.set, pool.id)} className="collection__lot">
+                  <span className="collection__lot-text">
+                    <span className="collection__lot-name">{pool.name}</span>
+                    <span className="collection__meta">
+                      Créé le {formatShortDate(pool.createdAt)}
+                      {pool.extraSets.length > 0 &&
+                        ` · + ${pool.extraSets.map(extraName).join(', ')}`}
+                    </span>
+                  </span>
+                  <span className="collection__lot-count">{poolCountLabel(pool, cards)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="pool__buttons">
+            <Link to={decksPath(group.set)} className="button-like button-primary">
+              Decks proposés
+              {keptDecks > 0 && ` · ${plural(keptDecks, 'gardé')}`}
+            </Link>
+            <Link to={myCardsPath(group.set)} className="button-like button-secondary">
+              + Nouveau lot
+            </Link>
+            <Link to={`/extensions/${group.set}`}>Galerie</Link>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Toutes les cartes possédées, en tuiles, avec leur fiche (précédente et suivante comprises). */
+function AllCards({
+  groups,
+  cards,
+  matchingIds,
+  openCardId,
+  onOpen,
+}: {
+  groups: readonly SetCollection[];
+  cards: readonly Card[];
+  matchingIds: ReadonlySet<string>;
+  openCardId: string | null;
+  onOpen: (id: string | null) => void;
+}) {
+  // Quantité totale de chaque carte, et les lots où elle se trouve.
+  const { owned, lotsOf } = useMemo(() => {
+    const allPools = groups.flatMap((g) => g.pools);
+    const entries = mergeEntries(allPools.map((p) => p.cards));
+    const lots = new Map<string, string[]>();
+    for (const pool of allPools) {
+      for (const { cardId } of pool.cards)
+        lots.set(cardId, [...(lots.get(cardId) ?? []), pool.name]);
+    }
+    const order = groups.map((g) => g.set);
+    const resolved = resolvePool(entries, cards).sort(
+      (a, b) =>
+        order.indexOf(a.card.set) - order.indexOf(b.card.set) ||
+        a.card.set.localeCompare(b.card.set) ||
+        compareCollectorNumbers(a.card.collectorNumber, b.card.collectorNumber),
+    );
+    return { owned: resolved, lotsOf: lots };
+  }, [groups, cards]);
+
+  const shown: PoolCard[] = owned.filter(({ card }) => matchingIds.has(card.id));
+  const index = shown.findIndex(({ card }) => card.id === openCardId);
+  const opened = shown[index];
+  const neighbour = (i: number) => {
+    const item = shown[i];
+    return item
+      ? {
+          card: item.card,
+          open: () => {
+            onOpen(item.card.id);
+          },
+        }
+      : undefined;
+  };
+  const lotLabel = (id: string) => {
+    const names = lotsOf.get(id) ?? [];
+    return names.length > 1 ? plural(names.length, 'lot') : (names[0] ?? '');
+  };
+
+  return (
+    <>
+      <p className="collection__summary" aria-live="polite">
+        {shown.length === 0
+          ? 'Aucune carte ne correspond.'
+          : `${plural(shown.length, 'carte')} différente${shown.length > 1 ? 's' : ''}, toutes extensions`}
+      </p>
+      <ul className="tile-grid">
+        {shown.map(({ card, qty }) => {
+          const name = displayName(card);
+          return (
+            <li key={card.id} className="tile-grid__item">
+              <CardTile
+                card={card}
+                qty={qty}
+                label={`${name}, ${plural(qty, 'exemplaire')} : voir la fiche`}
+                onOpen={() => {
+                  onOpen(card.id);
+                }}
+              />
+              <span className="collection__caption">
+                {collectorLabel(card, '')} · {lotLabel(card.id)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {opened && (
+        <CardSheet
+          card={opened.card}
+          onClose={() => {
+            onOpen(null);
+          }}
+          previous={neighbour(index - 1)}
+          next={neighbour(index + 1)}
+          position={`${String(index + 1)} / ${String(shown.length)}`}
+        />
+      )}
+    </>
+  );
+}

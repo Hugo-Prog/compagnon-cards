@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { COLLECTION_PATH } from '../collection/CollectionPage';
 import { motionAllowed } from './appearance';
 import { useCollectionStore, useServices, useSetsStore } from './services';
 
@@ -15,6 +16,7 @@ export function sectionOf(pathname: string, search = ''): Section {
   const purpose = new URLSearchParams(search).get('pour');
   if (pathname === '/' && (purpose === 'cartes' || purpose === 'decks')) return purpose;
   if (pathname.startsWith('/reglages')) return 'reglages';
+  if (pathname.startsWith(COLLECTION_PATH)) return 'cartes';
   if (pathname.startsWith('/guides')) return 'guides';
   if (/^\/extensions\/[^/]+\/mes-cartes/.test(pathname)) return 'cartes';
   if (/^\/extensions\/[^/]+\/decks/.test(pathname)) return 'decks';
@@ -82,11 +84,8 @@ function MainNav({ pathname, search }: { pathname: string; search: string }) {
   const setCode = useCurrentSetCode(pathname);
   const items: { id: Section; label: string; to: string }[] = [
     { id: 'extensions', label: 'Extensions', to: '/' },
-    {
-      id: 'cartes',
-      label: 'Mes cartes',
-      to: setCode ? `/extensions/${setCode}/mes-cartes` : '/?pour=cartes',
-    },
+    // « Mes cartes » montre toute la collection, rangée par extension.
+    { id: 'cartes', label: 'Mes cartes', to: COLLECTION_PATH },
     { id: 'decks', label: 'Decks', to: setCode ? `/extensions/${setCode}/decks` : '/?pour=decks' },
     { id: 'guides', label: 'Guides', to: '/guides' },
     { id: 'reglages', label: 'Réglages', to: '/reglages' },
