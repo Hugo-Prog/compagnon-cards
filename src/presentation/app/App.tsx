@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { createHashRouter, RouterProvider } from 'react-router';
 import { routes } from './routes';
 import { ServicesProvider, type AppServices } from './services';
+import './themes.css';
 import './styles.css';
+import './arcane.css';
 
 export interface AppProps {
   services: AppServices;

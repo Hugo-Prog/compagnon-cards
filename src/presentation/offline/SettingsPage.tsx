@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useOfflineStore, useServices, useSetsStore } from '../app/services';
+import { setAppearance, useAppearance, type Motion, type Theme } from '../app/appearance';
 import { formatBytes, formatShortDate } from '../format';
 
 /** Écran « Réglages » : extensions gardées hors ligne et place occupée. */
@@ -24,6 +25,8 @@ export function SettingsPage() {
         <Link to="/">← Extensions</Link>
       </p>
       <h2 id="titre-reglages">Réglages</h2>
+
+      <AppearanceSettings />
 
       <h3>Extensions gardées hors ligne</h3>
       {status === 'error' && (
@@ -90,5 +93,67 @@ export function SettingsPage() {
         « Sur l'écran d'accueil ».
       </p>
     </section>
+  );
+}
+
+const THEMES: { value: Theme; label: string; hint: string }[] = [
+  { value: 'nuit', label: 'Nuit arcane', hint: 'sombre, lueurs dorées' },
+  { value: 'parchemin', label: 'Parchemin', hint: 'clair, sobre' },
+];
+
+const MOTIONS: { value: Motion; label: string; hint: string }[] = [
+  { value: 'completes', label: 'Complètes', hint: 'cartes distribuées, lueurs, révélations' },
+  { value: 'reduites', label: 'Réduites', hint: 'aucun mouvement superflu' },
+];
+
+/** Thème et animations, gardés sur l'appareil. */
+function AppearanceSettings() {
+  const { theme, motion } = useAppearance();
+  return (
+    <div className="panel appearance">
+      <h3>Apparence</h3>
+      <fieldset className="appearance__group">
+        <legend>Thème</legend>
+        {THEMES.map((t) => (
+          <label key={t.value} className={`appearance__option appearance__option--${t.value}`}>
+            <input
+              type="radio"
+              name="theme"
+              value={t.value}
+              checked={theme === t.value}
+              onChange={() => {
+                setAppearance({ theme: t.value });
+              }}
+            />
+            <span className="appearance__swatch" aria-hidden="true" />
+            <span>
+              <strong>{t.label}</strong> <small>{t.hint}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="appearance__group">
+        <legend>Animations</legend>
+        {MOTIONS.map((m) => (
+          <label key={m.value} className="appearance__option">
+            <input
+              type="radio"
+              name="motion"
+              value={m.value}
+              checked={motion === m.value}
+              onChange={() => {
+                setAppearance({ motion: m.value });
+              }}
+            />
+            <span>
+              <strong>{m.label}</strong> <small>{m.hint}</small>
+            </span>
+          </label>
+        ))}
+        <p className="settings__meta">
+          Si ton appareil demande moins d'animations, l'appli les réduit de toute façon.
+        </p>
+      </fieldset>
+    </div>
   );
 }

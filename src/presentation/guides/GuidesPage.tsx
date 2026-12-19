@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 export const GUIDES_PATH = '/guides';
 export const BUILD_GUIDE_PATH = '/guides/construire';
 export const TURN_GUIDE_PATH = '/guides/tour-de-jeu';
+export const LEXICON_PATH = '/guides/capacites';
 
 /** Accueil des guides : construire son deck, jouer un deck proposé, rappel du tour de jeu. */
 export function GuidesPage() {
@@ -31,6 +32,15 @@ export function GuidesPage() {
               pièges à éviter. Ouvre un deck depuis l'onglet « Decks ».
             </span>
           </div>
+        </li>
+        <li>
+          <Link to={LEXICON_PATH} className="guide-card">
+            <strong>Lexique des capacités</strong>
+            <span>
+              Vol, piétinement, célérité, flash, regard, trésor… : chaque terme des cartes expliqué,
+              avec un exemple.
+            </span>
+          </Link>
         </li>
         <li>
           <Link to={TURN_GUIDE_PATH} className="guide-card">

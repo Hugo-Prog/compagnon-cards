@@ -34,7 +34,9 @@ describe('decks', () => {
       id: 'deck-1',
       set: 'tst',
       name: 'Rouge-vert agressif',
-      schemaVersion: 1,
+      schemaVersion: 2,
+      gathered: [],
+      gatheredBasics: [],
       cards: [
         { cardId: 'a', qty: 2 },
         { cardId: 'c', qty: 1 },
@@ -63,5 +65,43 @@ describe('decks', () => {
 
     await decks.remove(first.id);
     await expect(decks.rename(first.id, 'x')).rejects.toBeInstanceOf(DeckNotFoundError);
+  });
+
+  it('coche les cartes mises de côté, et les oublie quand elles quittent le deck', async () => {
+    const { decks } = setup();
+    const deck = await decks.create({
+      set: 'tst',
+      name: 'Deck',
+      poolIds: [],
+      cards: [
+        { cardId: 'ours', qty: 2 },
+        { cardId: 'loup', qty: 1 },
+      ],
+    });
+
+    // Cocher le 2ᵉ exemplaire coche aussi le 1ᵉʳ ; le décocher laisse le 1ᵉʳ.
+    expect((await decks.toggleGathered(deck.id, 'ours', 2)).gathered).toEqual([
+      { cardId: 'ours', qty: 2 },
+    ]);
+    expect((await decks.toggleGathered(deck.id, 'ours', 2)).gathered).toEqual([
+      { cardId: 'ours', qty: 1 },
+    ]);
+    // Une carte absente du deck ne se coche pas.
+    expect((await decks.toggleGathered(deck.id, 'absente', 1)).gathered).toEqual([
+      { cardId: 'ours', qty: 1 },
+    ]);
+    await decks.toggleGathered(deck.id, 'loup', 1);
+
+    expect((await decks.setGatheredBasic(deck.id, 'G', true)).gatheredBasics).toEqual(['G']);
+    expect((await decks.setGatheredBasic(deck.id, 'R', true)).gatheredBasics).toEqual(['G', 'R']);
+    expect((await decks.setGatheredBasic(deck.id, 'G', false)).gatheredBasics).toEqual(['R']);
+
+    // Échange : le loup sort du deck, il n'est plus « mis de côté ».
+    const apres = await decks.setCards(deck.id, [{ cardId: 'ours', qty: 2 }]);
+    expect(apres.gathered).toEqual([{ cardId: 'ours', qty: 1 }]);
+
+    const remis = await decks.resetGathered(deck.id);
+    expect(remis.gathered).toEqual([]);
+    expect(remis.gatheredBasics).toEqual([]);
   });
 });

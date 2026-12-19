@@ -1,0 +1,52 @@
+# Idée : un thème par extension (validée, v0.4.0)
+
+Proposée par Hugo le 19 décembre 2026. Rien n'est codé, mais la charte y est prête : depuis la
+charte « Nuit arcane », un thème n'est qu'un bloc de variables dans
+`src/presentation/app/themes.css` (couleurs, polices, fonds, lueurs, boutons…).
+
+## Le principe
+
+Quand on navigue dans une extension (galerie, lots, decks), l'appli prend une ambiance qui
+rappelle cette extension : couleurs, police des titres, motif de fond. Par exemple, une
+extension sur le thème des super-héros pourrait avoir une ambiance « bande dessinée » : trame de
+points, titres en capitales épaisses, couleurs franches.
+
+## Comment ça marcherait
+
+- Un bloc par extension dans `themes.css`, par exemple
+  `:root[data-theme-extension='xyz'] { … }`, qui redéfinit seulement les variables voulues :
+  `--police-titres`, `--fond-decor`, `--lueur-rgb`, `--accent`, `--filet-titre`…
+- `Layout` pose `data-theme-extension` sur `<html>` quand l'adresse est dans une extension qui a
+  un thème, et l'enlève ailleurs.
+- Le thème de l'extension se superpose au thème choisi (Nuit arcane ou Parchemin). Il faudra
+  sans doute deux variantes par extension, sombre et claire, ou se limiter aux variables qui
+  vont avec les deux (police, motif, couleur des lueurs).
+- Dans les Réglages, une case « Ambiance de l'extension » pour la couper.
+
+## Les limites à respecter (contenu de fan)
+
+- **Rien d'officiel** : ni logo, ni police d'une marque (Wizards, Marvel ou autre), ni image
+  tirée d'une illustration ou d'un produit. Les motifs (toile, trame de points…) sont dessinés
+  par nous, en CSS ou en SVG simple.
+- **Polices** : seulement des polices libres (licence OFL, par exemple), servies par l'appli
+  elle-même, car la CSP n'autorise pas de police chargée depuis un autre site. Chaque police
+  ajoute du poids : une ou deux au plus, chargées seulement quand l'extension est ouverte.
+- **Les images des cartes ne changent jamais** : l'ambiance reste autour, jamais par-dessus.
+- **Lisibilité** : chaque thème garde les contrastes de l'accessibilité (4,5 pour 1 pour le
+  texte).
+
+## Décisions (19 décembre 2026)
+
+1. **Premières extensions** : Marvel's Spider-Man et Star Trek. Deux ambiances originales,
+   dessinées par nous : une ambiance « bande dessinée et toile » pour l'une, une ambiance
+   « espace et console de bord » pour l'autre, sans logo, police ni élément graphique officiel
+   (ce sont des cartes Universes Beyond : leurs images ne s'affichent que via Scryfall, ligne de
+   copyright intacte, et rien de leur univers n'est repris dans la charte).
+2. **Où** : l'ambiance s'applique dans l'extension. Un réglage permet de choisir : ambiance
+   classique partout (Nuit arcane ou Parchemin), ambiance de l'extension ouverte, ou une
+   ambiance d'extension sur toute l'appli.
+3. **Remplacement complet** : une ambiance d'extension remplace entièrement Nuit arcane ou
+   Parchemin.
+4. **Sombre et clair pour chaque ambiance** : Nuit arcane et Parchemin deviennent les deux modes
+   de l'ambiance classique ; chaque ambiance d'extension a aussi son mode sombre et son mode
+   clair. Le réglage « Mode » (sombre ou clair) est donc distinct du réglage « Ambiance ».

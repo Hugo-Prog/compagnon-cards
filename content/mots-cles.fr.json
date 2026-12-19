@@ -3,234 +3,511 @@
     "en": "Flying",
     "fr": "Vol",
     "definition": "Cette créature ne peut être bloquée que par des créatures avec le vol ou la portée.",
-    "example": "Un dragon avec le vol passe au-dessus de tes ours, sauf si l'un d'eux a la portée."
+    "example": "Un dragon avec le vol passe au-dessus de tes ours, sauf si l'un d'eux a la portée.",
+    "famille": "capacite"
   },
   {
     "en": "Reach",
     "fr": "Portée",
     "definition": "Cette créature peut bloquer les créatures avec le vol.",
-    "example": "Une araignée avec la portée arrête les oiseaux adverses."
+    "example": "Une araignée avec la portée arrête les oiseaux adverses.",
+    "famille": "capacite"
   },
   {
     "en": "Trample",
     "fr": "Piétinement",
     "definition": "Si elle est bloquée, cette créature inflige aux bloqueurs juste assez de blessures pour les détruire, et le reste au joueur défenseur.",
-    "example": "Un 5/5 avec le piétinement bloqué par un 2/2 inflige 2 au bloqueur et 3 à l'adversaire."
+    "example": "Un 5/5 avec le piétinement bloqué par un 2/2 inflige 2 au bloqueur et 3 à l'adversaire.",
+    "famille": "capacite"
   },
   {
     "en": "Deathtouch",
     "fr": "Contact mortel",
     "definition": "Une seule blessure infligée par cette créature suffit à détruire une créature.",
-    "example": "Un serpent 1/1 avec le contact mortel détruit un géant 6/6 en combat."
+    "example": "Un serpent 1/1 avec le contact mortel détruit un géant 6/6 en combat.",
+    "famille": "capacite"
   },
   {
     "en": "Vigilance",
     "fr": "Vigilance",
     "definition": "Attaquer n'engage pas cette créature : elle reste disponible pour bloquer au tour suivant de l'adversaire.",
-    "example": "Ton chevalier attaque puis peut bloquer pendant le tour adverse."
+    "example": "Ton chevalier attaque puis peut bloquer pendant le tour adverse.",
+    "famille": "capacite"
   },
   {
     "en": "First strike",
     "fr": "Initiative",
     "definition": "En combat, cette créature inflige ses blessures avant les créatures sans initiative.",
-    "example": "Un 2/2 avec l'initiative détruit un 2/2 adverse sans subir de blessure."
+    "example": "Un 2/2 avec l'initiative détruit un 2/2 adverse sans subir de blessure.",
+    "famille": "capacite"
   },
   {
     "en": "Double strike",
     "fr": "Double initiative",
     "definition": "Cette créature inflige ses blessures deux fois en combat : avec les créatures à initiative, puis avec les autres.",
-    "example": "Un 3/3 avec la double initiative non bloqué inflige 6 blessures."
+    "example": "Un 3/3 avec la double initiative non bloqué inflige 6 blessures.",
+    "famille": "capacite"
   },
   {
     "en": "Defender",
     "fr": "Défenseur",
     "definition": "Cette créature ne peut pas attaquer. Elle peut bloquer normalement.",
-    "example": "Un mur 0/6 avec le défenseur protège ton camp sans jamais attaquer."
+    "example": "Un mur 0/6 avec le défenseur protège ton camp sans jamais attaquer.",
+    "famille": "capacite"
   },
   {
     "en": "Lifelink",
     "fr": "Lien de vie",
     "definition": "Les blessures infligées par cette créature te font gagner autant de points de vie.",
-    "example": "Un 3/3 avec le lien de vie qui attaque sans être bloqué te fait gagner 3 points de vie."
+    "example": "Un 3/3 avec le lien de vie qui attaque sans être bloqué te fait gagner 3 points de vie.",
+    "famille": "capacite"
   },
   {
     "en": "Haste",
     "fr": "Célérité",
     "definition": "Cette créature peut attaquer et utiliser ses capacités avec le symbole d'engagement dès le tour où elle arrive.",
-    "example": "Tu lances un gobelin avec la célérité et tu attaques tout de suite."
+    "example": "Tu lances un gobelin avec la célérité et tu attaques tout de suite.",
+    "famille": "capacite"
   },
   {
     "en": "Menace",
     "fr": "Menace",
     "definition": "Cette créature ne peut être bloquée que par deux créatures ou plus.",
-    "example": "Si l'adversaire n'a qu'une créature, ta créature avec la menace ne peut pas être bloquée."
+    "example": "Si l'adversaire n'a qu'une créature, ta créature avec la menace ne peut pas être bloquée.",
+    "famille": "capacite"
   },
   {
     "en": "Hexproof",
     "fr": "Défense talismanique",
     "definition": "Cette créature (ou ce permanent) ne peut pas être la cible des sorts et capacités de tes adversaires. Toi, tu peux la cibler.",
-    "example": "L'adversaire ne peut pas viser ta créature avec un sort de destruction ciblé."
+    "example": "L'adversaire ne peut pas viser ta créature avec un sort de destruction ciblé.",
+    "famille": "capacite"
   },
   {
     "en": "Indestructible",
     "fr": "Indestructible",
     "definition": "Ce permanent n'est pas détruit par les blessures mortelles ni par les effets qui « détruisent ». Il peut quand même être exilé ou sacrifié.",
-    "example": "Ta créature indestructible survit à un « détruisez toutes les créatures »."
+    "example": "Ta créature indestructible survit à un « détruisez toutes les créatures ».",
+    "famille": "capacite"
   },
   {
     "en": "Protection",
     "fr": "Protection",
     "definition": "Contre la qualité indiquée (une couleur, souvent) : pas ciblée, pas bloquée, pas enchantée ni équipée, et les blessures de cette source sont évitées.",
-    "example": "Une créature avec la protection contre le rouge ne craint pas les sorts de dégâts rouges."
+    "example": "Une créature avec la protection contre le rouge ne craint pas les sorts de dégâts rouges.",
+    "famille": "capacite"
   },
   {
     "en": "Ward",
     "fr": "Garde",
     "definition": "Quand un adversaire cible ce permanent, son sort ou sa capacité est contrecarré s'il ne paie pas le coût indiqué.",
-    "example": "Garde {2} : l'adversaire doit payer 2 manas de plus pour viser ta créature."
+    "example": "Garde {2} : l'adversaire doit payer 2 manas de plus pour viser ta créature.",
+    "famille": "capacite"
   },
   {
     "en": "Flash",
     "fr": "Flash",
     "definition": "Tu peux lancer cette carte à tout moment où tu pourrais lancer un éphémère, même pendant le tour adverse.",
-    "example": "Tu lances une créature avec le flash pendant le combat adverse pour bloquer par surprise."
+    "example": "Tu lances une créature avec le flash pendant le combat adverse pour bloquer par surprise.",
+    "famille": "capacite"
   },
   {
     "en": "Equip",
     "fr": "Équipement",
     "definition": "Payer ce coût attache l'équipement à une de tes créatures. Seulement à ton tour, quand tu pourrais lancer un rituel.",
-    "example": "Équipement {2} : tu paies 2 manas et ton épée passe sur une autre créature."
+    "example": "Équipement {2} : tu paies 2 manas et ton épée passe sur une autre créature.",
+    "famille": "capacite"
   },
   {
     "en": "Enchant",
     "fr": "Enchanter",
     "definition": "Indique ce que cette aura peut enchanter (une créature, un terrain…). Elle arrive attachée à ce type d'objet.",
-    "example": "Une aura « Enchanter : créature » se pose sur une créature et lui donne un bonus."
+    "example": "Une aura « Enchanter : créature » se pose sur une créature et lui donne un bonus.",
+    "famille": "capacite"
   },
   {
     "en": "Scry",
     "fr": "Regard",
     "definition": "Regarde le nombre indiqué de cartes du dessus de ta bibliothèque, puis mets chacune au-dessus ou en dessous, dans l'ordre de ton choix.",
-    "example": "Regard 2 : tu gardes la bonne carte en haut et envoies l'autre dessous."
+    "example": "Regard 2 : tu gardes la bonne carte en haut et envoies l'autre dessous.",
+    "famille": "action"
   },
   {
     "en": "Surveil",
     "fr": "Surveillance",
     "definition": "Regarde le nombre indiqué de cartes du dessus de ta bibliothèque, puis mets chacune dans ton cimetière ou au-dessus, dans l'ordre de ton choix.",
-    "example": "Surveillance 1 : une carte inutile part au cimetière."
+    "example": "Surveillance 1 : une carte inutile part au cimetière.",
+    "famille": "action"
   },
   {
     "en": "Mill",
     "fr": "Meuler",
     "definition": "Mettre le nombre indiqué de cartes du dessus d'une bibliothèque dans le cimetière de son propriétaire.",
-    "example": "« Meulez trois cartes » : les trois cartes du dessus vont au cimetière."
+    "example": "« Meulez trois cartes » : les trois cartes du dessus vont au cimetière.",
+    "famille": "action"
   },
   {
     "en": "Fight",
     "fr": "Se battre",
     "definition": "Deux créatures se battent : chacune inflige à l'autre des blessures égales à sa force. Ce n'est pas un combat, il n'y a ni attaque ni blocage.",
-    "example": "Ton 4/4 se bat contre un 2/2 adverse : le 2/2 meurt, ton 4/4 survit avec 2 blessures."
+    "example": "Ton 4/4 se bat contre un 2/2 adverse : le 2/2 meurt, ton 4/4 survit avec 2 blessures.",
+    "famille": "action"
   },
   {
     "en": "Kicker",
     "fr": "Kicker",
     "definition": "En lançant ce sort, tu peux payer en plus le coût de kicker pour obtenir un effet supplémentaire.",
-    "example": "Un sort à 2 manas qui, avec 3 manas de kicker en plus, fait davantage de dégâts."
+    "example": "Un sort à 2 manas qui, avec 3 manas de kicker en plus, fait davantage de dégâts.",
+    "famille": "capacite"
   },
   {
     "en": "Flashback",
     "fr": "Flashback",
     "definition": "Tu peux lancer cette carte depuis ton cimetière en payant son coût de flashback. Elle est ensuite exilée.",
-    "example": "Tu lances le sort une première fois de ta main, puis une seconde fois du cimetière."
+    "example": "Tu lances le sort une première fois de ta main, puis une seconde fois du cimetière.",
+    "famille": "capacite"
   },
   {
     "en": "Prowess",
     "fr": "Prouesse",
     "definition": "Chaque fois que tu lances un sort qui n'est pas une créature, cette créature gagne +1/+1 jusqu'à la fin du tour.",
-    "example": "Tu lances deux éphémères : ta créature 1/2 avec la prouesse devient 3/4 pour ce tour."
+    "example": "Tu lances deux éphémères : ta créature 1/2 avec la prouesse devient 3/4 pour ce tour.",
+    "famille": "capacite"
   },
   {
     "en": "Convoke",
     "fr": "Convocation",
     "definition": "Chaque créature que tu engages en lançant ce sort paie 1 mana de son coût, ou un mana de sa couleur.",
-    "example": "Avec trois créatures engagées, un sort à 5 manas ne te coûte plus que 2 terrains."
+    "example": "Avec trois créatures engagées, un sort à 5 manas ne te coûte plus que 2 terrains.",
+    "famille": "capacite"
   },
   {
     "en": "Cycling",
     "fr": "Recyclage",
     "definition": "Paie le coût de recyclage et défausse cette carte depuis ta main : tu pioches une carte.",
-    "example": "Un terrain en trop en fin de partie se recycle en une nouvelle carte."
+    "example": "Un terrain en trop en fin de partie se recycle en une nouvelle carte.",
+    "famille": "capacite"
   },
   {
     "en": "Transform",
     "fr": "Transformer",
     "definition": "Retourner une carte recto verso pour montrer son autre face. Elle reste sur le champ de bataille, avec ses marqueurs et ses auras.",
-    "example": "Un humain se transforme en loup-garou plus puissant à la tombée de la nuit."
+    "example": "Un humain se transforme en loup-garou plus puissant à la tombée de la nuit.",
+    "famille": "action"
   },
   {
     "en": "Toxic",
     "fr": "Toxique",
     "definition": "Quand cette créature inflige des blessures de combat à un joueur, il reçoit aussi le nombre indiqué de marqueurs « poison ». Dix marqueurs poison font perdre la partie.",
-    "example": "Toxique 2 : chaque attaque réussie donne 2 marqueurs poison."
+    "example": "Toxique 2 : chaque attaque réussie donne 2 marqueurs poison.",
+    "famille": "capacite"
   },
   {
     "en": "Proliferate",
     "fr": "Proliférer",
     "definition": "Choisis n'importe quels joueurs et permanents qui ont déjà des marqueurs : chacun reçoit un marqueur de plus d'un type qu'il a déjà.",
-    "example": "Ta créature avec un marqueur +1/+1 en reçoit un second."
+    "example": "Ta créature avec un marqueur +1/+1 en reçoit un second.",
+    "famille": "action"
   },
   {
     "en": "Investigate",
     "fr": "Enquêter",
     "definition": "Crée un jeton Indice. Plus tard, tu pourras payer {2} et le sacrifier pour piocher une carte.",
-    "example": "Tu enquêtes maintenant et tu pioches quand tu as du mana en trop."
+    "example": "Tu enquêtes maintenant et tu pioches quand tu as du mana en trop.",
+    "famille": "action"
   },
   {
     "en": "Explore",
     "fr": "Explorer",
     "definition": "Révèle la carte du dessus de ta bibliothèque. Un terrain va dans ta main ; sinon, la créature qui explore gagne un marqueur +1/+1 et tu peux mettre la carte au cimetière.",
-    "example": "Ta créature explore et révèle un sort : elle grossit, et tu gardes ou non le sort sur le dessus."
+    "example": "Ta créature explore et révèle un sort : elle grossit, et tu gardes ou non le sort sur le dessus.",
+    "famille": "action"
   },
   {
     "en": "Landfall",
     "fr": "Accostage",
     "definition": "Mot de capacité : l'effet se déclenche chaque fois qu'un terrain arrive sur le champ de bataille sous ton contrôle.",
-    "example": "Accostage — ta créature gagne +2/+2 jusqu'à la fin du tour quand tu joues un terrain."
+    "example": "Accostage — ta créature gagne +2/+2 jusqu'à la fin du tour quand tu joues un terrain.",
+    "famille": "mot-capacite"
   },
   {
     "en": "Raid",
     "fr": "Raid",
     "definition": "Mot de capacité : l'effet est meilleur, ou possible, si tu as attaqué avec une créature ce tour-ci.",
-    "example": "Attaque d'abord, puis lance ton sort avec raid après le combat."
+    "example": "Attaque d'abord, puis lance ton sort avec raid après le combat.",
+    "famille": "mot-capacite"
   },
   {
     "en": "Morbid",
     "fr": "Morbide",
     "definition": "Mot de capacité : l'effet est meilleur, ou possible, si une créature est morte ce tour-ci.",
-    "example": "Après un combat meurtrier, ton sort avec morbide devient plus fort."
+    "example": "Après un combat meurtrier, ton sort avec morbide devient plus fort.",
+    "famille": "mot-capacite"
   },
   {
     "en": "Delirium",
     "fr": "Délire",
     "definition": "Mot de capacité : l'effet est actif si ton cimetière contient au moins quatre types de cartes différents (créature, terrain, éphémère…).",
-    "example": "Avec un terrain, une créature, un rituel et un artefact au cimetière, tu as le délire."
+    "example": "Avec un terrain, une créature, un rituel et un artefact au cimetière, tu as le délire.",
+    "famille": "mot-capacite"
   },
   {
     "en": "Threshold",
     "fr": "Seuil",
     "definition": "Mot de capacité : l'effet est actif si ton cimetière contient au moins sept cartes.",
-    "example": "Ta créature devient plus forte en fin de partie, quand ton cimetière se remplit."
+    "example": "Ta créature devient plus forte en fin de partie, quand ton cimetière se remplit.",
+    "famille": "mot-capacite"
   },
   {
     "en": "Affinity",
     "fr": "Affinité",
     "definition": "Ce sort coûte 1 mana de moins pour chaque permanent du type indiqué que tu contrôles (souvent les artefacts).",
-    "example": "Affinité pour les artefacts : avec trois artefacts, le sort coûte 3 de moins."
+    "example": "Affinité pour les artefacts : avec trois artefacts, le sort coûte 3 de moins.",
+    "famille": "capacite"
   },
   {
     "en": "Crew",
     "fr": "Équipage",
     "definition": "Engage des créatures dont la force totale vaut au moins le nombre indiqué : ce véhicule devient une créature jusqu'à la fin du tour.",
-    "example": "Équipage 3 : engage une créature de force 3 pour faire rouler ton véhicule."
+    "example": "Équipage 3 : engage une créature de force 3 pour faire rouler ton véhicule.",
+    "famille": "capacite"
+  },
+  {
+    "en": "Infect",
+    "fr": "Infection",
+    "famille": "capacite",
+    "definition": "Cette créature inflige ses blessures aux créatures sous forme de marqueurs -1/-1, et aux joueurs sous forme de marqueurs poison. Un joueur qui a dix marqueurs poison perd la partie.",
+    "example": "Une 2/2 avec l'infection qui touche l'adversaire lui donne 2 marqueurs poison au lieu de lui faire perdre 2 points de vie."
+  },
+  {
+    "en": "Shroud",
+    "fr": "Linceul",
+    "famille": "capacite",
+    "definition": "Ce permanent ne peut être la cible d'aucun sort ni d'aucune capacité, même de ceux de son propriétaire.",
+    "example": "Tu ne peux ni équiper ni enchanter ta propre créature qui a le linceul."
+  },
+  {
+    "en": "Cascade",
+    "fr": "Cascade",
+    "famille": "capacite",
+    "definition": "Quand tu lances ce sort, révèle les cartes du dessus de ta bibliothèque jusqu'à une carte non-terrain de valeur de mana inférieure : tu peux la lancer sans payer son coût. Les autres cartes vont sous ta bibliothèque.",
+    "example": "Un sort à 5 avec la cascade peut te faire lancer gratuitement une créature à 3."
+  },
+  {
+    "en": "Changeling",
+    "fr": "Changelin",
+    "famille": "capacite",
+    "definition": "Cette carte a tous les types de créature à la fois.",
+    "example": "Un changelin compte comme un Elfe, un Gobelin et un Zombie pour les cartes qui parlent de ces types."
+  },
+  {
+    "en": "Mentor",
+    "fr": "Mentor",
+    "famille": "capacite",
+    "definition": "Quand cette créature attaque, mets un marqueur +1/+1 sur une autre créature attaquante de force inférieure.",
+    "example": "Une 3/3 avec le mentor qui attaque avec une 1/1 la fait passer en 2/2."
+  },
+  {
+    "en": "Training",
+    "fr": "Entraînement",
+    "famille": "capacite",
+    "definition": "Quand cette créature attaque avec une autre créature de force supérieure, mets un marqueur +1/+1 sur elle.",
+    "example": "Une 1/2 avec l'entraînement qui attaque à côté d'une 3/3 devient une 2/3."
+  },
+  {
+    "en": "Dash",
+    "fr": "Ruée",
+    "famille": "capacite",
+    "definition": "Tu peux lancer cette créature pour son coût de ruée : elle a alors la célérité, et elle revient dans ta main à la fin du tour.",
+    "example": "Ta créature attaque par surprise, puis retourne en main, à l'abri des éliminations de l'adversaire."
+  },
+  {
+    "en": "Escape",
+    "fr": "Évasion",
+    "famille": "capacite",
+    "definition": "Tu peux lancer cette carte depuis ton cimetière en payant son coût d'évasion, qui demande aussi d'exiler d'autres cartes de ton cimetière.",
+    "example": "Une créature détruite revient plus tard, en exilant quatre autres cartes de ton cimetière."
+  },
+  {
+    "en": "Evoke",
+    "fr": "Évocation",
+    "famille": "capacite",
+    "definition": "Tu peux lancer cette créature pour son coût d'évocation, moins cher : elle est sacrifiée dès son arrivée, mais sa capacité d'arrivée a bien lieu.",
+    "example": "Tu profites de l'effet d'arrivée d'une créature chère sans la garder sur le champ de bataille."
+  },
+  {
+    "en": "Delve",
+    "fr": "Fouille",
+    "famille": "capacite",
+    "definition": "Pour lancer ce sort, tu peux exiler des cartes de ton cimetière : chacune paie un mana générique de son coût.",
+    "example": "Un sort qui coûte {6}{U} ne te coûte que {1}{U} si tu exiles cinq cartes de ton cimetière."
+  },
+  {
+    "en": "Mutate",
+    "fr": "Mutation",
+    "famille": "capacite",
+    "definition": "Tu peux lancer cette créature pour son coût de mutation, posée sur une de tes créatures qui n'est pas un Humain : les deux n'en font plus qu'une, avec les capacités des deux.",
+    "example": "Ta 2/2 sans capacité reçoit le corps et le vol de la carte posée dessus."
+  },
+  {
+    "en": "Ninjutsu",
+    "fr": "Ninjutsu",
+    "famille": "capacite",
+    "definition": "Si une de tes créatures attaquantes n'est pas bloquée, tu peux payer le coût de ninjutsu et la renvoyer dans ta main : cette carte arrive à sa place, engagée et attaquante.",
+    "example": "Ta 1/1 non bloquée laisse sa place à un ninja qui inflige ses blessures à l'adversaire."
+  },
+  {
+    "en": "Unearth",
+    "fr": "Exhumation",
+    "famille": "capacite",
+    "definition": "Tu peux payer le coût d'exhumation pour renvoyer cette créature de ton cimetière sur le champ de bataille. Elle a la célérité, et elle est exilée à la fin du tour.",
+    "example": "Une créature morte revient le temps d'une dernière attaque."
+  },
+  {
+    "en": "Rebound",
+    "fr": "Rebond",
+    "famille": "capacite",
+    "definition": "Si tu lances ce sort depuis ta main, il est exilé au lieu d'aller au cimetière ; au début de ton tour suivant, tu peux le relancer sans payer son coût.",
+    "example": "Un sort qui pioche une carte te fait piocher ce tour-ci, puis encore au tour suivant."
+  },
+  {
+    "en": "Persist",
+    "fr": "Persistance",
+    "famille": "capacite",
+    "definition": "Quand cette créature meurt sans marqueur -1/-1 sur elle, elle revient sur le champ de bataille avec un marqueur -1/-1.",
+    "example": "Une 3/3 avec la persistance détruite revient en 2/2 ; la deuxième fois, elle reste au cimetière."
+  },
+  {
+    "en": "Riot",
+    "fr": "Émeute",
+    "famille": "capacite",
+    "definition": "Cette créature arrive au choix avec un marqueur +1/+1, ou avec la célérité.",
+    "example": "Une 2/2 avec l'émeute attaque tout de suite, ou arrive en 3/3 pour plus tard."
+  },
+  {
+    "en": "Foretell",
+    "fr": "Présage",
+    "famille": "capacite",
+    "definition": "Pendant ton tour, tu peux payer {2} pour exiler cette carte face cachée ; à un tour suivant, tu peux la lancer depuis l'exil pour son coût de présage, souvent moins cher.",
+    "example": "Tu prépares un sort au tour 2 pour le lancer à moindre coût au tour 4."
+  },
+  {
+    "en": "Storm",
+    "fr": "Tempête",
+    "famille": "capacite",
+    "definition": "Quand tu lances ce sort, copie-le une fois pour chaque autre sort lancé avant lui pendant ce tour.",
+    "example": "Lancé en troisième sort du tour, il est copié deux fois."
+  },
+  {
+    "en": "Tap",
+    "fr": "Engager",
+    "famille": "action",
+    "definition": "Tourner une carte sur le côté pour montrer qu'elle a servi : un terrain engagé a produit son mana, une créature engagée a attaqué ou utilisé une capacité avec le symbole {T}.",
+    "example": "Tu engages une Forêt pour produire {G}."
+  },
+  {
+    "en": "Untap",
+    "fr": "Dégager",
+    "famille": "action",
+    "definition": "Remettre droite une carte engagée. Au début de ton tour, tu dégages tous tes permanents.",
+    "example": "Un sort qui dégage ta créature lui permet de bloquer après avoir attaqué."
+  },
+  {
+    "en": "Sacrifice",
+    "fr": "Sacrifier",
+    "famille": "action",
+    "definition": "Mettre un de tes propres permanents dans ton cimetière. Seul son contrôleur peut le sacrifier, et l'indestructible ne l'en protège pas.",
+    "example": "Tu sacrifies un Trésor pour obtenir un mana."
+  },
+  {
+    "en": "Exile",
+    "fr": "Exiler",
+    "famille": "action",
+    "definition": "Retirer une carte de la partie : elle va dans la zone d'exil, d'où elle ne revient en général pas.",
+    "example": "Une créature exilée ne va pas au cimetière : les cartes qui reprennent des créatures dans le cimetière ne la retrouvent pas."
+  },
+  {
+    "en": "Counter",
+    "fr": "Contrer",
+    "famille": "action",
+    "definition": "Annuler un sort sur la pile : il ne fait rien et va au cimetière.",
+    "example": "Tu contres la créature adverse avant qu'elle arrive sur le champ de bataille."
+  },
+  {
+    "en": "Discard",
+    "fr": "Défausser",
+    "famille": "action",
+    "definition": "Mettre une carte de sa main dans son cimetière.",
+    "example": "« Chaque adversaire défausse une carte » prive l'adversaire d'une de ses options."
+  },
+  {
+    "en": "Adapt",
+    "fr": "Adaptation",
+    "famille": "action",
+    "definition": "Si cette créature n'a aucun marqueur +1/+1, mets-lui le nombre indiqué de marqueurs +1/+1.",
+    "example": "Adaptation 2 sur une 2/2 en fait une 4/4, une seule fois."
+  },
+  {
+    "en": "Amass",
+    "fr": "Amasser",
+    "famille": "action",
+    "definition": "Mets le nombre indiqué de marqueurs +1/+1 sur ton jeton Armée ; si tu n'en as pas, crée d'abord un jeton Armée 0/0.",
+    "example": "Amasser 2 sans armée crée une Armée 0/0 avec deux marqueurs : une 2/2."
+  },
+  {
+    "en": "Fabricate",
+    "fr": "Fabrication",
+    "famille": "action",
+    "definition": "Quand cette créature arrive, choisis : mettre le nombre indiqué de marqueurs +1/+1 sur elle, ou créer autant de jetons Servo 1/1.",
+    "example": "Fabrication 2 donne une créature plus grosse, ou deux petits Servos pour bloquer."
+  },
+  {
+    "en": "Ferocious",
+    "fr": "Férocité",
+    "famille": "mot-capacite",
+    "definition": "Un bonus qui s'applique si tu contrôles une créature de force 4 ou plus.",
+    "example": "Un sort de férocité est plus fort quand tu as déjà une grosse créature en jeu."
+  },
+  {
+    "en": "Heroic",
+    "fr": "Héroïque",
+    "famille": "mot-capacite",
+    "definition": "Se déclenche chaque fois que tu lances un sort qui cible cette créature.",
+    "example": "Un sort de renfort sur ta créature héroïque déclenche aussi son bonus."
+  },
+  {
+    "en": "Constellation",
+    "fr": "Constellation",
+    "famille": "mot-capacite",
+    "definition": "Se déclenche chaque fois qu'un enchantement arrive sur le champ de bataille sous ton contrôle.",
+    "example": "Chaque enchantement que tu poses réveille l'effet de tes cartes de constellation."
+  },
+  {
+    "en": "Treasure",
+    "fr": "Trésor",
+    "famille": "jeton",
+    "definition": "Jeton artefact : engage-le et sacrifie-le pour obtenir un mana de la couleur de ton choix.",
+    "example": "Un Trésor permet de lancer une fois une carte d'une couleur que tes terrains ne produisent pas."
+  },
+  {
+    "en": "Food",
+    "fr": "Nourriture",
+    "famille": "jeton",
+    "definition": "Jeton artefact : paie {2}, engage-le et sacrifie-le pour gagner 3 points de vie.",
+    "example": "Une Nourriture garde quelques points de vie en réserve pour une partie serrée."
+  },
+  {
+    "en": "Clue",
+    "fr": "Indice",
+    "famille": "jeton",
+    "definition": "Jeton artefact : paie {2} et sacrifie-le pour piocher une carte.",
+    "example": "Enquêter crée un Indice : de la pioche pour plus tard, quand il te reste du mana."
+  },
+  {
+    "en": "Blood",
+    "fr": "Sang",
+    "famille": "jeton",
+    "definition": "Jeton artefact : paie {1}, engage-le, défausse une carte et sacrifie-le pour piocher une carte.",
+    "example": "Le Sang échange un terrain en trop contre une nouvelle carte."
   }
 ]

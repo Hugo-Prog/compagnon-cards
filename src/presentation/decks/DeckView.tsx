@@ -12,6 +12,7 @@ import { CardSheet } from '../cards/CardSheet';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount } from '../format';
 import { PLAY_GUIDE_ID, PlayGuideSection } from '../guides/PlayGuideSection';
+import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
 
 const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 });
@@ -133,7 +134,21 @@ export function DeckView({
   children?: ReactNode;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const opened = proposal.spells.find((s) => s.card.id === openId);
+  // Cartes dans l'ordre de l'écran (piles par coût), pour passer de l'une à l'autre dans la fiche.
+  const ordered = byCost(proposal.spells).flatMap(([, items]) => items);
+  const openIndex = ordered.findIndex((s) => s.card.id === openId);
+  const opened = ordered[openIndex];
+  const neighbour = (i: number) => {
+    const item = ordered[i];
+    return item
+      ? {
+          card: item.card,
+          open: () => {
+            setOpenId(item.card.id);
+          },
+        }
+      : undefined;
+  };
   const { stats } = proposal;
   const spellCount = proposal.spells.reduce((sum, c) => sum + c.qty, 0);
   const basicsTotal = COLORS.reduce((sum, c) => sum + proposal.basics[c], 0);
@@ -148,7 +163,11 @@ export function DeckView({
   const sim = stats.simulation;
 
   return (
-    <article className="deck" aria-labelledby="titre-deck">
+    <article
+      className="deck deck-aura"
+      style={deckAuraStyle(proposal.colors)}
+      aria-labelledby="titre-deck"
+    >
       <h2 id="titre-deck">{title}</h2>
       <p className="notice deck__indicative">Suggestion indicative, à adapter à ton jeu.</p>
       <p>
@@ -186,7 +205,9 @@ export function DeckView({
       <div className="deck__layout">
         <div className="deck__main">
           <section aria-labelledby="titre-cartes">
-            <h3 id="titre-cartes">Les {spellCount} cartes</h3>
+            <h3 id="titre-cartes">
+              {spellCount > 1 ? `Les ${String(spellCount)} cartes` : 'La carte'}
+            </h3>
             <p className="deck__muted">
               Touche une carte pour voir pourquoi elle est là, ou l'échanger.
             </p>
@@ -320,6 +341,9 @@ export function DeckView({
           onClose={() => {
             setOpenId(null);
           }}
+          previous={neighbour(openIndex - 1)}
+          next={neighbour(openIndex + 1)}
+          position={`${String(openIndex + 1)} / ${String(ordered.length)}`}
         >
           <SwapPanel
             outId={opened.card.id}

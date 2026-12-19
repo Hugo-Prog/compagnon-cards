@@ -136,6 +136,19 @@ describe('recommendDecks', () => {
     expect(recommendDecks([{ card: land, qty: 3 }], 'terrains')).toEqual([]);
   });
 
+  it('laisse les jetons hors des decks', () => {
+    const jeton = {
+      ...fakeCard({ name: 'Araignée', cmc: 0 }, 'G'),
+      layout: 'token',
+      typeLine: 'Token Creature — Spider',
+    };
+    expect(toEntries([{ card: jeton, qty: 3 }])).toEqual([]);
+    const pool = [...fictionalPool(), { card: jeton, qty: 3 }];
+    for (const deck of recommendDecks(pool, 'jetons')) {
+      expect(deck.spells.some(({ card }) => card.id === jeton.id)).toBe(false);
+    }
+  });
+
   it('répond vite, même pour une grosse réserve', () => {
     const big = fictionalPool().map((p) => ({ ...p, qty: p.qty * 2 }));
     const start = performance.now();
@@ -194,6 +207,11 @@ describe('createDeckAnalyzer', () => {
     expect(again.basics).toEqual(best?.basics);
     expect(again.stats.curve).toEqual(best?.stats.curve);
     expect(again.adjustments).toEqual([]);
+  });
+
+  it('donne les mêmes chiffres de simulation, quel que soit l’ordre des cartes', () => {
+    expect(analyzer.analyze(deck).stats.simulation).toEqual(best?.stats.simulation);
+    expect(analyzer.analyze([...deck].reverse()).stats.simulation).toEqual(best?.stats.simulation);
   });
 
   it('calcule la réserve : le lot moins le deck', () => {

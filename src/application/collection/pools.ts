@@ -1,5 +1,6 @@
 import {
   POOL_SCHEMA_VERSION,
+  uniquePoolName,
   withAdded,
   withExtraSet,
   withoutExtraSet,
@@ -116,7 +117,10 @@ export function createPoolUseCases(deps: {
         (acc, e) => withAdded(acc, e.cardId, e.qty),
         [],
       );
-      const pool = newPool({ ...input, cards });
+      // Un fichier importé deux fois : le second lot prend le nom « Nom (2) ».
+      const taken = (await deps.store.list(input.set.toLowerCase())).map((p) => p.name);
+      const name = uniquePoolName(cleanName(input.name), taken);
+      const pool = newPool({ ...input, name, cards });
       await deps.store.save(pool);
       return pool;
     },

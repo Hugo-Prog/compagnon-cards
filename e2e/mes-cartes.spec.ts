@@ -37,7 +37,7 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await page.getByRole('link', { name: /en touchant les cartes dans la galerie/ }).click();
   await page.getByRole('button', { name: /Ajouter Sphinx de Test au lot/ }).click();
   await expect(
-    page.getByRole('button', { name: /Sphinx de Test au lot \(déjà 1\)/ }),
+    page.getByRole('button', { name: /Sphinx de Test au lot.*: déjà ×1$/ }),
   ).toBeVisible();
   if (captures) await page.screenshot({ path: `${captures}/galerie-ajout.png` });
   await page.getByRole('link', { name: 'Terminer' }).click();

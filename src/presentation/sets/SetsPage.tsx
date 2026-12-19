@@ -2,9 +2,30 @@ import { useEffect, useId, useMemo } from 'react';
 import { selectSets } from '../../domain/sets/select-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { formatCardCount, formatReleaseDate, formatShortDate } from '../format';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useCollectionStore, useSetsStore } from '../app/services';
 import { cardCountBySet } from '../collection/collection-store';
+
+/**
+ * Arrivée depuis l'onglet « Mes cartes » ou « Decks » sans extension en cours
+ * (`/?pour=cartes`) : on explique qu'il faut d'abord en choisir une, et ses liens y mènent.
+ */
+type Purpose = 'cartes' | 'decks';
+const PURPOSES: Record<Purpose, { notice: string; path: string }> = {
+  cartes: {
+    notice: 'Choisis d’abord l’extension de tes cartes : tu pourras ensuite les saisir par lots.',
+    path: 'mes-cartes',
+  },
+  decks: {
+    notice:
+      'Choisis d’abord une extension : l’appli te proposera des decks à partir de tes cartes.',
+    path: 'decks',
+  },
+};
+
+function purposeOf(value: string | null): Purpose | undefined {
+  return value === 'cartes' || value === 'decks' ? value : undefined;
+}
 
 /** Écran « Extensions » : liste triée par date, recherche et filtre. */
 export function SetsPage() {
@@ -16,6 +37,8 @@ export function SetsPage() {
   const setQuery = useSetsStore((s) => s.setQuery);
   const setShowAll = useSetsStore((s) => s.setShowAll);
   const searchId = useId();
+  const [params] = useSearchParams();
+  const purpose = purposeOf(params.get('pour'));
 
   useEffect(() => {
     if (status === 'idle') {
@@ -28,6 +51,11 @@ export function SetsPage() {
   return (
     <section className="sets" aria-labelledby="titre-extensions">
       <h2 id="titre-extensions">Extensions</h2>
+      {purpose && (
+        <p role="status" className="notice">
+          {PURPOSES[purpose].notice}
+        </p>
+      )}
 
       <div className="sets__filters">
         <label htmlFor={searchId}>Rechercher une extension</label>
@@ -64,7 +92,7 @@ export function SetsPage() {
           ) : (
             <ul className="sets__list">
               {visibles.map((set) => (
-                <SetItem key={set.code} set={set} />
+                <SetItem key={set.code} set={set} purpose={purpose} />
               ))}
             </ul>
           )}
@@ -108,11 +136,14 @@ function SetsStatus() {
   return <p className="sets__updated">Liste mise à jour le {formatShortDate(fetchedAt)}.</p>;
 }
 
-function SetItem({ set }: { set: SetInfo }) {
+function SetItem({ set, purpose }: { set: SetInfo; purpose: Purpose | undefined }) {
   const owned = useCollectionStore((s) => cardCountBySet(s.pools).get(set.code) ?? 0);
   return (
     <li className="set-item">
-      <Link to={`/extensions/${set.code}`} className="set-item__link">
+      <Link
+        to={`/extensions/${set.code}${purpose ? `/${PURPOSES[purpose].path}` : ''}`}
+        className="set-item__link"
+      >
         {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
         <img
           className="set-item__icon"

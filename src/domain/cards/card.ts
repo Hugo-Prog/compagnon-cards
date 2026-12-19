@@ -112,3 +112,14 @@ export function gameName(
 export function frontImages(card: Card): CardImages | undefined {
   return card.images ?? card.faces?.[0]?.images;
 }
+
+/** Mises en page Scryfall des cartes qui ne se jouent pas dans un deck. */
+const EXTRA_LAYOUTS = new Set(['token', 'double_faced_token', 'emblem', 'art_series']);
+
+/**
+ * Jeton, emblème ou carte d'illustration : une carte annexe, glissée dans les boosters, que
+ * d'autres cartes créent ou rappellent. Elle ne compte pas parmi les 40 cartes d'un deck.
+ */
+export function isToken(card: Pick<Card, 'layout' | 'typeLine'>): boolean {
+  return EXTRA_LAYOUTS.has(card.layout) || /\b(Token|Emblem)\b/.test(card.typeLine);
+}

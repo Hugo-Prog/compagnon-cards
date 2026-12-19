@@ -1,8 +1,8 @@
-import { screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
-import { makeSet } from '../../test/fixtures';
+import { makeCard, makeSet } from '../../test/fixtures';
 import { fictionalPool } from '../../test/fictional-pool';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
 import { makeServices, renderRoute } from '../../test/render-app';
@@ -21,7 +21,7 @@ function premier<T>(items: readonly T[]): T {
   return item;
 }
 
-async function setup(path: string, withCards = true) {
+async function setup(path: string, withCards = true, cartes = pool) {
   const pools = createPoolUseCases({
     store: new MemoryPoolStore(),
     clock: { now: () => new Date(2026, 11, 11, 10) },
@@ -29,12 +29,17 @@ async function setup(path: string, withCards = true) {
   });
   if (withCards) {
     const lot = await pools.create({ set: 'tst', name: 'Avant-première' });
-    for (const { card, qty } of pool) await pools.add(lot.id, card.id, qty);
+    for (const { card, qty } of cartes) await pools.add(lot.id, card.id, qty);
   }
   const services = makeServices({
     collectionStore: createCollectionStore(pools),
     cardsStore: createCardsStore(() =>
-      Promise.resolve({ cards, fetchedAt: new Date(), source: 'cache' }),
+      Promise.resolve({
+        // Les cartes de l'extension, plus celles du lot qui n'y seraient pas (un jeton…).
+        cards: [...cards, ...cartes.map((p) => p.card).filter((c) => !cards.includes(c))],
+        fetchedAt: new Date(),
+        source: 'cache',
+      }),
     ),
     setsStore: createSetsStore(() =>
       Promise.resolve({
@@ -99,6 +104,68 @@ describe('écrans des decks', () => {
     expect(screen.getAllByRole('img', { name: /^Courbe de mana/ })).toHaveLength(3);
   });
 
+  it('ne compte pas les jetons du lot dans la réserve', async () => {
+    const jeton = makeCard({
+      id: 'jeton',
+      name: 'Spider',
+      layout: 'token',
+      typeLine: 'Token Creature — Spider',
+    });
+    const total = pool.reduce((sum, { qty }) => sum + qty, 0);
+    await setup('/extensions/tst/decks', true, [...pool, { card: jeton, qty: 4 }]);
+    expect(
+      await screen.findByText(new RegExp(`Construits à partir de tes ${String(total)} cartes`)),
+    ).toBeVisible();
+  });
+
+  it('explique pourquoi il y a moins de trois propositions', async () => {
+    const rouges = pool.filter(({ card }) => card.colors.every((c) => c === 'R'));
+    await setup('/extensions/tst/decks', true, rouges);
+    const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
+    expect(liens.length).toBeLessThan(3);
+    expect(screen.getByText(/reprenaient presque les mêmes cartes/)).toBeVisible();
+  });
+
+  it('passe d’une carte du deck à l’autre dans la fiche, dans l’ordre des piles', async () => {
+    const user = userEvent.setup();
+    await setup('/extensions/tst/decks/proposition/RG');
+    const tuiles = await screen.findAllByRole('button', { name: /: détail et échange$/ }, attente);
+    await user.click(premier(tuiles));
+    const fiche = screen.getByRole('dialog');
+    expect(fiche).toHaveTextContent(`1 / ${String(tuiles.length)}`);
+    // La deuxième tuile de l'écran est la carte suivante.
+    const deuxieme = tuiles[1]?.getAttribute('aria-label')?.split(',')[0] ?? '';
+    await user.click(screen.getByRole('button', { name: `Carte suivante : ${deuxieme}` }));
+    expect(screen.getByRole('dialog', { name: deuxieme })).toHaveTextContent(
+      `2 / ${String(tuiles.length)}`,
+    );
+  });
+
+  it('ne garde pas deux fois le même deck', async () => {
+    const user = userEvent.setup();
+    const { services, router } = await setup('/extensions/tst/decks/proposition/RG');
+    await user.click(await screen.findByRole('button', { name: 'Garder ce deck' }, attente));
+    await screen.findByRole('heading', { name: 'Ce deck' });
+    expect(services.decksStore.getState().decks).toHaveLength(1);
+
+    // Retour à la liste : la proposition est marquée, puis elle renvoie au deck gardé.
+    await act(() => router.navigate('/extensions/tst/decks'));
+    expect(await screen.findByText('Déjà gardé', {}, attente)).toBeVisible();
+    await act(() => router.navigate('/extensions/tst/decks/proposition/RG'));
+    expect(
+      await screen.findByText(/Ce deck est déjà dans tes decks gardés/, {}, attente),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Garder ce deck' })).not.toBeInTheDocument();
+    expect(services.decksStore.getState().decks).toHaveLength(1);
+  });
+
+  it('offre un raccourci vers les decks en haut du contenu d’un lot', async () => {
+    const user = userEvent.setup();
+    await setup('/extensions/tst/mes-cartes/lot-1');
+    await user.click(await screen.findByRole('link', { name: 'Decks proposés →' }, attente));
+    expect(await screen.findByRole('heading', { name: 'Decks : Terres de Test' })).toBeVisible();
+  });
+
   it('montre un deck expliqué, échange une carte puis garde le deck', async () => {
     const user = userEvent.setup();
     const { services, router } = await setup('/extensions/tst/decks/proposition/RG');
@@ -137,9 +204,79 @@ describe('écrans des decks', () => {
     const decks = services.decksStore.getState().decks;
     expect(decks).toHaveLength(1);
     expect(router.state.location.pathname).toBe(`/extensions/tst/decks/${decks[0]?.id ?? ''}`);
+    // Le deck gardé a remplacé la proposition dans l'historique.
+    expect(router.state.historyAction).toBe('REPLACE');
     expect(decks[0]?.cards.some((c) => cards.find((k) => k.id === c.cardId)?.name === choix)).toBe(
       true,
     );
+  });
+
+  it('constitue un deck gardé en cochant ses cartes, terrains compris', async () => {
+    const user = userEvent.setup();
+    const { services } = await setup('/extensions/tst/decks');
+    // Un deck de 22 cartes différentes, et la première en deux exemplaires.
+    const [premiere] = pool;
+    const deck = await services.decksStore.getState().create({
+      set: 'tst',
+      name: 'Mon deck',
+      poolIds: ['lot-1'],
+      cards: pool
+        .slice(0, 22)
+        .map(({ card }) => ({ cardId: card.id, qty: card.id === premiere?.card.id ? 2 : 1 })),
+    });
+    await user.click(await screen.findByRole('link', { name: 'Mon deck' }));
+    await user.click(
+      await screen.findByRole('link', { name: 'Constituer ce deck avec mes cartes' }, attente),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Constituer le deck' }, attente),
+    ).toBeVisible();
+    expect(screen.getByText(/cartes mises de côté/)).toHaveTextContent('0 / 40');
+
+    // Deux exemplaires : deux cases, la 2ᵉ coche aussi la 1ʳᵉ.
+    const nom = premiere ? premiere.card.name : '';
+    await user.click(screen.getByRole('checkbox', { name: `${nom}, exemplaire 2 sur 2` }));
+    expect(await screen.findByText(/cartes mises de côté/)).toHaveTextContent('2 / 40');
+    expect(screen.getByRole('checkbox', { name: `${nom}, exemplaire 1 sur 2` })).toBeChecked();
+
+    // Un seul exemplaire : toucher n'importe où sur la ligne coche la carte.
+    const deuxieme = pool[1]?.card.name ?? '';
+    const ligne = screen
+      .getByRole('checkbox', { name: `${deuxieme} mise de côté` })
+      .closest('label');
+    if (!ligne) throw new Error('ligne introuvable');
+    await user.click(ligne);
+    expect(await screen.findByText(/cartes mises de côté/)).toHaveTextContent('3 / 40');
+
+    // Terrains de base : une case par couleur, qui compte tous ses terrains.
+    const terrains = screen.getByRole('region', { name: 'Terrains de base' });
+    const [premierTerrain] = within(terrains).getAllByRole('checkbox');
+    if (!premierTerrain) throw new Error('aucun terrain');
+    await user.click(premierTerrain);
+    await vi.waitFor(() => {
+      expect(services.decksStore.getState().decks[0]?.gatheredBasics).toHaveLength(1);
+    });
+
+    // Masquer ce qui est fait : la carte cochée disparaît de la liste.
+    await user.click(
+      screen.getByRole('checkbox', { name: /Masquer les cartes déjà mises de côté/ }),
+    );
+    expect(
+      screen.queryByRole('checkbox', { name: `${nom}, exemplaire 1 sur 2` }),
+    ).not.toBeInTheDocument();
+
+    // Tout décocher, après confirmation.
+    await user.click(screen.getByRole('button', { name: 'Tout décocher' }));
+    await user.click(screen.getByRole('button', { name: 'Oui, tout décocher' }));
+    expect(await screen.findByText(/cartes mises de côté/)).toHaveTextContent('0 / 40');
+    expect(services.decksStore.getState().decks.find((d) => d.id === deck.id)?.gathered).toEqual(
+      [],
+    );
+  });
+
+  it('dit quand le deck à constituer n’existe pas', async () => {
+    await setup('/extensions/tst/decks/inconnu/constituer');
+    expect(await screen.findByRole('heading', { name: 'Deck introuvable' })).toBeVisible();
   });
 
   it('renomme, échange, copie et supprime un deck gardé', async () => {
@@ -155,6 +292,12 @@ describe('écrans des decks', () => {
     });
     await user.click(await screen.findByRole('link', { name: 'Mon deck' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Mon deck' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Renommer' }));
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Renommer' }));
+    await user.type(screen.getByLabelText('Nom du deck'), '{Escape}');
+    expect(screen.queryByLabelText('Nom du deck')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Renommer' }));
     const champ = screen.getByLabelText('Nom du deck');
@@ -187,6 +330,12 @@ describe('écrans des decks', () => {
   it('dit quand une proposition ou un deck n’existe pas', async () => {
     await setup('/extensions/tst/decks/proposition/WUBRG');
     expect(await screen.findByText('Proposition introuvable', {}, attente)).toBeVisible();
+  });
+
+  it('ne calcule pas sans fin une proposition quand il ne reste aucune carte', async () => {
+    await setup('/extensions/tst/decks/proposition/RG', false);
+    expect(await screen.findByText('Proposition introuvable', {}, attente)).toBeVisible();
+    expect(screen.queryByText('Calcul des decks en cours…')).not.toBeInTheDocument();
   });
 
   it('dit quand un deck gardé n’existe pas', async () => {

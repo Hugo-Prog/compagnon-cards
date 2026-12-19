@@ -1,7 +1,9 @@
 import { createStore } from 'zustand/vanilla';
 import type { DeckUseCases } from '../../application/decks/decks';
+import type { Color } from '../../domain/cards/card';
 import type { PoolEntry } from '../../domain/collection/pool';
 import type { Deck } from '../../domain/deck/deck';
+import { clampGathered, toggleCopy } from '../../domain/deck/gathering';
 
 export interface DecksState {
   status: 'idle' | 'loading' | 'ready' | 'error';
@@ -16,6 +18,9 @@ export interface DecksState {
   }) => Promise<Deck>;
   rename: (id: string, name: string) => Promise<void>;
   setCards: (id: string, cards: PoolEntry[]) => Promise<void>;
+  toggleGathered: (id: string, cardId: string, copy: number) => Promise<void>;
+  setGatheredBasic: (id: string, color: Color, done: boolean) => Promise<void>;
+  resetGathered: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -51,6 +56,29 @@ export function createDecksStore(decks: DeckUseCases) {
       },
       async setCards(id, cards) {
         put(await decks.setCards(id, cards));
+      },
+      // Cocher une case doit répondre tout de suite, sous le pouce : on montre le résultat
+      // attendu, puis on le remplace par celui de l'enregistrement.
+      async toggleGathered(id, cardId, copy) {
+        const deck = get().decks.find((d) => d.id === id);
+        if (deck) {
+          put({
+            ...deck,
+            gathered: clampGathered(toggleCopy(deck.gathered, cardId, copy), deck.cards),
+          });
+        }
+        put(await decks.toggleGathered(id, cardId, copy));
+      },
+      async setGatheredBasic(id, color, done) {
+        const deck = get().decks.find((d) => d.id === id);
+        if (deck) {
+          const others = deck.gatheredBasics.filter((c) => c !== color);
+          put({ ...deck, gatheredBasics: done ? [...others, color] : others });
+        }
+        put(await decks.setGatheredBasic(id, color, done));
+      },
+      async resetGathered(id) {
+        put(await decks.resetGathered(id));
       },
       async remove(id) {
         await decks.remove(id);

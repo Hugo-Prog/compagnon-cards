@@ -1,5 +1,6 @@
 import type { CardType, ColorFilter } from '../domain/cards/card-filters';
 import type { Rarity } from '../domain/cards/card';
+import type { PoolColorGroup } from '../domain/collection/pool';
 
 /** Libellés français de l'interface. */
 
@@ -11,6 +12,12 @@ export const COLOR_LABELS: Record<ColorFilter, string> = {
   G: 'Vert',
   colorless: 'Incolore',
   multicolor: 'Multicolore',
+};
+
+/** Groupes d'un lot : les couleurs, plus les jetons (cartes annexes, hors deck). */
+export const POOL_GROUP_LABELS: Record<PoolColorGroup, string> = {
+  ...COLOR_LABELS,
+  token: 'Jetons',
 };
 
 export const RARITY_LABELS: Record<Rarity, string> = {

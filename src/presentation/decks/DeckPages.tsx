@@ -1,10 +1,11 @@
 import { useMemo, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { resolvePool, type PoolCard } from '../../domain/collection/pool';
-import { deckToText } from '../../domain/deck/deck';
+import { deckToText, findSameDeck } from '../../domain/deck/deck';
+import { gatheringProgress } from '../../domain/deck/gathering';
 import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore, useServices } from '../app/services';
-import { decksPath, savedDeckPath } from './DecksPage';
+import { decksPath, gatherPath, savedDeckPath } from './DecksPage';
 import { DeckView, deckCardsOf, swapCard } from './DeckView';
 import { useProposals, useReserve } from './use-reserve';
 
@@ -55,9 +56,18 @@ export function ProposalPage() {
   );
   const { decksStore } = useServices();
   const navigate = useNavigate();
+  // Le même deck (mêmes cartes) est peut-être déjà gardé : on y renvoie au lieu d'en créer un autre.
+  const savedDecks = useDecksStore((s) => s.decks);
+  const alreadyKept = useMemo(
+    () => findSameDeck(savedDecks, setCode, toEntries(deckCards)),
+    [savedDecks, setCode, deckCards],
+  );
 
-  if (!ready || proposals === null) {
-    return <p role="status">{ready ? 'Calcul des decks en cours…' : 'Chargement…'}</p>;
+  if (!ready) return <p role="status">Chargement…</p>;
+  // Plus aucune carte pour cette extension (lot supprimé, puis retour arrière ou favori) :
+  // rien à calculer, la proposition n'existe plus.
+  if (reserve.length > 0 && proposals === null) {
+    return <p role="status">Calcul des decks en cours…</p>;
   }
   if (!original || !proposal) {
     return (
@@ -77,7 +87,9 @@ export function ProposalPage() {
       poolIds,
       cards: toEntries(deckCards),
     });
-    await navigate(savedDeckPath(setCode, deck.id));
+    // Le deck gardé remplace la proposition dans l'historique : « retour » mène aux decks,
+    // pas à la proposition d'origine, qui a perdu les échanges faits avant de garder.
+    await navigate(savedDeckPath(setCode, deck.id), { replace: true });
   };
 
   return (
@@ -96,11 +108,24 @@ export function ProposalPage() {
       >
         <div className="deck__actions">
           <h3>Et maintenant ?</h3>
-          {edited && <p>Tu as modifié cette proposition : garde-la pour la retrouver.</p>}
+          {alreadyKept ? (
+            <p className="notice">
+              Ce deck est déjà dans tes decks gardés :{' '}
+              <Link to={savedDeckPath(setCode, alreadyKept.id)}>{alreadyKept.name}</Link>.
+            </p>
+          ) : (
+            <p>
+              {edited && 'Tu as modifié cette proposition. '}
+              Garde ce deck pour le retrouver, puis cocher ses cartes une à une en le constituant
+              avec ton lot.
+            </p>
+          )}
           <div className="pool__buttons">
-            <button type="button" onClick={() => void keep()}>
-              Garder ce deck
-            </button>
+            {!alreadyKept && (
+              <button type="button" onClick={() => void keep()}>
+                Garder ce deck
+              </button>
+            )}
             <CopyList proposal={proposal} />
           </div>
         </div>
@@ -149,6 +174,12 @@ export function SavedDeckPage() {
     if (name !== null) await decksStore.getState().rename(deck.id, name);
     setName(null);
   };
+  const progress = gatheringProgress({
+    cards: deck.cards,
+    gathered: deck.gathered,
+    basics: proposal.basics,
+    gatheredBasics: deck.gatheredBasics,
+  });
 
   return (
     <section>
@@ -169,6 +200,16 @@ export function SavedDeckPage() {
         <div className="deck__actions">
           <h3>Ce deck</h3>
           <p className="deck__muted">Style calculé : {proposal.name}.</p>
+          <p>
+            <Link to={gatherPath(setCode, deck.id)} className="button-like button-primary">
+              Constituer ce deck avec mes cartes
+            </Link>
+          </p>
+          {progress.done > 0 && (
+            <p className="deck__muted">
+              Mis de côté : {progress.done} / {progress.total} cartes.
+            </p>
+          )}
           {name === null ? (
             <button
               type="button"
@@ -190,8 +231,20 @@ export function SavedDeckPage() {
                 onChange={(e) => {
                   setName(e.target.value);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setName(null);
+                }}
               />
               <button type="submit">Enregistrer</button>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => {
+                  setName(null);
+                }}
+              >
+                Annuler
+              </button>
             </form>
           )}
           <div className="pool__buttons">

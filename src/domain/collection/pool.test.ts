@@ -17,6 +17,9 @@ import {
   toTextList,
   withAdded,
   withQuantity,
+  groupPoolsBySet,
+  POOL_SCHEMA_VERSION,
+  type Pool,
 } from './pool';
 
 const ours = makeCard({
@@ -152,6 +155,9 @@ describe('affichage du lot', () => {
       colorless: 1,
     });
     expect(colorGroupOf(hybride)).toBe('multicolor');
+    expect(colorGroupOf(makeCard({ layout: 'token', typeLine: 'Token Creature — Spider' }))).toBe(
+      'token',
+    );
   });
 
   it('écrit la liste texte « quantité nom »', () => {
@@ -202,5 +208,33 @@ describe('affichage du lot', () => {
   it('sépare le code d’extension du numéro', () => {
     expect(parseCollectorInput('MAR 012')).toEqual({ set: 'mar', number: '12' });
     expect(parseCollectorInput('12')).toEqual({ number: '12' });
+  });
+});
+
+describe('groupPoolsBySet', () => {
+  const lot = (id: string, set: string, jour: number, cartes: number): Pool => ({
+    schemaVersion: POOL_SCHEMA_VERSION,
+    id,
+    name: id,
+    set,
+    extraSets: [],
+    origin: 'real',
+    createdAt: new Date(2026, 11, jour),
+    updatedAt: new Date(2026, 11, jour),
+    cards: [{ cardId: `${id}-carte`, qty: cartes }],
+  });
+
+  it('range les lots par extension, l’extension touchée en dernier d’abord', () => {
+    const groupes = groupPoolsBySet([
+      lot('a1', 'aaa', 2, 10),
+      lot('b1', 'bbb', 14, 40),
+      lot('a2', 'aaa', 5, 20),
+      lot('b2', 'bbb', 19, 5),
+    ]);
+    expect(groupes.map((g) => g.set)).toEqual(['bbb', 'aaa']);
+    expect(groupes[0]).toMatchObject({ total: 45, updatedAt: new Date(2026, 11, 19) });
+    expect(groupes[0]?.pools.map((p) => p.id)).toEqual(['b2', 'b1']);
+    expect(groupes[1]?.pools.map((p) => p.id)).toEqual(['a2', 'a1']);
+    expect(groupPoolsBySet([])).toEqual([]);
   });
 });

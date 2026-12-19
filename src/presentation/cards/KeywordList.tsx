@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { findKeyword } from '../../domain/keywords/keyword';
+import { Link } from 'react-router';
 import { useServices } from '../app/services';
+import { lexiconSearchPath } from '../guides/LexiconPage';
 
 /**
  * Mots-clés de la carte. Toucher un mot-clé connu affiche sa définition juste en
@@ -9,6 +11,7 @@ import { useServices } from '../app/services';
 export function KeywordList({ keywords }: { keywords: readonly string[] }) {
   const { keywords: glossary } = useServices();
   const [open, setOpen] = useState<string | null>(null);
+  const definitionId = useId();
   if (keywords.length === 0) return null;
 
   const openDefinition = open === null ? undefined : findKeyword(glossary, open);
@@ -33,7 +36,7 @@ export function KeywordList({ keywords }: { keywords: readonly string[] }) {
                 type="button"
                 className="keyword"
                 aria-expanded={isOpen}
-                aria-controls="definition-mot-cle"
+                aria-controls={definitionId}
                 onClick={() => {
                   setOpen(isOpen ? null : keyword);
                 }}
@@ -46,7 +49,7 @@ export function KeywordList({ keywords }: { keywords: readonly string[] }) {
       </ul>
       {openDefinition && (
         <div
-          id="definition-mot-cle"
+          id={definitionId}
           className="keyword-definition"
           role="region"
           aria-label={openDefinition.fr}
@@ -56,6 +59,11 @@ export function KeywordList({ keywords }: { keywords: readonly string[] }) {
             {openDefinition.definition}
           </p>
           <p className="keyword-definition__example">Exemple : {openDefinition.example}</p>
+          <p>
+            <Link to={lexiconSearchPath(openDefinition.fr)}>
+              Voir dans le lexique des capacités
+            </Link>
+          </p>
         </div>
       )}
     </div>

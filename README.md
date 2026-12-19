@@ -4,20 +4,19 @@ Appli gratuite, en français, pour apprendre Magic et s'entraîner au format lim
 
 **En ligne** : https://hugo-prog.github.io/compagnon-cards/ (à partir de la v0.1.0), utilisable dans le navigateur sans rien installer.
 
-**État** : v0.3.0, « Mes cartes » et decks recommandés, avec le nouveau design et les guides :
+**État** : préversion 0.4.0-beta.1 de la v0.4 « compagnon de table » (en cours), sur la base de la v0.3.0 :
 
-- « Mes cartes » : saisie de ses cartes réelles par lot (numéro de collection, nom ou galerie), sans aucun prix ; cartes en tuiles, filtres par couleur, fiche de chaque carte avec sa note ; export et import d'un lot ;
-- lots multi-extensions : une feuille bonus partagée (« Marvel Universe ») ou des cartes invitées s'ajoutent au lot de leur extension ;
-- trois decks de 40 cartes proposés à partir de ses cartes, avec leurs raisons, la courbe de mana, les terrains à ajouter et les probabilités (calcul maison : rôles des cartes, synergies, loi hypergéométrique et simulation) ;
-- échange d'une carte avec la réserve, decks gardés sur l'appareil et consultables hors ligne ;
-- guides : construire son deck de 40 cartes, rappel du tour de jeu, et « comment jouer ce deck » sur chaque deck ;
-- nouveau menu : barre d'onglets en bas sur téléphone, colonne à gauche sur PC ;
-- cartes bonus rattachées à leur extension chargées avec elle, et cartes réhabillées affichées sous leur nom de collection (« Doc Ock, armé et dangereux ») ;
-- fiche d'une carte : balayage gauche et droite sur téléphone, flèches du clavier sur PC.
+- nouvelle charte « Nuit arcane » (sombre, lueurs dorées) et thème clair « Parchemin », animations réglables ; thèmes entièrement en variables ;
+- « Mes cartes » : toute la collection, rangée par extension puis par lot, recherche sur toutes les cartes et vue « Toutes mes cartes » ;
+- constituer un deck gardé avec ses vraies cartes : liste à cocher rangée comme un lot trié par couleur, progression gardée hors ligne ;
+- les jetons restent dans le lot mais hors des decks ; un même deck ne se garde qu'une fois ;
+- fiche d'une carte d'un deck ou d'un lot : carte précédente et suivante, capacités expliquées ;
+- lexique des capacités (73 termes) dans les guides ;
+- corrections de l'audit fonctionnel de la v0.3.0.
 
-Déjà là depuis la v0.2.0 : liste des extensions, galerie filtrable, fiche de chaque carte en français avec ses symboles et ses mots-clés, « Garder hors ligne » et l'écran Réglages.
+Déjà là depuis la v0.3.0 : saisie de ses cartes réelles par lot (numéro, nom ou galerie), sans aucun prix, lots multi-extensions et cartes bonus ; trois decks de 40 cartes proposés et expliqués à partir de ses cartes, échange avec la réserve, decks gardés et consultables hors ligne ; guides (construire son deck, tour de jeu, comment jouer chaque deck). Depuis la v0.2.0 : liste des extensions, galerie filtrable, fiche de chaque carte en français, « Garder hors ligne » et Réglages.
 
-Prochaine étape, la v0.4 : ouverture de Play Boosters simulée et scellé. Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
+Pour finir la v0.4 : compteur de points de vie (avec pile ou face et dé), ambiances d'extension (Marvel's Spider-Man et Star Trek, en sombre et en clair) et scan de plusieurs cartes d'un coup. Ensuite, la v0.5 : ouverture de Play Boosters simulée et scellé. Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
 
 Compagnon Cards est un contenu de fan non officiel, autorisé dans le cadre de la Politique des contenus de fans. Ni approuvé, ni promu par Wizards. Certaines parties des matériaux utilisés sont la propriété de Wizards of the Coast. ©Wizards of the Coast LLC.
 

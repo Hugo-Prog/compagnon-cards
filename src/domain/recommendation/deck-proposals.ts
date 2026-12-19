@@ -4,7 +4,7 @@
  * des autres, chacun avec un nom, ses raisons, la raison de chaque carte et pourquoi les
  * bonnes cartes écartées le sont. Suggestion indicative : l'appli le dit toujours.
  */
-import { COLORS, displayName, type Card, type Color } from '../cards/card';
+import { COLORS, displayName, isToken, type Card, type Color } from '../cards/card';
 import type { PoolCard } from '../collection/pool';
 import type { ColorCounts } from '../deck/mana-base';
 import { ROLE_LABELS, evaluateCard } from './card-evaluation';
@@ -102,6 +102,8 @@ export const PROPOSAL_RULES = {
 export function toEntries(pool: readonly PoolCard[]): Entry[] {
   const entries: Entry[] = [];
   for (const { card, qty } of pool) {
+    // Les jetons et autres cartes annexes ne se jouent pas dans un deck.
+    if (isToken(card)) continue;
     const evaluation = evaluateCard(card);
     for (let k = 0; k < qty; k++) entries.push({ uid: entries.length, card, evaluation });
   }
@@ -205,8 +207,13 @@ function toSimCards(result: SearchResult): SimCard[] {
       cards.push({ kind: 'land', cmc: 0, pips: { W: 0, U: 0, B: 0, R: 0, G: 0 }, produces: [c] });
     }
   }
-  return cards;
+  // Ordre canonique avant le mélange : le même deck donne les mêmes chiffres, que ses cartes
+  // viennent de la recherche (proposition) ou de l'enregistrement (deck gardé).
+  return cards.sort((a, b) => simKey(a).localeCompare(simKey(b)));
 }
+
+const simKey = (c: SimCard) =>
+  [c.kind, String(c.cmc), ...COLORS.map((k) => String(c.pips[k])), c.produces.join('')].join('|');
 
 /** Chances d'avoir chaque couleur principale et 3 terrains au tour 3 (terrains de base). */
 function colorsByTurnThree(result: SearchResult, colors: readonly Color[]): number {

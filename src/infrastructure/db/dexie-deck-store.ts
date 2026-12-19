@@ -15,6 +15,8 @@ const toDeck = (r: DeckRecord): Deck => ({
   createdAt: new Date(r.createdAt),
   updatedAt: new Date(r.updatedAt),
   cards: copyCards(r.cards),
+  gathered: copyCards(r.gathered ?? []),
+  gatheredBasics: [...(r.gatheredBasics ?? [])],
 });
 
 const toRecord = (d: Deck): DeckRecord => ({
@@ -26,6 +28,8 @@ const toRecord = (d: Deck): DeckRecord => ({
   createdAt: d.createdAt.toISOString(),
   updatedAt: d.updatedAt.toISOString(),
   cards: copyCards(d.cards),
+  gathered: copyCards(d.gathered),
+  gatheredBasics: [...d.gatheredBasics],
 });
 
 /** Adaptateur : réalise le port DeckStore avec la table `decks`. */

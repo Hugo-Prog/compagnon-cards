@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { collectorLabel, displayName, type Card } from '../../domain/cards/card';
+import { collectorLabel, displayName, isToken, type Card } from '../../domain/cards/card';
 import {
   colorGroupOf,
   countByColorGroup,
   findByCollectorNumber,
+  parseCollectorInput,
   poolSize,
   resolvePool,
   searchByName,
@@ -20,14 +21,17 @@ import { useCardsOfSets } from '../cards/use-set-cards';
 import { selectSets } from '../../domain/sets/select-sets';
 import type { Pool } from '../../domain/collection/pool';
 import { formatCardCount } from '../format';
-import { COLOR_LABELS } from '../labels';
+import { POOL_GROUP_LABELS } from '../labels';
+import { CardsLoadError } from '../cards/CardsLoadError';
 import { decksPath } from '../decks/DecksPage';
 import { myCardsPath } from './MyCardsPage';
 
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];
 
-const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless'];
+const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless', 'token'];
+/** Les groupes de couleur proprement dits, sans les jetons. */
+const COLOR_GROUPS = GROUP_ORDER.filter((g) => g !== 'token');
 
 /** Écran d'un lot : saisie des cartes, contenu, export. */
 export function PoolPage() {
@@ -43,6 +47,10 @@ export function PoolPage() {
     () => (pool && cards ? resolvePool(pool.cards, cards) : []),
     [pool, cards],
   );
+  // Les jetons restent dans le lot (ce sont de vraies cartes du booster), mais ne comptent pas
+  // parmi les cartes qui construisent un deck.
+  const tokens = contents.reduce((sum, { card, qty }) => sum + (isToken(card) ? qty : 0), 0);
+  const playable = poolSize(pool?.cards ?? []) - tokens;
 
   if (!pool) {
     return status === 'ready' ? (
@@ -68,9 +76,7 @@ export function PoolPage() {
 
       {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
       {entry?.status === 'error' && (
-        <p role="alert" className="notice notice--error">
-          {entry.errorMessage}
-        </p>
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
       )}
 
       {failedExtras.length > 0 && (
@@ -85,7 +91,7 @@ export function PoolPage() {
           <div className="pool__main">
             <div className="panel pool__entry">
               <h3>Ajouter des cartes</h3>
-              <NumberEntry cards={cards} setCode={setCode} onAdd={add} />
+              <NumberEntry cards={cards} setCode={setCode} pool={pool} onAdd={add} />
               <NameEntry cards={cards} setCode={setCode} onAdd={add} />
               <p>
                 <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
@@ -96,7 +102,18 @@ export function PoolPage() {
 
             <ExtraSetsPanel pool={pool} contents={contents} />
 
-            <h3>Contenu du lot : {formatCardCount(poolSize(pool.cards))}</h3>
+            <div className="pool__contents-head">
+              <h3>
+                Contenu du lot : {formatCardCount(playable)}
+                {tokens > 0 && ` + ${String(tokens)} jeton${tokens > 1 ? 's' : ''}`}
+              </h3>
+              {/* Raccourci pour téléphone : le résumé, avec son bouton, est sous toutes les cartes. */}
+              {contents.length > 0 && (
+                <Link to={decksPath(setCode)} className="pool__decks-shortcut">
+                  Decks proposés →
+                </Link>
+              )}
+            </div>
             <PoolContents contents={contents} poolId={pool.id} />
           </div>
 
@@ -106,8 +123,9 @@ export function PoolPage() {
               <div className="panel panel--dark">
                 <h3>Prêt à construire</h3>
                 <p>
-                  Avec {formatCardCount(poolSize(pool.cards))}, l'appli te propose trois decks de 40
-                  cartes, expliqués carte par carte.
+                  Avec {formatCardCount(playable)}, l'appli te propose trois decks de 40 cartes,
+                  expliqués carte par carte.
+                  {tokens > 0 && ' Les jetons ne comptent pas : ce sont des cartes annexes.'}
                 </p>
                 <Link to={decksPath(setCode)} className="button-like button-primary">
                   Voir les decks proposés
@@ -165,9 +183,21 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
           onChange={(e) => {
             setDraft(e.target.value);
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setEditing(false);
+          }}
         />
       </label>
       <button type="submit">Enregistrer</button>
+      <button
+        type="button"
+        className="button-secondary"
+        onClick={() => {
+          setEditing(false);
+        }}
+      >
+        Annuler
+      </button>
     </form>
   );
 }
@@ -176,16 +206,27 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
 function NumberEntry({
   cards,
   setCode,
+  pool,
   onAdd,
 }: {
   cards: readonly Card[];
   setCode: string;
+  pool: Pool;
   onAdd: (cardId: string, count?: number) => Promise<void>;
 }) {
+  const { collectionStore } = useServices();
+  const sets = useSetsStore((s) => s.sets);
   const [number, setNumber] = useState('');
   const [last, setLast] = useState<Card | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const found = findByCollectorNumber(cards, number, setCode);
+  // « MAR 12 » tapé alors que Marvel Universe n'est pas encore dans le lot : on propose de
+  // l'ajouter, plutôt que de dire seulement que la carte n'existe pas.
+  const prefix = parseCollectorInput(number).set;
+  const missingSet =
+    !found && prefix !== undefined && prefix !== setCode && !pool.extraSets.includes(prefix)
+      ? sets.find((s) => s.code === prefix)
+      : undefined;
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -225,7 +266,24 @@ function NumberEntry({
         </p>
       )}
       {!found && number.trim() !== '' && (
-        <p className="entry__preview">Aucune carte n° {number.trim()} dans cette extension.</p>
+        <p className="entry__preview">
+          Aucune carte n° {number.trim()} dans cette extension.
+          {missingSet && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="button-link"
+                onClick={() => {
+                  void collectionStore.getState().addExtraSet(pool.id, missingSet.code);
+                  input.current?.focus();
+                }}
+              >
+                Ajouter {missingSet.name} au lot
+              </button>
+            </>
+          )}
+        </p>
       )}
       <p aria-live="polite" className="entry__feedback">
         {last && (
@@ -259,7 +317,7 @@ function NameEntry({
   onAdd: (cardId: string, count?: number) => Promise<void>;
 }) {
   const [query, setQuery] = useState('');
-  const [last, setLast] = useState<string | null>(null);
+  const [last, setLast] = useState<Card | null>(null);
   const results = searchByName(cards, query);
 
   return (
@@ -284,7 +342,7 @@ function NameEntry({
                 aria-label={`Ajouter ${displayName(card)} (n° ${collectorLabel(card, setCode)})`}
                 onClick={() => {
                   void onAdd(card.id);
-                  setLast(displayName(card));
+                  setLast(card);
                 }}
               >
                 <Thumbnail card={card} />
@@ -300,7 +358,23 @@ function NameEntry({
         </ul>
       )}
       <p aria-live="polite" className="entry__feedback">
-        {last && `Ajoutée : ${last}.`}
+        {query.trim() !== '' && results.length === 0
+          ? `Aucune carte ne contient « ${query.trim()} » dans son nom.`
+          : last && (
+              <>
+                Ajoutée : {displayName(last)}.{' '}
+                <button
+                  type="button"
+                  className="button-link"
+                  onClick={() => {
+                    void onAdd(last.id, -1);
+                    setLast(null);
+                  }}
+                >
+                  Annuler
+                </button>
+              </>
+            )}
       </p>
     </div>
   );
@@ -320,15 +394,66 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
       (a, b) =>
         GROUP_ORDER.indexOf(colorGroupOf(a.card)) - GROUP_ORDER.indexOf(colorGroupOf(b.card)),
     );
-  const opened = contents.find(({ card }) => card.id === openId);
-  const change = (cardId: string, count: number) =>
+  // Fiche : la carte ouverte et ses voisines, dans l'ordre des tuiles affichées.
+  const openIndex = shown.findIndex(({ card }) => card.id === openId);
+  const opened =
+    openIndex >= 0 ? shown[openIndex] : contents.find(({ card }) => card.id === openId);
+  const neighbour = (i: number) => {
+    const item = openIndex >= 0 ? shown[i] : undefined;
+    return item
+      ? {
+          card: item.card,
+          open: () => {
+            setOpenId(item.card.id);
+          },
+        }
+      : undefined;
+  };
+  // Dernier exemplaire retiré : la tuile disparaît (et la fiche se ferme). On le dit, avec
+  // « Annuler », et le focus va sur ce bouton plutôt que de se perdre dans la page.
+  const [removed, setRemoved] = useState<Card | null>(null);
+  const undo = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (removed) undo.current?.focus();
+  }, [removed]);
+  const change = (cardId: string, count: number) => {
+    const entry = contents.find(({ card }) => card.id === cardId);
+    if (entry && entry.qty + count <= 0) setRemoved(entry.card);
+    else setRemoved(null);
     void collectionStore.getState().add(poolId, cardId, count);
+  };
+  const feedback = (
+    <p aria-live="polite" className="entry__feedback">
+      {removed && (
+        <>
+          Retirée du lot : {displayName(removed)}.{' '}
+          <button
+            ref={undo}
+            type="button"
+            className="button-link"
+            onClick={() => {
+              void collectionStore.getState().add(poolId, removed.id, 1);
+              setRemoved(null);
+            }}
+          >
+            Annuler
+          </button>
+        </>
+      )}
+    </p>
+  );
 
   if (contents.length === 0) {
-    return <p>Le lot est vide : ajoute tes premières cartes ci-dessus.</p>;
+    return (
+      <>
+        {feedback}
+        <p>Le lot est vide : ajoute tes premières cartes ci-dessus.</p>
+      </>
+    );
   }
   return (
     <>
+      {feedback}
       <div className="filter-chips" role="group" aria-label="Filtrer par couleur">
         <button
           type="button"
@@ -351,7 +476,7 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
             }}
           >
             <span className={`color-dot color-dot--${g}`} aria-hidden="true" />
-            {COLOR_LABELS[g]} {counts[g]}
+            {POOL_GROUP_LABELS[g]} {counts[g]}
           </button>
         ))}
       </div>
@@ -386,6 +511,11 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
           onClose={() => {
             setOpenId(null);
           }}
+          previous={neighbour(openIndex - 1)}
+          next={neighbour(openIndex + 1)}
+          position={
+            openIndex >= 0 ? `${String(openIndex + 1)} / ${String(shown.length)}` : undefined
+          }
         >
           <QuantityControls
             name={displayName(opened.card)}
@@ -404,15 +534,15 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
 /** Répartition des couleurs du lot, en barres (sur grand écran, à côté des cartes). */
 function ColorSummary({ contents }: { contents: PoolCard[] }) {
   const counts = countByColorGroup(contents);
-  const max = Math.max(1, ...GROUP_ORDER.map((g) => counts[g] ?? 0));
+  const max = Math.max(1, ...COLOR_GROUPS.map((g) => counts[g] ?? 0));
   return (
     <div className="panel color-summary">
       <h3>Couleurs du lot</h3>
       <ul className="color-summary__list">
-        {GROUP_ORDER.filter((g) => counts[g]).map((g) => (
+        {COLOR_GROUPS.filter((g) => counts[g]).map((g) => (
           <li key={g} className="color-summary__row">
             <span className={`color-dot color-dot--${g}`} aria-hidden="true" />
-            <span className="color-summary__label">{COLOR_LABELS[g]}</span>
+            <span className="color-summary__label">{POOL_GROUP_LABELS[g]}</span>
             <span className="color-summary__track" aria-hidden="true">
               <span
                 className={`color-summary__bar tile__frame--${g}`}

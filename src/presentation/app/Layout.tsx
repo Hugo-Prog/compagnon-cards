@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { COLLECTION_PATH } from '../collection/CollectionPage';
+import { motionAllowed } from './appearance';
 import { useCollectionStore, useServices, useSetsStore } from './services';
 
 /** Mention exigée par la Politique des contenus de fans de Wizards. */
@@ -9,8 +11,12 @@ export const FAN_CONTENT_NOTICE =
 type Section = 'extensions' | 'cartes' | 'decks' | 'guides' | 'reglages';
 
 /** Rubrique du menu correspondant à l'adresse courante. */
-export function sectionOf(pathname: string): Section {
+export function sectionOf(pathname: string, search = ''): Section {
+  // Liste des extensions ouverte depuis « Mes cartes » ou « Decks » (`/?pour=decks`).
+  const purpose = new URLSearchParams(search).get('pour');
+  if (pathname === '/' && (purpose === 'cartes' || purpose === 'decks')) return purpose;
   if (pathname.startsWith('/reglages')) return 'reglages';
+  if (pathname.startsWith(COLLECTION_PATH)) return 'cartes';
   if (pathname.startsWith('/guides')) return 'guides';
   if (/^\/extensions\/[^/]+\/mes-cartes/.test(pathname)) return 'cartes';
   if (/^\/extensions\/[^/]+\/decks/.test(pathname)) return 'decks';
@@ -73,13 +79,14 @@ const ICONS: Record<Section, ReactNode> = {
 };
 
 /** Menu principal : barre d'onglets en bas sur téléphone, colonne à gauche sur grand écran. */
-function MainNav({ pathname }: { pathname: string }) {
-  const current = sectionOf(pathname);
+function MainNav({ pathname, search }: { pathname: string; search: string }) {
+  const current = sectionOf(pathname, search);
   const setCode = useCurrentSetCode(pathname);
   const items: { id: Section; label: string; to: string }[] = [
     { id: 'extensions', label: 'Extensions', to: '/' },
-    { id: 'cartes', label: 'Mes cartes', to: setCode ? `/extensions/${setCode}/mes-cartes` : '/' },
-    { id: 'decks', label: 'Decks', to: setCode ? `/extensions/${setCode}/decks` : '/' },
+    // « Mes cartes » montre toute la collection, rangée par extension.
+    { id: 'cartes', label: 'Mes cartes', to: COLLECTION_PATH },
+    { id: 'decks', label: 'Decks', to: setCode ? `/extensions/${setCode}/decks` : '/?pour=decks' },
     { id: 'guides', label: 'Guides', to: '/guides' },
     { id: 'reglages', label: 'Réglages', to: '/reglages' },
   ];
@@ -126,7 +133,7 @@ function CurrentSetName({ pathname }: { pathname: string }) {
 /** Mise en page commune : en-tête et menu, écran courant, pied de page avec les mentions. */
 export function Layout() {
   const { symbolsStore, offlineStore, collectionStore, decksStore } = useServices();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   // Icônes de mana, extensions gardées hors ligne, lots de cartes et decks gardés servent sur
   // plusieurs écrans : on les charge une fois.
@@ -136,6 +143,15 @@ export function Layout() {
     void collectionStore.getState().load();
     void decksStore.getState().load();
   }, [symbolsStore, offlineStore, collectionStore, decksStore]);
+
+  // Changement d'écran : l'écran apparaît en fondu. Opacité seule : une transformation ferait
+  // de <main> le repère des panneaux en position fixe (fiche d'une carte) pendant l'animation.
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = main.current;
+    if (!el || typeof el.animate !== 'function' || !motionAllowed()) return;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }, [pathname]);
 
   return (
     <div className="layout">
@@ -161,10 +177,10 @@ export function Layout() {
           </div>
         </div>
         <CurrentSetName pathname={pathname} />
-        <MainNav pathname={pathname} />
+        <MainNav pathname={pathname} search={search} />
       </header>
       <div className="layout__content">
-        <main className="layout__main">
+        <main ref={main} className="layout__main">
           <Outlet />
         </main>
         <footer className="layout__footer">

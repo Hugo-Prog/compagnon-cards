@@ -3,7 +3,7 @@
  * achetés…), en vrai ou, plus tard, simulées. Un lot ne garde que des identifiants de cartes
  * et des quantités : jamais de copie des données Scryfall, jamais de prix.
  */
-import { displayName, type Card } from '../cards/card';
+import { displayName, isToken, type Card } from '../cards/card';
 import { compareCollectorNumbers } from '../cards/card-filters';
 import { normalizeText } from '../sets/select-sets';
 
@@ -64,6 +64,46 @@ export function extraSetsOf(pools: readonly Pick<Pool, 'extraSets'>[]): string[]
 }
 
 /** Nombre de cartes du lot, exemplaires compris. */
+/**
+ * Nom libre pour un lot : le même s'il n'est pas pris, sinon « Nom (2) », « Nom (3) »…
+ * Sert à l'import, pour qu'un fichier importé deux fois ne donne pas deux lots indiscernables.
+ */
+export function uniquePoolName(name: string, taken: readonly string[]): string {
+  const names = new Set(taken);
+  if (!names.has(name)) return name;
+  let n = 2;
+  while (names.has(`${name} (${String(n)})`)) n += 1;
+  return `${name} (${String(n)})`;
+}
+
+/** Les lots d'une extension, regroupés pour l'onglet « Mes cartes ». */
+export interface SetCollection {
+  set: string;
+  /** Lots de l'extension, le plus récent d'abord. */
+  pools: Pool[];
+  /** Cartes de tous ses lots, exemplaires compris. */
+  total: number;
+  /** Dernière modification d'un de ses lots. */
+  updatedAt: Date;
+}
+
+/**
+ * Toute la collection, rangée par extension : l'extension touchée en dernier d'abord, et dans
+ * chacune, le lot le plus récent d'abord.
+ */
+export function groupPoolsBySet(pools: readonly Pool[]): SetCollection[] {
+  const bySet = new Map<string, Pool[]>();
+  for (const pool of pools) bySet.set(pool.set, [...(bySet.get(pool.set) ?? []), pool]);
+  return [...bySet.entries()]
+    .map(([set, list]) => ({
+      set,
+      pools: [...list].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+      total: list.reduce((sum, p) => sum + poolSize(p.cards), 0),
+      updatedAt: new Date(Math.max(...list.map((p) => p.updatedAt.getTime()))),
+    }))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
 export function poolSize(entries: readonly PoolEntry[]): number {
   return entries.reduce((sum, e) => sum + e.qty, 0);
 }
@@ -190,9 +230,11 @@ export function resolvePool(entries: readonly PoolEntry[], cards: readonly Card[
 }
 
 /** Groupe du tri par couleur, pour les intertitres de la liste. */
-export type PoolColorGroup = (typeof COLOR_ORDER)[number] | 'multicolor' | 'colorless';
+/** Groupe d'une carte dans un lot : sa couleur, ou « jetons » pour les cartes annexes. */
+export type PoolColorGroup = (typeof COLOR_ORDER)[number] | 'multicolor' | 'colorless' | 'token';
 
 export function colorGroupOf(card: Card): PoolColorGroup {
+  if (isToken(card)) return 'token';
   if (card.colors.length > 1) return 'multicolor';
   return card.colors[0] ?? 'colorless';
 }

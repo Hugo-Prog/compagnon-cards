@@ -1,0 +1,44 @@
+# Idée : un compteur de points de vie pour la partie (validée, v0.4.0)
+
+Proposée par Hugo le 19 décembre 2026 : un compteur dans l'appli, personnalisé par extension et
+par joueur (une personnalisation par côté). Rien n'est codé.
+
+## Le principe
+
+Un écran « Partie », téléphone posé à plat entre les deux joueurs :
+
+- l'écran est coupé en deux ; la moitié du haut est retournée, pour l'adversaire assis en face ;
+- chaque moitié affiche ses points de vie en très grand (20 au départ), avec de grandes zones
+  « − » et « + » : un toucher pour 1 point, un appui long pour 5 ;
+- au centre, un petit menu : nouvelle partie, qui commence (pile ou face, ou dé), marqueurs
+  poison (pour Toxique et Infection), historique des changements (« −3, puis +2 ») pour vérifier
+  un oubli ;
+- l'écran reste allumé pendant la partie (Wake Lock du navigateur, s'il le permet).
+
+## La personnalisation
+
+- **Par côté** : chaque joueur choisit sa couleur (une couleur de mana, qui teinte sa moitié) et,
+  s'il veut, un nom. Le choix est gardé sur l'appareil pour la partie suivante.
+- **Par extension** : la partie se lance depuis un deck gardé ou une extension, et prend
+  l'ambiance de l'extension (motif de fond, police des titres), comme le prévoit l'idée du thème
+  par extension (`docs/idees/theme-par-extension.md`). Les deux idées se renforcent : les
+  ambiances d'extension servent d'abord ici.
+- Depuis un deck gardé, le côté du joueur reprend automatiquement les couleurs du deck.
+
+## Ce que ça demande
+
+- Domaine : l'état d'une partie en fonctions pures (points de vie, poison, historique), testé.
+- Écran plein écran, sans menu, lisible de loin, utilisable à une main ; tout marche hors ligne.
+- Accessibilité : chaque total est annoncé aux lecteurs d'écran ; « Animations réduites » coupe
+  les effets.
+- Aucune donnée Scryfall nécessaire : c'est la fonction la plus simple des trois nouvelles idées.
+
+## Décisions (19 décembre 2026)
+
+1. **À deux pour l'instant** ; à quatre peut-être plus tard. Le domaine garde une liste de
+   joueurs, pour ne pas fermer la porte.
+2. **Pile ou face et dé dans le même écran** : oui, en option (on peut avoir un dé physique),
+   mais la fonction est là.
+3. **Pas de main de départ conseillée sur l'écran de partie** : en partie réelle, les deux
+   joueurs la verraient. À garder pour les modes virtuels contre l'IA, et pour l'écran d'un
+   deck, où des conseils de bonnes mains de départ seraient utiles avant la partie.

@@ -11,7 +11,7 @@ afterEach(async () => {
 });
 
 const deck = (id: string, set: string): Deck => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   name: `Deck ${id}`,
   set,
@@ -19,6 +19,8 @@ const deck = (id: string, set: string): Deck => ({
   createdAt: new Date('2026-12-11T10:00:00Z'),
   updatedAt: new Date('2026-12-11T11:00:00Z'),
   cards: [{ cardId: 'ours', qty: 2 }],
+  gathered: [{ cardId: 'ours', qty: 1 }],
+  gatheredBasics: ['G'],
 });
 
 describe('DexieDeckStore', () => {
@@ -35,6 +37,24 @@ describe('DexieDeckStore', () => {
 
     await store.remove('a');
     expect(await store.list('spm')).toEqual([]);
+  });
+
+  it('lit un deck d’avant le schéma 2 avec des listes vides de cartes mises de côté', async () => {
+    db = new CompagnonDatabase('test-decks-ancien');
+    await db.decks.put({
+      schemaVersion: 1,
+      id: 'a',
+      name: 'Deck a',
+      set: 'spm',
+      poolIds: [],
+      createdAt: '2026-12-11T10:00:00.000Z',
+      updatedAt: '2026-12-11T11:00:00.000Z',
+      cards: [{ cardId: 'ours', qty: 2 }],
+    });
+    expect(await new DexieDeckStore(db).get('a')).toMatchObject({
+      gathered: [],
+      gatheredBasics: [],
+    });
   });
 
   it('ne range que des identifiants et des quantités, dates en texte', async () => {

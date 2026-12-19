@@ -1,0 +1,227 @@
+/*
+ * Thèmes de l'appli : uniquement des variables.
+ *
+ * Un thème est un bloc de variables, et rien d'autre : les feuilles `styles.css` et
+ * `arcane.css` ne testent jamais quel thème est actif, elles lisent ces variables. Pour un
+ * nouveau thème (par exemple un thème propre à une extension, plus tard), il suffit d'ajouter
+ * un bloc qui redéfinit les variables voulues ; les autres gardent la valeur du thème par
+ * défaut.
+ *
+ * Le thème est posé sur <html> par `appearance.ts` (`data-theme`).
+ *
+ * Familles de variables :
+ * - couleurs de base : --fond, --surface…, --texte…, --accent…, --or…, --bordure… ;
+ * - en-tête et menu : --entete…, --barre-onglets…, --onglet-actif… ;
+ * - polices et formes : --police-texte, --police-titres, --rayon… ;
+ * - décor : --fond-decor (calques sur le fond), --etoiles, --flou-verre… ;
+ * - lueurs et halos : --lueur, --lueur-rgb, --halo-… (raretés), --fiche-ombre… ;
+ * - boutons principaux : --bouton-fond, --bouton-reflet, --bouton-texte (voir styles.css) ;
+ * - mana : --mana-W, --mana-U, --mana-B, --mana-R, --mana-G, --mana-C.
+ */
+
+/* Thème « Nuit arcane » (par défaut) : encre de nuit, parchemin clair, lueurs dorées. */
+:root {
+  /* Couleurs de base */
+  --fond: #0b0e1a;
+  --surface: rgb(27 32 54 / 88%);
+  --surface-pleine: #1b2036;
+  --surface-douce: #252c4a;
+  --texte: #eee7d6;
+  --texte-doux: #aab2c8;
+  --accent: #e2b75c;
+  --accent-clair: #f1d08a;
+  --sur-accent: #1a1406;
+  --lien: #f1cd7e;
+  --or: #e2b75c;
+  --or-clair: #f3d48b;
+  --sur-or: #1a1406;
+  --bordure: rgb(226 183 92 / 18%);
+  --bordure-forte: rgb(226 183 92 / 38%);
+  --avertissement: rgb(226 183 92 / 14%);
+  --erreur: rgb(226 87 59 / 20%);
+  --texte-erreur: #ff9c85;
+  --texte-alerte: #f3d48b;
+  --texte-succes: #7fdc9f;
+  --desactive: #3a4260;
+  --sur-desactive: #8d95ad;
+  --focus: #f3d48b;
+  --voile: rgb(4 6 14 / 70%);
+  --champ: #12162a;
+
+  /* En-tête et menu */
+  --entete: #070912;
+  --entete-texte: #f3ead5;
+  --entete-doux: #a9b0c6;
+  --entete-survol: #1b2036;
+  --entete-actif: #252c4a;
+  --entete-fond: linear-gradient(180deg, #0d1122, var(--entete));
+  --entete-fond-large: linear-gradient(180deg, #0f1428 0%, var(--entete) 70%);
+  --entete-bordure: var(--bordure);
+  --titre-appli-couleur: transparent;
+  --titre-appli-fond: linear-gradient(100deg, #fff3cf 10%, var(--or) 55%, #fff3cf 90%);
+  --barre-onglets-fond: rgb(11 14 26 / 86%);
+  --barre-onglets-bordure: var(--bordure);
+  --flou-barre: blur(10px);
+  --onglet-actif-texte: var(--or-clair);
+  --onglet-actif-fond: linear-gradient(180deg, rgb(226 183 92 / 16%), rgb(226 183 92 / 4%));
+  --onglet-actif-bord: inset 0 0 0 1px rgb(226 183 92 / 25%);
+  --onglet-actif-texte-large: var(--onglet-actif-texte);
+  --onglet-actif-fond-large: var(--onglet-actif-fond);
+  --onglet-gemme: var(--or);
+
+  /* Polices et formes. Polices du système : rien à télécharger, rien de repris ailleurs. */
+  --police-texte: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Titres en romain à empattements, pour l'esprit « grimoire ». */
+  --police-titres: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --titres-espacement: 0;
+  --rayon: 0.75rem;
+  --rayon-bouton: 0.6rem;
+  --rayon-pastille: 1.25rem;
+  --hauteur-menu: 4.25rem;
+
+  /* Décor : nébuleuses aux couleurs du mana sur le fond, étoiles, verre fumé. */
+  --fond-decor:
+    radial-gradient(60rem 40rem at 85% -10%, rgb(75 159 230 / 16%), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 30%, rgb(154 127 191 / 16%), transparent 60%),
+    radial-gradient(46rem 30rem at 60% 110%, rgb(226 183 92 / 10%), transparent 60%);
+  --etoiles:
+    radial-gradient(1.5px 1.5px at 12% 18%, rgb(255 255 255 / 70%), transparent 70%),
+    radial-gradient(1px 1px at 28% 64%, rgb(255 255 255 / 55%), transparent 70%),
+    radial-gradient(1.5px 1.5px at 47% 32%, rgb(243 212 139 / 70%), transparent 70%),
+    radial-gradient(1px 1px at 63% 81%, rgb(255 255 255 / 50%), transparent 70%),
+    radial-gradient(1.5px 1.5px at 78% 22%, rgb(255 255 255 / 65%), transparent 70%),
+    radial-gradient(1px 1px at 91% 57%, rgb(243 212 139 / 60%), transparent 70%),
+    radial-gradient(1px 1px at 6% 88%, rgb(255 255 255 / 45%), transparent 70%),
+    radial-gradient(1.5px 1.5px at 37% 92%, rgb(255 255 255 / 40%), transparent 70%);
+  --flou-verre: blur(6px);
+  --filet-titre: linear-gradient(90deg, var(--or), transparent);
+  /* Le symbole d'extension de Scryfall est noir : sur fond sombre, on le pose sur un disque clair. */
+  --icone-extension-fond: radial-gradient(circle, #f6efdc 60%, #d9c79a);
+  --icone-extension-marge: 0.3rem;
+  --icone-extension-lueur: 0 0 10px rgb(226 183 92 / 30%);
+
+  /* Lueurs et halos. --lueur-rgb : la couleur des lueurs, en trois nombres pour rgb(). */
+  --lueur-rgb: 226 183 92;
+  --ombre: 0 6px 18px rgb(0 0 0 / 45%);
+  --lueur: 0 0 0 1px rgb(var(--lueur-rgb) / 35%), 0 0 18px rgb(var(--lueur-rgb) / 28%);
+  --halo-peu-commune: 0 0 0 1px rgb(186 205 230 / 35%);
+  --halo-rare: 0 0 0 1px rgb(var(--lueur-rgb) / 55%), 0 0 12px rgb(var(--lueur-rgb) / 25%);
+  --halo-mythique: 0 0 0 1px rgb(240 120 50 / 65%), 0 0 16px rgb(240 120 50 / 35%);
+  --halo-survol:
+    0 12px 24px rgb(0 0 0 / 45%), 0 0 0 1px rgb(var(--lueur-rgb) / 60%),
+    0 0 22px rgb(var(--lueur-rgb) / 40%);
+  --fiche-bordure: var(--bordure-forte);
+  --fiche-ombre: 0 -10px 40px rgb(0 0 0 / 60%), 0 0 30px rgb(var(--lueur-rgb) / 12%);
+  --image-ombre: 0 10px 30px rgb(0 0 0 / 55%), 0 0 24px rgb(var(--lueur-rgb) / 18%);
+  --bouton-ombre: 0 2px 10px rgb(0 0 0 / 25%);
+  --chiffre-cle-couleur: var(--or-clair);
+  --chiffre-cle-lueur: 0 0 12px rgb(var(--lueur-rgb) / 35%);
+  /* Intensité de l'aura aux couleurs d'un deck (proposition, puis écran du deck). */
+  --aura-intensite: 16%;
+  --aura-intensite-deck: 12%;
+
+  /* Couleurs de mana, reprises par les pastilles, les auras des decks et les cadres. */
+  --mana-W: #f3e9c2;
+  --mana-U: #4b9fe6;
+  --mana-B: #9a7fbf;
+  --mana-R: #ea5f3f;
+  --mana-G: #43b46f;
+  --mana-C: #b9b3a5;
+  --mana-multi: linear-gradient(135deg, #d9b24a, #c0602f);
+  --mana-jeton: repeating-linear-gradient(
+    135deg,
+    var(--mana-C) 0 0.3rem,
+    var(--surface-douce) 0.3rem 0.6rem
+  );
+  /* Nom d'une carte sans image, sur le cadre clair de sa couleur (même valeur partout). */
+  --cadre-texte: #1b2230;
+
+  /* Aperçus des thèmes dans les Réglages : ils montrent chaque thème, quel que soit l'actif. */
+  --apercu-nuit:
+    radial-gradient(circle at 70% 30%, #e2b75c 0 12%, transparent 13%),
+    linear-gradient(135deg, #1b2036, #070912);
+  --apercu-parchemin:
+    radial-gradient(circle at 70% 30%, #b7862f 0 12%, transparent 13%),
+    linear-gradient(135deg, #fffdf6, #efeadf);
+
+  color-scheme: dark;
+}
+
+/* Thème « Parchemin » : la charte claire d'origine, à peine réchauffée. */
+:root[data-theme='parchemin'] {
+  --fond: #f4f1ea;
+  --surface: #ffffff;
+  --surface-pleine: #ffffff;
+  --surface-douce: #efeadf;
+  --texte: #1b2230;
+  --texte-doux: #4f5869;
+  --accent: #1f2a44;
+  --accent-clair: #2a3656;
+  --sur-accent: #ffffff;
+  --lien: #1f2a44;
+  --or: #b7862f;
+  --or-clair: #e2c27d;
+  --sur-or: #1b2230;
+  --bordure: #e2dccd;
+  --bordure-forte: #cfc8b8;
+  --avertissement: #fff4d6;
+  --erreur: #fde4e1;
+  --texte-erreur: #8a1c12;
+  --texte-alerte: #6b4e00;
+  --texte-succes: #1d5e2c;
+  --desactive: #9aa3b5;
+  --sur-desactive: #ffffff;
+  --focus: #c8553d;
+  --voile: rgb(27 34 48 / 45%);
+  --champ: #ffffff;
+
+  --entete: #1f2a44;
+  --entete-texte: #f4f1ea;
+  --entete-doux: #c9cfdb;
+  --entete-survol: #2a3656;
+  --entete-actif: #f4f1ea;
+  --entete-fond: var(--entete);
+  --entete-fond-large: var(--entete);
+  --entete-bordure: transparent;
+  --titre-appli-couleur: var(--entete-texte);
+  --titre-appli-fond: none;
+  --barre-onglets-fond: var(--surface);
+  --barre-onglets-bordure: var(--bordure);
+  --flou-barre: none;
+  --onglet-actif-texte: var(--lien);
+  --onglet-actif-fond: var(--surface-douce);
+  --onglet-actif-bord: none;
+  /* Grand écran : l'onglet actif ressort en clair sur la colonne bleu nuit. */
+  --onglet-actif-texte-large: var(--texte);
+  --onglet-actif-fond-large: var(--entete-actif);
+
+  --fond-decor: radial-gradient(50rem 30rem at 100% 0%, rgb(183 134 47 / 8%), transparent 60%);
+  --etoiles: none;
+  --flou-verre: none;
+  --icone-extension-fond: none;
+  --icone-extension-marge: 0;
+  --icone-extension-lueur: none;
+
+  --lueur-rgb: 183 134 47;
+  --ombre: 0 2px 6px rgb(27 34 48 / 18%);
+  --lueur: 0 0 0 2px #b7862f;
+  --halo-peu-commune: 0 0 0 1px rgb(120 140 170 / 45%);
+  --halo-survol: 0 10px 20px rgb(27 34 48 / 25%), 0 0 0 2px rgb(var(--lueur-rgb) / 70%);
+  --fiche-bordure: var(--bordure);
+  --fiche-ombre: 0 -6px 24px rgb(0 0 0 / 20%);
+  --image-ombre: 0 6px 18px rgb(27 34 48 / 30%);
+  --bouton-ombre: 0 1px 4px rgb(27 34 48 / 20%);
+  --chiffre-cle-couleur: var(--texte);
+  --chiffre-cle-lueur: none;
+  --aura-intensite: 8%;
+  --aura-intensite-deck: 5%;
+
+  --mana-W: #e9ddb0;
+  --mana-U: #2f6db5;
+  --mana-B: #3a3840;
+  --mana-R: #c8452c;
+  --mana-G: #2f7d4f;
+  --mana-C: #a6a091;
+
+  color-scheme: light;
+}

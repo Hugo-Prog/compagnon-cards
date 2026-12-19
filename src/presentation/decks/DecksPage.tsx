@@ -1,9 +1,13 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { poolSize } from '../../domain/collection/pool';
+import { findSameDeck } from '../../domain/deck/deck';
+import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { myCardsPath } from '../collection/MyCardsPage';
+import { CardsLoadError } from '../cards/CardsLoadError';
+import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
 import { useProposals, useReserve } from './use-reserve';
 
@@ -13,6 +17,13 @@ export const proposalPath = (setCode: string, proposalId: string) =>
   `${decksPath(setCode)}/proposition/${encodeURIComponent(proposalId)}`;
 export const savedDeckPath = (setCode: string, deckId: string) =>
   `${decksPath(setCode)}/${encodeURIComponent(deckId)}`;
+/** Écran pour constituer un deck gardé avec ses vraies cartes. */
+export const gatherPath = (setCode: string, deckId: string) =>
+  `${savedDeckPath(setCode, deckId)}/constituer`;
+
+/** Cartes d'une proposition (sorts et terrains spéciaux), comme les range un deck gardé. */
+const entriesOf = (p: DeckProposal) =>
+  [...p.spells, ...p.nonbasicLands].map(({ card, qty }) => ({ cardId: card.id, qty }));
 
 /** Au-dessous, la réserve est trop petite pour un deck de 23 sorts : on prévient. */
 const MIN_RESERVE = 23;
@@ -35,9 +46,7 @@ export function DecksPage() {
       <h2 id="titre-decks">Decks : {title}</h2>
 
       {entry?.status === 'error' && (
-        <p role="alert" className="notice notice--error">
-          {entry.errorMessage}
-        </p>
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
       )}
       {!ready && entry?.status !== 'error' && <p role="status">Chargement…</p>}
 
@@ -52,8 +61,8 @@ export function DecksPage() {
       {ready && total > 0 && (
         <>
           <p>
-            Construits à partir de tes {formatCardCount(total)} (tous tes lots de cette extension).
-            Suggestions indicatives, à adapter à ton jeu.
+            Construits à partir de {total > 1 ? `tes ${formatCardCount(total)}` : 'ta seule carte'}{' '}
+            (tous tes lots de cette extension). Suggestions indicatives, à adapter à ton jeu.
           </p>
           {total < MIN_RESERVE && (
             <p className="notice">
@@ -66,27 +75,43 @@ export function DecksPage() {
           ) : proposals.length === 0 ? (
             <p>Aucun sort dans tes cartes : impossible de proposer un deck.</p>
           ) : (
-            <ol className="decks__proposals">
-              {proposals.map((p, i) => (
-                <li key={p.id} className="decks__proposal">
-                  <h3>
-                    <span className="decks__rank">{i + 1}.</span>{' '}
-                    <Link to={proposalPath(setCode, p.id)}>{p.name}</Link>
-                  </h3>
-                  <ManaCurve curve={p.stats.curve} />
-                  <ul className="deck__reasons">
-                    {p.reasons.slice(0, 3).map((r) => (
-                      <li key={r}>{r}</li>
-                    ))}
-                  </ul>
-                  <p>
-                    <Link to={proposalPath(setCode, p.id)} className="button-like">
-                      Voir le deck
-                    </Link>
-                  </p>
-                </li>
-              ))}
-            </ol>
+            <>
+              {proposals.length < 3 && (
+                <p className="notice">
+                  {proposals.length === 1 ? 'Une seule proposition' : 'Deux propositions'} : les
+                  autres decks possibles reprenaient presque les mêmes cartes, ou manquaient de
+                  sorts. Des cartes d'autres couleurs donneront plus de choix.
+                </p>
+              )}
+              <ol className="decks__proposals">
+                {proposals.map((p, i) => (
+                  <li
+                    key={p.id}
+                    className="decks__proposal deck-aura"
+                    style={deckAuraStyle(p.colors)}
+                  >
+                    <h3>
+                      <span className="decks__rank">{i + 1}.</span>{' '}
+                      <Link to={proposalPath(setCode, p.id)}>{p.name}</Link>
+                      {findSameDeck(saved, setCode, entriesOf(p)) && (
+                        <span className="decks__kept"> Déjà gardé</span>
+                      )}
+                    </h3>
+                    <ManaCurve curve={p.stats.curve} />
+                    <ul className="deck__reasons">
+                      {p.reasons.slice(0, 3).map((r) => (
+                        <li key={r}>{r}</li>
+                      ))}
+                    </ul>
+                    <p>
+                      <Link to={proposalPath(setCode, p.id)} className="button-like">
+                        Voir le deck
+                      </Link>
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </>
           )}
         </>
       )}
