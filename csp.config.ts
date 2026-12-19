@@ -12,8 +12,9 @@ export const CONTENT_SECURITY_POLICY = [
   // Aucun script externe ni en ligne : seulement les fichiers de l'appli.
   "script-src 'self'",
   "style-src 'self'",
-  // Symboles d'extensions (svgs.scryfall.io) et images des cartes (cards.scryfall.io).
-  "img-src 'self' data: https://svgs.scryfall.io https://cards.scryfall.io",
+  // Symboles d'extensions (svgs.scryfall.io) et images des cartes (cards.scryfall.io) ;
+  // blob: pour l'image de fond de partie que la personne choisit sur son appareil.
+  "img-src 'self' data: blob: https://svgs.scryfall.io https://cards.scryfall.io",
   // Appels à l'API Scryfall, et téléchargement des images gardées hors ligne
   // (cartes et icônes : le service worker et la page les rangent dans le Cache Storage).
   "connect-src 'self' https://api.scryfall.com https://cards.scryfall.io https://svgs.scryfall.io",

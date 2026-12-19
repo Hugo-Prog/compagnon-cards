@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderRoute } from '../../test/render-app';
+import { makeServices, renderRoute } from '../../test/render-app';
 
 /** Le total d'un joueur, tel qu'un lecteur d'écran le lit : « Moi : 20 points de vie ». */
 function total(nom: string, vie: number) {
@@ -186,6 +186,86 @@ describe('compteur de points de vie', () => {
     await user.selectOptions(choixAdversaire, '');
     expect(adversaire).not.toHaveAttribute('data-illustration');
     expect(adversaire.querySelector('.partie__illustration')).toBeNull();
+  });
+
+  it('met en fond l’image choisie sur l’appareil pour l’extension, puis reprend le dessin', async () => {
+    const user = userEvent.setup();
+    const revoke = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:fond-toile'),
+      configurable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revoke, configurable: true });
+    try {
+      const services = makeServices();
+      const premiere = renderRoute('/partie', services);
+      await user.click(screen.getByRole('button', { name: 'Menu' }));
+      const [choixMoi] = screen.getAllByRole('combobox', { name: 'Extension de son deck' });
+      if (!choixMoi) throw new Error('choix absent');
+      // Sans extension à ambiance, pas d'image à choisir.
+      expect(screen.queryByLabelText('Choisir une image sur l’appareil')).not.toBeInTheDocument();
+      await user.selectOptions(choixMoi, 'toile');
+      expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
+
+      // Importer ouvre le recadrage, sur l'extension du joueur ; « Annuler » ne garde rien.
+      const fichier = new File(['pixels'], 'fond.png', { type: 'image/png' });
+      await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
+      let recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
+      await user.click(within(recadrage).getByRole('button', { name: 'Annuler' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
+
+      await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
+      recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
+      expect(within(recadrage).getByRole('combobox', { name: 'Extension' })).toHaveValue('toile');
+      expect(within(recadrage).getByRole('slider', { name: 'Zoom' })).toBeDisabled();
+      await user.click(within(recadrage).getByRole('button', { name: 'Enregistrer' }));
+      expect(
+        await screen.findByText(
+          'Image gardée pour Marvel’s Spider-Man et les feuilles Marvel, sur cet appareil.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      const moi = screen.getByRole('region', { name: 'Moi' });
+      expect(moi).toHaveAttribute('data-fond', 'image');
+      expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
+        'src',
+        'blob:fond-toile',
+      );
+
+      // Revenir sur l'écran : l'image est relue depuis l'appareil.
+      premiere.unmount();
+      expect(revoke).toHaveBeenCalledWith('blob:fond-toile');
+      renderRoute('/partie', services);
+      await vi.waitFor(() => {
+        expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'image');
+      });
+
+      // « Reprendre le dessin » retire l'image.
+      await user.click(screen.getByRole('button', { name: 'Menu' }));
+      await user.click(screen.getByRole('button', { name: 'Reprendre le dessin' }));
+      await vi.waitFor(() => {
+        expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
+      });
+      await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
+
+      // Une image peut être rangée sous une autre extension que celle du joueur.
+      await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
+      recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
+      await user.selectOptions(
+        within(recadrage).getByRole('combobox', { name: 'Extension' }),
+        'cosmos',
+      );
+      await user.click(within(recadrage).getByRole('button', { name: 'Enregistrer' }));
+      expect(
+        await screen.findByText('Image gardée pour Star Trek, sur cet appareil.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
+      await expect(services.backgroundImages.load('cosmos')).resolves.toBeDefined();
+    } finally {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
   });
 
   it('garde la partie en cours sur l’appareil', async () => {

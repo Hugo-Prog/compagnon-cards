@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { Color } from '../../domain/cards/card';
 import {
@@ -16,11 +16,14 @@ import {
   type LifeStep,
   type PlayerCount,
 } from '../../domain/game/life-counter';
-import { AMBIANCES, ambianceOfSet } from '../../domain/sets/ambiance';
+import { AMBIANCES, ambianceOfSet, type AmbianceId } from '../../domain/sets/ambiance';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
+import { useServices } from '../app/services';
 import { useExtensionAmbiance } from '../app/use-extension-ambiance';
 import { COLOR_LABELS } from '../labels';
 import { AmbianceIllustration } from './AmbianceIllustration';
+import { CropDialog } from './CropDialog';
+import type { Size } from './crop-geometry';
 import { loadSavedGame, storeSavedGame, type SavedGame, type Side } from './life-game-storage';
 
 export const LIFE_COUNTER_PATH = '/partie';
@@ -266,6 +269,107 @@ function DrawResult({ draw, onClose }: { draw: Draw; onClose: () => void }) {
   );
 }
 
+/* --- Images de fond choisies sur l'appareil --- */
+
+type BackgroundUrls = Partial<Record<AmbianceId, string>>;
+
+const canShowBlobs = () => typeof URL.createObjectURL === 'function';
+
+/**
+ * Les images de fond que la personne a choisies, une par ambiance d'extension, prêtes à
+ * afficher. Elles viennent de l'appareil et y restent : rien n'est envoyé.
+ */
+function useBackgroundImages() {
+  const { backgroundImages } = useServices();
+  const [urls, setUrls] = useState<BackgroundUrls>({});
+  const [message, setMessage] = useState<string | null>(null);
+  // Copie des adresses affichées, pour les libérer même une fois l'écran quitté.
+  const shown = useRef<BackgroundUrls>({});
+  const show = (ambiance: AmbianceId, image: Blob | undefined) => {
+    const previous = shown.current[ambiance];
+    if (previous) URL.revokeObjectURL(previous);
+    const next = { ...shown.current };
+    if (image && canShowBlobs()) next[ambiance] = URL.createObjectURL(image);
+    else Reflect.deleteProperty(next, ambiance);
+    shown.current = next;
+    setUrls(next);
+  };
+  useEffect(() => {
+    let active = true;
+    for (const { id } of AMBIANCES) {
+      void backgroundImages.load(id).then((image) => {
+        if (active && image) show(id, image);
+      });
+    }
+    return () => {
+      active = false;
+      Object.values(shown.current).forEach((url) => {
+        URL.revokeObjectURL(url);
+      });
+      shown.current = {};
+    };
+  }, [backgroundImages]);
+
+  const save = async (ambiance: AmbianceId, image: Blob) => {
+    setMessage(null);
+    const result = await backgroundImages.save(ambiance, image);
+    const forSets = AMBIANCES.find((a) => a.id === ambiance)?.forSets ?? '';
+    if (result === 'saved') {
+      show(ambiance, image);
+      setMessage(`Image gardée pour ${forSets}, sur cet appareil.`);
+    } else {
+      setMessage(
+        result === 'too-big'
+          ? 'Cette image est trop lourde : choisis-en une plus petite.'
+          : 'Ce fichier n’est pas une image.',
+      );
+    }
+  };
+  const reset = async (ambiance: AmbianceId) => {
+    setMessage(null);
+    await backgroundImages.remove(ambiance);
+    show(ambiance, undefined);
+  };
+  return { urls, message, save, reset };
+}
+
+/** Choisir l'image de fond d'une extension sur l'appareil, ou revenir à notre dessin. */
+function BackgroundChoice(props: {
+  ambiance: AmbianceId;
+  hasImage: boolean;
+  onChoose: (file: File) => void;
+  onReset: () => void;
+}) {
+  const inputId = useId();
+  const forSets = AMBIANCES.find((a) => a.id === props.ambiance)?.forSets ?? '';
+  return (
+    <div className="partie__fond">
+      <label htmlFor={inputId} className="button-like button-secondary">
+        {props.hasImage ? 'Changer d’image' : 'Choisir une image sur l’appareil'}
+        <input
+          id={inputId}
+          className="visually-hidden"
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) props.onChoose(file);
+            e.target.value = '';
+          }}
+        />
+      </label>
+      {props.hasImage && (
+        <button type="button" className="button-secondary" onClick={props.onReset}>
+          Reprendre le dessin
+        </button>
+      )}
+      <small>
+        Fond des parties {forSets}. L’image reste sur cet appareil : elle n’est envoyée nulle part.
+      </small>
+    </div>
+  );
+}
+
 /* --- Une moitié de l'écran --- */
 
 interface PlayerHalfProps {
@@ -277,6 +381,8 @@ interface PlayerHalfProps {
   onChange: (counter: Counter, delta: number) => void;
   /** Présent quand ce joueur a perdu la manche et qu'un autre l'a gagnée. */
   onNextRound: (() => void) | undefined;
+  /** L'image choisie sur l'appareil pour l'extension de ce joueur, s'il y en a une. */
+  image: string | undefined;
 }
 
 function PlayerHalf({
@@ -287,6 +393,7 @@ function PlayerHalf({
   showPoison,
   onChange,
   onNextRound,
+  image,
 }: PlayerHalfProps) {
   const lost = hasLost(count);
   const shown = steps.slice(-VISIBLE_STEPS);
@@ -300,11 +407,12 @@ function PlayerHalf({
       style={{ '--couleur-joueur': `var(--mana-${side.color})` } as React.CSSProperties}
       aria-label={side.name}
       data-illustration={side.ambiance ?? undefined}
+      data-fond={side.ambiance ? (image ? 'image' : 'dessin') : undefined}
     >
-      {/* L'illustration de l'extension de son deck, dessinée par nous, quand elle en a une. */}
+      {/* En fond, pour l'extension de son deck : l'image choisie sur l'appareil, sinon notre dessin. */}
       {side.ambiance && (
         <div className="partie__illustration" aria-hidden="true">
-          <AmbianceIllustration ambiance={side.ambiance} />
+          {image ? <img src={image} alt="" /> : <AmbianceIllustration ambiance={side.ambiance} />}
         </div>
       )}
       {/* Deux grandes zones : la moitié haute ajoute un point, la basse en retire un. */}
@@ -394,6 +502,31 @@ export function LifeCounterPage() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [draw, setDraw] = useState<Draw | null>(null);
   const drawCount = useRef(0);
+  const backgrounds = useBackgroundImages();
+  const pageRef = useRef<HTMLDivElement>(null);
+  // L'image en cours de recadrage, avec son adresse locale, libérée en refermant.
+  const [cropping, setCropping] = useState<{
+    file: File;
+    url: string;
+    ambiance: AmbianceId;
+    half: Size;
+  } | null>(null);
+  const openCrop = (ambiance: AmbianceId, file: File) => {
+    if (!canShowBlobs()) {
+      void backgrounds.save(ambiance, file);
+      return;
+    }
+    const rect = pageRef.current?.querySelector('.partie__joueur')?.getBoundingClientRect();
+    const half =
+      rect && rect.width > 0 && rect.height > 0
+        ? { width: rect.width, height: rect.height }
+        : { width: window.innerWidth || 400, height: (window.innerHeight || 800) / 2 };
+    setCropping({ file, url: URL.createObjectURL(file), ambiance, half });
+  };
+  const closeCrop = () => {
+    if (cropping) URL.revokeObjectURL(cropping.url);
+    setCropping(null);
+  };
   useWakeLock();
   // Lancée depuis un deck (?extension=spm), la partie prend l'ambiance de son extension.
   const [params] = useSearchParams();
@@ -449,12 +582,13 @@ export function LifeCounterPage() {
           apply(player, counter, delta);
         }}
         onNextRound={winner !== null && winner !== player ? nextRound : undefined}
+        image={side.ambiance ? backgrounds.urls[side.ambiance] : undefined}
       />
     );
   };
 
   return (
-    <div className="partie">
+    <div className="partie" ref={pageRef}>
       {half(1)}
 
       <div className="partie__milieu">
@@ -653,6 +787,18 @@ export function LifeCounterPage() {
                     ))}
                   </select>
                 </label>
+                {side.ambiance && (
+                  <BackgroundChoice
+                    ambiance={side.ambiance}
+                    hasImage={backgrounds.urls[side.ambiance] !== undefined}
+                    onChoose={(file) => {
+                      if (side.ambiance) openCrop(side.ambiance, file);
+                    }}
+                    onReset={() => {
+                      if (side.ambiance) void backgrounds.reset(side.ambiance);
+                    }}
+                  />
+                )}
                 <span
                   className="partie__couleurs"
                   role="group"
@@ -674,6 +820,9 @@ export function LifeCounterPage() {
               </div>
             ))}
           </fieldset>
+          <p className="partie__fond-message" role="status">
+            {backgrounds.message}
+          </p>
 
           <section aria-label="Historique">
             <h2 className="partie__titre">Historique</h2>
@@ -696,6 +845,20 @@ export function LifeCounterPage() {
           </p>
           <p className="partie__mention">{FAN_CONTENT_NOTICE}</p>
         </div>
+      )}
+
+      {cropping && (
+        <CropDialog
+          file={cropping.file}
+          url={cropping.url}
+          ambiance={cropping.ambiance}
+          half={cropping.half}
+          onSave={(ambiance, image) => {
+            closeCrop();
+            void backgrounds.save(ambiance, image);
+          }}
+          onCancel={closeCrop}
+        />
       )}
     </div>
   );

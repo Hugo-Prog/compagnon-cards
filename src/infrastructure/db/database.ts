@@ -17,6 +17,14 @@ export interface DownloadRecord {
   bytes: number;
 }
 
+/** Image de fond de l'écran de partie, choisie sur l'appareil (clé : l'ambiance). Version 7. */
+export interface BackgroundRecord {
+  key: string;
+  type: string;
+  bytes: ArrayBuffer;
+  updatedAt: string;
+}
+
 /** Lot de cartes tel qu'il est rangé : dates en texte ISO, identifiants de cartes seulement. */
 export interface PoolRecord {
   schemaVersion: number;
@@ -67,6 +75,7 @@ export class CompagnonDatabase extends Dexie {
   symbols!: EntityTable<SymbolRecord, 'symbol'>;
   pools!: EntityTable<PoolRecord, 'id'>;
   decks!: EntityTable<DeckRecord, 'id'>;
+  backgrounds!: EntityTable<BackgroundRecord, 'key'>;
 
   constructor(name: string = DATABASE_NAME) {
     super(name);
@@ -118,5 +127,10 @@ export class CompagnonDatabase extends Dexie {
             deck.schemaVersion = 2;
           }),
       );
+    // Version 7 (v0.4) : images de fond de l'écran de partie, choisies sur l'appareil.
+    // Ajout d'une table seulement : rien ne change pour les données existantes.
+    this.version(7).stores({
+      backgrounds: 'key',
+    });
   }
 }

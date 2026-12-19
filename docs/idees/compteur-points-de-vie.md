@@ -71,3 +71,15 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
   Paramount ne sont pas couverts par la politique des contenus de fans de Wizards). Elles restent
   nocturnes en mode clair, avec un texte clair, et la couleur du joueur en liseré sur son bord.
   Faites de calques, elles tiennent sur un téléphone comme sur un écran large.
+- **Ton image de fond** (19 décembre 2026) : Hugo voulait de vraies illustrations Spider-Man et
+  Star Trek. Celles qu'il a trouvées montrent des personnages, un vaisseau ou un logo de Marvel
+  et de Paramount : l'appli, publique, ne peut pas les contenir. Dans le menu, pour chaque
+  extension, « Choisir une image sur l'appareil » prend n'importe quelle image du téléphone et
+  ouvre le **recadrage** : un cadre aux proportions d'une moitié d'écran de joueur, où l'on fait
+  glisser l'image et où l'on zoome (deux doigts, molette, curseur, touches + et −), avec un total
+  en surimpression pour juger de la lisibilité. On y choisit aussi **l'extension** de l'image,
+  préréglée sur celle du joueur (l'appli ne peut pas deviner l'extension d'une image quelconque).
+  L'image recadrée est enregistrée à la taille réelle de la moitié d'écran (1 600 pixels au plus,
+  WebP), dans IndexedDB sur cet appareil seulement, jamais envoyée ni mise dans le dépôt. Elle
+  sert de fond, **grisée** (luminosité 55 %, couleurs un peu éteintes), à toutes les parties de
+  cette extension, pour les deux joueurs. « Reprendre le dessin » revient à notre illustration.

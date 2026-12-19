@@ -13,9 +13,27 @@ import { MemoryDeckStore } from './memory-deck-store';
 import { jsonPoolFiles } from '../infrastructure/collection/pool-file';
 import { MemoryPoolStore, sequentialIds } from './memory-pool-store';
 import { createSetsStore } from '../presentation/sets/sets-store';
+import { createBackgroundImages } from '../application/game/background-images';
+import type { BackgroundImageStore } from '../application/ports/background-image-store';
 
 /** Promesse qui ne se résout jamais : un chargement « en cours » pour toujours. */
 export const never = <T,>() => new Promise<T>(() => undefined);
+
+/** Images de fond gardées en mémoire, à la place d'IndexedDB. */
+function memoryBackgrounds(): BackgroundImageStore {
+  const images = new Map<string, Blob>();
+  return {
+    get: (key) => Promise.resolve(images.get(key)),
+    put: (key, image) => {
+      images.set(key, image);
+      return Promise.resolve();
+    },
+    remove: (key) => {
+      images.delete(key);
+      return Promise.resolve();
+    },
+  };
+}
 
 /** Services de test : rien ne se charge, sauf ce que le test fournit. */
 export function makeServices(overrides: Partial<AppServices> = {}): AppServices {
@@ -46,6 +64,7 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
     poolFiles: jsonPoolFiles,
     keywords: [],
     scanCards: () => Promise.resolve({ findings: [], unknown: [] }),
+    backgroundImages: createBackgroundImages(memoryBackgrounds()),
     ...overrides,
   };
 }
