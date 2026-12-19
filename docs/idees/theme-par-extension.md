@@ -1,4 +1,4 @@
-# Idée : un thème par extension (à valider)
+# Idée : un thème par extension (validée, v0.4.0)
 
 Proposée par Hugo le 19 décembre 2026. Rien n'est codé, mais la charte y est prête : depuis la
 charte « Nuit arcane », un thème n'est qu'un bloc de variables dans
@@ -35,10 +35,18 @@ points, titres en capitales épaisses, couleurs franches.
 - **Lisibilité** : chaque thème garde les contrastes de l'accessibilité (4,5 pour 1 pour le
   texte).
 
-## Questions pour Hugo
+## Décisions (19 décembre 2026)
 
-1. Par quelle extension commencer, pour un premier essai ?
-2. Ambiance seulement à l'intérieur d'une extension, ou aussi sur l'accueil quand on vient d'en
-   ouvrir une ?
-3. Le thème de l'extension remplace-t-il complètement Nuit arcane ou Parchemin, ou seulement
-   la police, le motif et la couleur des lueurs ?
+1. **Premières extensions** : Marvel's Spider-Man et Star Trek. Deux ambiances originales,
+   dessinées par nous : une ambiance « bande dessinée et toile » pour l'une, une ambiance
+   « espace et console de bord » pour l'autre, sans logo, police ni élément graphique officiel
+   (ce sont des cartes Universes Beyond : leurs images ne s'affichent que via Scryfall, ligne de
+   copyright intacte, et rien de leur univers n'est repris dans la charte).
+2. **Où** : l'ambiance s'applique dans l'extension. Un réglage permet de choisir : ambiance
+   classique partout (Nuit arcane ou Parchemin), ambiance de l'extension ouverte, ou une
+   ambiance d'extension sur toute l'appli.
+3. **Remplacement complet** : une ambiance d'extension remplace entièrement Nuit arcane ou
+   Parchemin.
+4. **Sombre et clair pour chaque ambiance** : Nuit arcane et Parchemin deviennent les deux modes
+   de l'ambiance classique ; chaque ambiance d'extension a aussi son mode sombre et son mode
+   clair. Le réglage « Mode » (sombre ou clair) est donc distinct du réglage « Ambiance ».
