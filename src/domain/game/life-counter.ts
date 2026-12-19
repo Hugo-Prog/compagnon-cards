@@ -66,9 +66,40 @@ export function undo(game: LifeGame): LifeGame {
   return { players, history: game.history.slice(0, -1) };
 }
 
+/** Un pas de l'historique d'un joueur : son total avant le changement, et le changement. */
+export interface LifeStep {
+  before: number;
+  delta: number;
+}
+
+/**
+ * Historique des points de vie d'un joueur, du plus ancien au plus récent, pour l'afficher
+ * comme sur une feuille de score : « 20 −3 », « 17 −2 », puis le total actuel.
+ */
+export function lifeSteps(game: LifeGame, player: number): LifeStep[] {
+  const changes = game.history.filter((h) => h.player === player && h.counter === 'life');
+  const current = game.players[player]?.life ?? 0;
+  let total = current - changes.reduce((sum, h) => sum + h.delta, 0);
+  return changes.map((h) => {
+    const step = { before: total, delta: h.delta };
+    total += h.delta;
+    return step;
+  });
+}
+
 /** Vrai si le joueur a perdu : plus de points de vie, ou dix marqueurs poison. */
 export function hasLost(count: PlayerCount): boolean {
   return count.life <= 0 || count.poison >= POISON_TO_LOSE;
+}
+
+/**
+ * Le gagnant de la manche : le seul joueur qui n'a pas perdu quand tous les autres ont perdu,
+ * sinon `null` (manche en cours, ou tout le monde à terre en même temps).
+ */
+export function winnerOf(game: LifeGame): number | null {
+  const standing = game.players.flatMap((p, i) => (hasLost(p) ? [] : [i]));
+  const [only] = standing;
+  return standing.length === 1 && only !== undefined && game.players.length > 1 ? only : null;
 }
 
 /** « −3 », « +2 ». */
