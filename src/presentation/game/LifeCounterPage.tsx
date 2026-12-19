@@ -22,7 +22,8 @@ import { useServices } from '../app/services';
 import { useExtensionAmbiance } from '../app/use-extension-ambiance';
 import { COLOR_LABELS } from '../labels';
 import { AmbianceIllustration } from './AmbianceIllustration';
-import { shrinkImage } from './shrink-image';
+import { CropDialog } from './CropDialog';
+import type { Size } from './crop-geometry';
 import { loadSavedGame, storeSavedGame, type SavedGame, type Side } from './life-game-storage';
 
 export const LIFE_COUNTER_PATH = '/partie';
@@ -309,13 +310,13 @@ function useBackgroundImages() {
     };
   }, [backgroundImages]);
 
-  const choose = async (ambiance: AmbianceId, file: File) => {
+  const save = async (ambiance: AmbianceId, image: Blob) => {
     setMessage(null);
-    const image = await shrinkImage(file);
     const result = await backgroundImages.save(ambiance, image);
+    const forSets = AMBIANCES.find((a) => a.id === ambiance)?.forSets ?? '';
     if (result === 'saved') {
       show(ambiance, image);
-      setMessage('Image gardée sur cet appareil.');
+      setMessage(`Image gardée pour ${forSets}, sur cet appareil.`);
     } else {
       setMessage(
         result === 'too-big'
@@ -329,7 +330,7 @@ function useBackgroundImages() {
     await backgroundImages.remove(ambiance);
     show(ambiance, undefined);
   };
-  return { urls, message, choose, reset };
+  return { urls, message, save, reset };
 }
 
 /** Choisir l'image de fond d'une extension sur l'appareil, ou revenir à notre dessin. */
@@ -502,6 +503,30 @@ export function LifeCounterPage() {
   const [draw, setDraw] = useState<Draw | null>(null);
   const drawCount = useRef(0);
   const backgrounds = useBackgroundImages();
+  const pageRef = useRef<HTMLDivElement>(null);
+  // L'image en cours de recadrage, avec son adresse locale, libérée en refermant.
+  const [cropping, setCropping] = useState<{
+    file: File;
+    url: string;
+    ambiance: AmbianceId;
+    half: Size;
+  } | null>(null);
+  const openCrop = (ambiance: AmbianceId, file: File) => {
+    if (!canShowBlobs()) {
+      void backgrounds.save(ambiance, file);
+      return;
+    }
+    const rect = pageRef.current?.querySelector('.partie__joueur')?.getBoundingClientRect();
+    const half =
+      rect && rect.width > 0 && rect.height > 0
+        ? { width: rect.width, height: rect.height }
+        : { width: window.innerWidth || 400, height: (window.innerHeight || 800) / 2 };
+    setCropping({ file, url: URL.createObjectURL(file), ambiance, half });
+  };
+  const closeCrop = () => {
+    if (cropping) URL.revokeObjectURL(cropping.url);
+    setCropping(null);
+  };
   useWakeLock();
   // Lancée depuis un deck (?extension=spm), la partie prend l'ambiance de son extension.
   const [params] = useSearchParams();
@@ -563,7 +588,7 @@ export function LifeCounterPage() {
   };
 
   return (
-    <div className="partie">
+    <div className="partie" ref={pageRef}>
       {half(1)}
 
       <div className="partie__milieu">
@@ -767,7 +792,7 @@ export function LifeCounterPage() {
                     ambiance={side.ambiance}
                     hasImage={backgrounds.urls[side.ambiance] !== undefined}
                     onChoose={(file) => {
-                      if (side.ambiance) void backgrounds.choose(side.ambiance, file);
+                      if (side.ambiance) openCrop(side.ambiance, file);
                     }}
                     onReset={() => {
                       if (side.ambiance) void backgrounds.reset(side.ambiance);
@@ -820,6 +845,20 @@ export function LifeCounterPage() {
           </p>
           <p className="partie__mention">{FAN_CONTENT_NOTICE}</p>
         </div>
+      )}
+
+      {cropping && (
+        <CropDialog
+          file={cropping.file}
+          url={cropping.url}
+          ambiance={cropping.ambiance}
+          half={cropping.half}
+          onSave={(ambiance, image) => {
+            closeCrop();
+            void backgrounds.save(ambiance, image);
+          }}
+          onCancel={closeCrop}
+        />
       )}
     </div>
   );

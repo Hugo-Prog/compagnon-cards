@@ -2234,7 +2234,13 @@ button.collection__toggle {
    pour que le total se lise (c'est l'image de la personne, pas une image de carte). */
 .partie__illustration img {
   object-fit: cover;
-  filter: brightness(0.72);
+}
+
+/* L'image de la personne, grisée comme dans un compteur de partie : le total, l'historique et
+   les boutons se lisent dessus (c'est son image, pas une image de carte). */
+.partie__illustration img,
+.recadrage__cadre img {
+  filter: brightness(0.55) saturate(0.8);
 }
 
 /* Un voile au centre et sur le bord du nom : le total et le nom restent lisibles. */
@@ -2732,6 +2738,118 @@ button.collection__toggle {
 .partie__mention {
   font-size: 0.75rem;
   color: var(--texte-doux);
+}
+
+/* --- Recadrer l'image de fond d'une extension --- */
+.recadrage {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--fond) 72%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.recadrage__panneau {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  width: min(100%, 40rem);
+  max-height: 100%;
+  padding: 1rem;
+  overflow-y: auto;
+  background: var(--surface-pleine);
+  border: 1px solid var(--fiche-bordure);
+  border-radius: var(--rayon);
+  box-shadow: var(--fiche-ombre);
+}
+
+.recadrage__aide {
+  margin: 0;
+  color: var(--texte-doux);
+}
+
+/* Le cadre a les proportions d'une moitié d'écran de partie. */
+.recadrage__cadre {
+  position: relative;
+  justify-self: center;
+  width: min(100%, calc(50vh * var(--cadre-ratio, 1)));
+  aspect-ratio: var(--cadre-ratio, 1);
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  background: var(--illustration-fond);
+  border-radius: 0.5rem;
+  outline: 2px solid var(--or);
+  touch-action: none;
+}
+
+.recadrage__cadre:active {
+  cursor: grabbing;
+}
+
+.recadrage__cadre:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.recadrage__cadre img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* Tant que l'image n'est pas mesurée, elle couvre simplement le cadre. */
+.recadrage__cadre img:not([style]) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Un total en surimpression, pour juger de la lisibilité avant d'enregistrer. */
+.recadrage__apercu {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family:
+    'Bahnschrift Condensed', 'DIN Condensed', 'Avenir Next Condensed', 'Roboto Condensed',
+    'Arial Narrow', sans-serif-condensed, var(--police-texte);
+  font-size: clamp(3rem, 18vw, 7rem);
+  font-weight: 700;
+  font-stretch: condensed;
+  line-height: 1;
+  color: var(--illustration-texte);
+  text-shadow: 0 0.03em 0.15em var(--illustration-fond);
+  pointer-events: none;
+}
+
+.recadrage__zoom,
+.recadrage__extension {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.recadrage__zoom input {
+  flex: 1;
+  accent-color: var(--or);
+}
+
+.recadrage__extension select {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  font: inherit;
+  color: var(--texte);
+  background: var(--champ);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.5rem;
 }
 
 /* --- Scanner des cartes --- */

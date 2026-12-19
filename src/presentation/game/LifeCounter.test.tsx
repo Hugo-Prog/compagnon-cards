@@ -207,11 +207,25 @@ describe('compteur de points de vie', () => {
       await user.selectOptions(choixMoi, 'toile');
       expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
 
-      await user.upload(
-        screen.getByLabelText('Choisir une image sur l’appareil'),
-        new File(['pixels'], 'fond.png', { type: 'image/png' }),
-      );
-      expect(await screen.findByText('Image gardée sur cet appareil.')).toBeInTheDocument();
+      // Importer ouvre le recadrage, sur l'extension du joueur ; « Annuler » ne garde rien.
+      const fichier = new File(['pixels'], 'fond.png', { type: 'image/png' });
+      await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
+      let recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
+      await user.click(within(recadrage).getByRole('button', { name: 'Annuler' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
+
+      await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
+      recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
+      expect(within(recadrage).getByRole('combobox', { name: 'Extension' })).toHaveValue('toile');
+      expect(within(recadrage).getByRole('slider', { name: 'Zoom' })).toBeDisabled();
+      await user.click(within(recadrage).getByRole('button', { name: 'Enregistrer' }));
+      expect(
+        await screen.findByText(
+          'Image gardée pour Marvel’s Spider-Man et les feuilles Marvel, sur cet appareil.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       const moi = screen.getByRole('region', { name: 'Moi' });
       expect(moi).toHaveAttribute('data-fond', 'image');
       expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
@@ -234,6 +248,20 @@ describe('compteur de points de vie', () => {
         expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
       });
       await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
+
+      // Une image peut être rangée sous une autre extension que celle du joueur.
+      await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
+      recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
+      await user.selectOptions(
+        within(recadrage).getByRole('combobox', { name: 'Extension' }),
+        'cosmos',
+      );
+      await user.click(within(recadrage).getByRole('button', { name: 'Enregistrer' }));
+      expect(
+        await screen.findByText('Image gardée pour Star Trek, sur cet appareil.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
+      await expect(services.backgroundImages.load('cosmos')).resolves.toBeDefined();
     } finally {
       Reflect.deleteProperty(URL, 'createObjectURL');
       Reflect.deleteProperty(URL, 'revokeObjectURL');
