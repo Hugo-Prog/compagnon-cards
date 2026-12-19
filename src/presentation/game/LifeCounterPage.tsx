@@ -16,9 +16,11 @@ import {
   type LifeStep,
   type PlayerCount,
 } from '../../domain/game/life-counter';
+import { AMBIANCES, ambianceOfSet } from '../../domain/sets/ambiance';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
 import { useExtensionAmbiance } from '../app/use-extension-ambiance';
 import { COLOR_LABELS } from '../labels';
+import { AmbianceIllustration } from './AmbianceIllustration';
 import { loadSavedGame, storeSavedGame, type SavedGame, type Side } from './life-game-storage';
 
 export const LIFE_COUNTER_PATH = '/partie';
@@ -289,12 +291,22 @@ function PlayerHalf({
   const lost = hasLost(count);
   const shown = steps.slice(-VISIBLE_STEPS);
   const firstShown = steps.length - shown.length;
+  const classes = ['partie__joueur'];
+  if (top) classes.push('partie__joueur--face');
+  if (side.ambiance) classes.push('partie__joueur--illustre');
   return (
     <section
-      className={`partie__joueur${top ? ' partie__joueur--face' : ''}`}
+      className={classes.join(' ')}
       style={{ '--couleur-joueur': `var(--mana-${side.color})` } as React.CSSProperties}
       aria-label={side.name}
+      data-illustration={side.ambiance ?? undefined}
     >
+      {/* L'illustration de l'extension de son deck, dessinée par nous, quand elle en a une. */}
+      {side.ambiance && (
+        <div className="partie__illustration" aria-hidden="true">
+          <AmbianceIllustration ambiance={side.ambiance} />
+        </div>
+      )}
       {/* Deux grandes zones : la moitié haute ajoute un point, la basse en retire un. */}
       <ZoneButton
         className="partie__zone partie__zone--plus"
@@ -385,7 +397,18 @@ export function LifeCounterPage() {
   useWakeLock();
   // Lancée depuis un deck (?extension=spm), la partie prend l'ambiance de son extension.
   const [params] = useSearchParams();
-  useExtensionAmbiance(params.get('extension')?.toLowerCase() ?? undefined);
+  const extensionName = useExtensionAmbiance(params.get('extension')?.toLowerCase() ?? undefined);
+  // Lancée depuis un deck, la partie donne au joueur du bas l'illustration de son extension
+  // (ou aucune, si l'extension n'a pas d'ambiance). Une fois par extension : le menu reste libre.
+  const [appliedFor, setAppliedFor] = useState<string | undefined>(undefined);
+  if (extensionName !== undefined && extensionName !== appliedFor) {
+    setAppliedFor(extensionName);
+    const ambiance = ambianceOfSet(extensionName) ?? null;
+    setSaved((s) => ({
+      ...s,
+      sides: s.sides.map((side, i) => (i === 0 ? { ...side, ambiance } : side)),
+    }));
+  }
   useEffect(() => {
     storeSavedGame(saved);
   }, [saved]);
@@ -612,6 +635,23 @@ export function LifeCounterPage() {
                       update({ sides: sides.map((s, j) => (j === i ? { ...s, name } : s)) });
                     }}
                   />
+                </label>
+                <label>
+                  Extension de son deck
+                  <select
+                    value={side.ambiance ?? ''}
+                    onChange={(e) => {
+                      const ambiance = AMBIANCES.find((a) => a.id === e.target.value)?.id ?? null;
+                      update({ sides: sides.map((s, j) => (j === i ? { ...s, ambiance } : s)) });
+                    }}
+                  >
+                    <option value="">Une autre : la couleur seule</option>
+                    {AMBIANCES.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.forSets}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <span
                   className="partie__couleurs"

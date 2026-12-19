@@ -1,5 +1,6 @@
 import type { Color } from '../../domain/cards/card';
 import { newGame, type LifeGame } from '../../domain/game/life-counter';
+import { AMBIANCES, type AmbianceId } from '../../domain/sets/ambiance';
 
 /**
  * La partie en cours et la personnalisation des côtés, gardées sur l'appareil : recharger la
@@ -9,6 +10,8 @@ import { newGame, type LifeGame } from '../../domain/game/life-counter';
 export interface Side {
   name: string;
   color: Color;
+  /** L'extension du deck de ce joueur, quand elle a une ambiance : son illustration en fond. */
+  ambiance: AmbianceId | null;
 }
 
 export interface SavedGame {
@@ -24,8 +27,8 @@ const COLORS: readonly Color[] = ['W', 'U', 'B', 'R', 'G'];
 
 /** Le joueur qui tient le téléphone en bas, l'adversaire en haut (écran retourné). */
 export const DEFAULT_SIDES: Side[] = [
-  { name: 'Moi', color: 'R' },
-  { name: 'Adversaire', color: 'U' },
+  { name: 'Moi', color: 'R', ambiance: null },
+  { name: 'Adversaire', color: 'U', ambiance: null },
 ];
 
 export function defaultGame(): SavedGame {
@@ -53,6 +56,7 @@ export function parseSavedGame(raw: string | null): SavedGame {
       return {
         name: typeof side?.name === 'string' && side.name.trim() !== '' ? side.name : fallback.name,
         color: side && COLORS.includes(side.color) ? side.color : fallback.color,
+        ambiance: AMBIANCES.find((a) => a.id === side?.ambiance)?.id ?? null,
       };
     });
     const wins = DEFAULT_SIDES.map((_, i) => {

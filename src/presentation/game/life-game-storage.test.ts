@@ -25,15 +25,18 @@ describe('partie gardée sur l’appareil', () => {
       JSON.stringify({
         game,
         sides: [
-          { name: 'Hugo', color: 'G' },
-          { name: '', color: 'violet' },
+          { name: 'Hugo', color: 'G', ambiance: 'cosmos' },
+          { name: '', color: 'violet', ambiance: 'inconnue' },
         ],
         showPoison: true,
         wins: [1, -2],
       }),
     );
     expect(relue.game).toEqual(game);
-    expect(relue.sides).toEqual([{ name: 'Hugo', color: 'G' }, DEFAULT_SIDES[1]]);
+    expect(relue.sides).toEqual([
+      { name: 'Hugo', color: 'G', ambiance: 'cosmos' },
+      DEFAULT_SIDES[1],
+    ]);
     expect(relue.showPoison).toBe(true);
     // Une manche gagnée se relit ; une valeur impossible repart de zéro.
     expect(relue.wins).toEqual([1, 0]);

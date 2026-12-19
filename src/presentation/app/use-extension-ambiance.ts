@@ -6,9 +6,9 @@ import { useSetsStore } from './services';
 /**
  * Pose l'ambiance de l'extension ouverte (ou aucune, hors d'une extension). La liste des
  * extensions donne son nom, qui dit si elle a une ambiance. Le réglage « Ambiance » décide
- * ensuite si elle s'affiche.
+ * ensuite si elle s'affiche. Rend le nom de l'extension, une fois la liste chargée.
  */
-export function useExtensionAmbiance(setCode: string | undefined): void {
+export function useExtensionAmbiance(setCode: string | undefined): string | undefined {
   const setsStatus = useSetsStore((s) => s.status);
   const loadSets = useSetsStore((s) => s.load);
   const name = useSetsStore((s) =>
@@ -23,4 +23,5 @@ export function useExtensionAmbiance(setCode: string | undefined): void {
       setOpenExtensionAmbiance(undefined);
     };
   }, [name]);
+  return name;
 }
