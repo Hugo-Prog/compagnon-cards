@@ -11,37 +11,20 @@
  *   (`prefers-reduced-motion`) ou si le joueur choisit « Animations réduites ».
  */
 
-/* --- Décor de fond : ciel de nuit, nébuleuses aux couleurs du mana, étoiles --- */
-:root:not([data-theme='parchemin']) body {
-  background:
-    radial-gradient(60rem 40rem at 85% -10%, rgb(75 159 230 / 16%), transparent 60%),
-    radial-gradient(50rem 36rem at -10% 30%, rgb(154 127 191 / 16%), transparent 60%),
-    radial-gradient(46rem 30rem at 60% 110%, rgb(226 183 92 / 10%), transparent 60%), var(--fond);
+/* --- Décor de fond : calques du thème (nébuleuses, chaleur…) et étoiles --- */
+body {
+  background: var(--fond-decor), var(--fond);
   background-attachment: fixed;
 }
 
-/* Étoiles : quelques points lumineux, fixes, qui scintillent doucement. */
-:root:not([data-theme='parchemin']) body::before {
+/* Étoiles (ou rien, selon le thème) : des points lumineux fixes, qui scintillent. */
+body::before {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   content: '';
-  background-image:
-    radial-gradient(1.5px 1.5px at 12% 18%, rgb(255 255 255 / 70%), transparent 70%),
-    radial-gradient(1px 1px at 28% 64%, rgb(255 255 255 / 55%), transparent 70%),
-    radial-gradient(1.5px 1.5px at 47% 32%, rgb(243 212 139 / 70%), transparent 70%),
-    radial-gradient(1px 1px at 63% 81%, rgb(255 255 255 / 50%), transparent 70%),
-    radial-gradient(1.5px 1.5px at 78% 22%, rgb(255 255 255 / 65%), transparent 70%),
-    radial-gradient(1px 1px at 91% 57%, rgb(243 212 139 / 60%), transparent 70%),
-    radial-gradient(1px 1px at 6% 88%, rgb(255 255 255 / 45%), transparent 70%),
-    radial-gradient(1.5px 1.5px at 37% 92%, rgb(255 255 255 / 40%), transparent 70%);
-}
-
-/* Le parchemin garde un fond clair, avec une très légère chaleur. */
-:root[data-theme='parchemin'] body {
-  background:
-    radial-gradient(50rem 30rem at 100% 0%, rgb(183 134 47 / 8%), transparent 60%), var(--fond);
+  background-image: var(--etoiles);
 }
 
 /* Cases à cocher et boutons radio aux couleurs du thème. */
@@ -55,7 +38,7 @@ h2,
 h3,
 .sheet__title {
   font-family: var(--police-titres);
-  letter-spacing: 0;
+  letter-spacing: var(--titres-espacement);
 }
 
 .layout__main h2 {
@@ -71,46 +54,13 @@ h3,
   width: 4.5rem;
   height: 2px;
   content: '';
-  background: linear-gradient(90deg, var(--or), transparent);
+  background: var(--filet-titre);
   border-radius: 1px;
 }
 
-/* --- En-tête et menu --- */
-:root:not([data-theme='parchemin']) .layout__side {
-  background: linear-gradient(180deg, #0d1122, var(--entete));
-  border-bottom: 1px solid var(--bordure);
-}
-
-:root:not([data-theme='parchemin']) .layout__side h1 {
-  color: transparent;
-  background: linear-gradient(100deg, #fff3cf 10%, var(--or) 55%, #fff3cf 90%);
-  background-clip: text;
-}
-
+/* --- En-tête et menu (couleurs et fonds : voir styles.css et themes.css) --- */
 .layout__logo {
-  filter: drop-shadow(0 0 6px rgb(226 183 92 / 45%));
-}
-
-@media (min-width: 64rem) {
-  :root:not([data-theme='parchemin']) .layout__side {
-    background: linear-gradient(180deg, #0f1428 0%, var(--entete) 70%);
-    border-right: 1px solid var(--bordure);
-    border-bottom: none;
-  }
-}
-
-/* Barre d'onglets en verre fumé ; l'onglet actif porte une gemme dorée. */
-:root:not([data-theme='parchemin']) .main-nav {
-  background: rgb(11 14 26 / 86%);
-  border-top-color: var(--bordure);
-  backdrop-filter: blur(10px);
-}
-
-@media (min-width: 64rem) {
-  :root:not([data-theme='parchemin']) .main-nav {
-    background: none;
-    backdrop-filter: none;
-  }
+  filter: drop-shadow(0 0 6px rgb(var(--lueur-rgb) / 45%));
 }
 
 .main-nav__link {
@@ -120,12 +70,7 @@ h3,
     background-color 0.2s ease;
 }
 
-:root:not([data-theme='parchemin']) .main-nav__link[aria-current='page'] {
-  color: var(--or-clair);
-  background: linear-gradient(180deg, rgb(226 183 92 / 16%), rgb(226 183 92 / 4%));
-  box-shadow: inset 0 0 0 1px rgb(226 183 92 / 25%);
-}
-
+/* L'onglet actif porte une gemme. */
 .main-nav__link[aria-current='page']::before {
   position: absolute;
   top: 0.15rem;
@@ -133,9 +78,9 @@ h3,
   width: 0.4rem;
   height: 0.4rem;
   content: '';
-  background: var(--or);
+  background: var(--onglet-gemme);
   border-radius: 50%;
-  box-shadow: 0 0 8px var(--or);
+  box-shadow: 0 0 8px var(--onglet-gemme);
   transform: translateX(-50%) rotate(45deg);
 }
 
@@ -147,31 +92,30 @@ h3,
   }
 }
 
-/* --- Surfaces : panneaux en verre, bordure dorée discrète --- */
-:root:not([data-theme='parchemin'])
-  :is(
-    .panel,
-    .set-item,
-    .my-cards__item,
-    .decks__proposal,
-    .key-figure,
-    .guide-card,
-    .settings__item,
-    .deck__aside > section,
-    .entry__result,
-    .keyword--plain,
-    .filter-chip,
-    .chip
-  ) {
-  backdrop-filter: blur(6px);
+/* --- Surfaces --- */
+/* Panneaux en verre (si le thème a un flou). */
+:is(
+  .panel,
+  .set-item,
+  .my-cards__item,
+  .decks__proposal,
+  .key-figure,
+  .guide-card,
+  .settings__item,
+  .deck__aside > section,
+  .entry__result,
+  .keyword--plain,
+  .filter-chip,
+  .chip
+) {
+  backdrop-filter: var(--flou-verre);
 }
 
-:root:not([data-theme='parchemin']) .set-item__icon {
-  /* Le symbole d'extension de Scryfall est noir : on le pose sur un disque clair. */
-  padding: 0.3rem;
-  background: radial-gradient(circle, #f6efdc 60%, #d9c79a);
+.set-item__icon {
+  padding: var(--icone-extension-marge);
+  background: var(--icone-extension-fond);
   border-radius: 50%;
-  box-shadow: 0 0 10px rgb(226 183 92 / 30%);
+  box-shadow: var(--icone-extension-lueur);
 }
 
 .set-item,
@@ -191,35 +135,29 @@ a.guide-card:hover,
   transform: translateY(-2px);
 }
 
-/* --- Boutons : or martelé, reflet qui passe au survol, enfoncement au toucher --- */
-button:not(.tile, .sheet__backdrop, .button-link, .button-secondary, .entry__result, .gallery__add),
-.button-like:not(.button-secondary) {
+/* --- Boutons principaux : reflet qui passe au survol, enfoncement au toucher ---
+ * Seulement les boutons sans classe (les boutons principaux de l'appli) et les liens en
+ * forme de bouton : les pastilles, tuiles, capacités… gardent leur propre style. Les couleurs
+ * viennent des variables --bouton-fond et --bouton-reflet (voir styles.css). */
+:where(button:not([class]), .button-like:not(.button-secondary)) {
   background-image: linear-gradient(
     110deg,
-    var(--accent) 0%,
-    var(--accent) 40%,
-    var(--accent-clair) 50%,
-    var(--accent) 60%,
-    var(--accent) 100%
+    var(--bouton-fond) 0%,
+    var(--bouton-fond) 40%,
+    var(--bouton-reflet) 50%,
+    var(--bouton-fond) 60%,
+    var(--bouton-fond) 100%
   );
   background-position: 100% 0;
   background-size: 250% 100%;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+  box-shadow: var(--bouton-ombre);
   transition:
     background-position 0.6s ease,
     transform 0.1s ease,
     box-shadow 0.2s ease;
 }
 
-button:not(
-    .tile,
-    .sheet__backdrop,
-    .button-link,
-    .button-secondary,
-    .entry__result,
-    .gallery__add
-  ):hover:not(:disabled),
-.button-like:not(.button-secondary):hover {
+:where(button:not([class]):not(:disabled), .button-like:not(.button-secondary)):hover {
   background-position: 0 0;
   box-shadow: var(--lueur);
 }
@@ -240,13 +178,16 @@ button:disabled {
 }
 
 /* --- Pastilles de mana : gemmes bombées --- */
+/* Le reflet passe par une ombre intérieure : le fond reste libre pour la couleur (ou le
+   dégradé des multicolores). */
 .color-dot {
-  background-image: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 55%), transparent 55%);
-  box-shadow: 0 0 6px rgb(0 0 0 / 30%);
+  box-shadow:
+    inset 0.1rem 0.12rem 0.15rem rgb(255 255 255 / 55%),
+    0 0 6px rgb(0 0 0 / 30%);
 }
 
-:root:not([data-theme='parchemin']) .filter-chip[aria-pressed='true'],
-:root:not([data-theme='parchemin']) .chip:has(input:checked) {
+.filter-chip[aria-pressed='true'],
+.chip:has(input:checked) {
   box-shadow: var(--lueur);
 }
 
@@ -258,32 +199,21 @@ button:disabled {
 }
 
 .tile[data-rarity='uncommon'] {
-  box-shadow:
-    var(--ombre),
-    0 0 0 1px rgb(186 205 230 / 35%);
+  box-shadow: var(--ombre), var(--halo-peu-commune);
 }
 
 .tile[data-rarity='rare'] {
-  box-shadow:
-    var(--ombre),
-    0 0 0 1px rgb(226 183 92 / 55%),
-    0 0 12px rgb(226 183 92 / 25%);
+  box-shadow: var(--ombre), var(--halo-rare);
 }
 
 .tile[data-rarity='mythic'] {
-  box-shadow:
-    var(--ombre),
-    0 0 0 1px rgb(240 120 50 / 65%),
-    0 0 16px rgb(240 120 50 / 35%);
+  box-shadow: var(--ombre), var(--halo-mythique);
 }
 
 .tile:hover,
 .tile:focus-visible {
   transform: translateY(-4px) rotate(-1deg) scale(1.03);
-  box-shadow:
-    0 12px 24px rgb(0 0 0 / 45%),
-    0 0 0 1px rgb(226 183 92 / 60%),
-    0 0 22px rgb(226 183 92 / 40%);
+  box-shadow: var(--halo-survol);
 }
 
 /* Piles du deck (grand écran) : la carte survolée passe au-dessus de la pile. On élève
@@ -299,7 +229,7 @@ button:disabled {
 }
 
 .tile__qty {
-  box-shadow: 0 0 10px rgb(226 183 92 / 55%);
+  box-shadow: 0 0 10px rgb(var(--lueur-rgb) / 55%);
 }
 
 /* --- Fiche d'une carte (panneau) : voile flouté, liseré doré --- */
@@ -307,22 +237,13 @@ button:disabled {
   backdrop-filter: blur(3px);
 }
 
-:root:not([data-theme='parchemin']) .sheet__panel {
-  border-top: 1px solid var(--bordure-forte);
-  box-shadow:
-    0 -10px 40px rgb(0 0 0 / 60%),
-    0 0 30px rgb(226 183 92 / 12%);
-}
-
 .sheet__image,
 .card-details__image img {
-  box-shadow:
-    0 10px 30px rgb(0 0 0 / 55%),
-    0 0 24px rgb(226 183 92 / 18%);
+  box-shadow: var(--image-ombre);
 }
 
 .stars__full {
-  text-shadow: 0 0 8px rgb(226 183 92 / 60%);
+  text-shadow: 0 0 8px rgb(var(--lueur-rgb) / 60%);
 }
 
 .sheet__roles li {
@@ -352,16 +273,16 @@ button:disabled {
   box-shadow: 0 0 14px var(--aura-1);
 }
 
-:root:not([data-theme='parchemin']) .decks__proposal.deck-aura {
+.decks__proposal.deck-aura {
   background:
     radial-gradient(
       30rem 12rem at 0% 0%,
-      color-mix(in srgb, var(--aura-1) 16%, transparent),
+      color-mix(in srgb, var(--aura-1) var(--aura-intensite), transparent),
       transparent 70%
     ),
     radial-gradient(
       30rem 12rem at 100% 0%,
-      color-mix(in srgb, var(--aura-2) 16%, transparent),
+      color-mix(in srgb, var(--aura-2) var(--aura-intensite), transparent),
       transparent 70%
     ),
     var(--surface);
@@ -377,22 +298,17 @@ button:disabled {
   border-image: linear-gradient(180deg, var(--aura-1), var(--aura-2)) 1;
 }
 
-:root:not([data-theme='parchemin']) .deck.deck-aura {
+.deck.deck-aura {
   background: radial-gradient(
     40rem 18rem at 10% 0%,
-    color-mix(in srgb, var(--aura-1) 12%, transparent),
+    color-mix(in srgb, var(--aura-1) var(--aura-intensite-deck), transparent),
     transparent 70%
   );
 }
 
 .key-figure dd {
-  color: var(--or-clair);
-  text-shadow: 0 0 12px rgb(226 183 92 / 35%);
-}
-
-:root[data-theme='parchemin'] .key-figure dd {
-  color: var(--texte);
-  text-shadow: none;
+  color: var(--chiffre-cle-couleur);
+  text-shadow: var(--chiffre-cle-lueur);
 }
 
 .mana-curve__bar {
@@ -446,15 +362,11 @@ button:disabled {
 }
 
 .appearance__option--nuit .appearance__swatch {
-  background:
-    radial-gradient(circle at 70% 30%, #e2b75c 0 12%, transparent 13%),
-    linear-gradient(135deg, #1b2036, #070912);
+  background: var(--apercu-nuit);
 }
 
 .appearance__option--parchemin .appearance__swatch {
-  background:
-    radial-gradient(circle at 70% 30%, #b7862f 0 12%, transparent 13%),
-    linear-gradient(135deg, #fffdf6, #efeadf);
+  background: var(--apercu-parchemin);
 }
 
 /* ========================================================================
@@ -462,13 +374,13 @@ button:disabled {
    ======================================================================== */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduites']) {
-    /* Étoiles qui scintillent. */
-    &:not([data-theme='parchemin']) body::before {
+    /* Étoiles qui scintillent (sans effet si le thème n'en a pas). */
+    body::before {
       animation: scintille 6s ease-in-out infinite alternate;
     }
 
     /* Titre de l'appli : reflet doré qui passe lentement. */
-    &:not([data-theme='parchemin']) .layout__side h1 {
+    .layout__side h1 {
       background-size: 220% 100%;
       animation: reflet 7s linear infinite;
     }

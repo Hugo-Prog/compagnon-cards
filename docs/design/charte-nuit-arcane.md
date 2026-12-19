@@ -18,12 +18,27 @@ d'affichage, pas une donnée du joueur. Il est posé sur `<html>` (`data-theme`,
 
 ## Où sont les choses
 
-- `src/presentation/app/styles.css` : les jetons de couleur (`--fond`, `--surface`, `--or`,
-  `--mana-W`…), un bloc par thème. Plus aucune couleur codée en dur hors de ces blocs.
-- `src/presentation/app/arcane.css` : décor, lueurs et animations.
+- `src/presentation/app/themes.css` : **les thèmes, et seulement des variables**. Un bloc par
+  thème : couleurs, polices, formes, décor (fond, étoiles, verre), lueurs et halos, boutons,
+  couleurs de mana. Le haut du fichier décrit chaque famille de variables.
+- `src/presentation/app/styles.css` : la mise en page et les composants, qui lisent ces
+  variables.
+- `src/presentation/app/arcane.css` : décor, lueurs et animations, qui lisent aussi ces
+  variables.
 - `src/presentation/app/appearance.ts` : lecture, enregistrement et application du choix.
 - `src/presentation/decks/aura.ts` : les couleurs d'un deck en variables CSS (`--aura-1`,
   `--aura-2`), pour le liseré et le halo de ses propositions.
+
+## Un thème = un bloc de variables
+
+Aucune feuille, hors `themes.css`, ne teste quel thème est actif, et aucune ne contient de
+couleur en dur : un test (`themes.test.ts`) le vérifie. Les boutons, par exemple, prennent leurs
+couleurs dans `--bouton-fond`, `--bouton-reflet` et `--bouton-texte`, que chaque sorte de bouton
+redéfinit (le bouton doré d'un panneau : `.button-primary`).
+
+Ajouter un thème revient donc à écrire un bloc dans `themes.css` qui redéfinit les variables
+voulues. C'est ce qui rendra possible, plus tard, un thème propre à une extension (voir
+`docs/idees/theme-par-extension.md`).
 
 ## Effets
 

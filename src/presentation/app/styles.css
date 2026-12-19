@@ -1,104 +1,9 @@
 /* Styles de base : mobile d'abord (360 px), lisibles jusqu'à 1 440 px. */
 :root {
-  /* Thème « Nuit arcane » (par défaut) : encre de nuit, parchemin clair, lueurs dorées. */
-  --fond: #0b0e1a;
-  --surface: rgb(27 32 54 / 88%);
-  --surface-pleine: #1b2036;
-  --surface-douce: #252c4a;
-  --texte: #eee7d6;
-  --texte-doux: #aab2c8;
-  --accent: #e2b75c;
-  --accent-clair: #f1d08a;
-  --sur-accent: #1a1406;
-  --lien: #f1cd7e;
-  --or: #e2b75c;
-  --or-clair: #f3d48b;
-  --bordure: rgb(226 183 92 / 18%);
-  --bordure-forte: rgb(226 183 92 / 38%);
-  --avertissement: rgb(226 183 92 / 14%);
-  --erreur: rgb(226 87 59 / 20%);
-  --texte-erreur: #ff9c85;
-  --texte-alerte: #f3d48b;
-  --texte-succes: #7fdc9f;
-  --desactive: #3a4260;
-  --sur-desactive: #8d95ad;
-  --focus: #f3d48b;
-  --entete: #070912;
-  --entete-texte: #f3ead5;
-  --entete-doux: #a9b0c6;
-  --entete-survol: #1b2036;
-  --entete-actif: #252c4a;
-  --voile: rgb(4 6 14 / 70%);
-  --champ: #12162a;
-  --rayon: 0.75rem;
-  --ombre: 0 6px 18px rgb(0 0 0 / 45%);
-  --lueur: 0 0 0 1px rgb(226 183 92 / 35%), 0 0 18px rgb(226 183 92 / 28%);
-  --hauteur-menu: 4.25rem;
-
-  /* Couleurs de mana, reprises par les pastilles, les auras des decks et les cadres. */
-  --mana-W: #f3e9c2;
-  --mana-U: #4b9fe6;
-  --mana-B: #9a7fbf;
-  --mana-R: #ea5f3f;
-  --mana-G: #43b46f;
-  --mana-C: #b9b3a5;
-
-  /* Titres en romain à empattements, pour l'esprit « grimoire » ; polices du système. */
-  --police-titres: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-
-  color-scheme: dark;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  font-family: var(--police-texte);
   line-height: 1.5;
   color: var(--texte);
   background: var(--fond);
-}
-
-/* Thème « Parchemin » : la charte claire d'origine. */
-:root[data-theme='parchemin'] {
-  --fond: #f4f1ea;
-  --surface: #ffffff;
-  --surface-pleine: #ffffff;
-  --surface-douce: #efeadf;
-  --texte: #1b2230;
-  --texte-doux: #4f5869;
-  --accent: #1f2a44;
-  --accent-clair: #2a3656;
-  --sur-accent: #ffffff;
-  --lien: #1f2a44;
-  --or: #b7862f;
-  --or-clair: #e2c27d;
-  --bordure: #e2dccd;
-  --bordure-forte: #cfc8b8;
-  --avertissement: #fff4d6;
-  --erreur: #fde4e1;
-  --texte-erreur: #8a1c12;
-  --texte-alerte: #6b4e00;
-  --texte-succes: #1d5e2c;
-  --desactive: #9aa3b5;
-  --sur-desactive: #ffffff;
-  --focus: #c8553d;
-  --entete: #1f2a44;
-  --entete-texte: #f4f1ea;
-  --entete-doux: #c9cfdb;
-  --entete-survol: #2a3656;
-  --entete-actif: #f4f1ea;
-  --voile: rgb(27 34 48 / 45%);
-  --champ: #ffffff;
-  --ombre: 0 2px 6px rgb(27 34 48 / 18%);
-  --lueur: 0 0 0 2px #b7862f;
-  --mana-W: #e9ddb0;
-  --mana-U: #2f6db5;
-  --mana-B: #3a3840;
-  --mana-R: #c8452c;
-  --mana-G: #2f7d4f;
-  --mana-C: #a6a091;
-
-  color-scheme: light;
 }
 
 * {
@@ -125,7 +30,8 @@ body {
   justify-content: space-between;
   padding: 0.7rem 1rem;
   color: var(--entete-texte);
-  background: var(--entete);
+  background: var(--entete-fond);
+  border-bottom: 1px solid var(--entete-bordure);
 }
 
 .layout__brand {
@@ -161,6 +67,10 @@ body {
   font-size: 1.25rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
+  /* Nom de l'appli : couleur pleine, ou dégradé découpé dans le texte (selon le thème). */
+  color: var(--titre-appli-couleur);
+  background: var(--titre-appli-fond);
+  background-clip: text;
 }
 
 .layout__tagline {
@@ -204,9 +114,10 @@ body {
   left: 0;
   z-index: 10;
   padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
-  background: var(--surface);
-  border-top: 1px solid var(--bordure);
+  background: var(--barre-onglets-fond);
+  border-top: 1px solid var(--barre-onglets-bordure);
   box-shadow: 0 -2px 10px rgb(0 0 0 / 12%);
+  backdrop-filter: var(--flou-barre);
 }
 
 .main-nav__list {
@@ -234,8 +145,9 @@ body {
 }
 
 .main-nav__link[aria-current='page'] {
-  color: var(--lien);
-  background: var(--surface-douce);
+  color: var(--onglet-actif-texte);
+  background: var(--onglet-actif-fond);
+  box-shadow: var(--onglet-actif-bord);
 }
 
 @media (min-width: 64rem) {
@@ -255,6 +167,9 @@ body {
     justify-content: flex-start;
     height: 100vh;
     padding: 1.75rem 1.25rem;
+    background: var(--entete-fond-large);
+    border-right: 1px solid var(--entete-bordure);
+    border-bottom: none;
   }
 
   .layout__tagline {
@@ -274,6 +189,7 @@ body {
     background: none;
     border: none;
     box-shadow: none;
+    backdrop-filter: none;
   }
 
   .main-nav__list {
@@ -296,8 +212,8 @@ body {
   }
 
   .main-nav__link[aria-current='page'] {
-    color: var(--texte);
-    background: var(--entete-actif);
+    color: var(--onglet-actif-texte-large);
+    background: var(--onglet-actif-fond-large);
   }
 
   .layout__main {
@@ -394,22 +310,36 @@ body {
   background: var(--erreur);
 }
 
+/*
+ * Boutons. Leurs couleurs passent par trois variables, que chaque sorte de bouton redéfinit :
+ * --bouton-fond, --bouton-reflet (le reflet qui passe au survol, voir arcane.css) et
+ * --bouton-texte. Les boutons sans classe sont les boutons principaux.
+ */
+button,
+.button-like {
+  --bouton-fond: var(--accent);
+  --bouton-reflet: var(--accent-clair);
+  --bouton-texte: var(--sur-accent);
+}
+
 button {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
   font: inherit;
   font-weight: 600;
-  color: var(--sur-accent);
+  color: var(--bouton-texte);
   cursor: pointer;
-  background: var(--accent);
+  background: var(--bouton-fond);
   border: none;
-  border-radius: 0.6rem;
+  border-radius: var(--rayon-bouton);
 }
 
 button:disabled {
+  --bouton-fond: var(--desactive);
+  --bouton-reflet: var(--desactive);
+  --bouton-texte: var(--sur-desactive);
+
   cursor: not-allowed;
-  color: var(--sur-desactive);
-  background: var(--desactive);
 }
 
 h2,
@@ -457,9 +387,11 @@ a {
   border: 1px solid var(--bordure-forte);
 }
 
+/* Bouton doré : l'action principale d'un panneau (« Voir les decks proposés »…). */
 .button-primary {
-  color: var(--texte);
-  background: var(--or);
+  --bouton-fond: var(--or);
+  --bouton-reflet: var(--or-clair);
+  --bouton-texte: var(--sur-or);
 }
 
 /* --- Symboles de mana --- */
@@ -982,21 +914,16 @@ a {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
   font-weight: 600;
-  color: var(--sur-accent);
+  color: var(--bouton-texte);
   text-decoration: none;
-  background: var(--accent);
-  border-radius: 0.6rem;
+  background: var(--bouton-fond);
+  border-radius: var(--rayon-bouton);
 }
 
 .button-like.button-secondary {
   color: var(--lien);
   background: var(--surface);
   border: 1px solid var(--bordure-forte);
-}
-
-.button-like.button-primary {
-  color: var(--texte);
-  background: var(--or);
 }
 
 .decks__proposals {
@@ -1167,7 +1094,7 @@ a {
   color: var(--texte);
   background: var(--surface);
   border: 1px solid var(--bordure-forte);
-  border-radius: 1.25rem;
+  border-radius: var(--rayon-pastille);
 }
 
 .filter-chip[aria-pressed='true'] {
@@ -1213,7 +1140,7 @@ a {
 
 .color-dot--multicolor,
 .tile__frame--multicolor {
-  background: linear-gradient(135deg, #d9b24a, #c0602f);
+  background: var(--mana-multi);
 }
 
 .color-dot--colorless,
@@ -1294,7 +1221,7 @@ a {
   overflow: hidden;
   font-size: 0.7rem;
   font-weight: 700;
-  color: #1b2230;
+  color: var(--cadre-texte);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1385,8 +1312,9 @@ a {
   padding: 0.6rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   background: var(--surface-pleine);
+  border-top: 1px solid var(--fiche-bordure);
   border-radius: 1.1rem 1.1rem 0 0;
-  box-shadow: 0 -6px 24px rgb(0 0 0 / 20%);
+  box-shadow: var(--fiche-ombre);
   animation: sheet-in 0.18s ease-out;
 }
 
