@@ -7,6 +7,7 @@ import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore, useServices } from '../app/services';
 import { decksPath, gatherPath, savedDeckPath } from './DecksPage';
 import { DeckView, deckCardsOf, swapCard } from './DeckView';
+import { LIFE_COUNTER_PATH } from '../game/LifeCounterPage';
 import { useProposals, useReserve } from './use-reserve';
 
 const toEntries = (cards: readonly PoolCard[]) =>
@@ -210,6 +211,11 @@ export function SavedDeckPage() {
               Mis de côté : {progress.done} / {progress.total} cartes.
             </p>
           )}
+          <p>
+            <Link to={LIFE_COUNTER_PATH} className="button-like button-secondary">
+              Lancer une partie (compteur de points de vie)
+            </Link>
+          </p>
           {name === null ? (
             <button
               type="button"

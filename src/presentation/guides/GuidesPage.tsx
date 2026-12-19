@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { LIFE_COUNTER_PATH } from '../game/LifeCounterPage';
 
 export const GUIDES_PATH = '/guides';
 export const BUILD_GUIDE_PATH = '/guides/construire';
@@ -39,6 +40,15 @@ export function GuidesPage() {
             <span>
               Vol, piétinement, célérité, flash, regard, trésor… : chaque terme des cartes expliqué,
               avec un exemple.
+            </span>
+          </Link>
+        </li>
+        <li>
+          <Link to={LIFE_COUNTER_PATH} className="guide-card">
+            <strong>Compteur de points de vie</strong>
+            <span>
+              Pour une partie avec tes vraies cartes : téléphone posé à plat entre les deux joueurs,
+              pile ou face, dé et marqueurs poison.
             </span>
           </Link>
         </li>
