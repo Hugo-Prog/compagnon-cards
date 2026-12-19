@@ -9,7 +9,9 @@ import {
 } from '../../domain/cards/card';
 import { evaluateCard, ROLE_LABELS } from '../../domain/recommendation/card-evaluation';
 import { cardPath } from './GalleryPage';
+import { KeywordList } from './KeywordList';
 import { ManaCost } from './ManaSymbols';
+import { useCardSwipe } from './swipe';
 
 const score = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
@@ -32,21 +34,36 @@ export function Stars({ value }: { value: number }) {
   );
 }
 
+/** Carte voisine dans la liste de l'écran (deck, lot), pour passer d'une fiche à l'autre. */
+export interface SheetNeighbour {
+  card: Card;
+  open: () => void;
+}
+
 /**
  * Fiche d'une carte, ouverte en bas de l'écran (au centre sur grand écran) : grande image, note,
- * rôles et raisons calculés par l'appli, puis les actions propres à l'écran (quantité, échange…).
- * Échap, le fond ou « Fermer » la referment ; le focus revient alors à la tuile touchée.
+ * rôles et raisons calculés par l'appli, capacités expliquées, puis les actions propres à
+ * l'écran (quantité, échange…). Échap, le fond ou « Fermer » la referment ; le focus revient
+ * alors à la tuile touchée. Avec des voisines, on passe à la carte précédente ou suivante par
+ * un balayage, les flèches du clavier ou les boutons.
  */
 export function CardSheet({
   card,
   reasons,
   onClose,
+  previous,
+  next,
+  position,
   children,
 }: {
   card: Card;
   /** Raisons à afficher à la place de celles de l'évaluation (celles du deck, par exemple). */
   reasons?: readonly string[];
   onClose: () => void;
+  previous?: SheetNeighbour | undefined;
+  next?: SheetNeighbour | undefined;
+  /** Place de la carte dans la liste, par exemple « 3 / 21 ». */
+  position?: string | undefined;
   children?: ReactNode;
 }) {
   const titleId = useId();
@@ -58,6 +75,13 @@ export function CardSheet({
   const shown = reasons ?? evaluation.reasons;
 
   const panel = useRef<HTMLElement>(null);
+  const swipe = useCardSwipe((direction) => {
+    (direction === 'next' ? next : previous)?.open();
+  });
+  // Nouvelle carte dans la même fiche : on repart du haut.
+  useEffect(() => {
+    if (panel.current) panel.current.scrollTop = 0;
+  }, [card.id]);
 
   // Fenêtre modale : le focus va au panneau (sans le faire défiler, pour garder le nom de la
   // carte en vue), Tab tourne à l'intérieur, la page dessous ne défile plus, Échap referme.
@@ -94,11 +118,44 @@ export function CardSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        onTouchStart={swipe.onTouchStart}
+        onTouchEnd={swipe.onTouchEnd}
       >
         <span className="sheet__handle" aria-hidden="true" />
+        {(previous ?? next) && (
+          <nav className="sheet__nav" aria-label="Cartes voisines">
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={!previous}
+              aria-label={previous ? `Carte précédente : ${displayName(previous.card)}` : undefined}
+              onClick={previous?.open}
+            >
+              ← Précédente
+            </button>
+            {position && <span className="sheet__position">{position}</span>}
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={!next}
+              aria-label={next ? `Carte suivante : ${displayName(next.card)}` : undefined}
+              onClick={next?.open}
+            >
+              Suivante →
+            </button>
+          </nav>
+        )}
         <div className="sheet__head">
+          {/* La clé rejoue l'apparition de l'image à chaque nouvelle carte. */}
           {images ? (
-            <img className="sheet__image" src={images.normal} alt="" width={488} height={680} />
+            <img
+              key={card.id}
+              className="sheet__image"
+              src={images.normal}
+              alt=""
+              width={488}
+              height={680}
+            />
           ) : null}
           <div className="sheet__summary">
             <h2 id={titleId} className="sheet__title">
@@ -131,6 +188,8 @@ export function CardSheet({
           </ul>
         )}
         <p className="sheet__hint">Note et raisons calculées par l'appli, à titre indicatif.</p>
+        {/* Capacités de la carte : un toucher affiche leur explication. */}
+        <KeywordList key={card.id} keywords={card.keywords} />
         {children}
         <div className="sheet__footer">
           <Link to={cardPath(card, setCode)} className="button-like button-secondary">

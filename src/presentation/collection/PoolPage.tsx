@@ -394,7 +394,21 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
       (a, b) =>
         GROUP_ORDER.indexOf(colorGroupOf(a.card)) - GROUP_ORDER.indexOf(colorGroupOf(b.card)),
     );
-  const opened = contents.find(({ card }) => card.id === openId);
+  // Fiche : la carte ouverte et ses voisines, dans l'ordre des tuiles affichées.
+  const openIndex = shown.findIndex(({ card }) => card.id === openId);
+  const opened =
+    openIndex >= 0 ? shown[openIndex] : contents.find(({ card }) => card.id === openId);
+  const neighbour = (i: number) => {
+    const item = openIndex >= 0 ? shown[i] : undefined;
+    return item
+      ? {
+          card: item.card,
+          open: () => {
+            setOpenId(item.card.id);
+          },
+        }
+      : undefined;
+  };
   // Dernier exemplaire retiré : la tuile disparaît (et la fiche se ferme). On le dit, avec
   // « Annuler », et le focus va sur ce bouton plutôt que de se perdre dans la page.
   const [removed, setRemoved] = useState<Card | null>(null);
@@ -497,6 +511,11 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
           onClose={() => {
             setOpenId(null);
           }}
+          previous={neighbour(openIndex - 1)}
+          next={neighbour(openIndex + 1)}
+          position={
+            openIndex >= 0 ? `${String(openIndex + 1)} / ${String(shown.length)}` : undefined
+          }
         >
           <QuantityControls
             name={displayName(opened.card)}

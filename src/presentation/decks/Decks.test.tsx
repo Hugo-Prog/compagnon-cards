@@ -126,6 +126,21 @@ describe('écrans des decks', () => {
     expect(screen.getByText(/reprenaient presque les mêmes cartes/)).toBeVisible();
   });
 
+  it('passe d’une carte du deck à l’autre dans la fiche, dans l’ordre des piles', async () => {
+    const user = userEvent.setup();
+    await setup('/extensions/tst/decks/proposition/RG');
+    const tuiles = await screen.findAllByRole('button', { name: /: détail et échange$/ }, attente);
+    await user.click(premier(tuiles));
+    const fiche = screen.getByRole('dialog');
+    expect(fiche).toHaveTextContent(`1 / ${String(tuiles.length)}`);
+    // La deuxième tuile de l'écran est la carte suivante.
+    const deuxieme = tuiles[1]?.getAttribute('aria-label')?.split(',')[0] ?? '';
+    await user.click(screen.getByRole('button', { name: `Carte suivante : ${deuxieme}` }));
+    expect(screen.getByRole('dialog', { name: deuxieme })).toHaveTextContent(
+      `2 / ${String(tuiles.length)}`,
+    );
+  });
+
   it('ne garde pas deux fois le même deck', async () => {
     const user = userEvent.setup();
     const { services, router } = await setup('/extensions/tst/decks/proposition/RG');

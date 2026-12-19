@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { findKeyword } from '../../domain/keywords/keyword';
 import { useServices } from '../app/services';
 
@@ -9,6 +9,7 @@ import { useServices } from '../app/services';
 export function KeywordList({ keywords }: { keywords: readonly string[] }) {
   const { keywords: glossary } = useServices();
   const [open, setOpen] = useState<string | null>(null);
+  const definitionId = useId();
   if (keywords.length === 0) return null;
 
   const openDefinition = open === null ? undefined : findKeyword(glossary, open);
@@ -33,7 +34,7 @@ export function KeywordList({ keywords }: { keywords: readonly string[] }) {
                 type="button"
                 className="keyword"
                 aria-expanded={isOpen}
-                aria-controls="definition-mot-cle"
+                aria-controls={definitionId}
                 onClick={() => {
                   setOpen(isOpen ? null : keyword);
                 }}
@@ -46,7 +47,7 @@ export function KeywordList({ keywords }: { keywords: readonly string[] }) {
       </ul>
       {openDefinition && (
         <div
-          id="definition-mot-cle"
+          id={definitionId}
           className="keyword-definition"
           role="region"
           aria-label={openDefinition.fr}
