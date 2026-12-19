@@ -6,6 +6,7 @@ import { MyCardsPage } from '../collection/MyCardsPage';
 import { PoolPage } from '../collection/PoolPage';
 import { ProposalPage, SavedDeckPage } from '../decks/DeckPages';
 import { DecksPage } from '../decks/DecksPage';
+import { LIFE_COUNTER_PATH, LifeCounterPage } from '../game/LifeCounterPage';
 import { GatherDeckPage } from '../decks/GatherDeckPage';
 import { BuildGuidePage } from '../guides/BuildGuidePage';
 import { GuidesPage } from '../guides/GuidesPage';
@@ -18,6 +19,8 @@ import { NotFoundPage } from './NotFoundPage';
 
 /** Écrans de l'appli et leurs adresses (après le « # » en ligne). */
 export const routes: RouteObject[] = [
+  // Partie en cours : plein écran, sans menu, téléphone posé à plat entre les joueurs.
+  { path: LIFE_COUNTER_PATH.slice(1), element: <LifeCounterPage /> },
   {
     element: <Layout />,
     children: [

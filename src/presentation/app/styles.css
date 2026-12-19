@@ -2174,3 +2174,224 @@ button.collection__toggle {
   color: var(--texte-doux);
   text-align: center;
 }
+
+/* --- Partie : compteur de points de vie, plein écran --- */
+.partie {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+.partie__joueur {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 14rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--couleur-joueur) 30%, var(--fond));
+}
+
+/* L'adversaire est assis en face : sa moitié est retournée. */
+.partie__joueur--face {
+  transform: rotate(180deg);
+}
+
+/* Deux grandes zones invisibles : la moitié gauche retire un point, la droite en ajoute un. */
+.partie__zone {
+  position: absolute;
+  inset: 0 50% 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 1.5rem;
+  font-size: 2.5rem;
+  font-weight: 300;
+  color: var(--texte-doux);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.partie__zone--plus {
+  inset: 0 0 0 50%;
+  justify-content: flex-end;
+}
+
+.partie__zone:active {
+  background: color-mix(in srgb, var(--couleur-joueur) 25%, transparent);
+}
+
+/* Le centre laisse passer les touchers vers les zones, sauf sur ses petits boutons. */
+.partie__centre {
+  position: relative;
+  display: grid;
+  gap: 0.4rem;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.partie__centre button {
+  pointer-events: auto;
+}
+
+.partie__nom {
+  margin: 0;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+.partie__vie {
+  margin: 0;
+  font-family: var(--police-titres);
+  font-size: clamp(5rem, 22vmin, 10rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.partie__perdu {
+  margin: 0;
+  font-weight: 700;
+  color: var(--texte-erreur);
+}
+
+.partie__petits,
+.partie__poison {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.partie__petits button,
+.partie__poison button {
+  min-width: 3rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  color: var(--texte);
+  background: color-mix(in srgb, var(--fond) 55%, transparent);
+  border: 1px solid var(--bordure-forte);
+  box-shadow: none;
+}
+
+.partie__barre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  background: var(--surface-pleine);
+  border-block: 1px solid var(--bordure);
+}
+
+.partie__tirage {
+  flex-basis: 100%;
+  min-height: 1.5rem;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--or);
+  text-align: center;
+}
+
+.partie__tirage:empty {
+  display: none;
+}
+
+.partie__menu {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  display: grid;
+  gap: 1rem;
+  max-height: 75vh;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  background: var(--surface-pleine);
+  border-top: 1px solid var(--fiche-bordure);
+  border-radius: 1.1rem 1.1rem 0 0;
+  box-shadow: var(--fiche-ombre);
+}
+
+.partie__fermer {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.partie__option {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.partie__cotes {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+
+.partie__cotes legend {
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+
+.partie__cote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: flex-end;
+}
+
+.partie__cote label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.partie__cote input {
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  font: inherit;
+  color: var(--texte);
+  background: var(--champ);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.5rem;
+}
+
+.partie__couleurs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.partie__couleur {
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+}
+
+.partie__couleur[aria-pressed='true'] {
+  border-color: var(--texte);
+  box-shadow: var(--lueur);
+}
+
+.partie__titre {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+}
+
+.partie__historique {
+  padding-left: 1.25rem;
+  margin: 0;
+}
+
+.partie__mention {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+}
