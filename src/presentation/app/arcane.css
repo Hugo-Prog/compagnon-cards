@@ -39,6 +39,7 @@ h3,
 .sheet__title {
   font-family: var(--police-titres);
   letter-spacing: var(--titres-espacement);
+  text-transform: var(--titres-casse);
 }
 
 .layout__main h2 {
@@ -366,6 +367,30 @@ button:disabled {
 }
 
 .appearance__option--parchemin .appearance__swatch {
+  background: var(--apercu-parchemin);
+}
+
+.appearance__option--toile .appearance__swatch {
+  background: var(--apercu-toile);
+}
+
+.appearance__option--cosmos .appearance__swatch {
+  background: var(--apercu-cosmos);
+}
+
+.appearance__option--extension .appearance__swatch {
+  background: var(--apercu-extension);
+}
+
+.appearance__option--classique .appearance__swatch {
+  background: var(--apercu-nuit);
+}
+
+.appearance__option--sombre .appearance__swatch {
+  background: var(--apercu-nuit);
+}
+
+.appearance__option--clair .appearance__swatch {
   background: var(--apercu-parchemin);
 }
 

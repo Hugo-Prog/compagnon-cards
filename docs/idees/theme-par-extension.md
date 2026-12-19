@@ -50,3 +50,17 @@ points, titres en capitales épaisses, couleurs franches.
 4. **Sombre et clair pour chaque ambiance** : Nuit arcane et Parchemin deviennent les deux modes
    de l'ambiance classique ; chaque ambiance d'extension a aussi son mode sombre et son mode
    clair. Le réglage « Mode » (sombre ou clair) est donc distinct du réglage « Ambiance ».
+
+## Réalisé (19 décembre 2026)
+
+- `src/domain/sets/ambiance.ts` : les ambiances et la reconnaissance d'une extension par son nom
+  (« Spider-Man » ou « Marvel » pour Toile et bande dessinée, « Star Trek » pour Espace et
+  passerelle).
+- `src/presentation/app/themes.css` : quatre blocs de variables (deux ambiances, sombre et clair).
+  Un bloc sombre ne s'applique qu'en mode sombre (`:not([data-mode='clair'])`) ; un bloc clair
+  part de Parchemin pour ce qu'il ne redéfinit pas.
+- Réglages › Apparence : « Mode » (sombre ou clair) et « Ambiance » (celle de l'extension
+  ouverte, par défaut ; classique partout ; ou une ambiance d'extension partout).
+- Une partie lancée depuis un deck gardé prend l'ambiance de son extension.
+- Polices : seulement des polices du système (Impact pour les titres de Toile, Bahnschrift ou
+  DIN pour Espace), avec un repli générique ; rien à télécharger.

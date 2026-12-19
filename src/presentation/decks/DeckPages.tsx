@@ -212,7 +212,10 @@ export function SavedDeckPage() {
             </p>
           )}
           <p>
-            <Link to={LIFE_COUNTER_PATH} className="button-like button-secondary">
+            <Link
+              to={`${LIFE_COUNTER_PATH}?extension=${encodeURIComponent(setCode)}`}
+              className="button-like button-secondary"
+            >
               Lancer une partie (compteur de points de vie)
             </Link>
           </p>

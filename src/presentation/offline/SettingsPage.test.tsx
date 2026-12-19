@@ -48,17 +48,25 @@ afterEach(() => {
 });
 
 describe('SettingsPage', () => {
-  it("change le thème et les animations de l'appli", async () => {
+  it("change le mode, l'ambiance et les animations de l'appli", async () => {
     const user = userEvent.setup();
     renderSettings([]);
 
-    expect(await screen.findByRole('radio', { name: /Nuit arcane/ })).toBeChecked();
-    await user.click(screen.getByRole('radio', { name: /Parchemin/ }));
+    expect(await screen.findByRole('radio', { name: /^Sombre/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Celle de l’extension ouverte/ })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /^Clair/ }));
+    await user.click(screen.getByRole('radio', { name: /Toile et bande dessinée, partout/ }));
     await user.click(screen.getByRole('radio', { name: /Réduites/ }));
 
-    expect(screen.getByRole('radio', { name: /Parchemin/ })).toBeChecked();
-    expect(document.documentElement.dataset.theme).toBe('parchemin');
-    expect(document.documentElement.dataset.motion).toBe('reduites');
+    const root = document.documentElement;
+    expect(screen.getByRole('radio', { name: /^Clair/ })).toBeChecked();
+    expect(root.dataset.mode).toBe('clair');
+    expect(root.dataset.ambiance).toBe('toile');
+    expect(root.dataset.motion).toBe('reduites');
+
+    await user.click(screen.getByRole('radio', { name: /Classique partout/ }));
+    expect(root.dataset.ambiance).toBe('classique');
+    expect(screen.getByRole('radio', { name: /Espace et passerelle, partout/ })).not.toBeChecked();
   });
 
   it('liste les extensions gardées, leur place et le total', async () => {

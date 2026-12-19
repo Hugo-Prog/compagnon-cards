@@ -37,8 +37,9 @@ couleurs dans `--bouton-fond`, `--bouton-reflet` et `--bouton-texte`, que chaque
 redéfinit (le bouton doré d'un panneau : `.button-primary`).
 
 Ajouter un thème revient donc à écrire un bloc dans `themes.css` qui redéfinit les variables
-voulues. C'est ce qui rendra possible, plus tard, un thème propre à une extension (voir
-`docs/idees/theme-par-extension.md`).
+voulues. Les ambiances d'extension (Toile et bande dessinée, Espace et passerelle) sont faites
+ainsi, chacune en sombre et en clair (voir `docs/idees/theme-par-extension.md`). Le mode est posé
+sur `<html>` par `data-mode`, l'ambiance par `data-ambiance`.
 
 ## Effets
 

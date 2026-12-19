@@ -1,7 +1,14 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useOfflineStore, useServices, useSetsStore } from '../app/services';
-import { setAppearance, useAppearance, type Motion, type Theme } from '../app/appearance';
+import {
+  setAppearance,
+  useAppearance,
+  type AmbianceChoice,
+  type Mode,
+  type Motion,
+} from '../app/appearance';
+import { AMBIANCES } from '../../domain/sets/ambiance';
 import { formatBytes, formatShortDate } from '../format';
 
 /** Écran « Réglages » : extensions gardées hors ligne et place occupée. */
@@ -96,9 +103,23 @@ export function SettingsPage() {
   );
 }
 
-const THEMES: { value: Theme; label: string; hint: string }[] = [
-  { value: 'nuit', label: 'Nuit arcane', hint: 'sombre, lueurs dorées' },
-  { value: 'parchemin', label: 'Parchemin', hint: 'clair, sobre' },
+const MODES: { value: Mode; label: string; hint: string }[] = [
+  { value: 'sombre', label: 'Sombre', hint: 'fond de nuit (Nuit arcane en ambiance classique)' },
+  { value: 'clair', label: 'Clair', hint: 'fond clair (Parchemin en ambiance classique)' },
+];
+
+const AMBIANCE_CHOICES: { value: AmbianceChoice; label: string; hint: string }[] = [
+  {
+    value: 'extension',
+    label: 'Celle de l’extension ouverte',
+    hint: 'dans une extension qui a la sienne ; classique ailleurs',
+  },
+  { value: 'classique', label: 'Classique partout', hint: 'Nuit arcane ou Parchemin' },
+  ...AMBIANCES.map((a) => ({
+    value: a.id,
+    label: `${a.label}, partout`,
+    hint: `l’ambiance de ${a.forSets}, sur toute l’appli`,
+  })),
 ];
 
 const MOTIONS: { value: Motion; label: string; hint: string }[] = [
@@ -106,31 +127,55 @@ const MOTIONS: { value: Motion; label: string; hint: string }[] = [
   { value: 'reduites', label: 'Réduites', hint: 'aucun mouvement superflu' },
 ];
 
-/** Thème et animations, gardés sur l'appareil. */
+/** Mode, ambiance et animations, gardés sur l'appareil. */
 function AppearanceSettings() {
-  const { theme, motion } = useAppearance();
+  const { mode, ambiance, motion } = useAppearance();
   return (
     <div className="panel appearance">
       <h3>Apparence</h3>
       <fieldset className="appearance__group">
-        <legend>Thème</legend>
-        {THEMES.map((t) => (
-          <label key={t.value} className={`appearance__option appearance__option--${t.value}`}>
+        <legend>Mode</legend>
+        {MODES.map((m) => (
+          <label key={m.value} className={`appearance__option appearance__option--${m.value}`}>
             <input
               type="radio"
-              name="theme"
-              value={t.value}
-              checked={theme === t.value}
+              name="mode"
+              value={m.value}
+              checked={mode === m.value}
               onChange={() => {
-                setAppearance({ theme: t.value });
+                setAppearance({ mode: m.value });
               }}
             />
             <span className="appearance__swatch" aria-hidden="true" />
             <span>
-              <strong>{t.label}</strong> <small>{t.hint}</small>
+              <strong>{m.label}</strong> <small>{m.hint}</small>
             </span>
           </label>
         ))}
+      </fieldset>
+      <fieldset className="appearance__group">
+        <legend>Ambiance</legend>
+        {AMBIANCE_CHOICES.map((a) => (
+          <label key={a.value} className={`appearance__option appearance__option--${a.value}`}>
+            <input
+              type="radio"
+              name="ambiance"
+              value={a.value}
+              checked={ambiance === a.value}
+              onChange={() => {
+                setAppearance({ ambiance: a.value });
+              }}
+            />
+            <span className="appearance__swatch" aria-hidden="true" />
+            <span>
+              <strong>{a.label}</strong> <small>{a.hint}</small>
+            </span>
+          </label>
+        ))}
+        <p className="settings__meta">
+          Chaque ambiance a son mode sombre et son mode clair. Elles sont dessinées pour l’appli :
+          aucun logo ni élément officiel.
+        </p>
       </fieldset>
       <fieldset className="appearance__group">
         <legend>Animations</legend>
