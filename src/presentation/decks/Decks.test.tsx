@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
@@ -105,6 +105,24 @@ describe('écrans des decks', () => {
     const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
     expect(liens.length).toBeLessThan(3);
     expect(screen.getByText(/reprenaient presque les mêmes cartes/)).toBeVisible();
+  });
+
+  it('ne garde pas deux fois le même deck', async () => {
+    const user = userEvent.setup();
+    const { services, router } = await setup('/extensions/tst/decks/proposition/RG');
+    await user.click(await screen.findByRole('button', { name: 'Garder ce deck' }, attente));
+    await screen.findByRole('heading', { name: 'Ce deck' });
+    expect(services.decksStore.getState().decks).toHaveLength(1);
+
+    // Retour à la liste : la proposition est marquée, puis elle renvoie au deck gardé.
+    await act(() => router.navigate('/extensions/tst/decks'));
+    expect(await screen.findByText('Déjà gardé', {}, attente)).toBeVisible();
+    await act(() => router.navigate('/extensions/tst/decks/proposition/RG'));
+    expect(
+      await screen.findByText(/Ce deck est déjà dans tes decks gardés/, {}, attente),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Garder ce deck' })).not.toBeInTheDocument();
+    expect(services.decksStore.getState().decks).toHaveLength(1);
   });
 
   it('offre un raccourci vers les decks en haut du contenu d’un lot', async () => {

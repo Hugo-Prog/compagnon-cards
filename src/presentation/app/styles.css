@@ -947,6 +947,15 @@ a {
   color: var(--texte-doux);
 }
 
+/* « Déjà gardé » : un repère discret à côté du nom d'une proposition. */
+.decks__kept {
+  margin-left: 0.5rem;
+  font-family: var(--police-texte);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--texte-succes);
+}
+
 .deck__indicative {
   background: var(--avertissement);
 }

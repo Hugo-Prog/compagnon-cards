@@ -1,7 +1,7 @@
 import { useMemo, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { resolvePool, type PoolCard } from '../../domain/collection/pool';
-import { deckToText } from '../../domain/deck/deck';
+import { deckToText, findSameDeck } from '../../domain/deck/deck';
 import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore, useServices } from '../app/services';
 import { decksPath, savedDeckPath } from './DecksPage';
@@ -55,6 +55,12 @@ export function ProposalPage() {
   );
   const { decksStore } = useServices();
   const navigate = useNavigate();
+  // Le même deck (mêmes cartes) est peut-être déjà gardé : on y renvoie au lieu d'en créer un autre.
+  const savedDecks = useDecksStore((s) => s.decks);
+  const alreadyKept = useMemo(
+    () => findSameDeck(savedDecks, setCode, toEntries(deckCards)),
+    [savedDecks, setCode, deckCards],
+  );
 
   if (!ready) return <p role="status">Chargement…</p>;
   // Plus aucune carte pour cette extension (lot supprimé, puis retour arrière ou favori) :
@@ -101,11 +107,20 @@ export function ProposalPage() {
       >
         <div className="deck__actions">
           <h3>Et maintenant ?</h3>
-          {edited && <p>Tu as modifié cette proposition : garde-la pour la retrouver.</p>}
+          {alreadyKept ? (
+            <p className="notice">
+              Ce deck est déjà dans tes decks gardés :{' '}
+              <Link to={savedDeckPath(setCode, alreadyKept.id)}>{alreadyKept.name}</Link>.
+            </p>
+          ) : (
+            edited && <p>Tu as modifié cette proposition : garde-la pour la retrouver.</p>
+          )}
           <div className="pool__buttons">
-            <button type="button" onClick={() => void keep()}>
-              Garder ce deck
-            </button>
+            {!alreadyKept && (
+              <button type="button" onClick={() => void keep()}>
+                Garder ce deck
+              </button>
+            )}
             <CopyList proposal={proposal} />
           </div>
         </div>
