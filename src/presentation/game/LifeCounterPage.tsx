@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import type { Color } from '../../domain/cards/card';
 import {
   change,
@@ -12,6 +12,7 @@ import {
   type Counter,
 } from '../../domain/game/life-counter';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
+import { useExtensionAmbiance } from '../app/use-extension-ambiance';
 import { COLOR_LABELS } from '../labels';
 import { loadSavedGame, storeSavedGame, type SavedGame } from './life-game-storage';
 
@@ -57,6 +58,9 @@ export function LifeCounterPage() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [draw, setDraw] = useState<string | null>(null);
   useWakeLock();
+  // Lancée depuis un deck (?extension=spm), la partie prend l'ambiance de son extension.
+  const [params] = useSearchParams();
+  useExtensionAmbiance(params.get('extension')?.toLowerCase() ?? undefined);
   useEffect(() => {
     storeSavedGame(saved);
   }, [saved]);

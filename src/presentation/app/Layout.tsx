@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { COLLECTION_PATH } from '../collection/CollectionPage';
 import { motionAllowed } from './appearance';
+import { useExtensionAmbiance } from './use-extension-ambiance';
 import { useCollectionStore, useServices, useSetsStore } from './services';
 
 /** Mention exigée par la Politique des contenus de fans de Wizards. */
@@ -134,6 +135,8 @@ function CurrentSetName({ pathname }: { pathname: string }) {
 export function Layout() {
   const { symbolsStore, offlineStore, collectionStore, decksStore } = useServices();
   const { pathname, search } = useLocation();
+  // Ambiance de l'extension ouverte (Spider-Man, Star Trek…), si le réglage le veut.
+  useExtensionAmbiance(setCodeOf(pathname));
 
   // Icônes de mana, extensions gardées hors ligne, lots de cartes et decks gardés servent sur
   // plusieurs écrans : on les charge une fois.

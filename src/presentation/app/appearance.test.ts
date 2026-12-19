@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_APPEARANCE,
   applyAppearance,
+  effectiveAmbiance,
   motionAllowed,
   parseAppearance,
   setAppearance,
+  setOpenExtensionAmbiance,
 } from './appearance';
 
 afterEach(() => {
@@ -17,14 +19,27 @@ describe('parseAppearance', () => {
   it("donne l'apparence par défaut sans valeur ou avec une valeur abîmée", () => {
     expect(parseAppearance(null)).toEqual(DEFAULT_APPEARANCE);
     expect(parseAppearance('{pas du json')).toEqual(DEFAULT_APPEARANCE);
-    expect(parseAppearance('{"theme":"néon","motion":42}')).toEqual(DEFAULT_APPEARANCE);
+    expect(parseAppearance('{"mode":"néon","ambiance":"disco","motion":42}')).toEqual(
+      DEFAULT_APPEARANCE,
+    );
   });
 
   it('lit une apparence enregistrée', () => {
-    expect(parseAppearance('{"theme":"parchemin","motion":"reduites"}')).toEqual({
-      theme: 'parchemin',
+    expect(parseAppearance('{"mode":"clair","ambiance":"cosmos","motion":"reduites"}')).toEqual({
+      mode: 'clair',
+      ambiance: 'cosmos',
       motion: 'reduites',
     });
+    expect(parseAppearance('{"mode":"sombre","ambiance":"classique"}').ambiance).toBe('classique');
+  });
+
+  it('reprend l’ancien réglage « theme » comme mode', () => {
+    expect(parseAppearance('{"theme":"parchemin","motion":"completes"}')).toEqual({
+      mode: 'clair',
+      ambiance: 'extension',
+      motion: 'completes',
+    });
+    expect(parseAppearance('{"theme":"nuit"}').mode).toBe('sombre');
   });
 });
 
@@ -34,13 +49,16 @@ describe('setAppearance', () => {
     meta.name = 'theme-color';
     document.head.append(meta);
 
-    setAppearance({ theme: 'parchemin' });
+    setAppearance({ mode: 'clair', ambiance: 'classique' });
 
-    expect(document.documentElement.dataset.theme).toBe('parchemin');
-    expect(document.documentElement.dataset.motion).toBe('completes');
+    const root = document.documentElement;
+    expect(root.dataset.mode).toBe('clair');
+    expect(root.dataset.ambiance).toBe('classique');
+    expect(root.dataset.motion).toBe('completes');
     expect(meta.getAttribute('content')).toBe('#1f2a44');
     expect(parseAppearance(localStorage.getItem('compagnon-cards.apparence'))).toEqual({
-      theme: 'parchemin',
+      mode: 'clair',
+      ambiance: 'classique',
       motion: 'completes',
     });
     meta.remove();
@@ -51,6 +69,26 @@ describe('setAppearance', () => {
     document.documentElement.dataset.motion = '';
     applyAppearance();
     expect(document.documentElement.dataset.motion).toBe('reduites');
+  });
+});
+
+describe('ambiance', () => {
+  it('prend celle de l’extension ouverte, selon le réglage', () => {
+    setAppearance({ ambiance: 'extension' });
+    expect(document.documentElement.dataset.ambiance).toBe('classique');
+    setOpenExtensionAmbiance('toile');
+    expect(document.documentElement.dataset.ambiance).toBe('toile');
+
+    setAppearance({ ambiance: 'classique' });
+    expect(document.documentElement.dataset.ambiance).toBe('classique');
+    setAppearance({ ambiance: 'cosmos' });
+    expect(document.documentElement.dataset.ambiance).toBe('cosmos');
+
+    setOpenExtensionAmbiance(undefined);
+    expect(effectiveAmbiance({ ...DEFAULT_APPEARANCE, ambiance: 'extension' })).toBe('classique');
+    expect(effectiveAmbiance({ ...DEFAULT_APPEARANCE, ambiance: 'extension' }, 'cosmos')).toBe(
+      'cosmos',
+    );
   });
 });
 

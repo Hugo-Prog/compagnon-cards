@@ -10,6 +10,9 @@ export default mergeConfig(
       // Les tests de bout en bout (e2e/) tournent avec Playwright, pas avec Vitest.
       exclude: [...configDefaults.exclude, 'e2e/**'],
       setupFiles: ['./src/test/setup.ts'],
+      // Les feuilles de l'appli sont lues par le test des thèmes (import « ?raw ») : sans
+      // cette ligne, Vitest les remplace par un texte vide.
+      css: { include: [/src\/presentation\/app\/.+\.css/] },
       restoreMocks: true,
       coverage: {
         provider: 'v8',
