@@ -60,7 +60,14 @@ Corrigé ensuite dans la branche `feature/audit-mineurs` (17 décembre 2026) :
 | S3      | « Effacer les filtres » n'apparaît qu'avec un filtre actif.                                                       |
 | S6      | « Garder ce deck » remplace la proposition dans l'historique.                                                     |
 
-Restent ouverts : S4 (calcul de l'analyseur pendant l'affichage, à reprendre avec le Web Worker prévu en V2) et S5 (« Annuler » partout).
+Enfin, dans la branche `feature/suggestions-audit` (19 décembre 2026) :
+
+| Constat | Correction                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S4      | Le calcul des propositions démarre juste après l'affichage (`afterNextPaint`), et l'analyseur des échanges n'est construit qu'à sa première utilisation. Mesuré sur un téléphone simulé : sans ralentissement, « Calcul en cours » est peint vers 30 ms et les decks arrivent vers 70 ms (avant : peints ensemble) ; processeur ralenti 4 fois, le titre arrive en 30 à 40 ms (avant : jusqu'à 110 ms). |
+| S5      | « Annuler » aussi après un ajout par le nom et dans la galerie en mode ajout.                                                                                                                                                                                                                                                                                                                           |
+
+Tous les constats et toutes les suggestions de l'audit sont traités.
 
 ---
 

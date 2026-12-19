@@ -307,7 +307,7 @@ function NameEntry({
   onAdd: (cardId: string, count?: number) => Promise<void>;
 }) {
   const [query, setQuery] = useState('');
-  const [last, setLast] = useState<string | null>(null);
+  const [last, setLast] = useState<Card | null>(null);
   const results = searchByName(cards, query);
 
   return (
@@ -332,7 +332,7 @@ function NameEntry({
                 aria-label={`Ajouter ${displayName(card)} (n° ${collectorLabel(card, setCode)})`}
                 onClick={() => {
                   void onAdd(card.id);
-                  setLast(displayName(card));
+                  setLast(card);
                 }}
               >
                 <Thumbnail card={card} />
@@ -350,7 +350,21 @@ function NameEntry({
       <p aria-live="polite" className="entry__feedback">
         {query.trim() !== '' && results.length === 0
           ? `Aucune carte ne contient « ${query.trim()} » dans son nom.`
-          : last && `Ajoutée : ${last}.`}
+          : last && (
+              <>
+                Ajoutée : {displayName(last)}.{' '}
+                <button
+                  type="button"
+                  className="button-link"
+                  onClick={() => {
+                    void onAdd(last.id, -1);
+                    setLast(null);
+                  }}
+                >
+                  Annuler
+                </button>
+              </>
+            )}
       </p>
     </div>
   );
