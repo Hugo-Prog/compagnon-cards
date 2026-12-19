@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { collectorLabel, displayName, frontImages, type Card } from '../../domain/cards/card';
@@ -22,7 +23,7 @@ export function cardPath(card: Pick<Card, 'set' | 'collectorNumber'>, setCode = 
 /** Écran « Galerie » : toutes les cartes d'une extension, filtrables. */
 export function GalleryPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
-  const { cardsStore } = useServices();
+  const { cardsStore, collectionStore } = useServices();
   const { entry, filters, visible, setInfo } = useSetCards(setCode);
   const title = setInfo?.name ?? setCode.toUpperCase();
   const owned = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
@@ -36,6 +37,14 @@ export function GalleryPage() {
         (p.set === setCode || p.extraSets.includes(setCode)),
     ),
   );
+
+  // Dernière carte ajoutée en mode ajout, pour l'annoncer et pouvoir l'annuler.
+  const [lastAdded, setLastAdded] = useState<Card | null>(null);
+  const add = (card: Card) => {
+    if (!addingTo) return;
+    void collectionStore.getState().add(addingTo.id, card.id);
+    setLastAdded(card);
+  };
 
   return (
     <section className="gallery" aria-labelledby="titre-galerie">
@@ -51,6 +60,21 @@ export function GalleryPage() {
       {addingTo && (
         <div role="status" className="notice notice--adding">
           <p>Ajout au lot « {addingTo.name} » : touche une carte pour en ajouter un exemplaire.</p>
+          {lastAdded && (
+            <p>
+              Ajoutée : {displayName(lastAdded)}.{' '}
+              <button
+                type="button"
+                className="button-link"
+                onClick={() => {
+                  void collectionStore.getState().add(addingTo.id, lastAdded.id, -1);
+                  setLastAdded(null);
+                }}
+              >
+                Annuler
+              </button>
+            </p>
+          )}
           <Link to={poolPath(addingTo.set, addingTo.id)}>Terminer</Link>
         </div>
       )}
@@ -86,7 +110,7 @@ export function GalleryPage() {
           ) : (
             <ul className="gallery__grid">
               {visible.map((card) => (
-                <GalleryItem key={card.id} card={card} addingTo={addingTo} />
+                <GalleryItem key={card.id} card={card} addingTo={addingTo} onAdd={add} />
               ))}
             </ul>
           )}
@@ -96,9 +120,16 @@ export function GalleryPage() {
   );
 }
 
-function GalleryItem({ card, addingTo }: { card: Card; addingTo: Pool | undefined }) {
+function GalleryItem({
+  card,
+  addingTo,
+  onAdd,
+}: {
+  card: Card;
+  addingTo: Pool | undefined;
+  onAdd: (card: Card) => void;
+}) {
   const setCode = (useParams().code ?? card.set).toLowerCase();
-  const { collectionStore } = useServices();
   const images = frontImages(card);
   const name = displayName(card);
   const content = (
@@ -125,7 +156,9 @@ function GalleryItem({ card, addingTo }: { card: Card; addingTo: Pool | undefine
           type="button"
           className="gallery__link gallery__add"
           aria-label={addLabel(name, card.lang !== 'fr', qty)}
-          onClick={() => void collectionStore.getState().add(addingTo.id, card.id)}
+          onClick={() => {
+            onAdd(card);
+          }}
         >
           {content}
           {qty > 0 && <span className="gallery__qty">×{qty}</span>}

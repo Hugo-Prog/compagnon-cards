@@ -35,9 +35,48 @@ export function useReserve(setCode: string) {
   );
   const poolIds = useMemo(() => pools.map((p) => p.id).sort(), [pools]);
   const seed = `${setCode}:${poolIds.join(',')}`;
-  const analyzer = useMemo<DeckAnalyzer>(() => createDeckAnalyzer(reserve, seed), [reserve, seed]);
+  // Préparé à la première utilisation (échange, deck modifié) : l'écran des propositions, qui
+  // ne s'en sert pas, s'affiche ainsi plus vite.
+  const analyzer = useMemo<DeckAnalyzer>(
+    () => lazyAnalyzer(() => createDeckAnalyzer(reserve, seed)),
+    [reserve, seed],
+  );
   const ready = cards !== undefined && collectionStatus === 'ready';
   return { entry, setInfo, cards, reserve, poolIds, seed, analyzer, ready };
+}
+
+/** Un analyseur construit seulement au premier appel d'une de ses méthodes. */
+export function lazyAnalyzer(make: () => DeckAnalyzer): DeckAnalyzer {
+  let real: DeckAnalyzer | undefined;
+  const get = () => (real ??= make());
+  return {
+    analyze: (deck) => get().analyze(deck),
+    reserve: (deck) => get().reserve(deck),
+    swapOptions: (deck, cardId, limit) => get().swapOptions(deck, cardId, limit),
+  };
+}
+
+/**
+ * Lance `run` juste après le prochain affichage : `requestAnimationFrame` arrive juste avant
+ * que l'écran soit peint, et le `setTimeout` qu'il programme passe juste après. Un simple
+ * `setTimeout` pouvait passer avant l'affichage, et un long calcul le retardait alors.
+ * Renvoie de quoi annuler.
+ */
+export function afterNextPaint(run: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (typeof requestAnimationFrame !== 'function') {
+    timer = setTimeout(run, 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }
+  const frame = requestAnimationFrame(() => {
+    timer = setTimeout(run, 0);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
 }
 
 /** Dernières propositions calculées, pour ne pas les recalculer en passant d'un écran à l'autre. */
@@ -62,15 +101,12 @@ export function useProposals(
 
   useEffect(() => {
     if (!enabled || cache.has(key)) return;
-    const timer = setTimeout(() => {
+    return afterNextPaint(() => {
       const proposals = recommendDecks(reserve, seed);
       cache.set(key, proposals);
       if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value ?? '');
       setResult({ key, proposals });
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-    };
+    });
   }, [enabled, key, reserve, seed]);
 
   if (!enabled) return null;

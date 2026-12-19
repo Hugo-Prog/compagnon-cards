@@ -241,6 +241,18 @@ describe('Écran d’un lot', () => {
     expect(champ).toHaveValue('7');
   });
 
+  it('annule un ajout fait par le nom', async () => {
+    const { user, memoire } = await avecLot();
+    await user.type(await screen.findByLabelText('Ou cherche par nom'), 'pieuvre');
+    await user.click(screen.getByRole('button', { name: 'Ajouter Pieuvre bonus (n° BON 12)' }));
+    expect(await screen.findByText(/Ajoutée : Pieuvre bonus\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([]);
+    });
+    expect(screen.queryByText(/Ajoutée :/)).not.toBeInTheDocument();
+  });
+
   it('dit quand la recherche par nom ne trouve rien', async () => {
     const { user } = await avecLot();
     await user.type(await screen.findByLabelText('Ou cherche par nom'), 'zzzz');
@@ -402,6 +414,18 @@ describe('Écran d’un lot', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('×1')).toBeInTheDocument();
     expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);
+
+    // Un toucher de trop : « Annuler » retire l'exemplaire ajouté.
+    await user.click(screen.getByRole('button', { name: 'Ajouter Ours de test au lot : déjà ×1' }));
+    expect(await screen.findByText(/Ajoutée : Ours de test\./)).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 2 }]);
+    });
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.cards).toEqual([{ cardId: 'ours', qty: 1 }]);
+    });
+    expect(screen.queryByText(/Ajoutée :/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Terminer' }));
     expect(await screen.findByRole('heading', { name: 'Avant-première' })).toBeInTheDocument();
