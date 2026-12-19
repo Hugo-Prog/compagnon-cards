@@ -159,6 +159,35 @@ describe('compteur de points de vie', () => {
     expect(screen.queryByRole('region', { name: 'Menu de la partie' })).not.toBeInTheDocument();
   });
 
+  it('met en fond l’illustration de l’extension de chaque joueur, choisie dans le menu', async () => {
+    const user = userEvent.setup();
+    renderRoute('/partie');
+    const moi = screen.getByRole('region', { name: 'Moi' });
+    const adversaire = screen.getByRole('region', { name: 'Adversaire' });
+    expect(adversaire).not.toHaveAttribute('data-illustration');
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const [choixMoi, choixAdversaire] = screen.getAllByRole('combobox', {
+      name: 'Extension de son deck',
+    });
+    if (!choixMoi || !choixAdversaire) throw new Error('choix absents');
+    await user.selectOptions(choixAdversaire, 'cosmos');
+    expect(adversaire).toHaveAttribute('data-illustration', 'cosmos');
+    expect(adversaire.querySelector('.partie__illustration svg')).not.toBeNull();
+
+    // Deux fois la même illustration : chaque dessin garde ses propres identifiants.
+    await user.selectOptions(choixMoi, 'toile');
+    await user.selectOptions(choixAdversaire, 'toile');
+    expect(moi).toHaveAttribute('data-illustration', 'toile');
+    const ids = [...document.querySelectorAll('.partie__illustration [id]')].map((e) => e.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    await user.selectOptions(choixAdversaire, '');
+    expect(adversaire).not.toHaveAttribute('data-illustration');
+    expect(adversaire.querySelector('.partie__illustration')).toBeNull();
+  });
+
   it('garde la partie en cours sur l’appareil', async () => {
     const user = userEvent.setup();
     const premier = renderRoute('/partie');

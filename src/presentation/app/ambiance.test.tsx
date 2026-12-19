@@ -1,5 +1,5 @@
 import { act, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { createSetsStore } from '../sets/sets-store';
@@ -46,5 +46,28 @@ describe('ambiance de l’extension ouverte', () => {
     await screen.findByRole('region', { name: 'Moi' });
     await act(() => Promise.resolve());
     expect(document.documentElement.dataset.ambiance).toBe('toile');
+    // Le joueur du bas prend l'illustration de l'extension de son deck.
+    expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute(
+      'data-illustration',
+      'toile',
+    );
+    expect(screen.getByRole('region', { name: 'Adversaire' })).not.toHaveAttribute(
+      'data-illustration',
+    );
+  });
+
+  it('retire l’illustration en lançant la partie d’une extension sans ambiance', async () => {
+    const premiere = renderRoute('/partie?extension=spm', services());
+    await vi.waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute(
+        'data-illustration',
+        'toile',
+      );
+    });
+    premiere.unmount();
+    renderRoute('/partie?extension=tst', services());
+    await vi.waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Moi' })).not.toHaveAttribute('data-illustration');
+    });
   });
 });

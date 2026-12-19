@@ -2203,6 +2203,54 @@ button.collection__toggle {
   );
 }
 
+/* Avec l'illustration de son extension : texte clair sur la nuit du dessin, et la couleur du
+   joueur en liseré sur son bord. */
+.partie__joueur--illustre {
+  --texte: var(--illustration-texte);
+  --fond: var(--illustration-fond);
+  --texte-erreur: var(--illustration-erreur);
+  --texte-succes: var(--illustration-succes);
+
+  color: var(--texte);
+  background: var(--illustration-fond);
+  box-shadow: inset 0 -5px 0 var(--couleur-joueur);
+}
+
+.partie__illustration {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.partie__illustration svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Un voile au centre et sur le bord du nom : le total et le nom restent lisibles. */
+.partie__illustration::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background:
+    radial-gradient(
+      ellipse 55% 50% at 50% 50%,
+      color-mix(in srgb, var(--illustration-fond) 60%, transparent),
+      transparent 80%
+    ),
+    linear-gradient(
+      to top,
+      color-mix(in srgb, var(--illustration-fond) 65%, transparent),
+      transparent 22%
+    );
+}
+
+.partie__joueur--illustre .partie__vie {
+  text-shadow: 0 0.03em 0.15em color-mix(in srgb, var(--illustration-fond) 85%, transparent);
+}
+
 /* L'adversaire est assis en face : sa moitié est retournée. */
 .partie__joueur--face {
   transform: rotate(180deg);
@@ -2592,10 +2640,17 @@ button.collection__toggle {
 
 .partie__cote label {
   display: grid;
+  flex: 1 1 12rem;
   gap: 0.25rem;
+  min-width: 0;
 }
 
-.partie__cote input {
+.partie__cote select {
+  width: 100%;
+}
+
+.partie__cote input,
+.partie__cote select {
   min-height: 2.75rem;
   padding: 0 0.6rem;
   font: inherit;

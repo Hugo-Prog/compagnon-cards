@@ -72,6 +72,13 @@
   --onglet-actif-fond-large: var(--onglet-actif-fond);
   --onglet-gemme: var(--or);
 
+  /* Écran de partie : les illustrations d'extension restent nocturnes, en sombre comme en clair ;
+     leur moitié d'écran garde donc un texte clair. */
+  --illustration-fond: #070914;
+  --illustration-texte: #f6f1e4;
+  --illustration-erreur: #ff9d9d;
+  --illustration-succes: #95e8ad;
+
   /* Polices et formes. Polices du système : rien à télécharger, rien de repris ailleurs. */
   --police-texte: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* Titres en romain à empattements, pour l'esprit « grimoire ». */

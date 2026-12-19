@@ -60,7 +60,14 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
 - **Annuler et Menu** dans un bandeau discret en bas.
 - **Manches** : quand un joueur a perdu, « Manche suivante » donne le point à l'autre et remet
   tout le monde à 20. Le score des manches apparaît au milieu dès la première manche gagnée.
-- **Pas d'illustration de carte en fond** : les règles d'utilisation des images Scryfall
-  interdisent de les assombrir ou de les filtrer, et une illustration recadrée (`art_crop`)
-  demande d'afficher l'artiste à côté. Le fond prend la couleur choisie par chaque joueur, et
-  l'ambiance de l'extension quand la partie est lancée depuis un deck.
+- **Une illustration d'extension en fond, par joueur** (demande de Hugo) : chaque joueur choisit
+  l'extension de son deck dans le menu (« Extension de son deck »), et la partie lancée depuis un
+  deck la prend toute seule pour le joueur du bas. Spider-Man : une ville de bande dessinée la
+  nuit, une lune, une toile dans le coin. Star Trek : l'espace, une nébuleuse, une planète à
+  anneau, le cadre d'un écran de passerelle. Une autre extension : la couleur du joueur seule.
+- **Ces illustrations sont dessinées par nous, en SVG** : pas d'image de carte (les règles de
+  Scryfall interdisent de les assombrir ou de les filtrer, et `art_crop` demande d'afficher
+  l'artiste), et rien des œuvres d'origine (personnages, logos, vaisseaux, costumes : Marvel et
+  Paramount ne sont pas couverts par la politique des contenus de fans de Wizards). Elles restent
+  nocturnes en mode clair, avec un texte clair, et la couleur du joueur en liseré sur son bord.
+  Faites de calques, elles tiennent sur un téléphone comme sur un écran large.
