@@ -17,6 +17,9 @@ export const proposalPath = (setCode: string, proposalId: string) =>
   `${decksPath(setCode)}/proposition/${encodeURIComponent(proposalId)}`;
 export const savedDeckPath = (setCode: string, deckId: string) =>
   `${decksPath(setCode)}/${encodeURIComponent(deckId)}`;
+/** Écran pour constituer un deck gardé avec ses vraies cartes. */
+export const gatherPath = (setCode: string, deckId: string) =>
+  `${savedDeckPath(setCode, deckId)}/constituer`;
 
 /** Cartes d'une proposition (sorts et terrains spéciaux), comme les range un deck gardé. */
 const entriesOf = (p: DeckProposal) =>

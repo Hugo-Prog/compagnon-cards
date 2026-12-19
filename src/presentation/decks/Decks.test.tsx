@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
@@ -194,6 +194,74 @@ describe('écrans des decks', () => {
     expect(decks[0]?.cards.some((c) => cards.find((k) => k.id === c.cardId)?.name === choix)).toBe(
       true,
     );
+  });
+
+  it('constitue un deck gardé en cochant ses cartes, terrains compris', async () => {
+    const user = userEvent.setup();
+    const { services } = await setup('/extensions/tst/decks');
+    // Un deck de 22 cartes différentes, et la première en deux exemplaires.
+    const [premiere] = pool;
+    const deck = await services.decksStore.getState().create({
+      set: 'tst',
+      name: 'Mon deck',
+      poolIds: ['lot-1'],
+      cards: pool
+        .slice(0, 22)
+        .map(({ card }) => ({ cardId: card.id, qty: card.id === premiere?.card.id ? 2 : 1 })),
+    });
+    await user.click(await screen.findByRole('link', { name: 'Mon deck' }));
+    await user.click(
+      await screen.findByRole('link', { name: 'Constituer ce deck avec mes cartes' }, attente),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Constituer le deck' }, attente),
+    ).toBeVisible();
+    expect(screen.getByText(/cartes mises de côté/)).toHaveTextContent('0 / 40');
+
+    // Deux exemplaires : deux cases, la 2ᵉ coche aussi la 1ʳᵉ.
+    const nom = premiere ? premiere.card.name : '';
+    await user.click(screen.getByRole('checkbox', { name: `${nom}, exemplaire 2 sur 2` }));
+    expect(await screen.findByText(/cartes mises de côté/)).toHaveTextContent('2 / 40');
+    expect(screen.getByRole('checkbox', { name: `${nom}, exemplaire 1 sur 2` })).toBeChecked();
+
+    // Un seul exemplaire : toucher n'importe où sur la ligne coche la carte.
+    const deuxieme = pool[1]?.card.name ?? '';
+    const ligne = screen
+      .getByRole('checkbox', { name: `${deuxieme} mise de côté` })
+      .closest('label');
+    if (!ligne) throw new Error('ligne introuvable');
+    await user.click(ligne);
+    expect(await screen.findByText(/cartes mises de côté/)).toHaveTextContent('3 / 40');
+
+    // Terrains de base : une case par couleur, qui compte tous ses terrains.
+    const terrains = screen.getByRole('region', { name: 'Terrains de base' });
+    const [premierTerrain] = within(terrains).getAllByRole('checkbox');
+    if (!premierTerrain) throw new Error('aucun terrain');
+    await user.click(premierTerrain);
+    await vi.waitFor(() => {
+      expect(services.decksStore.getState().decks[0]?.gatheredBasics).toHaveLength(1);
+    });
+
+    // Masquer ce qui est fait : la carte cochée disparaît de la liste.
+    await user.click(
+      screen.getByRole('checkbox', { name: /Masquer les cartes déjà mises de côté/ }),
+    );
+    expect(
+      screen.queryByRole('checkbox', { name: `${nom}, exemplaire 1 sur 2` }),
+    ).not.toBeInTheDocument();
+
+    // Tout décocher, après confirmation.
+    await user.click(screen.getByRole('button', { name: 'Tout décocher' }));
+    await user.click(screen.getByRole('button', { name: 'Oui, tout décocher' }));
+    expect(await screen.findByText(/cartes mises de côté/)).toHaveTextContent('0 / 40');
+    expect(services.decksStore.getState().decks.find((d) => d.id === deck.id)?.gathered).toEqual(
+      [],
+    );
+  });
+
+  it('dit quand le deck à constituer n’existe pas', async () => {
+    await setup('/extensions/tst/decks/inconnu/constituer');
+    expect(await screen.findByRole('heading', { name: 'Deck introuvable' })).toBeVisible();
   });
 
   it('renomme, échange, copie et supprime un deck gardé', async () => {

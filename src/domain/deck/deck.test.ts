@@ -29,6 +29,8 @@ describe('sameCards et findSameDeck', () => {
     createdAt: new Date(2026, 11, 19),
     updatedAt: new Date(2026, 11, 19),
     cards,
+    gathered: [],
+    gatheredBasics: [],
   });
 
   it('compare les cartes, exemplaires compris, sans tenir compte de l’ordre', () => {
