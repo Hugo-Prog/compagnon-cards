@@ -2,9 +2,10 @@ import { useMemo, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { resolvePool, type PoolCard } from '../../domain/collection/pool';
 import { deckToText, findSameDeck } from '../../domain/deck/deck';
+import { gatheringProgress } from '../../domain/deck/gathering';
 import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore, useServices } from '../app/services';
-import { decksPath, savedDeckPath } from './DecksPage';
+import { decksPath, gatherPath, savedDeckPath } from './DecksPage';
 import { DeckView, deckCardsOf, swapCard } from './DeckView';
 import { useProposals, useReserve } from './use-reserve';
 
@@ -113,7 +114,11 @@ export function ProposalPage() {
               <Link to={savedDeckPath(setCode, alreadyKept.id)}>{alreadyKept.name}</Link>.
             </p>
           ) : (
-            edited && <p>Tu as modifié cette proposition : garde-la pour la retrouver.</p>
+            <p>
+              {edited && 'Tu as modifié cette proposition. '}
+              Garde ce deck pour le retrouver, puis cocher ses cartes une à une en le constituant
+              avec ton lot.
+            </p>
           )}
           <div className="pool__buttons">
             {!alreadyKept && (
@@ -169,6 +174,12 @@ export function SavedDeckPage() {
     if (name !== null) await decksStore.getState().rename(deck.id, name);
     setName(null);
   };
+  const progress = gatheringProgress({
+    cards: deck.cards,
+    gathered: deck.gathered,
+    basics: proposal.basics,
+    gatheredBasics: deck.gatheredBasics,
+  });
 
   return (
     <section>
@@ -189,6 +200,16 @@ export function SavedDeckPage() {
         <div className="deck__actions">
           <h3>Ce deck</h3>
           <p className="deck__muted">Style calculé : {proposal.name}.</p>
+          <p>
+            <Link to={gatherPath(setCode, deck.id)} className="button-like button-primary">
+              Constituer ce deck avec mes cartes
+            </Link>
+          </p>
+          {progress.done > 0 && (
+            <p className="deck__muted">
+              Mis de côté : {progress.done} / {progress.total} cartes.
+            </p>
+          )}
           {name === null ? (
             <button
               type="button"

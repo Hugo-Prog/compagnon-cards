@@ -1,5 +1,5 @@
 import { Dexie, type EntityTable } from 'dexie';
-import type { Card } from '../../domain/cards/card';
+import type { Card, Color } from '../../domain/cards/card';
 import type { SetInfo } from '../../domain/sets/set-info';
 
 /** Ligne de la table `meta` : petites valeurs techniques (dates de téléchargement…). */
@@ -41,6 +41,10 @@ export interface DeckRecord {
   createdAt: string;
   updatedAt: string;
   cards: { cardId: string; qty: number }[];
+  /** Schéma 2 : exemplaires mis de côté en constituant le deck. */
+  gathered?: { cardId: string; qty: number }[];
+  /** Schéma 2 : couleurs des terrains de base mis de côté. */
+  gatheredBasics?: Color[];
 }
 
 /** Symbole de mana ou d'action (« {R} », « {T} ») et l'adresse de son icône. */
@@ -98,6 +102,20 @@ export class CompagnonDatabase extends Dexie {
           .modify((pool) => {
             pool.extraSets ??= [];
             pool.schemaVersion = 2;
+          }),
+      );
+    // Version 6 (v0.4) : constituer un deck avec ses vraies cartes. Chaque deck reçoit des
+    // listes vides de cartes mises de côté et passe au schéma 2 ; ses cartes ne changent pas.
+    this.version(6)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table<DeckRecord>('decks')
+          .toCollection()
+          .modify((deck) => {
+            deck.gathered ??= [];
+            deck.gatheredBasics ??= [];
+            deck.schemaVersion = 2;
           }),
       );
   }

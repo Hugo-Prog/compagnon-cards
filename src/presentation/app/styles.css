@@ -1808,3 +1808,92 @@ a.guide-card strong {
     min-height: 2.75rem;
   }
 }
+
+/* --- Constituer un deck avec ses vraies cartes --- */
+.gather__progress {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.gather__progress progress {
+  width: 100%;
+  height: 0.75rem;
+  accent-color: var(--or);
+}
+
+.gather__done {
+  margin: 0;
+  font-weight: 700;
+  color: var(--texte-succes);
+}
+
+.gather__option {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.gather__pile h3 {
+  margin: 1.25rem 0 0.5rem;
+}
+
+.gather__list {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.gather__card {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+label.gather__card {
+  cursor: pointer;
+}
+
+.gather > .pool__buttons {
+  margin-top: 1.25rem;
+}
+
+/* Carte mise de côté : en retrait, le nom barré, pour voir d'un coup d'œil ce qui reste. */
+.gather__card[data-done='true'] {
+  opacity: 0.6;
+}
+
+.gather__card[data-done='true'] .gather__name {
+  text-decoration: line-through;
+}
+
+.gather__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.gather__name small {
+  color: var(--texte-doux);
+  white-space: nowrap;
+}
+
+.gather__copies {
+  display: flex;
+  gap: 0.6rem;
+}
+
+/* Cases larges : on coche du pouce, une carte dans l'autre main. */
+.gather__copies input {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  accent-color: var(--or);
+  cursor: pointer;
+}

@@ -1,5 +1,7 @@
 import type { PoolEntry } from '../../domain/collection/pool';
+import type { Color } from '../../domain/cards/card';
 import { DECK_SCHEMA_VERSION, type Deck } from '../../domain/deck/deck';
+import { clampGathered, toggleCopy } from '../../domain/deck/gathering';
 import type { Clock } from '../ports/clock';
 import { createKeyedQueue } from '../shared/keyed-queue';
 import type { DeckStore } from '../ports/deck-store';
@@ -26,6 +28,12 @@ export interface DeckUseCases {
   rename(id: string, name: string): Promise<Deck>;
   /** Remplace les cartes du deck (après un échange avec la réserve). */
   setCards(id: string, cards: PoolEntry[]): Promise<Deck>;
+  /** Coche ou décoche l'exemplaire n° `copy` (à partir de 1) d'une carte mise de côté. */
+  toggleGathered(id: string, cardId: string, copy: number): Promise<Deck>;
+  /** Coche ou décoche les terrains de base d'une couleur. */
+  setGatheredBasic(id: string, color: Color, done: boolean): Promise<Deck>;
+  /** Décoche tout : on recommence à constituer le deck. */
+  resetGathered(id: string): Promise<Deck>;
   remove(id: string): Promise<void>;
 }
 
@@ -42,11 +50,11 @@ export function createDeckUseCases(deps: {
   const cleanName = (name: string) => name.trim() || 'Deck sans nom';
   // Les modifications d'un même deck passent l'une après l'autre (échanges rapprochés).
   const enqueue = createKeyedQueue();
-  const update = (id: string, change: Partial<Deck>): Promise<Deck> => {
+  const update = (id: string, change: (deck: Deck) => Partial<Deck>): Promise<Deck> => {
     const run = async () => {
       const deck = await deps.store.get(id);
       if (!deck) throw new DeckNotFoundError(id);
-      const next: Deck = { ...deck, ...change, updatedAt: deps.clock.now() };
+      const next: Deck = { ...deck, ...change(deck), updatedAt: deps.clock.now() };
       await deps.store.save(next);
       return next;
     };
@@ -69,12 +77,30 @@ export function createDeckUseCases(deps: {
         createdAt: now,
         updatedAt: now,
         cards: clean(cards),
+        gathered: [],
+        gatheredBasics: [],
       };
       await deps.store.save(deck);
       return deck;
     },
-    rename: (id, name) => update(id, { name: cleanName(name) }),
-    setCards: (id, cards) => update(id, { cards: clean(cards) }),
+    rename: (id, name) => update(id, () => ({ name: cleanName(name) })),
+    // Après un échange, une carte sortie du deck n'est plus « mise de côté ».
+    setCards: (id, cards) =>
+      update(id, (deck) => ({
+        cards: clean(cards),
+        gathered: clampGathered(deck.gathered, clean(cards)),
+      })),
+    toggleGathered: (id, cardId, copy) =>
+      update(id, (deck) => ({
+        gathered: clampGathered(toggleCopy(deck.gathered, cardId, copy), deck.cards),
+      })),
+    setGatheredBasic: (id, color, done) =>
+      update(id, (deck) => ({
+        gatheredBasics: done
+          ? [...deck.gatheredBasics.filter((c) => c !== color), color]
+          : deck.gatheredBasics.filter((c) => c !== color),
+      })),
+    resetGathered: (id) => update(id, () => ({ gathered: [], gatheredBasics: [] })),
     remove: (id) => deps.store.remove(id),
   };
 }

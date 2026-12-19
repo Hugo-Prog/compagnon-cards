@@ -7,7 +7,7 @@ import { COLORS, displayName, type Card, type Color } from '../cards/card';
 import type { PoolEntry } from '../collection/pool';
 import type { ColorCounts } from './mana-base';
 
-export const DECK_SCHEMA_VERSION = 1;
+export const DECK_SCHEMA_VERSION = 2;
 
 export interface Deck {
   schemaVersion: number;
@@ -20,6 +20,10 @@ export interface Deck {
   createdAt: Date;
   updatedAt: Date;
   cards: PoolEntry[];
+  /** Exemplaires déjà mis de côté en constituant le deck avec ses vraies cartes (schéma 2). */
+  gathered: PoolEntry[];
+  /** Terrains de base déjà mis de côté, par couleur (schéma 2). */
+  gatheredBasics: Color[];
 }
 
 /** Quantité par carte, exemplaires d'une même carte regroupés. */
