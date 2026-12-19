@@ -76,6 +76,34 @@ export function uniquePoolName(name: string, taken: readonly string[]): string {
   return `${name} (${String(n)})`;
 }
 
+/** Les lots d'une extension, regroupés pour l'onglet « Mes cartes ». */
+export interface SetCollection {
+  set: string;
+  /** Lots de l'extension, le plus récent d'abord. */
+  pools: Pool[];
+  /** Cartes de tous ses lots, exemplaires compris. */
+  total: number;
+  /** Dernière modification d'un de ses lots. */
+  updatedAt: Date;
+}
+
+/**
+ * Toute la collection, rangée par extension : l'extension touchée en dernier d'abord, et dans
+ * chacune, le lot le plus récent d'abord.
+ */
+export function groupPoolsBySet(pools: readonly Pool[]): SetCollection[] {
+  const bySet = new Map<string, Pool[]>();
+  for (const pool of pools) bySet.set(pool.set, [...(bySet.get(pool.set) ?? []), pool]);
+  return [...bySet.entries()]
+    .map(([set, list]) => ({
+      set,
+      pools: [...list].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+      total: list.reduce((sum, p) => sum + poolSize(p.cards), 0),
+      updatedAt: new Date(Math.max(...list.map((p) => p.updatedAt.getTime()))),
+    }))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
 export function poolSize(entries: readonly PoolEntry[]): number {
   return entries.reduce((sum, e) => sum + e.qty, 0);
 }

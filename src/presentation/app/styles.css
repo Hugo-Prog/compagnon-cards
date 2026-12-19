@@ -1974,3 +1974,203 @@ label.gather__card {
   font-size: 0.9rem;
   color: var(--texte-doux);
 }
+
+/* --- Mes cartes : toute la collection --- */
+.collection__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.collection__summary {
+  margin: 0.5rem 0 0;
+  color: var(--texte-doux);
+}
+
+.collection__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.collection__search {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.collection__search input {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: var(--texte);
+  background: var(--champ);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.5rem;
+}
+
+.collection__views {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.collection__sets {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .collection__sets {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    gap: 1rem;
+  }
+}
+
+.collection__set {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  backdrop-filter: var(--flou-verre);
+}
+
+.collection__toggle {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  min-height: 4rem;
+  padding: 0.6rem 0.9rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+
+button.collection__toggle {
+  cursor: pointer;
+}
+
+.collection__chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--or);
+  transition: transform 0.2s ease;
+}
+
+.collection__toggle[aria-expanded='true'] .collection__chevron {
+  transform: rotate(180deg);
+}
+
+.collection__code {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--cadre-texte);
+  background: var(--icone-extension-fond), var(--surface-douce);
+  border-radius: 50%;
+}
+
+.collection__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.collection__name {
+  font-family: var(--police-titres);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.collection__meta {
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+.collection__body {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0 0.9rem 0.9rem;
+}
+
+.collection__lots {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.collection__lot {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  padding: 0.4rem 0.75rem;
+  color: var(--texte);
+  text-decoration: none;
+  background: var(--champ);
+  border-radius: 0.5rem;
+}
+
+.collection__lot:hover {
+  box-shadow: var(--lueur);
+}
+
+.collection__lot-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.collection__lot-name {
+  font-weight: 600;
+}
+
+.collection__lot-count {
+  font-size: 0.85rem;
+  color: var(--or-clair);
+  white-space: nowrap;
+}
+
+.collection__body .pool__buttons {
+  align-items: center;
+}
+
+.collection__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  border: 1px dashed var(--bordure-forte);
+  border-radius: var(--rayon);
+}
+
+.collection__empty {
+  color: var(--texte-doux);
+}
+
+.collection__caption {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+  text-align: center;
+}
