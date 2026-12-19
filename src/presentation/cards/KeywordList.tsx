@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { findKeyword } from '../../domain/keywords/keyword';
+import { Link } from 'react-router';
 import { useServices } from '../app/services';
+import { lexiconSearchPath } from '../guides/LexiconPage';
 
 /**
  * Mots-clés de la carte. Toucher un mot-clé connu affiche sa définition juste en
@@ -57,6 +59,11 @@ export function KeywordList({ keywords }: { keywords: readonly string[] }) {
             {openDefinition.definition}
           </p>
           <p className="keyword-definition__example">Exemple : {openDefinition.example}</p>
+          <p>
+            <Link to={lexiconSearchPath(openDefinition.fr)}>
+              Voir dans le lexique des capacités
+            </Link>
+          </p>
         </div>
       )}
     </div>

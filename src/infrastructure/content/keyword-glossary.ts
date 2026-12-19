@@ -9,6 +9,7 @@ export const keywordGlossarySchema = z.array(
     fr: z.string().min(1),
     definition: z.string().min(10),
     example: z.string().min(10),
+    famille: z.enum(['capacite', 'action', 'mot-capacite', 'jeton']).default('capacite'),
   }),
 );
 

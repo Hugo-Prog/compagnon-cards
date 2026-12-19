@@ -1917,3 +1917,60 @@ label.gather__card {
   accent-color: var(--or);
   cursor: pointer;
 }
+
+/* --- Lexique des capacités --- */
+.lexicon input[type='search'] {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  padding: 0.6rem 0.75rem;
+  margin-top: 0.35rem;
+  font: inherit;
+  color: var(--texte);
+  background: var(--champ);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.5rem;
+}
+
+.lexicon__count {
+  color: var(--texte-doux);
+}
+
+.lexicon__list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.lexicon__entry {
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+.lexicon__entry dt {
+  font-family: var(--police-titres);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.lexicon__entry dt span {
+  font-family: var(--police-texte);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--texte-doux);
+}
+
+.lexicon__entry dd {
+  margin: 0.25rem 0 0;
+}
+
+.lexicon__entry dd p {
+  margin: 0.25rem 0;
+}
+
+.lexicon__example {
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}
