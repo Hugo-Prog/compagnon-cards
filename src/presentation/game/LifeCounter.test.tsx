@@ -58,13 +58,13 @@ const CARDS: Record<string, Card[]> = {
   ],
 };
 
-function partieServices() {
+function partieServices(cards: Record<string, Card[]> = CARDS) {
   return makeServices({
     setsStore: createSetsStore(() =>
       Promise.resolve({ sets: SETS, fetchedAt: new Date(), source: 'cache' }),
     ),
     cardsStore: createCardsStore((code) =>
-      Promise.resolve({ cards: CARDS[code] ?? [], fetchedAt: new Date(), source: 'cache' }),
+      Promise.resolve({ cards: cards[code] ?? [], fetchedAt: new Date(), source: 'cache' }),
     ),
   });
 }
@@ -263,11 +263,16 @@ describe('compteur de points de vie', () => {
     expect(historique).toHaveTextContent('Hugo : −1 points de vie');
     expect(historique).toHaveTextContent('Hugo : +1 poison');
 
-    // Nouvelle partie, après confirmation ; la personnalisation reste.
+    // Nouvelle partie, après confirmation ; la personnalisation reste. Le focus va à « Non »,
+    // puis revient à « Nouvelle partie » : il ne se perd pas dans la page.
     await user.click(within(menu).getByRole('button', { name: 'Nouvelle partie' }));
+    expect(within(menu).getByRole('group', { name: /Tout reprendre à zéro/ })).toBeVisible();
+    expect(within(menu).getByRole('button', { name: 'Non' })).toHaveFocus();
     await user.click(within(menu).getByRole('button', { name: 'Non' }));
+    expect(within(menu).getByRole('button', { name: 'Nouvelle partie' })).toHaveFocus();
     await user.click(within(menu).getByRole('button', { name: 'Nouvelle partie' }));
     await user.click(within(menu).getByRole('button', { name: 'Oui, nouvelle partie' }));
+    expect(within(menu).getByRole('button', { name: 'Nouvelle partie' })).toHaveFocus();
     expect(total('Hugo', 20)).toBeInTheDocument();
     expect(within(historique).getByText("Aucun changement pour l'instant.")).toBeInTheDocument();
     // La mention de contenu de fan reste visible, en entier dans le menu, en bref dans le bandeau.
@@ -387,7 +392,7 @@ describe('compteur de points de vie', () => {
 
     // « Au hasard » tire une autre illustration ; une nouvelle partie aussi.
     hasard.mockReturnValue(0.9);
-    await user.click(screen.getByRole('button', { name: 'Illustration au hasard pour Moi' }));
+    await user.click(screen.getByRole('button', { name: 'Illustration au hasard de Moi' }));
     expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
     expect(bloc).toHaveTextContent('Elfe guetteuse');
     await user.click(screen.getByRole('button', { name: 'Retour au menu de la partie' }));
@@ -437,10 +442,10 @@ describe('compteur de points de vie', () => {
     expect(menuTitle()).toHaveTextContent('Illustrations');
     expect(menuTitle()).toHaveTextContent('Extension de test · 2 cartes');
     expect(menuTitle()).toHaveFocus();
-    const grille = () => screen.getByRole('list', { name: 'Illustrations de Extension de test' });
+    const grille = () => screen.getByRole('list', { name: 'Illustrations d’Extension de test' });
     const tuiles = () => within(grille()).getAllByRole('button', { name: /^Mettre en fond : / });
     expect(tuiles()).toHaveLength(2);
-    const elfe = 'Mettre en fond : Elfe guetteuse (illustration de Artiste Deux)';
+    const elfe = 'Mettre en fond : Elfe guetteuse (illustration d’Artiste Deux)';
     expect(
       within(grille()).getByRole('button', { name: elfe }).querySelector('img'),
     ).toHaveAttribute('src', 'https://cards.example.test/small/t2.jpg');
@@ -448,15 +453,15 @@ describe('compteur de points de vie', () => {
     expect(grille().querySelector('img[src*="art_crop"]')).toBeNull();
     expect(
       within(grille()).getByRole('button', {
-        name: 'Mettre en fond : Ourse des bois (illustration de Artiste Un)',
+        name: 'Mettre en fond : Ourse des bois (illustration d’Artiste Un)',
       }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toHaveAttribute('aria-current', 'true');
 
     // Choisir une carte la met en fond tout de suite, et elle reste d'une partie à l'autre.
     await user.click(within(grille()).getByRole('button', { name: elfe }));
     expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
     expect(within(grille()).getByRole('button', { name: elfe })).toHaveAttribute(
-      'aria-pressed',
+      'aria-current',
       'true',
     );
     expect(screen.getByText('Fond de Moi : Elfe guetteuse.')).toBeInTheDocument();
@@ -500,7 +505,7 @@ describe('compteur de points de vie', () => {
     // « Au hasard » rend le fond au tirage, parmi les favorites seulement.
     await user.click(screen.getByRole('button', { name: 'Retour aux réglages de Moi' }));
     hasard.mockReturnValue(0.99);
-    await user.click(screen.getByRole('button', { name: 'Illustration au hasard pour Moi' }));
+    await user.click(screen.getByRole('button', { name: 'Illustration au hasard de Moi' }));
     expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
     const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
     expect(bloc).toHaveTextContent('Au hasard parmi tes favorites (1)');
@@ -535,7 +540,7 @@ describe('compteur de points de vie', () => {
     );
     const grille = screen.getByRole('list', { name: 'Illustrations de Star Trek' });
     const tuile = within(grille).getByRole('button', {
-      name: 'Mettre en fond : Capitaine fictif (illustration de Artiste Trois)',
+      name: 'Mettre en fond : Capitaine fictif (illustration d’Artiste Trois)',
     });
     expect(tuile.querySelector('img')).toHaveAttribute(
       'src',
@@ -594,7 +599,7 @@ describe('compteur de points de vie', () => {
       const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
       expect(bloc).toHaveTextContent('Ton image passe avant les illustrations des cartes');
       expect(
-        within(bloc).getByRole('button', { name: 'Illustration au hasard pour Moi' }),
+        within(bloc).getByRole('button', { name: 'Illustration au hasard de Moi' }),
       ).toBeDisabled();
       // Pas de carte vedette ni de crédit par-dessus l'image de la personne.
       expect(within(moi).queryByRole('button', { name: /Voir la carte/ })).toBeNull();
@@ -651,7 +656,7 @@ describe('compteur de points de vie', () => {
     await user.click(await screen.findByRole('button', { name: 'Choisir l’illustration de Moi' }));
     await user.click(
       screen.getByRole('button', {
-        name: 'Mettre en fond : Elfe guetteuse (illustration de Artiste Deux)',
+        name: 'Mettre en fond : Elfe guetteuse (illustration d’Artiste Deux)',
       }),
     );
     premiere.unmount();
@@ -694,7 +699,7 @@ describe('compteur de points de vie', () => {
     await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
     await user.click(
       screen.getByRole('button', {
-        name: 'Mettre en fond : Ourse des bois (illustration de Artiste Un)',
+        name: 'Mettre en fond : Ourse des bois (illustration d’Artiste Un)',
       }),
     );
     expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
@@ -735,7 +740,7 @@ describe('compteur de points de vie', () => {
       expect(bloc).toHaveTextContent(CARDS_ERROR_MESSAGE);
     });
     expect(
-      within(bloc).getByRole('button', { name: 'Illustration au hasard pour Moi' }),
+      within(bloc).getByRole('button', { name: 'Illustration au hasard de Moi' }),
     ).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Retour au menu de la partie' }));
     expect(screen.getByRole('button', { name: 'Réglages de Moi' })).toHaveTextContent(
@@ -812,5 +817,122 @@ describe('compteur de points de vie', () => {
       expect(release).toHaveBeenCalled();
     });
     Reflect.deleteProperty(navigator, 'wakeLock');
+  });
+  it('donne deux cartes différentes à deux joueurs de la même extension, sans que l’un change l’autre', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    // Trois cartes : avec deux seulement, « Au hasard » n'aurait que la carte de l'autre à donner.
+    const troisieme = makeCard({
+      id: 't3',
+      collectorNumber: '3',
+      name: 'Loup des plaines',
+      artist: 'Artiste Quatre',
+      images: imagesOf('t3'),
+    });
+    renderRoute('/partie', partieServices({ ...CARDS, tst: [...(CARDS.tst ?? []), troisieme] }));
+    const fondDe = (nom: string) =>
+      screen
+        .getByRole('region', { name: nom })
+        .querySelector('.partie__illustration img')
+        ?.getAttribute('src');
+    await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
+    await user.selectOptions(await openSide(user, 'Réglages d’Adversaire'), 'tst');
+    await vi.waitFor(() => {
+      expect(fondDe('Adversaire')).toBeTruthy();
+    });
+    const adversaire = fondDe('Adversaire');
+    expect(fondDe('Moi')).not.toBe(adversaire);
+
+    // « Au hasard » pour Moi : le fond de l'adversaire ne bouge pas.
+    await openSide(user, 'Réglages de Moi');
+    await user.click(screen.getByRole('button', { name: 'Illustration au hasard de Moi' }));
+    expect(fondDe('Adversaire')).toBe(adversaire);
+    expect(fondDe('Moi')).not.toBe(adversaire);
+  });
+
+  it('retire au hasard une carte choisie qui n’est plus dans l’extension, et à chaque manche', async () => {
+    const user = userEvent.setup();
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    const cote = { name: 'Moi', color: 'R', set: 'tst', ambiance: null, seed: 0 };
+    localStorage.setItem(
+      'compagnon-cards.partie',
+      JSON.stringify({
+        game: {
+          players: [
+            { life: 20, poison: 0 },
+            { life: 20, poison: 0 },
+          ],
+          history: [],
+        },
+        // La carte choisie, « tst/99 », n'existe plus : la graine décide (Ourse des bois).
+        sides: [{ ...cote, card: 'tst/99', chosen: true }],
+      }),
+    );
+    renderRoute('/partie', partieServices());
+    const moi = screen.getByRole('region', { name: 'Moi' });
+    const fond = () => moi.querySelector('.partie__illustration img')?.getAttribute('src');
+    await vi.waitFor(() => {
+      expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
+    });
+    await openSide(user, 'Réglages de Moi');
+    expect(screen.getByRole('region', { name: 'Fond de Moi' })).toHaveTextContent(
+      'Au hasard parmi toutes les cartes',
+    );
+
+    // « Nouvelle partie » retire bien une carte, au lieu de rester sur la carte disparue.
+    await user.click(screen.getByRole('button', { name: 'Retour au menu de la partie' }));
+    await user.click(screen.getByRole('button', { name: 'Nouvelle partie' }));
+    await user.click(screen.getByRole('button', { name: 'Oui, nouvelle partie' }));
+    expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    await user.click(screen.getByRole('button', { name: 'Fermer le menu' }));
+
+    // La manche suivante aussi tire une autre carte.
+    random.mockReturnValue(0);
+    for (let i = 0; i < 20; i++) {
+      fireEvent.click(within(moi).getByRole('button', { name: 'Retirer un point de vie : Moi' }));
+    }
+    fireEvent.click(within(moi).getByRole('button', { name: 'Manche suivante' }));
+    expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
+  });
+
+  it('suit la rotation de l’écran, menu ouvert : colonne, puis moitié couverte', async () => {
+    const user = userEvent.setup();
+    let paysage = true;
+    const ecouteurs = new Set<() => void>();
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          get matches() {
+            return paysage;
+          },
+          media: query,
+          addEventListener: (_: string, ecouteur: () => void) => ecouteurs.add(ecouteur),
+          removeEventListener: (_: string, ecouteur: () => void) => ecouteurs.delete(ecouteur),
+        }) as unknown as MediaQueryList,
+    );
+    renderRoute('/partie');
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const tirages = () => screen.getByRole('group', { name: 'Tirages' }).parentElement;
+    expect(screen.getByRole('region', { name: 'Adversaire' })).not.toHaveAttribute('inert');
+    expect(tirages()).not.toHaveAttribute('inert');
+
+    // Portrait : le menu couvre la moitié du haut, inerte comme la ligne de partage.
+    paysage = false;
+    act(() => {
+      ecouteurs.forEach((ecouteur) => {
+        ecouteur();
+      });
+    });
+    expect(screen.getByRole('region', { name: 'Adversaire' })).toHaveAttribute('inert');
+    expect(tirages()).toHaveAttribute('inert');
+
+    paysage = true;
+    act(() => {
+      ecouteurs.forEach((ecouteur) => {
+        ecouteur();
+      });
+    });
+    expect(screen.getByRole('region', { name: 'Adversaire' })).not.toHaveAttribute('inert');
+    expect(ecouteurs.size).toBe(1);
   });
 });

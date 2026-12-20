@@ -109,7 +109,11 @@ export function CropDialog({ file, url, ambiance, half, onSave, onCancel }: Crop
       aria-modal="true"
       aria-labelledby={titleId}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onCancel();
+        if (e.key === 'Escape') {
+          // Marqué comme traité : le menu de la partie, dessous, ne doit pas reculer aussi.
+          e.preventDefault();
+          onCancel();
+        }
       }}
     >
       <div className="recadrage__panneau">

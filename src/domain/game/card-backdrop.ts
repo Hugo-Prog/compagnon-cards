@@ -5,7 +5,8 @@ import { normalizeText } from '../sets/select-sets';
  * Fond de partie tiré des cartes de l'extension d'un joueur (CLAUDE.md, « Images des cartes ») :
  * l'illustration seule (art_crop) d'une carte, Universes Beyond compris depuis la décision de
  * Hugo du 20 décembre 2026, sert de fond sous un dégradé sombre, avec l'artiste et le copyright
- * affichés à côté. Une carte sans artiste connu est montrée entière, en « carte vedette ».
+ * affichés à côté. Une carte sans artiste connu, ou d'une licence Universes Beyond dont
+ * l'ayant droit n'est pas connu ici, est montrée entière, en « carte vedette ».
  * Ailleurs (galerie, aperçus), les cartes sont toujours montrées entières.
  */
 
@@ -162,12 +163,15 @@ const RIGHTS_HOLDERS: readonly { matches: RegExp; copyright: string }[] = [
   { matches: /star trek/i, copyright: '™ & © CBS Studios Inc.' },
 ];
 
-/** Le copyright à afficher sous une illustration seule : celui des ayants droit, puis Wizards. */
-export function copyrightOf(universesBeyond: boolean, setName: string): string {
+/**
+ * Le copyright à afficher sous une illustration seule : celui des ayants droit, puis Wizards.
+ * Pour une extension Universes Beyond dont l'ayant droit n'est pas connu ici : rien, car le
+ * crédit doit le nommer (CLAUDE.md) ; la carte est alors montrée entière, copyright intact.
+ */
+export function copyrightOf(universesBeyond: boolean, setName: string): string | undefined {
   if (!universesBeyond) return WIZARDS_COPYRIGHT;
-  const holder =
-    RIGHTS_HOLDERS.find((h) => h.matches.test(setName))?.copyright ?? '™ & © leurs ayants droit';
-  return `${holder}, ${WIZARDS_COPYRIGHT}`;
+  const holder = RIGHTS_HOLDERS.find((h) => h.matches.test(setName))?.copyright;
+  return holder === undefined ? undefined : `${holder}, ${WIZARDS_COPYRIGHT}`;
 }
 
 /** Vrai pour une extension Universes Beyond : nom connu, ou une de ses cartes marquée du triangle. */
@@ -189,13 +193,17 @@ export function backdropForCard(
 ): CardBackdrop | undefined {
   const images = frontImages(card);
   if (!images) return undefined;
-  if (card.artist === undefined) return { kind: 'vedette', card, image: images.normal };
   const universesBeyond = universesBeyondSet || isUniversesBeyond(card, setName);
+  const copyright = copyrightOf(universesBeyond, setName);
+  // Artiste ou ayant droit inconnu : la carte entière, dont la ligne du bas les nomme.
+  if (card.artist === undefined || copyright === undefined) {
+    return { kind: 'vedette', card, image: images.normal };
+  }
   return {
     kind: 'illustration',
     card,
     image: images.artCrop,
-    credit: `Illustration : ${card.artist} — ${copyrightOf(universesBeyond, setName)}`,
+    credit: `Illustration : ${card.artist} — ${copyright}`,
   };
 }
 

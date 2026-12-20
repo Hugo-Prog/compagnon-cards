@@ -2233,9 +2233,10 @@ button.collection__toggle {
   isolation: isolate;
   container: moitie / size;
 
-  /* La « scène » : la largeur de l'illustration, jamais plus de 1,75 fois la hauteur de la
-     moitié (au-delà, elle serait agrandie et floue), et la marge de chaque côté. Propriétés non
-     enregistrées : leurs unités de conteneur se calculent chez les enfants, d'après la moitié. */
+  /* La « scène » : la largeur de l'illustration, au plus 1,75 fois la hauteur de la moitié
+     (au-delà, elle serait agrandie et floue) mais jamais moins de 36rem (sur une moitié basse,
+     l'illustration est alors rognée en hauteur, sous le dégradé), et la marge de chaque côté.
+     Propriétés non enregistrées : leurs unités de conteneur se calculent chez les enfants. */
   --scene: min(100cqw, clamp(36rem, 175cqh, 60rem));
   --marge: calc((100cqw - var(--scene)) / 2);
   --fondu: min(var(--marge), calc(var(--scene) * 0.2));
@@ -2472,6 +2473,7 @@ button.collection__toggle {
 
 /* Le crédit de l'illustration : la carte, l'artiste et le copyright. Un toucher ouvre la carte. */
 .partie__credit {
+  position: relative;
   grid-column: 3;
   justify-self: end;
   max-width: min(100%, 22rem);
@@ -2488,6 +2490,13 @@ button.collection__toggle {
   border: none;
   border-radius: 0.5rem;
   box-shadow: none;
+}
+
+/* Zone de toucher agrandie autour du crédit, sans changer sa taille visible. */
+.partie__credit::before {
+  position: absolute;
+  inset: -0.7rem -0.3rem -0.5rem;
+  content: '';
 }
 
 .partie__credit:focus-visible {
@@ -2677,11 +2686,27 @@ button.collection__toggle {
 
 /* Moitié basse (téléphone en paysage) : le pied laisse la place aux + et −. */
 @container moitie (max-height: 15rem) {
-  /* Le nom passe à gauche : le crédit prend toute la largeur restante, sur deux lignes au plus,
-     et ne monte plus jusqu'au total. Le total rapetisse un peu pour lui laisser la place. */
+  /* Le nom passe à gauche : le crédit prend toute la largeur restante, pour tenir sur le moins
+     de lignes possible (il n'est jamais coupé : artiste et copyright restent lisibles). Le
+     total rapetisse un peu pour lui laisser la place. */
   .partie__pied {
     right: calc(var(--marge) + 4rem);
     grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  /* L'historique monte au-dessus du pied, en ne gardant que ses dernières lignes. */
+  .partie__suivi {
+    top: 0.4rem;
+    bottom: 2.4rem;
+    align-content: end;
+    overflow: hidden;
+    transform: none;
+  }
+
+  /* Carte vedette en haut à gauche : le pied et l'historique partent après elle. */
+  .partie__joueur--vedette .partie__pied,
+  .partie__joueur--vedette .partie__suivi {
+    left: calc(var(--vedette-hauteur) * 0.72 + 1.6rem);
   }
 
   .partie__nom {
@@ -2961,6 +2986,11 @@ button.collection__toggle {
   font-size: 1.15rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.partie__menu-titre-texte {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .partie__menu-titre small {
@@ -3260,8 +3290,14 @@ button.collection__toggle {
   color: var(--texte-doux);
 }
 
+/* Vide, la région reste dans l'arbre d'accessibilité (sinon son prochain message n'est pas
+   annoncé), mais sans prendre de place. */
 .partie__fond-message:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .partie__couleurs {
@@ -3324,6 +3360,11 @@ button.collection__toggle {
   .galerie__barre {
     position: sticky;
     top: 0;
+  }
+
+  /* Au clavier, une carte qui prend le focus ne se cache pas sous la barre collée en haut. */
+  .partie__menu-corps {
+    scroll-padding-top: 6.5rem;
   }
 }
 
@@ -3418,7 +3459,7 @@ button.collection__toggle {
 }
 
 /* La carte en fond : un anneau doré autour, jamais dessus. */
-.galerie__choix[aria-pressed='true'] {
+.galerie__choix[aria-current='true'] {
   outline: 3px solid var(--or);
   outline-offset: 2px;
   box-shadow: var(--lueur), var(--ombre);

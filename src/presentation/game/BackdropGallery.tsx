@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { displayName, frontImages, type Card } from '../../domain/cards/card';
 import { backdropKey, galleryCards, searchCards } from '../../domain/game/card-backdrop';
-import { ofPlayer } from '../labels';
+import { ofName, ofPlayer } from '../labels';
 
 interface BackdropGalleryProps {
   /** L'extension du joueur. */
@@ -146,7 +146,7 @@ export function BackdropGallery(props: BackdropGalleryProps) {
           <ul
             ref={grid}
             className="galerie__grille"
-            aria-label={`Illustrations de ${props.set.name}`}
+            aria-label={`Illustrations ${ofName(props.set.name, 'l’extension')}`}
           >
             {shown.map((card, index) => {
               const key = backdropKey(card);
@@ -158,8 +158,8 @@ export function BackdropGallery(props: BackdropGalleryProps) {
                   <button
                     type="button"
                     className="galerie__choix"
-                    aria-pressed={props.current === key}
-                    aria-label={`Mettre en fond : ${name}${card.artist ? ` (illustration de ${card.artist})` : ''}`}
+                    aria-current={props.current === key ? 'true' : undefined}
+                    aria-label={`Mettre en fond : ${name}${card.artist ? ` (illustration ${ofName(card.artist, '')})` : ''}`}
                     onClick={() => {
                       props.onChoose(key);
                       setStatus(`Fond ${ofPlayer(props.sideName)} : ${name}.`);

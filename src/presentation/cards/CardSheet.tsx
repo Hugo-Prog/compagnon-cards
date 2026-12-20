@@ -102,7 +102,11 @@ export function CardSheet({
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        // Marqué comme traité, pour un écran dessous qui écoute aussi Échap (menu de la partie).
+        event.preventDefault();
+        onClose();
+      }
       if (event.key === 'Tab' && panel.current) trapTab(event, panel.current);
     };
     document.addEventListener('keydown', onKey);
