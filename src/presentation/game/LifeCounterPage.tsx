@@ -481,7 +481,7 @@ function modeText(side: Side, resolved: SideBackdrop, favoriteCount: number): st
     case 'favorites':
       return `Au hasard parmi tes favorites (${String(favoriteCount)})`;
     case 'emblematic':
-      return 'Au hasard parmi les rares, mythiques et légendaires';
+      return 'Au hasard parmi les cartes marquantes (rares, mythiques, légendaires, sans bordure ou pleine image)';
     case 'all':
       return 'Au hasard parmi toutes les cartes';
     default:
@@ -515,7 +515,13 @@ function MenuHeader(props: {
         </button>
       )}
       <h2 ref={heading} tabIndex={-1} className="partie__menu-titre">
-        {props.title}
+        {/* Un titre en texte seul passe dans une boîte : sinon, élément de grille anonyme, il
+            ne recevrait pas les points de suspension d'un nom trop long. */}
+        {typeof props.title === 'string' ? (
+          <span className="partie__menu-titre-texte">{props.title}</span>
+        ) : (
+          props.title
+        )}
       </h2>
       <button
         type="button"
@@ -532,18 +538,22 @@ function MenuHeader(props: {
 /** Vrai quand le menu se range en colonne, à côté de la partie (paysage assez large). */
 const COLUMN_MENU = '(min-aspect-ratio: 4/3) and (min-width: 34rem)';
 
+/** Abonnement aux changements d'orientation ou de taille (fonction stable : un seul abonnement). */
+function subscribeColumnMenu(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined;
+  const query = window.matchMedia(COLUMN_MENU);
+  query.addEventListener('change', onChange);
+  return () => {
+    query.removeEventListener('change', onChange);
+  };
+}
+
+function columnMenuSnapshot(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(COLUMN_MENU).matches;
+}
+
 function useColumnMenu(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      if (typeof window.matchMedia !== 'function') return () => undefined;
-      const query = window.matchMedia(COLUMN_MENU);
-      query.addEventListener('change', onChange);
-      return () => {
-        query.removeEventListener('change', onChange);
-      };
-    },
-    () => typeof window.matchMedia === 'function' && window.matchMedia(COLUMN_MENU).matches,
-  );
+  return useSyncExternalStore(subscribeColumnMenu, columnMenuSnapshot);
 }
 
 /* --- Une moitié de l'écran --- */
@@ -752,6 +762,15 @@ export function LifeCounterPage() {
   const menuButton = useRef<HTMLButtonElement>(null);
   const columnMenu = useColumnMenu();
   const [confirmReset, setConfirmReset] = useState(false);
+  // Confirmation de « Nouvelle partie » : le focus va à « Non », puis revient au bouton.
+  const confirmNo = useRef<HTMLButtonElement>(null);
+  const resetButton = useRef<HTMLButtonElement>(null);
+  const backToReset = useRef(false);
+  useEffect(() => {
+    if (confirmReset) confirmNo.current?.focus();
+    else if (backToReset.current) resetButton.current?.focus();
+    backToReset.current = false;
+  }, [confirmReset]);
   const [draw, setDraw] = useState<Draw | null>(null);
   const drawCount = useRef(0);
   const backgrounds = useBackgroundImages();
@@ -875,23 +894,50 @@ export function LifeCounterPage() {
       sides: s.sides.map((side, j) => (j === index ? { ...side, ...next } : side)),
     }));
   };
+  /** Vrai si le joueur montre bien la carte qu'il a choisie (elle peut avoir disparu). */
+  const keepsChosen = (index: number) => {
+    const side = sides[index];
+    return side?.chosen === true && side.card !== null && displayedKey(index) === side.card;
+  };
+  /**
+   * Retient la carte affichée de l'autre joueur, s'il tire au hasard dans la même extension :
+   * sans cela, quand ce joueur-ci change de carte, celle de l'autre peut changer sous ses yeux
+   * (les deux tirages s'évitent).
+   */
+  const withOtherKept = (next: Side[], index: number): Side[] => {
+    const side = next[index];
+    const other = next[1 - index];
+    const shown = displayedKey(1 - index);
+    if (!side || !other || other.set !== sides[index]?.set || other.card !== null || !shown) {
+      return next;
+    }
+    return next.map((s, j) => (j === 1 - index ? { ...other, card: shown } : s));
+  };
+  /** Change les réglages d'un joueur sans faire changer le fond de l'autre. */
+  const updateSideKeepingOther = (index: number, change: Partial<Side>) => {
+    const next = sides.map((side, j) => (j === index ? { ...side, ...change } : side));
+    update({ sides: withOtherKept(next, index) });
+  };
   /**
    * Une autre carte pour les joueurs dont le fond est tiré au hasard, jamais la carte qu'ils
    * avaient, ni celle de l'autre joueur quand c'est possible. Une carte choisie dans la galerie
-   * reste, sauf si on redemande le hasard (`release`) : le joueur repasse alors au tirage.
+   * reste, sauf si on redemande le hasard (`release`) : le joueur repasse alors au tirage. Une
+   * carte choisie qui n'est plus dans l'extension ne bloque pas le tirage.
    */
   const redrawn = (indexes: readonly number[], release = false): Side[] => {
-    const next = [...sides];
+    let next = [...sides];
+    if (indexes.length === 1 && indexes[0] !== undefined) next = withOtherKept(next, indexes[0]);
     indexes.forEach((i) => {
       const side = next[i];
-      if (!side || (side.chosen && !release)) return;
+      if (!side || (keepsChosen(i) && !release)) return;
       const loaded = resolved[i]?.loaded;
       if (!loaded) {
         next[i] = { ...side, card: null, chosen: false, seed: Math.random() };
         return;
       }
       const other = next[1 - i];
-      const otherKey = other?.set === side.set ? (other.card ?? displayedKey(1 - i)) : undefined;
+      // La carte que l'autre joueur montre vraiment (pas une carte choisie disparue).
+      const otherKey = other?.set === side.set ? displayedKey(1 - i) : undefined;
       const pool = backdropPool(loaded.cards, loaded.info.code, favorites[loaded.info.code]);
       const exclude = [displayedKey(i), otherKey].filter((k): k is string => k !== undefined);
       const card = drawAnother(pool.cards, exclude, Math.random);
@@ -946,7 +992,11 @@ export function LifeCounterPage() {
   useEffect(() => {
     if (!menu) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || shownCard || cropping) return;
+      // Échap déjà traité par une fenêtre ouverte par-dessus (recadrage, fiche d'une carte) :
+      // elle se ferme seule, le menu ne recule pas. La garde sur l'état ne suffit pas : React
+      // peut avoir déjà refermé la fenêtre et réabonné cet écouteur pour la même frappe.
+      if (e.key !== 'Escape' || e.defaultPrevented || shownCard || cropping) return;
+      if (e.target instanceof Element && e.target.closest('[aria-modal="true"]')) return;
       if (menu.page === 'galerie') setMenu({ page: 'cote', player: menu.player });
       else if (menu.page === 'cote') setMenu({ page: 'accueil' });
       else {
@@ -1008,12 +1058,14 @@ export function LifeCounterPage() {
           className="partie__ligne"
           style={{ '--couleur-joueur': `var(--mana-${side.color})` } as React.CSSProperties}
           aria-label={`Réglages ${ofPlayer(side.name)}`}
+          aria-describedby={`partie-ligne-${String(i)}`}
           onClick={() => {
             setMenu({ page: 'cote', player: i });
           }}
         >
           <CardThumb card={image ? undefined : r.backdrop?.card} />
-          <span className="partie__ligne-texte">
+          {/* Le résumé (extension, fond) est lu après le nom du bouton. */}
+          <span className="partie__ligne-texte" id={`partie-ligne-${String(i)}`}>
             <strong>{side.name}</strong>
             <small>{setName}</small>
             {side.set && <small>Fond : {fondText}</small>}
@@ -1041,7 +1093,7 @@ export function LifeCounterPage() {
     return (
       <>
         <MenuHeader
-          title={side.name}
+          title={side.name.trim() || (i === 0 ? 'Joueur du bas' : 'Joueur du haut')}
           back={{
             label: 'Retour au menu de la partie',
             onClick: () => {
@@ -1059,7 +1111,7 @@ export function LifeCounterPage() {
                 const setCode = e.target.value || null;
                 const name = sets.find((x) => x.code === setCode)?.name;
                 const ambiance = name ? (ambianceOfSet(name) ?? null) : null;
-                updateSide(i, {
+                updateSideKeepingOther(i, {
                   set: setCode,
                   ambiance,
                   seed: Math.random(),
@@ -1111,7 +1163,7 @@ export function LifeCounterPage() {
                   type="button"
                   className="button-secondary"
                   disabled={blocked}
-                  aria-label={`Illustration au hasard pour ${side.name}`}
+                  aria-label={`Illustration au hasard ${ofPlayer(side.name)}`}
                   onClick={() => {
                     setSaved((s) => ({ ...s, sides: redrawn([i], true) }));
                   }}
@@ -1194,12 +1246,19 @@ export function LifeCounterPage() {
       <div className="partie__menu-corps">
         <div className="partie__actions">
           {confirmReset ? (
-            <div className="partie__confirmation">
-              <span>Tout reprendre à zéro : 20 points de vie, aucune manche gagnée ?</span>
+            <div
+              className="partie__confirmation"
+              role="group"
+              aria-labelledby="partie-confirmation"
+            >
+              <span id="partie-confirmation">
+                Tout reprendre à zéro : 20 points de vie, aucune manche gagnée ?
+              </span>
               <button
                 type="button"
                 onClick={() => {
                   update({ game: newGame(), wins: [0, 0], sides: redrawn([0, 1]) });
+                  backToReset.current = true;
                   setConfirmReset(false);
                   setDraw(null);
                 }}
@@ -1207,9 +1266,11 @@ export function LifeCounterPage() {
                 Oui, nouvelle partie
               </button>
               <button
+                ref={confirmNo}
                 type="button"
                 className="button-secondary"
                 onClick={() => {
+                  backToReset.current = true;
                   setConfirmReset(false);
                 }}
               >
@@ -1219,6 +1280,7 @@ export function LifeCounterPage() {
           ) : (
             <>
               <button
+                ref={resetButton}
                 type="button"
                 className="partie__action"
                 onClick={() => {
@@ -1296,7 +1358,7 @@ export function LifeCounterPage() {
         current={displayedKey(i)}
         favorites={favorites[code] ?? NO_FAVORITES}
         onChoose={(key) => {
-          updateSide(i, { card: key, chosen: true });
+          updateSideKeepingOther(i, { card: key, chosen: true });
         }}
         onToggleFavorite={(key) => {
           toggleBackdropFavorite(code, key);

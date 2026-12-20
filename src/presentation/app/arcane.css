@@ -233,10 +233,8 @@ button:disabled {
   box-shadow: 0 0 10px rgb(var(--lueur-rgb) / 55%);
 }
 
-/* --- Fiche d'une carte (panneau) : voile flouté, liseré doré --- */
-.sheet__backdrop {
-  backdrop-filter: blur(3px);
-}
+/* --- Fiche d'une carte (panneau) : voile uni (jamais de flou : il filtrerait les images de
+   cartes posées dessous, comme les fonds de l'écran Partie), liseré doré --- */
 
 .sheet__image,
 .card-details__image img {

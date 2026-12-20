@@ -51,17 +51,17 @@ test('Partie : l’illustration d’une carte de son extension en fond, choisie 
   const grille = menu.getByRole('list', { name: `Illustrations de ${GRANDE_EXTENSION.nom}` });
   await expect(grille).toBeVisible();
   // Une carte qui n'est pas déjà le fond (sinon le test ne prouverait rien), retrouvée ensuite
-  // par son nom : une fois choisie, elle ne répond plus à « aria-pressed=false ».
+  // par son nom : une fois choisie, elle devient la carte en fond (« aria-current »).
   const libelle =
     (await grille
-      .locator('.galerie__choix[aria-pressed="false"]')
+      .locator('.galerie__choix:not([aria-current="true"])')
       .nth(3)
       .getAttribute('aria-label')) ?? '';
   const tuile = grille.getByRole('button', { name: libelle, exact: true });
-  const nom = libelle.replace('Mettre en fond : ', '').replace(/ \(illustration de .+\)$/u, '');
+  const nom = libelle.replace('Mettre en fond : ', '').replace(/ \(illustration d.+\)$/u, '');
   expect(nom).toBeTruthy();
   await tuile.click();
-  await expect(tuile).toHaveAttribute('aria-pressed', 'true');
+  await expect(tuile).toHaveAttribute('aria-current', 'true');
   await expect(
     moi.getByRole('button', { name: new RegExp(`^Voir la carte : ${litteral(nom)}\\.`) }),
   ).toBeVisible();

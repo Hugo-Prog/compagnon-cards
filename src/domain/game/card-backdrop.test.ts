@@ -202,11 +202,11 @@ describe('fond tiré des cartes : illustration et crédit', () => {
     });
     expect(copyrightOf(true, 'Marvel’s Spider-Man')).toBe(`™ & © Marvel, ${WIZARDS_COPYRIGHT}`);
     expect(copyrightOf(false, 'Marvel’s Spider-Man')).toBe(WIZARDS_COPYRIGHT);
-    // Une rare marquée du triangle suffit : toute l'extension est Universes Beyond.
+    // Une rare marquée du triangle suffit : toute l'extension est Universes Beyond. Son
+    // ayant droit n'est pas connu ici : la carte est montrée entière, copyright intact.
     const marquee = carte(2, { securityStamp: 'triangle' });
-    expect(cardBackdrop([ours, marquee], TEST, { seed: 0 })).toMatchObject({
-      credit: `Illustration : Artiste Un — ™ & © leurs ayants droit, ${WIZARDS_COPYRIGHT}`,
-    });
+    expect(copyrightOf(true, TEST.name)).toBeUndefined();
+    expect(cardBackdrop([ours, marquee], TEST, { seed: 0 })).toMatchObject({ kind: 'vedette' });
   });
 
   it('montre la carte entière, en vedette, quand l’artiste est inconnu', () => {

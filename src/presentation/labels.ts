@@ -45,7 +45,15 @@ export const TYPE_LABELS: Record<CardType, string> = {
  * Un nom vide devient « de ce joueur ».
  */
 export function ofPlayer(name: string): string {
+  return ofName(name, 'ce joueur');
+}
+
+/**
+ * Le complément d'un nom : « de Brumes de Test », « d’Aetherdrift », « d’Anna Steinbauer »
+ * (élision devant une voyelle). Un nom vide prend `fallback`.
+ */
+export function ofName(name: string, fallback: string): string {
   const trimmed = name.trim();
-  if (trimmed === '') return 'de ce joueur';
+  if (trimmed === '') return `de ${fallback}`;
   return /^[aeiouàâäéèêëîïôöùûü]/iu.test(trimmed) ? `d’${trimmed}` : `de ${trimmed}`;
 }
