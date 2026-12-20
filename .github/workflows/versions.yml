@@ -1,0 +1,68 @@
+# Versions : crée le tag et la version GitHub (« release ») quand une Pull Request
+# release/x.y.z ou hotfix/x.y.z est fusionnée dans main.
+# - Le numéro vient de package.json sur main ; le tag est « v » suivi de ce numéro.
+# - Un numéro avec un tiret (0.4.0-beta.2) donne une préversion, sinon une version finale.
+# - Les notes de version sont rédigées par GitHub à partir des Pull Requests fusionnées.
+# - Si la version existe déjà, le workflow ne fait rien.
+# On peut aussi le lancer à la main (onglet Actions) pour créer la version de main si elle manque.
+name: Versions
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+
+# Droits minimaux : créer un tag et une version.
+permissions:
+  contents: write
+
+# Une seule création de version à la fois.
+concurrency:
+  group: versions
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    name: Tag et version GitHub
+    # Seulement pour une PR fusionnée venant d'une branche release/ ou hotfix/, ou à la main.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/')))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Lire le numéro de version
+        id: version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "Version de main : $version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Créer le tag et la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "La version $TAG existe déjà : rien à faire."
+            exit 0
+          fi
+          options=(--title "$TAG" --target "$(git rev-parse HEAD)" --generate-notes)
+          if [ "$PRERELEASE" = true ]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$TAG" "${options[@]}"
+          echo "Version $TAG créée (préversion : $PRERELEASE)."
