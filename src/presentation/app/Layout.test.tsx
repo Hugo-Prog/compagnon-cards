@@ -1,10 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { createPoolUseCases } from '../../application/collection/pools';
-import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
 import { makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
-import { createCollectionStore } from '../collection/collection-store';
 import { createSetsStore } from '../sets/sets-store';
 import { sectionOf, setCodeOf } from './Layout';
 
@@ -15,6 +12,12 @@ describe('menu principal', () => {
     expect(sectionOf('/')).toBe('extensions');
     expect(sectionOf('/extensions/fdn')).toBe('extensions');
     expect(sectionOf('/extensions/fdn/cartes/12')).toBe('extensions');
+    // Les onglets Mes cartes et Decks restent dans l'extension, sous son bandeau.
+    expect(sectionOf('/extensions/fdn/mes-cartes')).toBe('extensions');
+    expect(sectionOf('/extensions/fdn/decks')).toBe('extensions');
+    expect(sectionOf('/extensions/fdn/decks/propositions')).toBe('extensions');
+    expect(sectionOf('/decks')).toBe('decks');
+    expect(sectionOf('/extensions/fdn/decks/abc')).toBe('decks');
     expect(sectionOf('/extensions/fdn/mes-cartes/lot-1')).toBe('cartes');
     expect(sectionOf('/extensions/fdn/decks/proposition/RG')).toBe('decks');
     expect(sectionOf('/reglages')).toBe('reglages');
@@ -44,37 +47,20 @@ describe('menu principal', () => {
     expect(lien).toHaveAttribute('href', '/extensions/tst/decks');
   });
 
-  it('mène vers toute la collection, et vers la liste pour les decks sans extension', () => {
+  it('mène vers toute la collection et vers tous les decks gardés', () => {
     renderRoute('/reglages');
     expect(menu().getByRole('link', { name: 'Mes cartes' })).toHaveAttribute('href', '/mes-cartes');
-    expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute('href', '/?pour=decks');
+    expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute('href', '/decks');
     expect(menu().getByRole('link', { name: 'Réglages' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it("garde l'extension ouverte en dernier, d'un écran à l'autre", async () => {
+  it('range les onglets d’une extension sous « Extensions », et le reste à sa rubrique', async () => {
     const { router } = renderRoute('/extensions/tst/decks');
+    expect(menu().getByRole('link', { name: 'Extensions' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await act(() => router.navigate('/decks'));
     expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute('aria-current', 'page');
-    expect(menu().getByRole('link', { name: 'Mes cartes' })).toHaveAttribute('href', '/mes-cartes');
-    await act(() => router.navigate('/reglages'));
-    expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute(
-      'href',
-      '/extensions/tst/decks',
-    );
-  });
-
-  it('reprend sinon l’extension du lot modifié en dernier', async () => {
-    const pools = createPoolUseCases({
-      store: new MemoryPoolStore(),
-      clock: { now: () => new Date(2026, 11, 11, 10) },
-      ids: sequentialIds(),
-    });
-    await pools.create({ set: 'abc', name: 'Ancien' });
-    const services = makeServices({ collectionStore: createCollectionStore(pools) });
-    await services.collectionStore.getState().load();
-    renderRoute('/', services);
-    expect(menu().getByRole('link', { name: 'Decks' })).toHaveAttribute(
-      'href',
-      '/extensions/abc/decks',
-    );
   });
 });

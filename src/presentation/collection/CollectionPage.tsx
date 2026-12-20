@@ -25,7 +25,7 @@ import { CardSheet } from '../cards/CardSheet';
 import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount, formatShortDate } from '../format';
-import { decksPath, myCardsPath, poolPath } from '../app/paths';
+import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
 
 const WIDE = '(min-width: 64rem)';
 
@@ -330,7 +330,7 @@ function SetSection({
             ))}
           </ul>
           <div className="pool__buttons">
-            <Link to={decksPath(group.set)} className="button-like button-primary">
+            <Link to={proposalsPath(group.set)} className="button-like button-primary">
               Decks proposés
               {keptDecks > 0 && ` · ${plural(keptDecks, 'gardé')}`}
             </Link>

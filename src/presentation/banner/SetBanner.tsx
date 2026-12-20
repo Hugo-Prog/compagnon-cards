@@ -6,7 +6,7 @@ import {
   copyrightOf,
   isUniversesBeyondSet,
 } from '../../domain/game/card-backdrop';
-import { artistsOf, bannerCards } from '../../domain/sets/banner';
+import { artistsOf, bannerCards, type BannerSource } from '../../domain/sets/banner';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { defaultStyle, styleOf } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
@@ -23,6 +23,7 @@ import {
 } from './banner-prefs';
 import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
 import { useFicheTheme } from './use-fiche-theme';
+import { useRepresentatives } from './representatives';
 import { useSetLogos } from './use-set-logos';
 
 interface SetBannerProps {
@@ -36,6 +37,8 @@ interface SetBannerProps {
   titleId: string;
   /** Boutons de l'écran, posés en haut du bandeau avant celui de son menu (rechercher…). */
   actions?: ReactNode;
+  /** Ouvre le choix des cartes représentatives dans la galerie. */
+  onPickRepresentatives?: (() => void) | undefined;
 }
 
 /** Une illustration montrée : l'image, et le crédit qui doit l'accompagner (CLAUDE.md). */
@@ -44,13 +47,30 @@ interface Shown {
   card: Card;
 }
 
+/** Ce que montre une bande défilante, selon sa source. */
+const STRIP_LABELS: Record<BannerSource, string> = {
+  representatives: 'Cartes représentatives',
+  lands: 'Terrains de l’extension',
+  emblematic: 'Cartes marquantes',
+  favorites: 'Tes illustrations favorites',
+  image: 'Terrains de l’extension',
+};
+
 /**
  * Le bandeau en tête d'une extension : une illustration de ses cartes (ou ses terrains qui
  * défilent, ou l'image de la personne), sous un dégradé de la couleur de l'extension, avec
  * son symbole, son titre (ou un logo importé) et le crédit de l'illustration. L'icône en haut
  * à droite ouvre son menu. À remonter pour chaque extension (`key`).
  */
-export function SetBanner({ setCode, setInfo, cards, title, titleId, actions }: SetBannerProps) {
+export function SetBanner({
+  setCode,
+  setInfo,
+  cards,
+  title,
+  titleId,
+  actions,
+  onPickRepresentatives,
+}: SetBannerProps) {
   const { setStyles } = useServices();
   const sheet = setStyles[setCode];
   const [prefs, setPrefs] = useState<BannerPrefs>(
@@ -70,6 +90,12 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId, actions }: 
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   const [favorites] = useState(loadFavorites);
+  // Les représentatives choisies dans la galerie passent avant celles de la fiche.
+  const chosen = useRepresentatives(setCode);
+  const representatives = useMemo(
+    () => (chosen.length > 0 ? chosen : (sheet?.representatives ?? [])),
+    [chosen, sheet],
+  );
   const images = useSetImages([{ code: setCode }]);
   const ownImage = images.imageOf({ code: setCode });
   const logos = useSetLogos(setCode);
@@ -95,11 +121,11 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId, actions }: 
     () =>
       cards
         ? bannerCards(cards, setCode, prefs, {
-            representatives: sheet?.representatives,
+            representatives,
             favorites: favorites[setCode],
           })
         : undefined,
-    [cards, setCode, prefs, sheet, favorites],
+    [cards, setCode, prefs, representatives, favorites],
   );
 
   // Ce que montre le bandeau : ton image, les terrains qui défilent, ou une illustration.
@@ -129,7 +155,8 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId, actions }: 
     const artists = artistsOf(strip.map((s) => s.card));
     credit = (
       <>
-        Terrains de l’extension · {copyrightOf(universesBeyond, setInfo?.name ?? title, [setCode])}{' '}
+        {STRIP_LABELS[result?.source ?? 'lands']} ·{' '}
+        {copyrightOf(universesBeyond, setInfo?.name ?? title, [setCode])}{' '}
         <button
           type="button"
           className="bandeau__artistes"
@@ -287,7 +314,7 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId, actions }: 
           anchor={menuAnchor}
           setName={title}
           prefs={prefs}
-          representativeCount={sheet?.representatives.length ?? 0}
+          representativeCount={representatives.length}
           favoriteCount={favorites[setCode]?.length ?? 0}
           styles={sheet?.styles ?? []}
           scrolling={scrolling}
@@ -298,6 +325,10 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId, actions }: 
           onChange={update}
           onRedraw={() => {
             update({ seed: Math.random() });
+          }}
+          onPickRepresentatives={() => {
+            setMenuAnchor(null);
+            onPickRepresentatives?.();
           }}
           onImportImage={openCrop}
           onResetImage={() => void images.reset({ code: setCode })}

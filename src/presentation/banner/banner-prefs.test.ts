@@ -7,16 +7,19 @@ describe('réglages des bandeaux', () => {
     const raw = JSON.stringify({
       schemaVersion: 1,
       sets: {
-        hob: { source: 'lands', lands: 'scroll', seed: 0.5, style: null, logo: 'abc123' },
-        fin: { source: 'image', lands: 'n’importe', seed: 0.1, style: 'menu', logo: '' },
+        hob: { source: 'lands', display: 'scroll', seed: 0.5, style: null, logo: 'abc123' },
+        // Ancien nom du réglage (avant le défilement pour toutes les sources).
+        msh: { source: 'emblematic', lands: 'scroll', seed: 0.2, style: null, logo: null },
+        fin: { source: 'image', display: 'n’importe', seed: 0.1, style: 'menu', logo: '' },
         BAD: { source: 'lands', seed: 0.5 },
         trk: { source: 'inconnue', seed: 0.5 },
         spm: { source: 'lands', seed: 2 },
       },
     });
     expect(parseBannerPrefs(raw)).toEqual({
-      hob: { source: 'lands', lands: 'scroll', seed: 0.5, style: null, logo: 'abc123' },
-      fin: { source: 'image', lands: 'one', seed: 0.1, style: 'menu', logo: null },
+      hob: { source: 'lands', display: 'scroll', seed: 0.5, style: null, logo: 'abc123' },
+      msh: { source: 'emblematic', display: 'scroll', seed: 0.2, style: null, logo: null },
+      fin: { source: 'image', display: 'one', seed: 0.1, style: 'menu', logo: null },
     });
     expect(parseBannerPrefs(null)).toEqual({});
     expect(parseBannerPrefs('{abîmé')).toEqual({});
@@ -26,7 +29,7 @@ describe('réglages des bandeaux', () => {
   it('part des cartes représentatives, un terrain à la fois, le titre écrit', () => {
     expect(defaultBannerPrefs(0.3)).toEqual({
       source: 'representatives',
-      lands: 'one',
+      display: 'one',
       seed: 0.3,
       style: null,
       logo: null,

@@ -1,4 +1,4 @@
-import { BANNER_SOURCES, type BannerSource, type LandMode } from '../../domain/sets/banner';
+import { BANNER_SOURCES, type BannerSource, type DisplayMode } from '../../domain/sets/banner';
 
 /*
  * Les réglages du bandeau de chaque extension, gardés sur l'appareil : d'où viennent ses
@@ -8,7 +8,8 @@ import { BANNER_SOURCES, type BannerSource, type LandMode } from '../../domain/s
 
 export interface BannerPrefs {
   source: BannerSource;
-  lands: LandMode;
+  /** Une illustration, ou toutes celles de la source qui défilent. */
+  display: DisplayMode;
   /** Graine du tirage (entre 0 et 1) : « Une autre au hasard » la renouvelle. */
   seed: number;
   /** Style choisi dans la fiche de l'extension, ou null : le premier. */
@@ -24,7 +25,7 @@ const SCHEMA_VERSION = 1;
 const SET_CODE = /^[a-z0-9]{2,8}$/;
 
 export function defaultBannerPrefs(seed: number): BannerPrefs {
-  return { source: 'representatives', lands: 'one', seed, style: null, logo: null };
+  return { source: 'representatives', display: 'one', seed, style: null, logo: null };
 }
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
@@ -44,7 +45,8 @@ export function parseBannerPrefs(raw: string | null): AllBannerPrefs {
       if (!source || seed === null) continue;
       prefs[code] = {
         source,
-        lands: p.lands === 'scroll' ? 'scroll' : 'one',
+        // « lands » : l'ancien nom du réglage, quand seuls les terrains pouvaient défiler.
+        display: (p.display ?? p.lands) === 'scroll' ? 'scroll' : 'one',
         seed,
         style: text(p.style),
         logo: text(p.logo),

@@ -6,6 +6,7 @@ import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { createSetsStore } from '../sets/sets-store';
 import { createCardsStore } from './cards-store';
+import { reloadRepresentatives } from '../banner/representatives';
 
 const cartes = [
   makeCard({
@@ -128,5 +129,57 @@ describe('GalleryPage', () => {
     const alerte = await screen.findByRole('alert');
     await user.click(within(alerte).getByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByText('3 cartes sur 3')).toBeInTheDocument();
+  });
+
+  it('choisit les cartes représentatives du bandeau dans la galerie', async () => {
+    localStorage.clear();
+    reloadRepresentatives();
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    await user.click(screen.getByRole('button', { name: 'Les choisir dans la galerie' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/0 choisie\b/)).toBeVisible();
+
+    // Un toucher choisit la carte au lieu d'ouvrir sa fiche ; un second la retire.
+    const bolt = screen.getByRole('button', { name: 'Représentative : Bolt' });
+    await user.click(bolt);
+    expect(bolt).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Représentative : Faceless' }));
+    expect(screen.getByText(/2 choisies/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Représentative : Faceless' }));
+    expect(screen.getByText(/1 choisie\b/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Terminé' }));
+    expect(screen.queryByRole('button', { name: /^Représentative/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Bolt/ })).toBeVisible();
+    expect(localStorage.getItem('compagnon-cards.representatives')).toContain('tst/2');
+  });
+
+  it('garde le bandeau et change seulement le contenu d’un onglet à l’autre', async () => {
+    const user = userEvent.setup();
+    const { router } = renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    const onglets = within(screen.getByRole('navigation', { name: 'Sections de l’extension' }));
+    expect(onglets.getByRole('link', { name: 'Galerie' })).toHaveAttribute('aria-current', 'page');
+
+    await user.click(onglets.getByRole('link', { name: 'Decks' }));
+    expect(router.state.location.pathname).toBe('/extensions/tst/decks');
+    expect(await screen.findByRole('heading', { name: 'Mes decks gardés' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Terres de Test' })).toBeVisible();
+    expect(onglets.getByRole('link', { name: 'Decks' })).toHaveAttribute('aria-current', 'page');
+    // La loupe ne sert qu'à la galerie.
+    expect(screen.queryByRole('button', { name: 'Recherche et filtres' })).not.toBeInTheDocument();
+
+    await user.click(onglets.getByRole('link', { name: 'Mes cartes' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Mes cartes de Terres de Test' }),
+    ).toBeVisible();
+    expect(onglets.getByRole('link', { name: 'Mes cartes' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 });

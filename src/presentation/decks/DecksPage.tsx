@@ -9,7 +9,7 @@ import { CardsLoadError } from '../cards/CardsLoadError';
 import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
 import { useProposals, useReserve } from './use-reserve';
-import { myCardsPath, proposalPath, savedDeckPath } from '../app/paths';
+import { myCardsPath, proposalPath, proposalsPath, savedDeckPath } from '../app/paths';
 
 /** Cartes d'une proposition (sorts et terrains spéciaux), comme les range un deck gardé. */
 const entriesOf = (p: DeckProposal) =>
@@ -18,22 +18,65 @@ const entriesOf = (p: DeckProposal) =>
 /** Au-dessous, la réserve est trop petite pour un deck de 23 sorts : on prévient. */
 const MIN_RESERVE = 23;
 
-/** Écran des decks d'une extension : les trois propositions et les decks gardés. */
-export function DecksPage() {
+/** Decks gardés d'une extension (référence stable du store, puis filtre). */
+function useKeptDecks(setCode: string) {
+  const allDecks = useDecksStore((s) => s.decks);
+  return useMemo(() => allDecks.filter((d) => d.set === setCode), [allDecks, setCode]);
+}
+
+/**
+ * Onglet « Decks » d'une extension : les decks gardés. Le bandeau de l'extension, au-dessus,
+ * porte déjà son nom.
+ */
+export function KeptDecksPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
-  const { entry, setInfo, reserve, seed, ready } = useReserve(setCode);
+  const saved = useKeptDecks(setCode);
+
+  return (
+    <section className="decks" aria-labelledby="titre-decks">
+      <h3 id="titre-decks">Mes decks gardés</h3>
+      {saved.length === 0 ? (
+        <p>
+          Aucun deck gardé pour l'instant. Ouvre un des{' '}
+          <Link to={proposalsPath(setCode)}>decks proposés à partir de tes cartes</Link> et touche «
+          Garder ce deck ».
+        </p>
+      ) : (
+        <>
+          <ul className="my-cards__list">
+            {saved.map((d) => (
+              <li key={d.id} className="my-cards__item">
+                <Link to={savedDeckPath(setCode, d.id)}>{d.name}</Link>
+                <span className="my-cards__meta">gardé le {formatShortDate(d.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+          <p>
+            <Link to={proposalsPath(setCode)}>Voir les decks proposés</Link>
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Les trois decks proposés à partir des cartes possédées d'une extension (tous ses lots). On
+ * les ouvre depuis l'onglet « Mes cartes ».
+ */
+export function ProposalsPage() {
+  const setCode = (useParams().code ?? '').toLowerCase();
+  const { entry, reserve, seed, ready } = useReserve(setCode);
   const total = poolSize(reserve.map(({ card, qty }) => ({ cardId: card.id, qty })));
   const proposals = useProposals(reserve, seed, ready && total > 0);
-  const allDecks = useDecksStore((s) => s.decks);
-  const saved = useMemo(() => allDecks.filter((d) => d.set === setCode), [allDecks, setCode]);
-  const title = setInfo?.name ?? setCode.toUpperCase();
+  const saved = useKeptDecks(setCode);
 
   return (
     <section className="decks" aria-labelledby="titre-decks">
       <p>
         <Link to={myCardsPath(setCode)}>← Mes cartes</Link>
       </p>
-      <h2 id="titre-decks">Decks : {title}</h2>
+      <h3 id="titre-decks">Decks proposés</h3>
 
       {entry?.status === 'error' && (
         <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
@@ -104,20 +147,6 @@ export function DecksPage() {
             </>
           )}
         </>
-      )}
-
-      <h3>Mes decks gardés</h3>
-      {saved.length === 0 ? (
-        <p>Aucun deck gardé pour l'instant. Ouvre une proposition et touche « Garder ce deck ».</p>
-      ) : (
-        <ul className="my-cards__list">
-          {saved.map((d) => (
-            <li key={d.id} className="my-cards__item">
-              <Link to={savedDeckPath(setCode, d.id)}>{d.name}</Link>
-              <span className="my-cards__meta">gardé le {formatShortDate(d.createdAt)}</span>
-            </li>
-          ))}
-        </ul>
       )}
     </section>
   );

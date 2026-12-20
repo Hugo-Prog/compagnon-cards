@@ -54,9 +54,14 @@ async function setup(path: string, withCards = true, cartes = pool) {
 
 describe('écrans des decks', () => {
   it('invite à saisir ses cartes quand il n’y en a aucune', async () => {
-    await setup('/extensions/tst/decks', false);
+    const { router } = await setup('/extensions/tst/decks/propositions', false);
     expect(await screen.findByText(/Aucune carte saisie pour cette extension/)).toBeVisible();
-    expect(screen.getByText(/Aucun deck gardé pour l'instant/)).toBeVisible();
+    // L'onglet Decks mène aux propositions tant qu'aucun deck n'est gardé.
+    await act(() => router.navigate('/extensions/tst/decks'));
+    expect(await screen.findByText(/Aucun deck gardé pour l'instant/)).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'decks proposés à partir de tes cartes' }),
+    ).toHaveAttribute('href', '/extensions/tst/decks/propositions');
   });
 
   it('compte dans la réserve les cartes des extensions complémentaires des lots', async () => {
@@ -78,7 +83,7 @@ describe('écrans des decks', () => {
       }),
     );
     renderRoute(
-      '/extensions/tst/decks',
+      '/extensions/tst/decks/propositions',
       makeServices({
         collectionStore: createCollectionStore(pools),
         cardsStore: createCardsStore(charger),
@@ -96,8 +101,8 @@ describe('écrans des decks', () => {
   it('mène de « Mes cartes » aux trois decks proposés', async () => {
     const user = userEvent.setup();
     await setup('/extensions/tst/mes-cartes');
-    await user.click(await screen.findByRole('link', { name: 'Voir les decks proposés' }));
-    expect(await screen.findByRole('heading', { name: 'Decks : Terres de Test' })).toBeVisible();
+    await user.click(await screen.findByRole('link', { name: 'Decks proposés' }));
+    expect(await screen.findByRole('heading', { name: 'Decks proposés' })).toBeVisible();
     const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
     expect(liens).toHaveLength(3);
     expect(screen.getByRole('link', { name: /^Rouge-vert / })).toBeVisible();
@@ -112,7 +117,7 @@ describe('écrans des decks', () => {
       typeLine: 'Token Creature — Spider',
     });
     const total = pool.reduce((sum, { qty }) => sum + qty, 0);
-    await setup('/extensions/tst/decks', true, [...pool, { card: jeton, qty: 4 }]);
+    await setup('/extensions/tst/decks/propositions', true, [...pool, { card: jeton, qty: 4 }]);
     expect(
       await screen.findByText(new RegExp(`Construits à partir de tes ${String(total)} cartes`)),
     ).toBeVisible();
@@ -120,7 +125,7 @@ describe('écrans des decks', () => {
 
   it('explique pourquoi il y a moins de trois propositions', async () => {
     const rouges = pool.filter(({ card }) => card.colors.every((c) => c === 'R'));
-    await setup('/extensions/tst/decks', true, rouges);
+    await setup('/extensions/tst/decks/propositions', true, rouges);
     const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
     expect(liens.length).toBeLessThan(3);
     expect(screen.getByText(/reprenaient presque les mêmes cartes/)).toBeVisible();
@@ -181,7 +186,7 @@ describe('écrans des decks', () => {
     expect(services.decksStore.getState().decks).toHaveLength(1);
 
     // Retour à la liste : la proposition est marquée, puis elle renvoie au deck gardé.
-    await act(() => router.navigate('/extensions/tst/decks'));
+    await act(() => router.navigate('/extensions/tst/decks/propositions'));
     expect(await screen.findByText('Déjà gardé', {}, attente)).toBeVisible();
     await act(() => router.navigate('/extensions/tst/decks/proposition/RG'));
     expect(
@@ -195,7 +200,7 @@ describe('écrans des decks', () => {
     const user = userEvent.setup();
     await setup('/extensions/tst/mes-cartes/lot-1');
     await user.click(await screen.findByRole('link', { name: 'Decks proposés →' }, attente));
-    expect(await screen.findByRole('heading', { name: 'Decks : Terres de Test' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Decks proposés' })).toBeVisible();
   });
 
   it('montre un deck expliqué, échange une carte puis garde le deck', async () => {
@@ -373,7 +378,7 @@ describe('écrans des decks', () => {
   it('dit quand un deck gardé n’existe pas', async () => {
     await setup('/extensions/tst/decks/inconnu');
     await screen.findByRole('heading', { name: 'Deck introuvable' });
-    expect(screen.getByRole('link', { name: '← Tous les decks' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '← Mes decks gardés' })).toHaveAttribute(
       'href',
       '/extensions/tst/decks',
     );

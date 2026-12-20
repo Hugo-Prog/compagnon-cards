@@ -6,27 +6,13 @@ import type { BannerPrefs } from './banner-prefs';
 import { imagesFromPaste, readClipboardImages } from './clipboard-images';
 import type { SetLogo } from './use-set-logos';
 
-/** Les choix du menu : les terrains en comptent deux, côte à côte (un au hasard, ou tous). */
-type Choice = BannerSource | 'lands-scroll';
-
-const LABELS: Record<Choice, string> = {
+const LABELS: Record<BannerSource, string> = {
   representatives: 'Les plus représentatives',
-  lands: 'Terrain aléatoire',
-  'lands-scroll': 'Terrains défilants',
+  lands: 'Les terrains de l’extension',
   emblematic: 'Au hasard parmi les marquantes',
   favorites: 'Mes favorites',
   image: 'Mon image',
 };
-
-const patchOf = (choice: Choice): Partial<BannerPrefs> =>
-  choice === 'lands-scroll'
-    ? { source: 'lands', lands: 'scroll' }
-    : choice === 'lands'
-      ? { source: 'lands', lands: 'one' }
-      : { source: choice };
-
-const choiceOf = (prefs: BannerPrefs): Choice =>
-  prefs.source === 'lands' && prefs.lands === 'scroll' ? 'lands-scroll' : prefs.source;
 
 export interface BannerMenuProps {
   /** Où poser le menu sur grand écran (sous son bouton) ; sur téléphone, il part du bas. */
@@ -46,6 +32,8 @@ export interface BannerMenuProps {
   logoMessage: string | null;
   onChange: (patch: Partial<BannerPrefs>) => void;
   onRedraw: () => void;
+  /** Passe la galerie en mode « choisir les cartes représentatives ». */
+  onPickRepresentatives: () => void;
   onImportImage: (file: Blob) => void;
   onResetImage: () => void;
   onAddLogos: (images: readonly Blob[]) => void;
@@ -83,16 +71,14 @@ export function BannerMenu(props: BannerMenuProps) {
     };
   }, [onClose]);
 
-  const subtitle = (id: Choice): string => {
+  const subtitle = (id: BannerSource): string => {
     switch (id) {
       case 'representatives':
         return props.representativeCount > 0
-          ? 'choisies pour cette extension'
+          ? `choisies pour cette extension (${String(props.representativeCount)})`
           : 'pas encore choisies : les terrains en attendant';
       case 'lands':
-        return 'un de ses terrains';
-      case 'lands-scroll':
-        return 'tous, sans fin';
+        return 'ses paysages';
       case 'emblematic':
         return 'rares, mythiques, légendaires, sans bordure…';
       case 'favorites':
@@ -104,14 +90,14 @@ export function BannerMenu(props: BannerMenuProps) {
     }
   };
 
-  const option = (id: Choice) => (
+  const option = (id: BannerSource) => (
     <label className="bandeau-menu__option">
       <input
         type="radio"
         name="bandeau-source"
-        checked={choiceOf(props.prefs) === id}
+        checked={props.prefs.source === id}
         onChange={() => {
-          props.onChange(patchOf(id));
+          props.onChange({ source: id });
         }}
       />
       <span>
@@ -175,10 +161,18 @@ export function BannerMenu(props: BannerMenuProps) {
         <fieldset className="bandeau-menu__groupe">
           <legend>Illustrations du bandeau</legend>
           {option('representatives')}
-          <div className="bandeau-menu__paire">
-            {option('lands')}
-            {option('lands-scroll')}
-          </div>
+          {props.prefs.source === 'representatives' && (
+            <button
+              type="button"
+              className="button-secondary bandeau-menu__choisir"
+              onClick={props.onPickRepresentatives}
+            >
+              {props.representativeCount > 0
+                ? 'Changer les représentatives dans la galerie'
+                : 'Les choisir dans la galerie'}
+            </button>
+          )}
+          {option('lands')}
           {option('emblematic')}
           {option('favorites')}
           {option('image')}
@@ -201,6 +195,33 @@ export function BannerMenu(props: BannerMenuProps) {
               {props.imageMessage && <p role="status">{props.imageMessage}</p>}
             </div>
           )}
+        </fieldset>
+
+        <fieldset className="bandeau-menu__groupe" disabled={props.prefs.source === 'image'}>
+          <legend>Affichage</legend>
+          <div className="bandeau-menu__paire">
+            {(
+              [
+                ['one', 'Unique', 'une au hasard'],
+                ['scroll', 'Défilement', 'toutes, sans fin'],
+              ] as const
+            ).map(([mode, label, sub]) => (
+              <label key={mode} className="bandeau-menu__option">
+                <input
+                  type="radio"
+                  name="bandeau-affichage"
+                  checked={props.prefs.display === mode}
+                  onChange={() => {
+                    props.onChange({ display: mode });
+                  }}
+                />
+                <span>
+                  <span>{label}</span>
+                  <small>{sub}</small>
+                </span>
+              </label>
+            ))}
+          </div>
         </fieldset>
 
         <button

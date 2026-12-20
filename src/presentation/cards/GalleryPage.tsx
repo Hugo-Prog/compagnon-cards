@@ -1,26 +1,27 @@
 import { useState } from 'react';
-import { NavLink } from 'react-router';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { backdropKey } from '../../domain/game/card-backdrop';
 import { formatShortDate } from '../format';
 import { useCollectionStore, useServices } from '../app/services';
-import { collectionOfSet } from '../collection/collection-store';
-import { poolSize, quantityOf, type Pool } from '../../domain/collection/pool';
-import { OfflineButton, OfflineDialog } from '../offline/OfflineDialog';
+import { quantityOf, type Pool } from '../../domain/collection/pool';
 import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
-import { cardPath, decksPath, myCardsPath, poolPath } from '../app/paths';
-import { SetBanner } from '../banner/SetBanner';
+import { cardPath, poolPath } from '../app/paths';
+import { useExtensionContext } from './ExtensionLayout';
+import { toggleRepresentative, useRepresentatives } from '../banner/representatives';
 
-/** Adresse de la fiche d'une carte. */
-/** Écran « Galerie » : toutes les cartes d'une extension, filtrables. */
+/**
+ * Onglet « Galerie » d'une extension : toutes ses cartes, filtrables. Deux modes changent ce que
+ * fait un toucher sur une carte : l'ajout à un lot, et le choix des cartes représentatives.
+ */
 export function GalleryPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
   const { cardsStore, collectionStore } = useServices();
-  const { entry, filters, visible, setInfo } = useSetCards(setCode);
-  const title = setInfo?.name ?? setCode.toUpperCase();
-  const owned = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
+  const { entry, filters, visible } = useSetCards(setCode);
+  const { searchOpen, picking, setPicking } = useExtensionContext();
+  const representatives = useRepresentatives(setCode);
   // Mode « ajouter à mon lot » : un toucher sur une carte l'ajoute au lot au lieu d'ouvrir sa fiche.
   const [searchParams] = useSearchParams();
   const addingTo = useCollectionStore((s) =>
@@ -32,18 +33,6 @@ export function GalleryPage() {
     ),
   );
 
-  // La recherche (et ses filtres) se déplie depuis la loupe du bandeau ; elle reste ouverte
-  // tant qu'une recherche ou un filtre est en cours.
-  const filtering =
-    filters.query.trim() !== '' ||
-    filters.colors.length +
-      filters.rarities.length +
-      filters.types.length +
-      filters.manaValues.length >
-      0;
-  const [searchOpen, setSearchOpen] = useState(filtering);
-  const [offlineOpen, setOfflineOpen] = useState(false);
-
   // Dernière carte ajoutée en mode ajout, pour l'annoncer et pouvoir l'annuler.
   const [lastAdded, setLastAdded] = useState<Card | null>(null);
   const add = (card: Card) => {
@@ -53,60 +42,25 @@ export function GalleryPage() {
   };
 
   return (
-    <section className="gallery" aria-labelledby="titre-galerie">
-      <SetBanner
-        key={setCode}
-        setCode={setCode}
-        setInfo={setInfo}
-        cards={entry?.status === 'ready' ? entry.cards : undefined}
-        title={title}
-        titleId="titre-galerie"
-        actions={
-          <>
-            <button
-              type="button"
-              className="bandeau__menu"
-              aria-label="Recherche et filtres"
-              aria-expanded={searchOpen || filtering}
-              onClick={() => {
-                setSearchOpen((v) => !v);
-              }}
-            >
-              <svg
-                aria-hidden="true"
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-4-4" />
-              </svg>
-            </button>
-            <OfflineButton
-              setCode={setCode}
-              className="bandeau__menu"
-              disabled={entry?.status !== 'ready'}
-              onOpen={() => {
-                setOfflineOpen(true);
-              }}
-            />
-          </>
-        }
-      />
-      <nav className="extension-onglets" aria-label="Sections de l’extension">
-        <NavLink to={`/extensions/${setCode}`} end>
-          Galerie
-        </NavLink>
-        <NavLink to={myCardsPath(setCode)} className="gallery__my-cards">
-          Mes cartes{owned > 0 ? ` (${String(owned)})` : ''}
-        </NavLink>
-        <NavLink to={decksPath(setCode)}>Decks</NavLink>
-      </nav>
-      {addingTo && (
+    <div className="gallery">
+      {picking && (
+        <div role="status" className="notice notice--adding">
+          <p>
+            Touche les cartes qui représentent le mieux l’extension : leurs illustrations serviront
+            au bandeau ({representatives.length} choisie
+            {representatives.length > 1 ? 's' : ''}).
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setPicking(false);
+            }}
+          >
+            Terminé
+          </button>
+        </div>
+      )}
+      {addingTo && !picking && (
         <div role="status" className="notice notice--adding">
           <p>Ajout au lot « {addingTo.name} » : touche une carte pour en ajouter un exemplaire.</p>
           {lastAdded && (
@@ -141,17 +95,7 @@ export function GalleryPage() {
               Scryfall est injoignable : cartes en cache du {formatShortDate(entry.fetchedAt)}.
             </p>
           )}
-          {offlineOpen && (
-            <OfflineDialog
-              setCode={setCode}
-              setName={title}
-              cards={entry.cards}
-              onClose={() => {
-                setOfflineOpen(false);
-              }}
-            />
-          )}
-          {(searchOpen || filtering) && (
+          {searchOpen && (
             <GalleryFilters
               filters={filters}
               onChange={(patch) => {
@@ -169,14 +113,53 @@ export function GalleryPage() {
             <p>Aucune carte ne correspond à ces filtres.</p>
           ) : (
             <ul className="gallery__grid">
-              {visible.map((card) => (
-                <GalleryItem key={card.id} card={card} addingTo={addingTo} onAdd={add} />
-              ))}
+              {visible.map((card) =>
+                picking ? (
+                  <RepresentativeItem
+                    key={card.id}
+                    card={card}
+                    chosen={representatives.includes(backdropKey(card))}
+                    onToggle={() => {
+                      toggleRepresentative(setCode, backdropKey(card));
+                    }}
+                  />
+                ) : (
+                  <GalleryItem key={card.id} card={card} addingTo={addingTo} onAdd={add} />
+                ),
+              )}
             </ul>
           )}
         </>
       )}
-    </section>
+    </div>
+  );
+}
+
+/** Une tuile en mode « choisir les représentatives » : un toucher la choisit ou la retire. */
+function RepresentativeItem(props: { card: Card; chosen: boolean; onToggle: () => void }) {
+  const images = frontImages(props.card);
+  const name = displayName(props.card);
+  return (
+    <li className="gallery__item">
+      <button
+        type="button"
+        className={`gallery__link gallery__add${props.chosen ? ' gallery__choisie' : ''}`}
+        aria-pressed={props.chosen}
+        aria-label={`Représentative : ${name}`}
+        onClick={props.onToggle}
+      >
+        {images ? (
+          <img src={images.small} alt="" width={146} height={204} loading="lazy" />
+        ) : (
+          <span className="gallery__placeholder">{name}</span>
+        )}
+        {props.chosen && (
+          <span className="gallery__qty" aria-hidden="true">
+            ★
+          </span>
+        )}
+      </button>
+    </li>
   );
 }
 

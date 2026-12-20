@@ -1,0 +1,136 @@
+import { useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router';
+import { poolSize } from '../../domain/collection/pool';
+import { decksPath, myCardsPath } from '../app/paths';
+import { useCollectionStore } from '../app/services';
+import { SetBanner } from '../banner/SetBanner';
+import { collectionOfSet } from '../collection/collection-store';
+import { OfflineButton, OfflineDialog } from '../offline/OfflineDialog';
+import { useSetCards } from './use-set-cards';
+
+/** Ce que le cadre d'une extension partage avec ses onglets. */
+export interface ExtensionContext {
+  /** La recherche de la galerie, dépliée par la loupe du bandeau. */
+  searchOpen: boolean;
+  /** Vrai quand la galerie sert à choisir les cartes représentatives (menu du bandeau). */
+  picking: boolean;
+  setPicking: (picking: boolean) => void;
+}
+
+/** Le contexte du cadre, pour un onglet (Galerie, Mes cartes, Decks). */
+export function useExtensionContext(): ExtensionContext {
+  return useOutletContext<ExtensionContext>();
+}
+
+/**
+ * Le cadre commun des onglets d'une extension : le bandeau (illustration, titre, boutons) et les
+ * onglets Galerie, Mes cartes et Decks restent en place ; seul le contenu dessous change. Le fond
+ * et les couleurs de l'extension ne bougent donc pas d'un onglet à l'autre.
+ */
+export function ExtensionLayout() {
+  const setCode = (useParams().code ?? '').toLowerCase();
+  const { pathname } = useLocation();
+  const { entry, setInfo, filters } = useSetCards(setCode);
+  const title = setInfo?.name ?? setCode.toUpperCase();
+  const owned = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
+  const onGallery = /^\/extensions\/[^/]+\/?$/.test(pathname);
+  // « Mes cartes » reste l'onglet actif sur les decks proposés, qu'on ouvre depuis ses lots.
+  const onMyCards = /\/(mes-cartes|decks\/propositions)\/?$/.test(pathname);
+
+  // La recherche (et ses filtres) reste ouverte tant qu'une recherche ou un filtre est en cours.
+  const filtering =
+    filters.query.trim() !== '' ||
+    filters.colors.length +
+      filters.rarities.length +
+      filters.types.length +
+      filters.manaValues.length >
+      0;
+  const [searchOpen, setSearchOpen] = useState(filtering);
+  const [offlineOpen, setOfflineOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+
+  const context: ExtensionContext = {
+    searchOpen: searchOpen || filtering,
+    picking,
+    setPicking,
+  };
+
+  return (
+    <section className="extension" aria-labelledby="titre-galerie">
+      <SetBanner
+        key={setCode}
+        setCode={setCode}
+        setInfo={setInfo}
+        cards={entry?.status === 'ready' ? entry.cards : undefined}
+        title={title}
+        titleId="titre-galerie"
+        onPickRepresentatives={() => {
+          setPicking(true);
+        }}
+        actions={
+          <>
+            {onGallery && (
+              <button
+                type="button"
+                className="bandeau__menu"
+                aria-label="Recherche et filtres"
+                aria-expanded={searchOpen || filtering}
+                onClick={() => {
+                  setSearchOpen((v) => !v);
+                }}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-4-4" />
+                </svg>
+              </button>
+            )}
+            <OfflineButton
+              setCode={setCode}
+              className="bandeau__menu"
+              disabled={entry?.status !== 'ready'}
+              onOpen={() => {
+                setOfflineOpen(true);
+              }}
+            />
+          </>
+        }
+      />
+      <nav className="extension-onglets" aria-label="Sections de l’extension">
+        <NavLink to={`/extensions/${setCode}`} end>
+          Galerie
+        </NavLink>
+        <Link
+          to={myCardsPath(setCode)}
+          className="gallery__my-cards"
+          aria-current={onMyCards ? 'page' : undefined}
+        >
+          Mes cartes{owned > 0 ? ` (${String(owned)})` : ''}
+        </Link>
+        <NavLink to={decksPath(setCode)} end>
+          Decks
+        </NavLink>
+      </nav>
+      {offlineOpen && entry?.status === 'ready' && (
+        <OfflineDialog
+          setCode={setCode}
+          setName={title}
+          cards={entry.cards}
+          onClose={() => {
+            setOfflineOpen(false);
+          }}
+        />
+      )}
+      <Outlet context={context} />
+    </section>
+  );
+}

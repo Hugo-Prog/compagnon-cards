@@ -138,7 +138,8 @@ describe('bandeau en tête d’une extension', () => {
     expect(within(menu).getByRole('radio', { name: /Les plus représentatives/ })).toBeChecked();
 
     // Les terrains, qui défilent : tous à la suite, deux fois, avec leurs artistes.
-    await user.click(within(menu).getByRole('radio', { name: /Terrains défilants/ }));
+    await user.click(within(menu).getByRole('radio', { name: /Les terrains de l’extension/ }));
+    await user.click(within(menu).getByRole('radio', { name: /Défilement/ }));
     const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
     if (!header) throw new Error('bandeau absent');
     expect(header.querySelectorAll('.bandeau__piste img')).toHaveLength(4);
@@ -150,7 +151,7 @@ describe('bandeau en tête d’une extension', () => {
     expect(within(menu).getByRole('button', { name: 'Une autre au hasard' })).toBeDisabled();
 
     // Un seul terrain, puis un autre au hasard.
-    await user.click(within(menu).getByRole('radio', { name: /Terrain aléatoire/ }));
+    await user.click(within(menu).getByRole('radio', { name: /Unique/ }));
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     await user.click(within(menu).getByRole('button', { name: 'Une autre au hasard' }));
     expect(header.querySelector('.bandeau__image')).toHaveAttribute(

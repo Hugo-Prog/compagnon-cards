@@ -25,7 +25,7 @@ import { formatCardCount } from '../format';
 import { POOL_GROUP_LABELS } from '../labels';
 import { CardsLoadError } from '../cards/CardsLoadError';
 import { ScanPanel } from './ScanPanel';
-import { decksPath, myCardsPath } from '../app/paths';
+import { myCardsPath, proposalsPath } from '../app/paths';
 
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];
@@ -111,7 +111,7 @@ export function PoolPage() {
               </h3>
               {/* Raccourci pour téléphone : le résumé, avec son bouton, est sous toutes les cartes. */}
               {contents.length > 0 && (
-                <Link to={decksPath(setCode)} className="pool__decks-shortcut">
+                <Link to={proposalsPath(setCode)} className="pool__decks-shortcut">
                   Decks proposés →
                 </Link>
               )}
@@ -129,7 +129,7 @@ export function PoolPage() {
                   expliqués carte par carte.
                   {tokens > 0 && ' Les jetons ne comptent pas : ce sont des cartes annexes.'}
                 </p>
-                <Link to={decksPath(setCode)} className="button-like button-primary">
+                <Link to={proposalsPath(setCode)} className="button-like button-primary">
                   Voir les decks proposés
                 </Link>
               </div>

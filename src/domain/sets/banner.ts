@@ -18,8 +18,11 @@ export const BANNER_SOURCES: readonly BannerSource[] = [
   'image',
 ];
 
-/** Les terrains : un seul, tiré au hasard, ou tous à la suite, qui défilent. */
-export type LandMode = 'one' | 'scroll';
+/** Une seule illustration, tirée au hasard, ou toutes celles de la source, qui défilent. */
+export type DisplayMode = 'one' | 'scroll';
+
+/** Au plus autant d'illustrations à la suite dans une bande qui défile. */
+export const MAX_SCROLLING = 24;
 
 /** Une seule impression par œuvre, dans l'ordre reçu. */
 function uniqueArtworks(cards: readonly Card[]): Card[] {
@@ -63,7 +66,7 @@ export function representativeCards(cards: readonly Card[], keys: readonly strin
 
 export interface BannerChoice {
   source: BannerSource;
-  lands: LandMode;
+  display: DisplayMode;
   /** Graine du tirage. */
   seed: number;
 }
@@ -78,9 +81,11 @@ export interface BannerResult {
 
 /**
  * Les illustrations du bandeau. Une source sans carte passe la main : les représentatives (sans
- * fiche) aux terrains, les favorites (sans étoile) aux terrains, les terrains (une extension
+ * liste) aux terrains, les favorites (sans étoile) aux terrains, les terrains (une extension
  * sans terrain propre) aux cartes marquantes. « Mon image » ne donne aucune carte : l'écran
- * montre l'image importée, s'il y en a une, sinon les terrains.
+ * montre l'image importée, s'il y en a une, sinon les terrains. Quelle que soit la source, on
+ * montre une illustration tirée au hasard, ou toutes à la suite, qui défilent (au plus
+ * `MAX_SCROLLING`, à partir d'un point que donne la graine).
  */
 export function bannerCards(
   cards: readonly Card[],
@@ -91,28 +96,31 @@ export function bannerCards(
     favorites?: readonly string[] | undefined;
   } = {},
 ): BannerResult {
-  const one = (pool: Card[], source: BannerSource): BannerResult => {
+  const present = (pool: Card[], source: BannerSource): BannerResult => {
+    if (choice.display === 'scroll' && pool.length > 1) {
+      const start = pool.length > MAX_SCROLLING ? Math.floor(choice.seed * pool.length) : 0;
+      const rotated = [...pool.slice(start), ...pool.slice(0, start)];
+      return { source, cards: rotated.slice(0, MAX_SCROLLING), scrolling: true };
+    }
     const card = pickBySeed(pool, choice.seed);
     return { source, cards: card ? [card] : [], scrolling: false };
   };
   const lands = (): BannerResult => {
     const pool = landCards(cards, setCode);
-    if (pool.length === 0) return one(backdropPool(cards, setCode).cards, 'emblematic');
-    if (choice.lands === 'scroll' && pool.length > 1) {
-      return { source: 'lands', cards: pool, scrolling: true };
-    }
-    return one(pool, 'lands');
+    return pool.length > 0
+      ? present(pool, 'lands')
+      : present(backdropPool(cards, setCode).cards, 'emblematic');
   };
   switch (choice.source) {
     case 'representatives': {
       const pool = representativeCards(cards, options.representatives ?? []);
-      return pool.length > 0 ? one(pool, 'representatives') : lands();
+      return pool.length > 0 ? present(pool, 'representatives') : lands();
     }
     case 'emblematic':
-      return one(backdropPool(cards, setCode).cards, 'emblematic');
+      return present(backdropPool(cards, setCode).cards, 'emblematic');
     case 'favorites': {
       const pool = backdropPool(cards, setCode, options.favorites ?? []);
-      return pool.kind === 'favorites' ? one(pool.cards, 'favorites') : lands();
+      return pool.kind === 'favorites' ? present(pool.cards, 'favorites') : lands();
     }
     case 'lands':
     case 'image':

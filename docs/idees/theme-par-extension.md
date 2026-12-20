@@ -75,11 +75,15 @@ illustration seule, intacte, crédit dans la même vue).
   l'extension posé depuis le bord du titre, transparent (l'illustration se voit à travers).
   Le symbole officiel de l'extension (SVG de Scryfall, tel quel sur une pastille claire), le
   titre dans la police de la fiche, le crédit de l'illustration.
-- **Sources** (menu ouvert par l'icône en haut à droite) : les plus représentatives (listées
-  par la fiche ; sinon les terrains), les terrains de l'extension (un au hasard, ou tous qui
-  défilent sans fin, arrêtés si l'on réduit les animations), au hasard parmi les marquantes,
-  les favorites (les étoiles de la galerie de la Partie), ou l'image de la personne (importée
-  ou collée, partagée avec la Partie).
+- **Sources** (menu ouvert par l'icône en haut à droite) : les plus représentatives (choisies
+  dans la galerie, sinon celles de la fiche, sinon les terrains), les terrains de l'extension,
+  au hasard parmi les marquantes, les favorites (les étoiles de la galerie de la Partie), ou
+  l'image de la personne (importée ou collée, partagée avec la Partie).
+- **Affichage**, pour toutes les sources : « Unique » (une illustration au hasard) ou
+  « Défilement » (toutes à la suite, sans fin, arrêtées si l'on réduit les animations).
+- **Représentatives** : « Les choisir dans la galerie », dans le menu, fait passer la galerie
+  en mode choix ; un toucher sur une carte la marque d'une étoile (au plus 40, gardées sur
+  l'appareil).
 - **Fiches** : `ambiances/<code>.json` (voir `ambiances/README.md`) : couleurs, police libre
   (Bangers, Cinzel, Michroma, Oranienbaum, Marcellus SC, licence OFL, servies par l'appli),
   décor étoilé, cartes représentatives. Plusieurs styles possibles (Final Fantasy : « Logo
@@ -89,3 +93,13 @@ illustration seule, intacte, crédit dans la même vue).
   L'appli n'en livre aucun.
 - Sur grand écran, l'illustration reste à droite à une taille raisonnable : l'`art_crop` de
   Scryfall est petit (environ 626 × 457 pixels), il deviendrait flou en pleine largeur.
+
+### Onglets de l'extension (maquette v4 validée)
+
+- Sous le bandeau, trois onglets : **Galerie**, **Mes cartes** (les lots de l'extension, un
+  nouveau lot, l'import, et l'accès aux « Decks proposés ») et **Decks** (les decks gardés de
+  l'extension). Le bandeau, le fond et les couleurs restent ; seul le contenu change.
+- Le menu principal « Decks » montre tous les decks gardés, rangés par extension ; « Mes
+  cartes » reste la collection complète.
+- Sur grand écran, la galerie garde des cartes d'une taille lisible et en met autant par ligne
+  que la place le permet (sept sur un écran de 1440 pixels) ; trois sur téléphone.

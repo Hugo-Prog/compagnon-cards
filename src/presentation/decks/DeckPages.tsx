@@ -7,7 +7,13 @@ import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore, useServices } from '../app/services';
 import { DeckView, deckCardsOf, swapCard } from './DeckView';
 import { useProposals, useReserve } from './use-reserve';
-import { LIFE_COUNTER_PATH, decksPath, gatherPath, savedDeckPath } from '../app/paths';
+import {
+  LIFE_COUNTER_PATH,
+  decksPath,
+  gatherPath,
+  proposalsPath,
+  savedDeckPath,
+} from '../app/paths';
 
 const toEntries = (cards: readonly PoolCard[]) =>
   cards.map(({ card, qty }) => ({ cardId: card.id, qty }));
@@ -74,7 +80,8 @@ export function ProposalPage() {
       <section>
         <h2>Proposition introuvable</h2>
         <p>
-          Tes cartes ont peut-être changé. <Link to={decksPath(setCode)}>← Revoir les decks</Link>
+          Tes cartes ont peut-être changé.{' '}
+          <Link to={proposalsPath(setCode)}>← Revoir les decks</Link>
         </p>
       </section>
     );
@@ -95,7 +102,7 @@ export function ProposalPage() {
   return (
     <section>
       <p>
-        <Link to={decksPath(setCode)}>← Tous les decks</Link>
+        <Link to={proposalsPath(setCode)}>← Decks proposés</Link>
       </p>
       <DeckView
         title={proposal.name}
@@ -160,7 +167,7 @@ export function SavedDeckPage() {
       <section>
         <h2>Deck introuvable</h2>
         <p>
-          <Link to={decksPath(setCode)}>← Tous les decks</Link>
+          <Link to={decksPath(setCode)}>← Mes decks gardés</Link>
         </p>
       </section>
     ) : (
@@ -184,7 +191,7 @@ export function SavedDeckPage() {
   return (
     <section>
       <p>
-        <Link to={decksPath(setCode)}>← Tous les decks</Link>
+        <Link to={decksPath(setCode)}>← Mes decks gardés</Link>
       </p>
       <DeckView
         title={deck.name}

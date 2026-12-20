@@ -52,7 +52,7 @@ describe('bandeau : le choix des illustrations', () => {
     const r = bannerCards(
       cartes,
       'tst',
-      { source: 'representatives', lands: 'one', seed: 0 },
+      { source: 'representatives', display: 'one', seed: 0 },
       { representatives: ['tst/2'] },
     );
     expect(r).toMatchObject({ source: 'representatives', scrolling: false });
@@ -60,19 +60,19 @@ describe('bandeau : le choix des illustrations', () => {
   });
 
   it('passe aux terrains sans fiche, et un terrain au hasard selon la graine', () => {
-    const r = bannerCards(cartes, 'tst', { source: 'representatives', lands: 'one', seed: 0.9 });
+    const r = bannerCards(cartes, 'tst', { source: 'representatives', display: 'one', seed: 0.9 });
     expect(r.source).toBe('lands');
     expect(r.cards.map((c) => c.id)).toEqual(['c11']);
   });
 
   it('fait défiler tous les terrains quand on le demande', () => {
-    const r = bannerCards(cartes, 'tst', { source: 'lands', lands: 'scroll', seed: 0 });
+    const r = bannerCards(cartes, 'tst', { source: 'lands', display: 'scroll', seed: 0 });
     expect(r).toMatchObject({ source: 'lands', scrolling: true });
     expect(r.cards.map((c) => c.id)).toEqual(['c10', 'c11']);
   });
 
   it('prend les cartes marquantes, sans terrain de base', () => {
-    const r = bannerCards(cartes, 'tst', { source: 'emblematic', lands: 'one', seed: 0 });
+    const r = bannerCards(cartes, 'tst', { source: 'emblematic', display: 'one', seed: 0 });
     expect(r.source).toBe('emblematic');
     expect(r.cards[0]?.typeLine).not.toMatch(/Basic/);
   });
@@ -81,26 +81,49 @@ describe('bandeau : le choix des illustrations', () => {
     const favorites = bannerCards(
       cartes,
       'tst',
-      { source: 'favorites', lands: 'one', seed: 0 },
+      { source: 'favorites', display: 'one', seed: 0 },
       { favorites: ['tst/2'] },
     );
     expect(favorites.cards.map((c) => c.id)).toEqual(['c2']);
-    const none = bannerCards(cartes, 'tst', { source: 'favorites', lands: 'one', seed: 0 });
+    const none = bannerCards(cartes, 'tst', { source: 'favorites', display: 'one', seed: 0 });
     expect(none.source).toBe('lands');
   });
 
   it('se rabat sur les cartes marquantes dans une extension sans terrain', () => {
-    const r = bannerCards([carte(1), carte(2)], 'tst', {
+    const one = bannerCards([carte(1), carte(2)], 'tst', {
       source: 'lands',
-      lands: 'scroll',
+      display: 'one',
       seed: 0,
     });
-    expect(r).toMatchObject({ source: 'emblematic', scrolling: false });
+    expect(one).toMatchObject({ source: 'emblematic', scrolling: false });
+    expect(one.cards).toHaveLength(1);
+    // Le défilement vaut pour toutes les sources, la carte de repli comprise.
+    const scroll = bannerCards([carte(1), carte(2)], 'tst', {
+      source: 'lands',
+      display: 'scroll',
+      seed: 0,
+    });
+    expect(scroll).toMatchObject({ source: 'emblematic', scrolling: true });
+    expect(scroll.cards).toHaveLength(2);
+  });
+
+  it('ne fait pas défiler une source d’une seule carte', () => {
+    const r = bannerCards(
+      cartes,
+      'tst',
+      {
+        source: 'representatives',
+        display: 'scroll',
+        seed: 0,
+      },
+      { representatives: ['tst/2'] },
+    );
+    expect(r).toMatchObject({ source: 'representatives', scrolling: false });
     expect(r.cards).toHaveLength(1);
   });
 
   it('montre les terrains derrière « Mon image », en attendant l’image', () => {
-    expect(bannerCards(cartes, 'tst', { source: 'image', lands: 'one', seed: 0 }).source).toBe(
+    expect(bannerCards(cartes, 'tst', { source: 'image', display: 'one', seed: 0 }).source).toBe(
       'lands',
     );
   });

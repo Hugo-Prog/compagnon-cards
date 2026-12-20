@@ -107,7 +107,7 @@ describe('Mes cartes : toute la collection', () => {
     expect(await within(avp).findByText('2 cartes + 1 jeton')).toBeVisible();
     expect(within(brumes).getByRole('link', { name: 'Decks proposés · 1 gardé' })).toHaveAttribute(
       'href',
-      '/extensions/bbb/decks',
+      '/extensions/bbb/decks/propositions',
     );
 
     const aube = screen.getByRole('region', { name: 'Aube des Cendres' });

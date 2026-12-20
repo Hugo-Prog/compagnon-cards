@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { motionAllowed } from './appearance';
 import { useExtensionAmbiance } from './use-extension-ambiance';
-import { useCollectionStore, useServices, useSetsStore } from './services';
-import { COLLECTION_PATH } from './paths';
+import { useServices, useSetsStore } from './services';
+import { ALL_DECKS_PATH, COLLECTION_PATH } from './paths';
 
 /** Mention exigée par la Politique des contenus de fans de Wizards. */
 export const FAN_CONTENT_NOTICE =
   'Compagnon Cards est un contenu de fan non officiel autorisé dans le cadre de la Politique des contenus de fans. Ni approuvé, ni promu par Wizards. Certaines parties des matériaux utilisés sont la propriété de Wizards of the Coast. ©Wizards of the Coast LLC.';
 
 type Section = 'extensions' | 'cartes' | 'decks' | 'guides' | 'reglages';
+
+/** Les onglets d'une extension, sous son bandeau : galerie, mes cartes, decks (gardés, proposés). */
+const EXTENSION_TABS = /^\/extensions\/[^/]+(\/(mes-cartes|decks|decks\/propositions))?\/?$/;
 
 /** Rubrique du menu correspondant à l'adresse courante. */
 export function sectionOf(pathname: string, search = ''): Section {
@@ -19,6 +22,9 @@ export function sectionOf(pathname: string, search = ''): Section {
   if (pathname.startsWith('/reglages')) return 'reglages';
   if (pathname.startsWith(COLLECTION_PATH)) return 'cartes';
   if (pathname.startsWith('/guides')) return 'guides';
+  if (pathname.startsWith('/decks')) return 'decks';
+  // Les onglets d'une extension (Galerie, Mes cartes, Decks) font partie de l'extension.
+  if (EXTENSION_TABS.test(pathname)) return 'extensions';
   if (/^\/extensions\/[^/]+\/mes-cartes/.test(pathname)) return 'cartes';
   if (/^\/extensions\/[^/]+\/decks/.test(pathname)) return 'decks';
   return 'extensions';
@@ -27,27 +33,6 @@ export function sectionOf(pathname: string, search = ''): Section {
 /** Code de l'extension dans l'adresse (`/extensions/fdn/…`), en minuscules. */
 export function setCodeOf(pathname: string): string | undefined {
   return /^\/extensions\/([^/]+)/.exec(pathname)?.[1]?.toLowerCase();
-}
-
-/**
- * Extension que visent « Mes cartes » et « Decks » : celle de l'écran courant, sinon la dernière
- * ouverte, sinon celle du lot modifié en dernier. Aucune : les deux rubriques mènent à la liste.
- */
-function useCurrentSetCode(pathname: string): string | undefined {
-  const fromUrl = setCodeOf(pathname);
-  const [remembered, setRemembered] = useState(fromUrl);
-  // Mise à jour pendant le rendu (motif recommandé par React pour un état dérivé d'une prop).
-  if (fromUrl && fromUrl !== remembered) setRemembered(fromUrl);
-  const pools = useCollectionStore((s) => s.pools);
-  const latest = useMemo(
-    () =>
-      pools.reduce<(typeof pools)[number] | undefined>(
-        (best, p) => (!best || p.updatedAt > best.updatedAt ? p : best),
-        undefined,
-      )?.set,
-    [pools],
-  );
-  return fromUrl ?? remembered ?? latest;
 }
 
 /** Icônes du menu : traits simples, dessinés ici. */
@@ -82,12 +67,12 @@ const ICONS: Record<Section, ReactNode> = {
 /** Menu principal : barre d'onglets en bas sur téléphone, colonne à gauche sur grand écran. */
 function MainNav({ pathname, search }: { pathname: string; search: string }) {
   const current = sectionOf(pathname, search);
-  const setCode = useCurrentSetCode(pathname);
   const items: { id: Section; label: string; to: string }[] = [
     { id: 'extensions', label: 'Extensions', to: '/' },
     // « Mes cartes » montre toute la collection, rangée par extension.
     { id: 'cartes', label: 'Mes cartes', to: COLLECTION_PATH },
-    { id: 'decks', label: 'Decks', to: setCode ? `/extensions/${setCode}/decks` : '/?pour=decks' },
+    // « Decks » montre tous les decks gardés, rangés par extension.
+    { id: 'decks', label: 'Decks', to: ALL_DECKS_PATH },
     { id: 'guides', label: 'Guides', to: '/guides' },
     { id: 'reglages', label: 'Réglages', to: '/reglages' },
   ];
@@ -158,7 +143,7 @@ export function Layout() {
 
   // La galerie d'une extension a son propre bandeau (titre, symbole) : sur téléphone, l'en-tête
   // de l'appli y serait redondant.
-  const ownHeader = /^\/extensions\/[^/]+\/?$/.test(pathname);
+  const ownHeader = EXTENSION_TABS.test(pathname);
 
   return (
     <div className={`layout${ownHeader ? ' layout--bandeau' : ''}`}>

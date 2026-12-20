@@ -492,9 +492,11 @@ a {
   }
 }
 
-@media (min-width: 56rem) {
+/* Grand écran : les cartes gardent une taille lisible, et la ligne en prend autant qu'elle peut. */
+@media (min-width: 48rem) {
   .gallery__grid {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+    gap: 0.625rem;
   }
 }
 
@@ -781,6 +783,12 @@ a {
   padding: 0;
   background: none;
   border-radius: 4.75% / 3.5%;
+}
+
+/* Carte représentative choisie : un liseré autour de la carte, jamais sur l'image. */
+.gallery__choisie {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .gallery__qty {
@@ -4513,4 +4521,27 @@ button.collection__toggle {
 .bandeau__artistes {
   margin-left: 0.35rem;
   vertical-align: baseline;
+}
+
+/* Choisir les représentatives, sous l'option du menu du bandeau. */
+.bandeau-menu__choisir {
+  justify-self: start;
+  margin: 0.25rem 0 0.5rem 2rem;
+  font-size: 0.875rem;
+}
+
+/* Menu « Decks » : tous les decks gardés, rangés par extension. */
+.all-decks__set {
+  margin-block: 1.25rem;
+}
+
+.all-decks__titre {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.all-decks__icone {
+  flex: none;
 }

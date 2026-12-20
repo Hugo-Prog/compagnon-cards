@@ -5,7 +5,7 @@ import { useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { useSetCards } from '../cards/use-set-cards';
 import { collectionOfSet, poolsOfSet } from './collection-store';
-import { poolPath } from '../app/paths';
+import { poolPath, proposalsPath } from '../app/paths';
 
 /** Écran « Mes cartes » d'une extension : ses lots et le total possédé. */
 export function MyCardsPage() {
@@ -57,7 +57,7 @@ export function MyCardsPage() {
   if (unknown) {
     return (
       <section className="my-cards" aria-labelledby="titre-mes-cartes">
-        <h2 id="titre-mes-cartes">Extension inconnue</h2>
+        <h3 id="titre-mes-cartes">Extension inconnue</h3>
         <p>
           Aucune extension n'a le code « {setCode.toUpperCase()} ».{' '}
           <Link to="/">Revenir à la liste des extensions</Link>
@@ -68,10 +68,7 @@ export function MyCardsPage() {
 
   return (
     <section className="my-cards" aria-labelledby="titre-mes-cartes">
-      <p>
-        <Link to={`/extensions/${setCode}`}>← Galerie de {title}</Link>
-      </p>
-      <h2 id="titre-mes-cartes">Mes cartes : {title}</h2>
+      <h3 id="titre-mes-cartes">Mes cartes de {title}</h3>
       <p>
         Les cartes que tu possèdes vraiment, rangées par lot : une avant-première, des boosters
         ouverts entre amis… Aucun prix ici, seulement le jeu.
@@ -91,8 +88,8 @@ export function MyCardsPage() {
 
       {total > 0 && (
         <p className="my-cards__decks">
-          <Link to={`/extensions/${setCode}/decks`} className="button-like">
-            Voir les decks proposés
+          <Link to={proposalsPath(setCode)} className="button-like">
+            Decks proposés
           </Link>
         </p>
       )}

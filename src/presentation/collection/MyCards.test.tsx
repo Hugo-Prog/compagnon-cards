@@ -124,7 +124,7 @@ describe('Mes cartes', () => {
       await within(screen.getByRole('main')).findByRole('link', { name: 'Mes cartes' }),
     );
     expect(
-      await screen.findByRole('heading', { name: 'Mes cartes : Terres de Test' }),
+      await screen.findByRole('heading', { name: 'Mes cartes de Terres de Test' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Aucun prix ici/)).toBeInTheDocument();
 

@@ -36,6 +36,10 @@ export const poolPath = (setCode: string, poolId: string) =>
 
 /** Adresses des decks d'une extension. */
 export const decksPath = (setCode: string) => `/extensions/${setCode}/decks`;
+/** Les decks proposés à partir des cartes possédées d'une extension (onglet Mes cartes). */
+export const proposalsPath = (setCode: string) => `/extensions/${setCode}/decks/propositions`;
+/** Tous les decks gardés, toutes extensions confondues. */
+export const ALL_DECKS_PATH = '/decks';
 export const proposalPath = (setCode: string, proposalId: string) =>
   `${decksPath(setCode)}/proposition/${encodeURIComponent(proposalId)}`;
 export const savedDeckPath = (setCode: string, deckId: string) =>

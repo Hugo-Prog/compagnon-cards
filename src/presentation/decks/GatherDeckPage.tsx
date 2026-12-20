@@ -64,7 +64,7 @@ export function GatherDeckPage() {
       <section>
         <h2>Deck introuvable</h2>
         <p>
-          <Link to={decksPath(setCode)}>← Tous les decks</Link>
+          <Link to={decksPath(setCode)}>← Mes decks gardés</Link>
         </p>
       </section>
     ) : (
