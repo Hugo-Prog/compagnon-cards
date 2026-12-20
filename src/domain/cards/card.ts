@@ -80,6 +80,11 @@ export interface Card {
   borderColor?: string | undefined;
   /** Vrai si l'illustration couvre toute la carte. */
   fullArt?: boolean | undefined;
+  /**
+   * Même œuvre pour plusieurs impressions (variantes, réimpressions) : l'illustration_id de
+   * Scryfall. Absent des cartes gardées avant son ajout.
+   */
+  illustrationId?: string | undefined;
   /** Disposition Scryfall (« normal », « transform », « modal_dfc », « split »…). */
   layout: string;
   /** Images de la carte ; absentes pour une carte recto verso (images par face). */

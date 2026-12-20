@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from '../../domain/cards/card';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
-import { createCardsStore } from '../cards/cards-store';
+import { CARDS_ERROR_MESSAGE, createCardsStore } from '../cards/cards-store';
 import { createSetsStore } from '../sets/sets-store';
 
 /** Images fictives d'une carte, reconnaissables à son identifiant. */
@@ -22,8 +22,20 @@ const SETS = [
 ];
 const CARDS: Record<string, Card[]> = {
   tst: [
-    makeCard({ id: 't1', name: 'Ourse des bois', artist: 'Artiste Un', images: imagesOf('t1') }),
-    makeCard({ id: 't2', name: 'Elfe guetteuse', artist: 'Artiste Deux', images: imagesOf('t2') }),
+    makeCard({
+      id: 't1',
+      collectorNumber: '1',
+      name: 'Ourse des bois',
+      artist: 'Artiste Un',
+      images: imagesOf('t1'),
+    }),
+    makeCard({
+      id: 't2',
+      collectorNumber: '2',
+      name: 'Elfe guetteuse',
+      artist: 'Artiste Deux',
+      images: imagesOf('t2'),
+    }),
   ],
   // Artiste inconnu : la carte est montrée entière, en vedette.
   spm: [
@@ -57,16 +69,44 @@ function partieServices() {
   });
 }
 
-/** Ouvre le menu et rend les deux listes d'extensions, une fois les extensions chargées. */
-async function openSides(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Menu' }));
-  await screen.findAllByRole('option', { name: 'Star Trek' });
-  const [choixMoi, choixAdversaire] = screen.getAllByRole('combobox', {
-    name: 'Extension de son deck',
-  });
-  if (!choixMoi || !choixAdversaire) throw new Error('choix absents');
-  return { choixMoi, choixAdversaire };
+/**
+ * Ouvre les réglages d'un joueur (depuis la partie ou depuis l'accueil du menu) et rend la liste
+ * de ses extensions, une fois les extensions chargées.
+ */
+async function openSide(user: ReturnType<typeof userEvent.setup>, reglages: string) {
+  if (!screen.queryByRole('region', { name: 'Menu de la partie' })) {
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+  }
+  const retour = screen.queryByRole('button', { name: 'Retour au menu de la partie' });
+  if (retour) await user.click(retour);
+  await user.click(screen.getByRole('button', { name: reglages }));
+  await screen.findByRole('option', { name: 'Star Trek' });
+  return screen.getByRole('combobox', { name: 'Extension de son deck' });
 }
+
+/**
+ * Un écran en portrait, comme un téléphone : le menu se pose sur une moitié au lieu de se ranger
+ * en colonne (jsdom simule un écran de 1024 × 768, en paysage).
+ */
+function portrait() {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  );
+}
+
+/** Le titre de la vue du menu ouverte. */
+const menuTitle = () =>
+  within(screen.getByRole('region', { name: 'Menu de la partie' })).getByRole('heading', {
+    level: 2,
+  });
 
 /** Le total d'un joueur, tel qu'un lecteur d'écran le lit : « Moi : 20 points de vie ». */
 function total(nom: string, vie: number) {
@@ -107,9 +147,7 @@ describe('compteur de points de vie', () => {
 
     await user.click(screen.getByRole('button', { name: 'Annuler +1 points de vie de Moi' }));
     expect(total('Moi', 18)).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'Annuler +1 points de vie de Adversaire' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Annuler +1 points de vie d’Adversaire' }));
     await user.click(screen.getByRole('button', { name: 'Annuler −2 points de vie de Moi' }));
     expect(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled();
   });
@@ -172,36 +210,48 @@ describe('compteur de points de vie', () => {
 
   it('offre poison, personnalisation, historique et nouvelle partie dans le menu', async () => {
     const user = userEvent.setup();
+    portrait();
     renderRoute('/partie');
     await user.click(screen.getByRole('button', { name: 'Retirer un point de vie : Moi' }));
-    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const bouton = screen.getByRole('button', { name: 'Menu' });
+    expect(bouton).toHaveAttribute('aria-expanded', 'false');
+    await user.click(bouton);
+    expect(bouton).toHaveAttribute('aria-expanded', 'true');
     const menu = screen.getByRole('region', { name: 'Menu de la partie' });
+    expect(bouton).toHaveAttribute('aria-controls', menu.id);
+    // Le titre de la vue prend le focus, pour les lecteurs d'écran et le clavier.
+    expect(menuTitle()).toHaveTextContent('Partie');
+    expect(menuTitle()).toHaveFocus();
+    // Le menu recouvre la moitié d'en face : elle ne réagit plus, le joueur du bas joue toujours.
+    expect(menu).toHaveClass('partie__menu--haut');
+    expect(screen.getByRole('region', { name: 'Adversaire' })).toHaveAttribute('inert');
+    expect(screen.getByRole('region', { name: 'Moi' })).not.toHaveAttribute('inert');
 
     // Poison : affiché seulement quand on le demande.
     expect(screen.queryByText('Poison 0')).not.toBeInTheDocument();
     await user.click(within(menu).getByRole('checkbox', { name: /Marqueurs poison/ }));
-    await user.click(
-      screen.getByRole('button', { name: 'Ajouter un marqueur poison : Adversaire' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Ajouter un marqueur poison : Moi' }));
     expect(screen.getByText('Poison 1')).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'Retirer un marqueur poison : Adversaire' }),
-    );
-    await user.click(
-      screen.getByRole('button', { name: 'Ajouter un marqueur poison : Adversaire' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Retirer un marqueur poison : Moi' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un marqueur poison : Moi' }));
 
-    // Nom et couleur d'un côté.
-    const [nomMoi] = within(menu).getAllByLabelText('Nom');
-    if (!nomMoi) throw new Error('champ absent');
-    await user.clear(nomMoi);
-    await user.type(nomMoi, 'Hugo');
+    // Nom et couleur, dans les réglages du joueur.
+    await user.click(within(menu).getByRole('button', { name: 'Réglages de Moi' }));
+    expect(menuTitle()).toHaveTextContent('Moi');
+    expect(menuTitle()).toHaveFocus();
+    const nom = within(menu).getByRole('textbox', { name: 'Nom' });
+    await user.clear(nom);
+    await user.type(nom, 'Hugo');
     expect(screen.getByRole('region', { name: 'Hugo' })).toBeInTheDocument();
     const couleurs = within(menu).getByRole('group', { name: 'Couleur de Hugo' });
     await user.click(within(couleurs).getByRole('button', { name: 'Vert' }));
     expect(within(couleurs).getByRole('button', { name: 'Vert' })).toHaveAttribute(
       'aria-pressed',
       'true',
+    );
+    await user.click(within(menu).getByRole('button', { name: 'Retour au menu de la partie' }));
+    expect(within(menu).getByRole('button', { name: 'Réglages de Hugo' })).toHaveTextContent(
+      'Couleur seule',
     );
 
     // Historique, replié pour gagner de la place.
@@ -211,32 +261,55 @@ describe('compteur de points de vie', () => {
     if (!historique) throw new Error('historique absent');
     expect(historique).toHaveTextContent('Historique (2)');
     expect(historique).toHaveTextContent('Hugo : −1 points de vie');
-    expect(historique).toHaveTextContent('Adversaire : +1 poison');
+    expect(historique).toHaveTextContent('Hugo : +1 poison');
 
     // Nouvelle partie, après confirmation ; la personnalisation reste.
+    await user.click(within(menu).getByRole('button', { name: 'Nouvelle partie' }));
+    await user.click(within(menu).getByRole('button', { name: 'Non' }));
     await user.click(within(menu).getByRole('button', { name: 'Nouvelle partie' }));
     await user.click(within(menu).getByRole('button', { name: 'Oui, nouvelle partie' }));
     expect(total('Hugo', 20)).toBeInTheDocument();
     expect(within(historique).getByText("Aucun changement pour l'instant.")).toBeInTheDocument();
+    // La mention de contenu de fan reste visible, en entier dans le menu, en bref dans le bandeau.
+    expect(within(menu).getByText(/contenu de fan non officiel/i)).toBeInTheDocument();
+    expect(screen.getByText('Contenu de fan non officiel')).toBeInTheDocument();
 
-    // Fermer le menu : par son bouton, ou avec Échap.
+    // Fermer le menu : par son bouton (le focus revient sur « Menu »), ou avec Échap.
     await user.click(within(menu).getByRole('button', { name: 'Fermer le menu' }));
     expect(screen.queryByRole('region', { name: 'Menu de la partie' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Menu' }));
-    await user.click(screen.getByRole('checkbox', { name: /Marqueurs poison/ }));
+    expect(bouton).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'Adversaire' })).not.toHaveAttribute('inert');
+    // Échap revient d'une vue en arrière, puis ferme.
+    await user.click(bouton);
+    await user.click(screen.getByRole('button', { name: 'Réglages d’Adversaire' }));
+    expect(menuTitle()).toHaveTextContent('Adversaire');
     await user.keyboard('{Escape}');
+    expect(menuTitle()).toHaveTextContent('Partie');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'Menu de la partie' })).not.toBeInTheDocument();
+    expect(bouton).toHaveFocus();
+    // Le bouton « Menu » le referme aussi.
+    await user.click(bouton);
+    await user.click(bouton);
     expect(screen.queryByRole('region', { name: 'Menu de la partie' })).not.toBeInTheDocument();
   });
 
   it('met en fond ce que donne l’extension de chaque joueur, choisie dans le menu', async () => {
     const user = userEvent.setup();
+    portrait();
     renderRoute('/partie', partieServices());
     const moi = screen.getByRole('region', { name: 'Moi' });
     const adversaire = screen.getByRole('region', { name: 'Adversaire' });
     expect(adversaire).not.toHaveAttribute('data-fond');
 
-    const { choixMoi, choixAdversaire } = await openSides(user);
-    await user.selectOptions(choixAdversaire, 'stk');
+    // Les réglages de l'adversaire se posent sur la moitié du bas : la sienne reste visible.
+    let choix = await openSide(user, 'Réglages d’Adversaire');
+    expect(screen.getByRole('region', { name: 'Menu de la partie' })).toHaveClass(
+      'partie__menu--bas',
+    );
+    expect(moi).toHaveAttribute('inert');
+    expect(adversaire).not.toHaveAttribute('inert');
+    await user.selectOptions(choix, 'stk');
     expect(adversaire).toHaveAttribute('data-illustration', 'cosmos');
     // Universes Beyond aussi : l'illustration seule, avec l'artiste et les ayants droit.
     await vi.waitFor(() => {
@@ -251,9 +324,18 @@ describe('compteur de points de vie', () => {
     ).toHaveTextContent(
       'Illustration : Artiste Trois — ™ & © CBS Studios Inc., ™ & © Wizards of the Coast',
     );
+    // L'aperçu du menu : la carte entière, en petit.
+    const apercu = screen.getByRole('button', { name: 'Choisir l’illustration d’Adversaire' });
+    expect(apercu.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/small/k1.jpg',
+    );
+    expect(screen.getByRole('region', { name: 'Fond d’Adversaire' })).toHaveTextContent(
+      'Illustration : Artiste Trois',
+    );
 
     // Une carte sans artiste connu : entière, en vedette, sur notre dessin de l'ambiance.
-    await user.selectOptions(choixAdversaire, 'spm');
+    await user.selectOptions(choix, 'spm');
     const vedette = await within(adversaire).findByRole('button', {
       name: 'Voir la carte : Héros masqué',
     });
@@ -265,17 +347,19 @@ describe('compteur de points de vie', () => {
     expect(adversaire.querySelector('.partie__illustration svg')).not.toBeNull();
 
     // Deux fois le même dessin : chaque dessin garde ses propres identifiants.
-    await user.selectOptions(choixMoi, 'spm');
-    await user.selectOptions(choixAdversaire, 'spm');
+    choix = await openSide(user, 'Réglages de Moi');
+    await user.selectOptions(choix, 'spm');
     expect(moi).toHaveAttribute('data-illustration', 'toile');
     const ids = [...document.querySelectorAll('.partie__illustration [id]')].map((e) => e.id);
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);
 
-    await user.selectOptions(choixAdversaire, '');
+    choix = await openSide(user, 'Réglages d’Adversaire');
+    await user.selectOptions(choix, '');
     expect(adversaire).not.toHaveAttribute('data-fond');
     expect(adversaire.querySelector('.partie__illustration')).toBeNull();
     expect(within(adversaire).queryByRole('button', { name: /Voir la carte/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Fond d’Adversaire' })).not.toBeInTheDocument();
   });
 
   it('met en fond l’illustration d’une carte d’extension classique, avec son artiste', async () => {
@@ -283,40 +367,58 @@ describe('compteur de points de vie', () => {
     const hasard = vi.spyOn(Math, 'random').mockReturnValue(0);
     renderRoute('/partie', partieServices());
     const moi = screen.getByRole('region', { name: 'Moi' });
-    const { choixMoi } = await openSides(user);
-    await user.selectOptions(choixMoi, 'tst');
+    const fond = () => moi.querySelector('.partie__illustration img')?.getAttribute('src');
+    await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
 
     await vi.waitFor(() => {
       expect(moi).toHaveAttribute('data-fond', 'illustration');
     });
-    expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
-      'src',
-      'https://cards.example.test/art_crop/t1.jpg',
-    );
+    expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
     const credit = within(moi).getByRole('button', { name: /^Voir la carte : Ourse des bois/ });
     expect(credit).toHaveTextContent(
       'Ourse des bois · Illustration : Artiste Un — ™ & © Wizards of the Coast',
     );
+    // En paysage, le menu se range en colonne à côté de la partie : rien n'est recouvert.
+    expect(screen.getByRole('region', { name: 'Adversaire' })).not.toHaveAttribute('inert');
+    expect(moi).not.toHaveAttribute('inert');
+    // Aucune rare ni mythique : le hasard tire parmi toutes les cartes de l'extension.
+    const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
+    expect(bloc).toHaveTextContent('Au hasard parmi toutes les cartes');
 
     // « Au hasard » tire une autre illustration ; une nouvelle partie aussi.
     hasard.mockReturnValue(0.9);
     await user.click(screen.getByRole('button', { name: 'Illustration au hasard pour Moi' }));
-    expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
-      'src',
-      'https://cards.example.test/art_crop/t2.jpg',
+    expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    expect(bloc).toHaveTextContent('Elfe guetteuse');
+    await user.click(screen.getByRole('button', { name: 'Retour au menu de la partie' }));
+    expect(screen.getByRole('button', { name: 'Réglages de Moi' })).toHaveTextContent(
+      'Fond : Elfe guetteuse',
     );
     hasard.mockReturnValue(0);
     await user.click(screen.getByRole('button', { name: 'Nouvelle partie' }));
     await user.click(screen.getByRole('button', { name: 'Oui, nouvelle partie' }));
-    expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
-      'src',
-      'https://cards.example.test/art_crop/t1.jpg',
-    );
+    expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
 
     // Le crédit ouvre la carte en grand.
     await user.click(screen.getByRole('button', { name: 'Fermer le menu' }));
     await user.click(within(moi).getByRole('button', { name: /^Voir la carte : Ourse des bois/ }));
     expect(screen.getByRole('dialog', { name: /Ourse des bois/ })).toBeInTheDocument();
+  });
+
+  it('se rabat sur la couleur quand l’illustration ne se charge pas', async () => {
+    const user = userEvent.setup();
+    renderRoute('/partie', partieServices());
+    const moi = screen.getByRole('region', { name: 'Moi' });
+    await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
+    await vi.waitFor(() => {
+      expect(moi).toHaveAttribute('data-fond', 'illustration');
+    });
+    const image = moi.querySelector('.partie__illustration img');
+    if (!image) throw new Error('illustration absente');
+    fireEvent.error(image);
+    // Ni image cassée, ni crédit orphelin : la couleur du joueur seule.
+    expect(moi).not.toHaveAttribute('data-fond');
+    expect(within(moi).queryByRole('button', { name: /Voir la carte/ })).toBeNull();
   });
 
   it('choisit une illustration précise dans la galerie, et des favorites pour le hasard', async () => {
@@ -325,85 +427,126 @@ describe('compteur de points de vie', () => {
     renderRoute('/partie', partieServices());
     const moi = screen.getByRole('region', { name: 'Moi' });
     const fond = () => moi.querySelector('.partie__illustration img')?.getAttribute('src');
-    const { choixMoi } = await openSides(user);
-    await user.selectOptions(choixMoi, 'tst');
+    await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
     await vi.waitFor(() => {
       expect(moi).toHaveAttribute('data-fond', 'illustration');
     });
 
-    // L'aperçu du fond ouvre la galerie de l'extension.
-    await user.click(screen.getByRole('button', { name: "Choisir l'illustration de Moi" }));
-    let galerie = screen.getByRole('region', { name: 'Illustrations : Extension de test' });
-    const choix = () =>
-      within(galerie).getAllByRole('button', { name: /^Choisir l'illustration : / });
-    expect(choix()).toHaveLength(2);
-    // Illustration seule d'une carte classique : avec son artiste, et le copyright.
-    expect(within(galerie).getByText('Artiste Deux')).toBeInTheDocument();
-    expect(galerie).toHaveTextContent('Illustrations ™ & © Wizards of the Coast.');
-
-    // Choisir une illustration la met en fond tout de suite, et elle reste d'une partie à l'autre.
-    await user.click(
-      within(galerie).getByRole('button', { name: "Choisir l'illustration : Elfe guetteuse" }),
-    );
-    expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    // L'aperçu du fond ouvre la galerie de l'extension : les cartes entières, en petit.
+    await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
+    expect(menuTitle()).toHaveTextContent('Illustrations');
+    expect(menuTitle()).toHaveTextContent('Extension de test · 2 cartes');
+    expect(menuTitle()).toHaveFocus();
+    const grille = () => screen.getByRole('list', { name: 'Illustrations de Extension de test' });
+    const tuiles = () => within(grille()).getAllByRole('button', { name: /^Mettre en fond : / });
+    expect(tuiles()).toHaveLength(2);
+    const elfe = 'Mettre en fond : Elfe guetteuse (illustration de Artiste Deux)';
     expect(
-      within(galerie).getByRole('button', { name: "Choisir l'illustration : Elfe guetteuse" }),
+      within(grille()).getByRole('button', { name: elfe }).querySelector('img'),
+    ).toHaveAttribute('src', 'https://cards.example.test/small/t2.jpg');
+    // Jamais l'illustration seule dans la galerie : la carte entière garde artiste et copyright.
+    expect(grille().querySelector('img[src*="art_crop"]')).toBeNull();
+    expect(
+      within(grille()).getByRole('button', {
+        name: 'Mettre en fond : Ourse des bois (illustration de Artiste Un)',
+      }),
     ).toHaveAttribute('aria-pressed', 'true');
-    await user.click(within(galerie).getByRole('button', { name: 'Terminé' }));
-    hasard.mockReturnValue(0);
+
+    // Choisir une carte la met en fond tout de suite, et elle reste d'une partie à l'autre.
+    await user.click(within(grille()).getByRole('button', { name: elfe }));
+    expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    expect(within(grille()).getByRole('button', { name: elfe })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByText('Fond de Moi : Elfe guetteuse.')).toBeInTheDocument();
+
+    // La recherche : par nom ; Échap la vide d'abord, sans quitter la galerie.
+    const recherche = screen.getByRole('searchbox', { name: 'Chercher une carte' });
+    await user.type(recherche, 'ourse');
+    expect(tuiles()).toHaveLength(1);
+    await user.type(recherche, 'x');
+    expect(screen.getByText('Aucune carte ne porte ce nom.')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(recherche).toHaveValue('');
+    expect(tuiles()).toHaveLength(2);
+
+    await user.click(screen.getByRole('button', { name: 'Retour aux réglages de Moi' }));
+    expect(screen.getByRole('region', { name: 'Fond de Moi' })).toHaveTextContent(
+      'Choisie dans la galerie : elle reste d’une partie à l’autre.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Retour au menu de la partie' }));
     await user.click(screen.getByRole('button', { name: 'Nouvelle partie' }));
     await user.click(screen.getByRole('button', { name: 'Oui, nouvelle partie' }));
     expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
 
     // Une favorite : le hasard ne tire plus que parmi elle(s), gardées sur l'appareil.
-    await user.click(screen.getByRole('button', { name: "Choisir l'illustration de Moi" }));
-    galerie = screen.getByRole('region', { name: 'Illustrations : Extension de test' });
-    await user.click(
-      within(galerie).getByRole('button', { name: 'Ajouter aux favorites : Ourse des bois' }),
+    await user.click(screen.getByRole('button', { name: 'Réglages de Moi' }));
+    await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
+    await user.click(screen.getByRole('button', { name: 'Favorite : Ourse des bois' }));
+    expect(screen.getByRole('button', { name: 'Favorite : Ourse des bois' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
-    expect(
-      within(galerie).getByRole('button', { name: 'Retirer des favorites : Ourse des bois' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    hasard.mockReturnValue(0.99);
-    await user.click(within(galerie).getByRole('button', { name: /^Au hasard/ }));
-    expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
-    await user.click(within(galerie).getByRole('button', { name: 'Favorites (1)' }));
-    expect(choix()).toHaveLength(1);
-    expect(JSON.parse(localStorage.getItem('compagnon-cards.fonds-favoris') ?? '{}')).toEqual({
-      tst: ['t1'],
+    // L'étoile ne change pas le fond affiché.
+    expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    expect(JSON.parse(localStorage.getItem('compagnon-cards.partie.favorites') ?? '{}')).toEqual({
+      schemaVersion: 1,
+      parExtension: { tst: ['tst/1'] },
     });
+    await user.click(screen.getByRole('button', { name: '★ Favorites (1)' }));
+    expect(tuiles()).toHaveLength(1);
 
-    // Échap referme la galerie, puis le menu.
+    // « Au hasard » rend le fond au tirage, parmi les favorites seulement.
+    await user.click(screen.getByRole('button', { name: 'Retour aux réglages de Moi' }));
+    hasard.mockReturnValue(0.99);
+    await user.click(screen.getByRole('button', { name: 'Illustration au hasard pour Moi' }));
+    expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
+    const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
+    expect(bloc).toHaveTextContent('Au hasard parmi tes favorites (1)');
+    // L'étoile des réglages : la carte affichée quitte les favorites.
+    const etoile = within(bloc).getByRole('button', { name: 'Favorite : Ourse des bois' });
+    expect(etoile).toHaveAttribute('aria-pressed', 'true');
+    await user.click(etoile);
+    expect(etoile).toHaveAttribute('aria-pressed', 'false');
+    expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
+    expect(bloc).toHaveTextContent('Au hasard parmi toutes les cartes');
+
+    // Échap : de la galerie aux réglages, puis à l'accueil du menu.
+    await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
+    await user.click(screen.getByRole('button', { name: '★ Favorites (0)' }));
+    expect(
+      screen.getByText(
+        'Aucune favorite pour l’instant : touche l’étoile d’une carte pour ne tirer qu’entre tes favorites.',
+      ),
+    ).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('region', { name: /^Illustrations/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Menu de la partie' })).toBeInTheDocument();
+    expect(menuTitle()).toHaveTextContent('Moi');
+    await user.keyboard('{Escape}');
+    expect(menuTitle()).toHaveTextContent('Partie');
   });
 
   it('montre les cartes Universes Beyond entières dans la galerie', async () => {
     const user = userEvent.setup();
     renderRoute('/partie', partieServices());
-    const { choixAdversaire } = await openSides(user);
-    await user.selectOptions(choixAdversaire, 'stk');
+    await user.selectOptions(await openSide(user, 'Réglages d’Adversaire'), 'stk');
     await user.click(
-      await screen.findByRole('button', { name: "Choisir l'illustration de Adversaire" }),
+      await screen.findByRole('button', { name: 'Choisir l’illustration d’Adversaire' }),
     );
-    await vi.waitFor(() => {
-      expect(screen.getByRole('region', { name: 'Illustrations : Star Trek' })).toBeInTheDocument();
-    });
-    const galerie = screen.getByRole('region', { name: 'Illustrations : Star Trek' });
-    const tuile = within(galerie).getByRole('button', {
-      name: "Choisir l'illustration : Capitaine fictif",
+    const grille = screen.getByRole('list', { name: 'Illustrations de Star Trek' });
+    const tuile = within(grille).getByRole('button', {
+      name: 'Mettre en fond : Capitaine fictif (illustration de Artiste Trois)',
     });
     expect(tuile.querySelector('img')).toHaveAttribute(
       'src',
       'https://cards.example.test/small/k1.jpg',
     );
-    expect(galerie).toHaveTextContent(
-      'Illustrations ™ & © CBS Studios Inc., ™ & © Wizards of the Coast.',
-    );
+    // Fermer depuis la galerie ferme tout le menu.
+    await user.click(screen.getByRole('button', { name: 'Fermer le menu' }));
+    expect(screen.queryByRole('region', { name: 'Menu de la partie' })).not.toBeInTheDocument();
   });
 
-  it('met en fond l’image choisie sur l’appareil pour l’extension, puis reprend le dessin', async () => {
+  it('met en fond l’image choisie sur l’appareil pour l’extension, puis la retire', async () => {
     const user = userEvent.setup();
     const revoke = vi.fn();
     Object.defineProperty(URL, 'createObjectURL', {
@@ -414,10 +557,10 @@ describe('compteur de points de vie', () => {
     try {
       const services = partieServices();
       const premiere = renderRoute('/partie', services);
-      const { choixMoi } = await openSides(user);
+      const choix = await openSide(user, 'Réglages de Moi');
       // Sans extension à ambiance, pas d'image à choisir.
       expect(screen.queryByLabelText('Choisir une image sur l’appareil')).not.toBeInTheDocument();
-      await user.selectOptions(choixMoi, 'spm');
+      await user.selectOptions(choix, 'spm');
       expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
 
       // Importer ouvre le recadrage, sur l'extension du joueur ; « Annuler » ne garde rien.
@@ -426,6 +569,8 @@ describe('compteur de points de vie', () => {
       let recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
       await user.click(within(recadrage).getByRole('button', { name: 'Annuler' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // Échap a fermé le recadrage seulement : le menu reste ouvert.
+      expect(screen.getByRole('region', { name: 'Menu de la partie' })).toBeInTheDocument();
       await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
 
       await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
@@ -445,6 +590,14 @@ describe('compteur de points de vie', () => {
         'src',
         'blob:fond-toile',
       );
+      // Ton image passe avant les cartes : leur choix attend qu'elle soit retirée.
+      const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
+      expect(bloc).toHaveTextContent('Ton image passe avant les illustrations des cartes');
+      expect(
+        within(bloc).getByRole('button', { name: 'Illustration au hasard pour Moi' }),
+      ).toBeDisabled();
+      // Pas de carte vedette ni de crédit par-dessus l'image de la personne.
+      expect(within(moi).queryByRole('button', { name: /Voir la carte/ })).toBeNull();
 
       // Revenir sur l'écran : l'image est relue depuis l'appareil.
       premiere.unmount();
@@ -453,10 +606,14 @@ describe('compteur de points de vie', () => {
       await vi.waitFor(() => {
         expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'image');
       });
-
-      // « Reprendre le dessin » retire l'image.
       await user.click(screen.getByRole('button', { name: 'Menu' }));
-      await user.click(screen.getByRole('button', { name: 'Reprendre le dessin' }));
+      expect(screen.getByRole('button', { name: 'Réglages de Moi' })).toHaveTextContent(
+        'Fond : Ton image',
+      );
+
+      // « Retirer mon image » rend le fond aux cartes et au dessin.
+      await user.click(screen.getByRole('button', { name: 'Réglages de Moi' }));
+      await user.click(screen.getByRole('button', { name: 'Retirer mon image' }));
       await vi.waitFor(() => {
         expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
       });
@@ -479,6 +636,149 @@ describe('compteur de points de vie', () => {
       Reflect.deleteProperty(URL, 'createObjectURL');
       Reflect.deleteProperty(URL, 'revokeObjectURL');
     }
+  });
+
+  it('donne au joueur du bas l’extension du deck lancé, sans changer une carte choisie', async () => {
+    const user = userEvent.setup();
+    const services = partieServices();
+    const fond = () =>
+      screen
+        .getByRole('region', { name: 'Moi' })
+        .querySelector('.partie__illustration img')
+        ?.getAttribute('src');
+    const premiere = renderRoute('/partie', services);
+    await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
+    await user.click(await screen.findByRole('button', { name: 'Choisir l’illustration de Moi' }));
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mettre en fond : Elfe guetteuse (illustration de Artiste Deux)',
+      }),
+    );
+    premiere.unmount();
+
+    // Un deck de la même extension : la carte choisie reste.
+    const deuxieme = renderRoute('/partie?extension=tst', services);
+    await vi.waitFor(() => {
+      expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    });
+    deuxieme.unmount();
+
+    // Un deck d'une autre extension : le joueur du bas la prend, avec une carte à elle.
+    renderRoute('/partie?extension=stk', services);
+    await vi.waitFor(() => {
+      expect(fond()).toBe('https://cards.example.test/art_crop/k1.jpg');
+    });
+    expect(screen.getByRole('region', { name: 'Adversaire' })).not.toHaveAttribute('data-fond');
+  });
+
+  it('relit les favorites gardées, et oublie la carte choisie en changeant d’extension', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    localStorage.setItem(
+      'compagnon-cards.partie.favorites',
+      JSON.stringify({ schemaVersion: 1, parExtension: { tst: ['tst/2'] } }),
+    );
+    renderRoute('/partie', partieServices());
+    const moi = screen.getByRole('region', { name: 'Moi' });
+    const fond = () => moi.querySelector('.partie__illustration img')?.getAttribute('src');
+    const choix = await openSide(user, 'Réglages de Moi');
+    await user.selectOptions(choix, 'tst');
+    // La seule favorite de l'extension : le hasard ne tire qu'elle.
+    await vi.waitFor(() => {
+      expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    });
+    const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
+    expect(bloc).toHaveTextContent('Au hasard parmi tes favorites (1)');
+
+    // Une carte choisie dans la galerie ne suit pas le joueur dans une autre extension.
+    await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Mettre en fond : Ourse des bois (illustration de Artiste Un)',
+      }),
+    );
+    expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
+    // Revenir aux réglages redessine la vue : on reprend sa liste d'extensions.
+    await user.click(screen.getByRole('button', { name: 'Retour aux réglages de Moi' }));
+    const extension = () => screen.getByRole('combobox', { name: 'Extension de son deck' });
+    await user.selectOptions(extension(), 'stk');
+    await vi.waitFor(() => {
+      expect(fond()).toBe('https://cards.example.test/art_crop/k1.jpg');
+    });
+    await user.selectOptions(extension(), 'tst');
+    await vi.waitFor(() => {
+      expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    });
+    expect(screen.getByRole('region', { name: 'Fond de Moi' })).toHaveTextContent(
+      'Au hasard parmi tes favorites (1)',
+    );
+  });
+
+  it('dit quand les cartes ne se chargent pas, et réessaie', async () => {
+    const user = userEvent.setup();
+    let echecs = 1;
+    const services = makeServices({
+      setsStore: createSetsStore(() =>
+        Promise.resolve({ sets: SETS, fetchedAt: new Date(), source: 'cache' }),
+      ),
+      cardsStore: createCardsStore((code) => {
+        echecs -= 1;
+        return echecs >= 0
+          ? Promise.reject(new Error('réseau coupé'))
+          : Promise.resolve({ cards: CARDS[code] ?? [], fetchedAt: new Date(), source: 'cache' });
+      }),
+    });
+    renderRoute('/partie', services);
+    await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
+    const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
+    await vi.waitFor(() => {
+      expect(bloc).toHaveTextContent(CARDS_ERROR_MESSAGE);
+    });
+    expect(
+      within(bloc).getByRole('button', { name: 'Illustration au hasard pour Moi' }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Retour au menu de la partie' }));
+    expect(screen.getByRole('button', { name: 'Réglages de Moi' })).toHaveTextContent(
+      'Fond : Cartes indisponibles',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Réglages de Moi' }));
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    await vi.waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute(
+        'data-fond',
+        'illustration',
+      );
+    });
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument();
+  });
+
+  it('garde le focus dans la galerie : à l’ouverture, et en retirant des favorites', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'compagnon-cards.partie.favorites',
+      JSON.stringify({ schemaVersion: 1, parExtension: { tst: ['tst/1', 'tst/2'] } }),
+    );
+    renderRoute('/partie', partieServices());
+    await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
+    const apercu = screen.getByRole('button', { name: 'Choisir l’illustration de Moi' });
+    await vi.waitFor(() => {
+      expect(apercu).toBeEnabled();
+    });
+    // À l'ouverture, le focus est sur le titre : Échap revient aussitôt aux réglages.
+    await user.click(apercu);
+    expect(menuTitle()).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(menuTitle()).toHaveTextContent('Moi');
+
+    // Dans la vue « Favorites », une étoile retirée emporte sa tuile : le focus passe à la
+    // voisine, puis au filtre quand il n'en reste plus.
+    await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
+    await user.click(screen.getByRole('button', { name: '★ Favorites (2)' }));
+    await user.click(screen.getByRole('button', { name: 'Favorite : Ourse des bois' }));
+    expect(screen.getByRole('button', { name: 'Favorite : Elfe guetteuse' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Favorite : Elfe guetteuse' }));
+    expect(screen.getByRole('button', { name: '★ Favorites (0)' })).toHaveFocus();
   });
 
   it('garde la partie en cours sur l’appareil', async () => {

@@ -1,10 +1,12 @@
-import { frontImages, isToken, type Card } from '../cards/card';
+import { displayName, frontImages, isToken, type Card } from '../cards/card';
+import { normalizeText } from '../sets/select-sets';
 
 /*
  * Fond de partie tiré des cartes de l'extension d'un joueur (CLAUDE.md, « Images des cartes ») :
  * l'illustration seule (art_crop) d'une carte, Universes Beyond compris depuis la décision de
  * Hugo du 20 décembre 2026, sert de fond sous un dégradé sombre, avec l'artiste et le copyright
  * affichés à côté. Une carte sans artiste connu est montrée entière, en « carte vedette ».
+ * Ailleurs (galerie, aperçus), les cartes sont toujours montrées entières.
  */
 
 /** Copyright des cartes Magic de Wizards, affiché avec l'artiste sous une illustration seule. */
@@ -22,66 +24,130 @@ export function isUniversesBeyond(card: Pick<Card, 'securityStamp'>, setName: st
   return card.securityStamp === 'triangle' || UNIVERSES_BEYOND_NAMES.test(setName);
 }
 
-/** Les cartes qui peuvent orner un fond : jouables (ni jeton ni terrain de base), avec une image. */
-export function backdropCandidates(cards: readonly Card[]): Card[] {
+/**
+ * Clé stable d'une carte : « extension/numéro » (« spm/123 »). L'identifiant Scryfall est celui
+ * de l'impression retenue (la française quand elle existe) : il change le jour où Scryfall ajoute
+ * l'impression française. Cette clé, non : le catalogue fusionne déjà les deux langues sur elle.
+ */
+export function backdropKey(card: Pick<Card, 'set' | 'collectorNumber'>): string {
+  return `${card.set}/${card.collectorNumber}`;
+}
+
+const BACKDROP_KEY = /^[a-z0-9]{2,8}\/[^\s/]{1,12}$/u;
+
+/** Vrai pour une clé « extension/numéro » bien formée (une donnée relue de l'appareil). */
+export function isBackdropKey(value: string): boolean {
+  return BACKDROP_KEY.test(value);
+}
+
+/** La même œuvre pour plusieurs impressions : l'identifiant d'illustration, sinon nom et artiste. */
+export function illustrationKey(card: Pick<Card, 'illustrationId' | 'name' | 'artist'>): string {
+  return card.illustrationId ?? `${card.name}|${card.artist ?? ''}`;
+}
+
+/** Compare les numéros de collection comme des nombres (« 9 » avant « 10 »). Créé une fois. */
+const NUMBERS = new Intl.Collator('fr', { numeric: true });
+
+/** Les cartes de l'extension d'abord, puis celles des feuilles bonus, chacune par numéro. */
+function catalogOrder(setCode: string) {
+  const rank = (card: Card) => (card.set === setCode ? '' : card.set);
+  return (a: Card, b: Card) =>
+    rank(a).localeCompare(rank(b)) || NUMBERS.compare(a.collectorNumber, b.collectorNumber);
+}
+
+/**
+ * Les cartes qui peuvent orner un fond : ni jeton ni terrain de base, avec une image. Une seule
+ * impression par illustration (la première dans l'ordre : celle de l'extension, au plus petit
+ * numéro), pour qu'une œuvre imprimée trois fois ne sorte pas trois fois plus souvent.
+ */
+export function backdropCandidates(cards: readonly Card[], setCode: string): Card[] {
+  const seen = new Set<string>();
   return cards
     .filter((c) => !isToken(c) && !/\bBasic\b/.test(c.typeLine) && frontImages(c) !== undefined)
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-
-/** Vrai pour une impression sans bordure ou toute en illustration. */
-function isFullArt(card: Card): boolean {
-  return card.borderColor === 'borderless' || card.fullArt === true;
-}
-
-/** La carte d'indice `seed` (entre 0 et 1) dans une liste : la même graine redonne la même carte. */
-function pickFrom<T>(list: readonly T[], seed: number): T | undefined {
-  return list[Math.min(list.length - 1, Math.max(0, Math.floor(seed * list.length)))];
+    .sort(catalogOrder(setCode))
+    .filter((c) => {
+      const key = illustrationKey(c);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }
 
 /**
- * Une carte tirée au hasard ; `seed`, entre 0 et 1, fixe le tirage (la même graine redonne la
- * même carte). Pour une carte vedette, de préférence une impression sans bordure.
+ * Carte « emblématique » : rare, mythique, légendaire, ou impression sans bordure ou toute en
+ * illustration. Ce sont souvent les illustrations les plus marquantes (héros, lieux, vitrines) ;
+ * les communes sont plus génériques.
  */
-export function pickBackdropCard(
-  cards: readonly Card[],
-  seed: number,
-  preferFullArt: boolean,
-): Card | undefined {
-  const all = backdropCandidates(cards);
-  const fullArt = preferFullArt ? all.filter(isFullArt) : [];
-  return pickFrom(fullArt.length > 0 ? fullArt : all, seed);
-}
-
-/**
- * Carte « emblématique » : rare, mythique ou légendaire. Ce sont souvent les illustrations les
- * plus marquantes d'une extension (ses héros, ses lieux) ; les communes sont plus génériques.
- */
-export function isEmblematic(card: Pick<Card, 'rarity' | 'typeLine'>): boolean {
-  return card.rarity === 'rare' || card.rarity === 'mythic' || /\bLegendary\b/.test(card.typeLine);
+export function isEmblematic(
+  card: Pick<Card, 'rarity' | 'typeLine' | 'borderColor' | 'fullArt'>,
+): boolean {
+  return (
+    card.rarity === 'rare' ||
+    card.rarity === 'mythic' ||
+    /\bLegendary\b/.test(card.typeLine) ||
+    card.borderColor === 'borderless' ||
+    card.fullArt === true
+  );
 }
 
 /** Il faut au moins autant de cartes emblématiques pour ne tirer que parmi elles. */
 export const MIN_EMBLEMATIC = 6;
 
+export type BackdropPoolKind = 'favorites' | 'emblematic' | 'all';
+
 /**
- * Les cartes parmi lesquelles le hasard tire : les favorites de la personne, s'il y en a ; sinon
- * les emblématiques, s'il y en a assez ; sinon toutes. Les favorites peuvent venir des feuilles
- * bonus ; le reste vient de l'extension elle-même quand elle a des cartes.
+ * Les cartes parmi lesquelles le hasard tire : les favorites de la personne (feuilles bonus
+ * permises), s'il y en a ; sinon les emblématiques de l'extension elle-même, s'il y en a assez ;
+ * sinon toutes ses cartes (toutes celles chargées, si elle n'en a aucune en propre).
  */
 export function backdropPool(
   cards: readonly Card[],
   setCode: string,
   favorites: readonly string[] = [],
-): Card[] {
-  const all = backdropCandidates(cards);
+): { kind: BackdropPoolKind; cards: Card[] } {
+  const all = backdropCandidates(cards, setCode);
   const wanted = new Set(favorites);
-  const favored = all.filter((c) => wanted.has(c.id));
-  if (favored.length > 0) return favored;
+  const favored = all.filter((c) => wanted.has(backdropKey(c)));
+  if (favored.length > 0) return { kind: 'favorites', cards: favored };
   const own = all.filter((c) => c.set === setCode);
   const source = own.length > 0 ? own : all;
   const emblematic = source.filter(isEmblematic);
-  return emblematic.length >= MIN_EMBLEMATIC ? emblematic : source;
+  return emblematic.length >= MIN_EMBLEMATIC
+    ? { kind: 'emblematic', cards: emblematic }
+    : { kind: 'all', cards: source };
+}
+
+/**
+ * La carte que donne une graine (entre 0 et 1) : la même graine redonne la même carte. Si c'est
+ * la carte à éviter (celle de l'autre joueur) et qu'il y en a d'autres, la suivante.
+ */
+export function pickBySeed(pool: readonly Card[], seed: number, avoid?: string): Card | undefined {
+  if (pool.length === 0) return undefined;
+  let index = Math.min(pool.length - 1, Math.max(0, Math.floor(seed * pool.length)));
+  const found = pool[index];
+  if (avoid !== undefined && pool.length > 1 && found && backdropKey(found) === avoid) {
+    index = (index + 1) % pool.length;
+  }
+  return pool[index];
+}
+
+/**
+ * « Au hasard » : une autre carte que celles à exclure (d'abord la carte affichée, puis celle de
+ * l'autre joueur), tant qu'il en reste ; sinon on n'exclut que la carte affichée, puis rien.
+ */
+export function drawAnother(
+  pool: readonly Card[],
+  exclude: readonly string[],
+  random: () => number,
+): Card | undefined {
+  const excluded = new Set(exclude);
+  let choices = pool.filter((c) => !excluded.has(backdropKey(c)));
+  const displayed = exclude[0];
+  if (choices.length === 0 && displayed !== undefined) {
+    choices = pool.filter((c) => backdropKey(c) !== displayed);
+  }
+  if (choices.length === 0) choices = [...pool];
+  return choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
 }
 
 export type CardBackdrop =
@@ -133,45 +199,69 @@ export function backdropForCard(
   };
 }
 
-/** Ce que la personne a décidé pour le fond d'un joueur. */
-export interface BackdropChoice {
-  /** Une carte choisie dans la galerie : toujours elle, tant qu'elle est dans l'extension. */
-  chosen?: string | null | undefined;
-  /** Les cartes favorites de l'extension : le hasard ne tire que parmi elles. */
+/** Ce qui décide du fond d'un joueur. */
+export interface BackdropOptions {
+  /** Graine du tirage, tant qu'aucune carte n'est retenue. */
+  seed: number;
+  /** La clé de la carte retenue (choisie dans la galerie, ou tirée et gardée), ou null. */
+  card?: string | null | undefined;
+  /** Les clés des cartes favorites de l'extension. */
   favorites?: readonly string[] | undefined;
+  /** La clé de la carte de l'autre joueur, à éviter s'il joue la même extension. */
+  avoid?: string | undefined;
+}
+
+export interface ResolvedBackdrop {
+  backdrop: CardBackdrop | undefined;
+  /** D'où viendrait une carte tirée au hasard (pour le dire à la personne). */
+  pool: BackdropPoolKind;
 }
 
 /**
- * Le fond tiré des cartes d'une extension : la carte choisie à la main, sinon une carte tirée
- * (graine `seed`) parmi les favorites, les emblématiques ou toutes (voir `backdropPool`).
+ * Le fond d'un joueur : la carte retenue si elle est encore dans l'extension, sinon la carte
+ * que donne la graine parmi les favorites, les emblématiques ou toutes (voir `backdropPool`).
  */
+export function resolveBackdrop(
+  cards: readonly Card[],
+  set: { code: string; name: string },
+  options: BackdropOptions,
+): ResolvedBackdrop {
+  const pool = backdropPool(cards, set.code, options.favorites);
+  const kept = options.card
+    ? backdropCandidates(cards, set.code).find((c) => backdropKey(c) === options.card)
+    : undefined;
+  const card = kept ?? pickBySeed(pool.cards, options.seed, options.avoid);
+  return {
+    backdrop: card && backdropForCard(card, set.name, isUniversesBeyondSet(cards, set)),
+    pool: pool.kind,
+  };
+}
+
+/** Le fond seul (voir `resolveBackdrop`). */
 export function cardBackdrop(
   cards: readonly Card[],
   set: { code: string; name: string },
-  seed: number,
-  choice: BackdropChoice = {},
+  options: BackdropOptions,
 ): CardBackdrop | undefined {
-  const chosen = choice.chosen
-    ? backdropCandidates(cards).find((c) => c.id === choice.chosen)
-    : undefined;
-  const card = chosen ?? pickFrom(backdropPool(cards, set.code, choice.favorites), seed);
-  return card && backdropForCard(card, set.name, isUniversesBeyondSet(cards, set));
+  return resolveBackdrop(cards, set, options).backdrop;
 }
 
 /**
- * La vignette d'une carte dans la galerie des fonds (CLAUDE.md, « Images des cartes ») :
- * l'illustration seule pour une carte classique (l'artiste et le copyright sont affichés à
- * côté), la carte entière pour une carte Universes Beyond (hors fond plein écran, jamais son
- * illustration seule).
+ * Les cartes de la galerie des fonds : les emblématiques d'abord, puis les autres, chacune dans
+ * l'ordre du catalogue (l'extension avant ses feuilles bonus, puis par numéro).
  */
-export function galleryThumbnail(
-  card: Card,
-  universesBeyondSet: boolean,
-  setName: string,
-): { kind: 'illustration' | 'carte'; url: string } | undefined {
-  const images = frontImages(card);
-  if (!images) return undefined;
-  return universesBeyondSet || isUniversesBeyond(card, setName)
-    ? { kind: 'carte', url: images.small }
-    : { kind: 'illustration', url: images.artCrop };
+export function galleryCards(cards: readonly Card[], setCode: string): Card[] {
+  const candidates = backdropCandidates(cards, setCode);
+  return [...candidates.filter(isEmblematic), ...candidates.filter((c) => !isEmblematic(c))];
+}
+
+/** Recherche dans la galerie, sans accents ni casse : nom français, anglais ou de collection. */
+export function searchCards(list: readonly Card[], query: string): Card[] {
+  const wanted = normalizeText(query);
+  if (wanted === '') return [...list];
+  return list.filter((c) =>
+    [displayName(c), c.name, c.printedName, c.flavorName].some(
+      (name) => name !== undefined && normalizeText(name).includes(wanted),
+    ),
+  );
 }

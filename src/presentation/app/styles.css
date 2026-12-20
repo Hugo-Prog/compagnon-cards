@@ -2177,10 +2177,17 @@ button.collection__toggle {
 
 /* --- Partie : compteur de points de vie, plein écran --- */
 
-/* Deux moitiés, une ligne de partage (hauteur nulle, ses boutons la chevauchent), un bandeau. */
+/* Deux moitiés, une ligne de partage (hauteur nulle, ses boutons la chevauchent), un bandeau.
+   Chaque zone est nommée : le menu peut se poser exactement sur une moitié sans rien décaler. */
 .partie {
+  position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) 0 minmax(0, 1fr) auto;
+  grid-template:
+    'haut' minmax(0, 1fr)
+    'milieu' 0
+    'bas' minmax(0, 1fr)
+    'bandeau' auto
+    / minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
@@ -2192,10 +2199,36 @@ button.collection__toggle {
   touch-action: manipulation;
 }
 
+.partie > .partie__joueur {
+  grid-area: bas;
+}
+
+.partie > .partie__joueur--face {
+  grid-area: haut;
+}
+
+.partie > .partie__milieu {
+  grid-area: milieu;
+}
+
+.partie > .partie__bandeau {
+  grid-area: bandeau;
+}
+
+/* Chaque moitié est un conteneur (« moitie ») : tailles et mises en page suivent sa forme. */
 .partie__joueur {
   position: relative;
   overflow: hidden;
   isolation: isolate;
+  container: moitie / size;
+
+  /* La « scène » : la largeur de l'illustration, jamais plus de 1,75 fois la hauteur de la
+     moitié (au-delà, elle serait agrandie et floue), et la marge de chaque côté. Propriétés non
+     enregistrées : leurs unités de conteneur se calculent chez les enfants, d'après la moitié. */
+  --scene: min(100cqw, clamp(36rem, 175cqh, 60rem));
+  --marge: calc((100cqw - var(--scene)) / 2);
+  --fondu: min(var(--marge), calc(var(--scene) * 0.2));
+
   background: radial-gradient(
     ellipse 130% 85% at 50% 100%,
     color-mix(in srgb, var(--couleur-joueur) 50%, var(--fond)),
@@ -2203,16 +2236,24 @@ button.collection__toggle {
   );
 }
 
-/* Avec l'illustration de son extension : texte clair sur la nuit du dessin, et la couleur du
-   joueur en liseré sur son bord. */
+/* L'adversaire est assis en face : sa moitié est retournée. */
+.partie__joueur--face {
+  transform: rotate(180deg);
+}
+
+/* Avec un fond illustré : texte clair sur la nuit du fond, et la couleur du joueur en liseré. */
 .partie__joueur--illustre {
   --texte: var(--illustration-texte);
   --fond: var(--illustration-fond);
   --texte-erreur: var(--illustration-erreur);
   --texte-succes: var(--illustration-succes);
 
+  /* La nuit du fond, à peine teintée de la couleur du joueur : sur grand écran, elle borde
+     l'illustration de chaque côté. */
+  --bord: color-mix(in srgb, var(--couleur-joueur) 14%, var(--illustration-fond));
+
   color: var(--texte);
-  background: var(--illustration-fond);
+  background: var(--bord);
   box-shadow: inset 0 -5px 0 var(--couleur-joueur);
 }
 
@@ -2230,20 +2271,18 @@ button.collection__toggle {
   height: 100%;
 }
 
-/* L'image choisie sur l'appareil couvre la moitié, sans être déformée, et un peu assombrie
-   pour que le total se lise (c'est l'image de la personne, pas une image de carte). */
 .partie__illustration img {
   object-fit: cover;
 }
 
-/* L'image de la personne, grisée comme dans un compteur de partie : le total, l'historique et
-   les boutons se lisent dessus (c'est son image, pas une image de carte). */
-.partie__illustration img,
+/* L'image choisie sur l'appareil, grisée comme dans un compteur de partie (c'est l'image de la
+   personne, jamais une image de carte : ce filtre ne vise qu'elle et l'aperçu du recadrage). */
+.partie__joueur[data-fond='image'] .partie__illustration img,
 .recadrage__cadre img {
   filter: brightness(0.55) saturate(0.8);
 }
 
-/* Un voile au centre et sur le bord du nom : le total et le nom restent lisibles. */
+/* Un voile au centre et sur le bord du nom, sur l'image de la personne et sur notre dessin. */
 .partie__illustration::after {
   position: absolute;
   inset: 0;
@@ -2261,9 +2300,9 @@ button.collection__toggle {
     );
 }
 
-/* L'illustration d'une carte, en fond (extension classique) : l'image reste intacte, sans filtre ;
-   un dégradé sombre posé par-dessus garde le total lisible (exception décidée par Hugo, voir
-   CLAUDE.md), et l'artiste et le copyright sont affichés dans la moitié. */
+/* L'illustration d'une carte en fond : l'image reste intacte ; un dégradé sombre est posé
+   par-dessus pour la lisibilité (exception décidée par Hugo, voir CLAUDE.md), et l'artiste et
+   le copyright sont affichés dans la moitié. */
 .partie__illustration--carte::after {
   background: linear-gradient(
     to bottom,
@@ -2273,42 +2312,8 @@ button.collection__toggle {
   );
 }
 
-.partie__illustration--carte img {
-  object-fit: cover;
-  filter: none;
-}
-
-/* Moitié très large (PC, tablette en paysage) : l'illustration n'est plus étirée sur toute la
-   largeur (floue, réduite à une bande). Elle reste centrée, à une largeur proche de sa forme
-   d'origine, et le dégradé sombre la fond dans le noir sur ses côtés. */
-@container (min-aspect-ratio: 19 / 10) {
-  .partie__illustration--carte img {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    width: min(100%, 190cqh);
-    height: 100%;
-    translate: -50% 0;
-  }
-
-  .partie__illustration--carte::after {
-    background:
-      linear-gradient(
-        to right,
-        var(--illustration-fond) calc(50% - 95cqh),
-        transparent calc(50% - 95cqh + 30cqh),
-        transparent calc(50% + 95cqh - 30cqh),
-        var(--illustration-fond) calc(50% + 95cqh)
-      ),
-      linear-gradient(
-        to bottom,
-        color-mix(in srgb, var(--illustration-fond) 60%, transparent) 0%,
-        color-mix(in srgb, var(--illustration-fond) 30%, transparent) 50%,
-        color-mix(in srgb, var(--illustration-fond) 75%, transparent) 100%
-      );
-  }
-}
-
+/* Sur une illustration de carte, le total, l'historique, le nom et les signes portent leur
+   propre contraste. */
 .partie__joueur--carte .partie__vie {
   paint-order: stroke fill;
   -webkit-text-stroke: 0.06em var(--illustration-fond);
@@ -2324,111 +2329,8 @@ button.collection__toggle {
   border-radius: 999px;
 }
 
-.partie__joueur--carte .partie__nom {
-  justify-self: center;
-  width: fit-content;
-  max-width: calc(100% - 8rem);
-  margin-inline: auto;
-}
-
 .partie__joueur--carte .partie__signe {
   background: color-mix(in srgb, var(--illustration-fond) 80%, transparent);
-}
-
-/* Le crédit de l'illustration : l'artiste et le copyright, dans un coin de sa moitié. */
-/* En bas à droite de la moitié : loin de la pièce, du dé et du score, sur la ligne de partage. */
-.partie__credit {
-  position: absolute;
-  right: 0.6rem;
-  bottom: 0.5rem;
-  z-index: 1;
-  max-width: min(38%, 20rem);
-  min-height: 0;
-  padding: 0.15rem 0.5rem;
-  margin: 0;
-  font: inherit;
-  font-size: 0.68rem;
-  line-height: 1.3;
-  color: var(--illustration-texte);
-  text-align: right;
-  background: color-mix(in srgb, var(--illustration-fond) 80%, transparent);
-  border: none;
-  border-radius: 0.5rem;
-  box-shadow: none;
-}
-
-/* Moitié basse (téléphone en paysage) : le crédit passe à gauche des + et −. */
-@container (max-height: 15rem) {
-  .partie__credit {
-    right: 4rem;
-  }
-}
-
-.partie__credit:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-/* La carte vedette : la carte entière, intacte, posée de biais sur la moitié du joueur, avec un
-   halo autour (jamais sur l'image). Sa taille suit la hauteur de la moitié. */
-.partie__joueur {
-  container-type: size;
-}
-
-.partie__joueur--vedette {
-  --vedette-hauteur: clamp(6.5rem, 40cqh, 16rem);
-}
-
-.partie__vedette {
-  position: absolute;
-  top: 0.9rem;
-  left: 0.9rem;
-  z-index: 1;
-  height: var(--vedette-hauteur);
-  aspect-ratio: 488 / 680;
-  min-height: 0;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 4.75% / 3.5%;
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--couleur-vedette) 70%, transparent),
-    0 0 1.6rem 0.25rem color-mix(in srgb, var(--couleur-vedette) 55%, transparent),
-    0 0.5rem 1.2rem color-mix(in srgb, var(--illustration-fond) 70%, transparent);
-  transform: rotate(-4deg);
-}
-
-.partie__vedette:active {
-  transform: rotate(-4deg) scale(0.97);
-}
-
-.partie__vedette:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-
-.partie__vedette img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  border-radius: inherit;
-}
-
-/* À côté de la carte : le total se décale, un peu plus petit, sans toucher les + et −. */
-.partie__joueur--vedette .partie__centre {
-  right: 3.6rem;
-  left: calc(var(--vedette-hauteur) * 0.72 + 1.2rem);
-}
-
-.partie__joueur--vedette .partie__vie {
-  font-size: clamp(3rem, min(30cqw, 48cqh), 11rem);
-}
-
-.partie__joueur--vedette .partie__suivi {
-  top: auto;
-  bottom: 2.6rem;
-  transform: none;
 }
 
 .partie__joueur--illustre .partie__suivi,
@@ -2438,32 +2340,6 @@ button.collection__toggle {
 
 .partie__joueur--illustre .partie__vie {
   text-shadow: 0 0.03em 0.15em color-mix(in srgb, var(--illustration-fond) 85%, transparent);
-}
-
-/* Chaque zone a sa rangée : le menu peut alors se poser sur une moitié sans décaler les autres. */
-.partie > * {
-  grid-column: 1;
-}
-
-.partie__joueur {
-  grid-row: 3;
-}
-
-.partie__joueur--face {
-  grid-row: 1;
-}
-
-.partie__milieu {
-  grid-row: 2;
-}
-
-.partie__bandeau {
-  grid-row: 4;
-}
-
-/* L'adversaire est assis en face : sa moitié est retournée. */
-.partie__joueur--face {
-  transform: rotate(180deg);
 }
 
 /* Deux grandes zones invisibles : la moitié haute ajoute un point, la basse en retire un. */
@@ -2485,7 +2361,7 @@ button.collection__toggle {
 .partie__zone--moins {
   inset: 50% 0 0;
   align-items: flex-start;
-  padding: 0.5rem 1rem 0;
+  padding-block: 0.5rem 0;
 }
 
 /* Une moitié d'écran ne rétrécit pas sous le doigt : elle s'éclaire. */
@@ -2512,6 +2388,12 @@ button.collection__toggle {
   border-radius: 50%;
 }
 
+@media (hover: hover) {
+  .partie__zone:hover .partie__signe {
+    background: color-mix(in srgb, var(--texte) 22%, transparent);
+  }
+}
+
 /* Le centre laisse passer les touchers vers les zones, sauf sur ses propres boutons. */
 .partie__centre {
   position: absolute;
@@ -2527,14 +2409,13 @@ button.collection__toggle {
   pointer-events: auto;
 }
 
-/* Un très grand total, en chiffres étroits quand l'appareil en a. */
+/* Un très grand total, en chiffres étroits quand l'appareil en a. Proportionnel à la moitié
+   elle-même : il tient dans une moitié basse (téléphone en paysage) comme très large (PC). */
 .partie__vie {
   margin: 0;
   font-family:
     'Bahnschrift Condensed', 'DIN Condensed', 'Avenir Next Condensed', 'Roboto Condensed',
     'Arial Narrow', sans-serif-condensed, var(--police-texte);
-  /* Proportionnel à la moitié elle-même (unités de conteneur) : il tient aussi dans une moitié
-     basse (téléphone en paysage) ou très large (PC). */
   font-size: clamp(3rem, min(40cqw, 58cqh), 14rem);
   font-weight: 700;
   font-stretch: condensed;
@@ -2552,10 +2433,22 @@ button.collection__toggle {
   border-radius: 999px;
 }
 
-/* Le nom, sur le bord du joueur. */
-.partie__nom {
+/* Le pied de la moitié, sur le bord du joueur : son nom au milieu, le crédit de l'illustration
+   à droite. Une grille : un nom long ne passe jamais sous le crédit. */
+.partie__pied {
   position: absolute;
-  inset: auto 4rem 0.6rem;
+  inset: auto 0.6rem 0.5rem;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: end;
+  pointer-events: none;
+}
+
+.partie__nom {
+  grid-column: 2;
+  max-width: 100%;
   margin: 0;
   overflow: hidden;
   font-weight: 700;
@@ -2564,7 +2457,31 @@ button.collection__toggle {
   text-overflow: ellipsis;
   letter-spacing: 0.05em;
   white-space: nowrap;
-  pointer-events: none;
+}
+
+/* Le crédit de l'illustration : la carte, l'artiste et le copyright. Un toucher ouvre la carte. */
+.partie__credit {
+  grid-column: 3;
+  justify-self: end;
+  max-width: min(100%, 22rem);
+  min-height: 0;
+  padding: 0.15rem 0.5rem;
+  margin: 0;
+  font: inherit;
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: var(--illustration-texte);
+  text-align: right;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--illustration-fond) 80%, transparent);
+  border: none;
+  border-radius: 0.5rem;
+  box-shadow: none;
+}
+
+.partie__credit:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* L'historique du joueur : ses anciens totaux barrés, puis le changement en couleur. */
@@ -2633,6 +2550,143 @@ button.collection__toggle {
   box-shadow: none;
 }
 
+/* La carte vedette (artiste inconnu) : la carte entière, intacte, posée de biais sur la moitié,
+   avec un halo autour (jamais sur l'image). Sa taille suit la hauteur de la moitié. */
+.partie__joueur--vedette {
+  --vedette-hauteur: clamp(6.5rem, 40cqh, 16rem);
+}
+
+.partie__vedette {
+  position: absolute;
+  top: 0.9rem;
+  left: 0.9rem;
+  z-index: 1;
+  height: var(--vedette-hauteur);
+  aspect-ratio: 488 / 680;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4.75% / 3.5%;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--couleur-vedette) 70%, transparent),
+    0 0 1.6rem 0.25rem color-mix(in srgb, var(--couleur-vedette) 55%, transparent),
+    0 0.5rem 1.2rem color-mix(in srgb, var(--illustration-fond) 70%, transparent);
+  transform: rotate(-4deg);
+}
+
+.partie__vedette:active {
+  transform: rotate(-4deg) scale(0.97);
+}
+
+.partie__vedette:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.partie__vedette img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
+/* À côté de la carte : le total se décale, un peu plus petit, sans toucher les + et −. */
+.partie__joueur--vedette .partie__centre {
+  right: 3.6rem;
+  left: calc(var(--vedette-hauteur) * 0.72 + 1.2rem);
+}
+
+.partie__joueur--vedette .partie__vie {
+  font-size: clamp(3rem, min(30cqw, 48cqh), 11rem);
+}
+
+.partie__joueur--vedette .partie__suivi {
+  top: auto;
+  bottom: 2.6rem;
+  transform: none;
+}
+
+/* Les règles qui suivent la forme de la moitié viennent après celles qu'elles remplacent : à
+   spécificité égale, c'est l'ordre du fichier qui décide (une requête de conteneur n'en ajoute
+   aucune). */
+
+/* Moitié large (PC, tablette en paysage) : l'illustration n'est plus étirée sur toute la
+   largeur. Elle reste au centre, sur la scène, et ses bords se fondent dans la nuit par un
+   dégradé posé par-dessus (ni masque, ni flou). Les commandes visibles suivent la scène ; les
+   zones tactiles gardent toute la largeur. */
+@container moitie (min-aspect-ratio: 7 / 4) {
+  .partie__illustration--carte img {
+    position: absolute;
+    inset-block: 0;
+    left: var(--marge);
+    width: var(--scene);
+    object-position: 50% 30%;
+  }
+
+  .partie__illustration--carte::after {
+    background:
+      linear-gradient(
+        to right,
+        var(--bord) var(--marge),
+        transparent calc(var(--marge) + var(--fondu)),
+        transparent calc(100% - var(--marge) - var(--fondu)),
+        var(--bord) calc(100% - var(--marge))
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--illustration-fond) 65%, transparent) 0%,
+        color-mix(in srgb, var(--illustration-fond) 35%, transparent) 50%,
+        color-mix(in srgb, var(--illustration-fond) 80%, transparent) 100%
+      );
+  }
+
+  .partie__zone {
+    padding-inline: calc(var(--marge) + 1rem);
+  }
+
+  .partie__suivi {
+    left: calc(var(--marge) + 0.9rem);
+  }
+
+  .partie__pied {
+    inset-inline: calc(var(--marge) + 0.6rem);
+  }
+
+  .partie__vedette {
+    left: calc(var(--marge) + 0.9rem);
+  }
+
+  .partie__joueur--vedette .partie__centre {
+    right: calc(var(--marge) + 3.6rem);
+    left: calc(var(--marge) + var(--vedette-hauteur) * 0.72 + 1.2rem);
+  }
+}
+
+/* Moitié basse (téléphone en paysage) : le pied laisse la place aux + et −. */
+@container moitie (max-height: 15rem) {
+  /* Le nom passe à gauche : le crédit prend toute la largeur restante, sur deux lignes au plus,
+     et ne monte plus jusqu'au total. Le total rapetisse un peu pour lui laisser la place. */
+  .partie__pied {
+    right: calc(var(--marge) + 4rem);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .partie__nom {
+    grid-column: 1;
+  }
+
+  .partie__credit {
+    grid-column: 2;
+    max-width: 100%;
+  }
+
+  .partie__vie {
+    font-size: clamp(3rem, min(40cqw, 50cqh), 14rem);
+  }
+}
+
 /* La ligne de partage, et ce qui la chevauche : pièce et dé, manches gagnées, tirage. */
 .partie__milieu {
   position: relative;
@@ -2655,6 +2709,14 @@ button.collection__toggle {
   display: flex;
   gap: 0.5rem;
   translate: 0 -50%;
+}
+
+/* En paysage, la pièce et le dé se rapprochent du centre, juste à gauche du score. */
+@media (min-aspect-ratio: 4 / 3) {
+  .partie__outils {
+    left: 50%;
+    translate: calc(-100% - 2rem) -50%;
+  }
 }
 
 .partie__rond {
@@ -2769,7 +2831,7 @@ button.collection__toggle {
   }
 }
 
-/* Annuler et Menu : un bandeau discret en bas. */
+/* Annuler et Menu : un bandeau discret en bas, avec la mention de contenu de fan au milieu. */
 .partie__bandeau {
   display: flex;
   gap: 0.5rem;
@@ -2802,60 +2864,116 @@ button.collection__toggle {
   height: 1.25rem;
 }
 
-/* Le menu : en portrait, il ne couvre qu'une moitié (celle d'en haut ; celle d'en bas quand on
-   règle le fond du joueur d'en haut), pour voir l'autre en direct. En paysage (téléphone tourné,
-   tablette, PC), c'est un panneau sur le côté, au-dessus du bandeau. */
+.partie__mention-courte {
+  font-size: 0.65rem;
+  color: var(--texte-doux);
+  text-align: center;
+}
+
+/* Le menu : il couvre exactement une moitié, jamais celle du joueur qu'on règle (elle sert
+   d'aperçu en direct). En paysage, il se range en colonne à côté de la partie au lieu de la
+   recouvrir : une illustration ne reste jamais visible sans son crédit. */
 .partie__menu {
+  position: relative;
   z-index: 20;
-  display: grid;
-  grid-row: 1;
-  grid-column: 1;
-  align-content: start;
-  gap: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  grid-area: haut;
   min-height: 0;
-  padding: 0.75rem 0.9rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  -webkit-user-select: text;
+  user-select: text;
   background: var(--surface-pleine);
   border-bottom: 1px solid var(--fiche-bordure);
+  border-radius: 0 0 1.1rem 1.1rem;
   box-shadow: var(--fiche-ombre);
 }
 
-/* Menu ouvert : la pièce, le dé et le score de la ligne de partage s'effacent. */
+.partie__menu--bas {
+  grid-area: bas;
+  border-top: 1px solid var(--fiche-bordure);
+  border-bottom: none;
+  border-radius: 1.1rem 1.1rem 0 0;
+}
+
+/* Menu ouvert, en portrait : la pièce, le dé et le score de la ligne de partage s'effacent. */
 .partie--menu .partie__milieu {
   visibility: hidden;
 }
 
-.partie__menu--bas {
-  grid-row: 3;
-  border-top: 1px solid var(--fiche-bordure);
-  border-bottom: none;
-}
+@media (min-aspect-ratio: 4 / 3) and (min-width: 34rem) {
+  .partie--menu {
+    grid-template:
+      'haut menu' minmax(0, 1fr)
+      'milieu menu' 0
+      'bas menu' minmax(0, 1fr)
+      'bandeau menu' auto
+      / minmax(0, 1fr) min(26rem, 45vw);
+  }
 
-@media (orientation: landscape) and (min-width: 40rem) {
   .partie__menu,
   .partie__menu--bas {
-    grid-row: 1 / 4;
-    justify-self: end;
-    width: min(26rem, 45vw);
-    border-top: none;
-    border-bottom: none;
-    border-left: 1px solid var(--fiche-bordure);
+    grid-area: menu;
+    border: none;
+    border-inline-start: 1px solid var(--fiche-bordure);
+    border-radius: 0;
+  }
+
+  .partie--menu .partie__milieu {
+    visibility: visible;
   }
 }
 
-.partie__menu-entete {
+.partie__menu-vue {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.partie__menu-tete {
+  display: flex;
+  gap: 0.5rem;
   align-items: center;
-  justify-content: space-between;
+  min-height: 3.25rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--bordure);
 }
 
-.partie__menu-entete .partie__titre {
+.partie__menu-titre {
+  display: grid;
+  flex: 1;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
+  font-family: var(--police-titres);
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+.partie__menu-titre small {
+  overflow: hidden;
+  font-family: var(--police-texte);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--texte-doux);
+  text-overflow: ellipsis;
+}
+
+.partie__menu-titre:focus {
+  outline: none;
+}
+
+.partie__menu-titre:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.partie__menu-retour,
 .partie__fermer {
   display: grid;
+  flex: none;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
@@ -2870,72 +2988,246 @@ button.collection__toggle {
   box-shadow: none;
 }
 
-.partie__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.partie__option {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  min-height: 2.75rem;
-  font-size: 0.9rem;
-}
-
-/* Les réglages d'un joueur : nom et couleur sur une ligne, son extension, son fond. */
-.partie__cote {
+.partie__menu-corps {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.6rem;
-  background: color-mix(in srgb, var(--champ) 55%, transparent);
-  border: 1px solid var(--bordure);
-  border-radius: 0.75rem;
+  flex: 1;
+  gap: 0.75rem;
+  align-content: start;
+  min-height: 0;
+  padding: 0.75rem max(0.9rem, calc((100% - 40rem) / 2)) 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.partie__cote-ligne {
+/* Accueil : trois actions en tuiles, puis une ligne par joueur. */
+.partie__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.partie__action {
+  display: grid;
+  place-items: center;
+  min-height: 3.5rem;
+  padding: 0.4rem;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  color: var(--texte);
+  text-align: center;
+  cursor: pointer;
+  background: var(--surface-douce);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  box-shadow: none;
+}
+
+.partie__action--bascule {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.partie__action--bascule input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--or);
+}
+
+.partie__action--bascule:has(input:checked) {
+  color: var(--sur-or);
+  background: var(--or);
+  border-color: var(--or);
+}
+
+.partie__action--bascule:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.partie__confirmation {
   display: flex;
   flex-wrap: wrap;
+  grid-column: 1 / -1;
   gap: 0.5rem;
   align-items: center;
 }
 
-.partie__nom-champ {
-  flex: 1 1 7rem;
+.partie__joueurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.partie__ligne {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  color: var(--texte);
+  text-align: left;
+  background: var(--surface-douce);
+  border: 1px solid var(--bordure);
+  border-left: 4px solid var(--couleur-joueur);
+  border-radius: var(--rayon);
+  box-shadow: none;
+}
+
+.partie__ligne-texte {
+  display: grid;
   min-width: 0;
 }
 
-.partie__nom-champ input {
-  width: 100%;
+.partie__ligne-texte strong,
+.partie__ligne-texte small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.partie__extension {
+.partie__ligne-texte small {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+}
+
+.partie__ligne-chevron {
+  font-size: 1.4rem;
+  color: var(--texte-doux);
+}
+
+/* Une carte en petit, entière (jamais rognée) : vignette du menu. */
+.partie__miniature {
+  display: block;
+  width: 100%;
+  aspect-ratio: 146 / 204;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--couleur-joueur, var(--or)) 35%, var(--surface));
+  border-radius: 4.75% / 3.5%;
+  box-shadow: var(--ombre);
+}
+
+.partie__miniature img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Réglages d'un joueur. */
+.partie__champ {
   display: grid;
-  gap: 0.2rem;
+  gap: 0.25rem;
   font-size: 0.85rem;
   color: var(--texte-doux);
 }
 
-.partie__cote select {
+.partie__champ input,
+.partie__champ select {
   width: 100%;
-}
-
-.partie__cote input,
-.partie__cote select {
+  min-width: 0;
   min-height: 2.75rem;
   padding: 0 0.6rem;
   font: inherit;
+  font-size: 1rem;
   color: var(--texte);
   background: var(--champ);
   border: 1px solid var(--bordure-forte);
   border-radius: 0.5rem;
 }
 
+/* Le fond du joueur : l'aperçu (qui ouvre la galerie), ses textes, « Au hasard » et l'étoile. */
+.partie__fond-bloc {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  padding: 0.6rem;
+  background: var(--champ);
+  border: 1px solid var(--bordure);
+  border-radius: 0.75rem;
+}
+
+.partie__apercu {
+  display: block;
+  grid-row: span 2;
+  width: 4rem;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4.75% / 3.5%;
+  box-shadow: none;
+}
+
+.partie__apercu:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.partie__apercu:disabled {
+  opacity: 0.6;
+}
+
+.partie__apercu-texte {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.partie__apercu-texte strong {
+  overflow: hidden;
+  font-family: var(--police-titres);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.partie__apercu-texte small {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+}
+
+.partie__apercu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.partie__etoile {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  font-size: 1.35rem;
+  line-height: 1;
+  color: var(--texte-doux);
+  background: transparent;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.partie__etoile[aria-pressed='true'] {
+  color: var(--sur-or);
+  background: var(--or);
+  border-color: var(--or);
+}
+
+/* L'image choisie sur l'appareil, en version compacte. */
 .partie__fond {
   display: flex;
-  flex-basis: 100%;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
@@ -2957,98 +3249,14 @@ button.collection__toggle {
   color: var(--texte-doux);
 }
 
-/* L'aperçu du fond d'un joueur : vignette, nom, artiste, et le dé « au hasard ». */
-.partie__apercu {
-  display: grid;
-  flex-basis: 100%;
-  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
-  gap: 0.6rem;
-  align-items: center;
-  padding: 0.4rem;
-  background: var(--champ);
-  border: 1px solid var(--bordure);
-  border-radius: 0.75rem;
-}
-
-.partie__vignette {
-  justify-self: center;
-  width: 5.5rem;
-  aspect-ratio: 4 / 3;
-  min-height: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--illustration-fond);
-  border: 1px solid var(--bordure-forte);
-  border-radius: 0.5rem;
-  box-shadow: none;
-}
-
-.partie__vignette img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* Carte Universes Beyond : entière, jamais rognée. */
-.partie__vignette--carte {
-  width: 3.6rem;
-  aspect-ratio: 488 / 680;
-}
-
-.partie__vignette--carte img {
-  object-fit: contain;
-}
-
-.partie__apercu-texte {
-  display: grid;
-  gap: 0.1rem;
-  min-width: 0;
-  margin: 0;
-}
-
-.partie__apercu-texte strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.partie__apercu-texte small {
-  font-size: 0.75rem;
-  color: var(--texte-doux);
-}
-
-.partie__apercu-hasard {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  min-height: 0;
-  padding: 0;
-  color: var(--texte);
-  background: transparent;
-  border: 1px solid var(--bordure-forte);
-  border-radius: 50%;
-  box-shadow: none;
-}
-
-.partie__apercu-hasard[aria-pressed='true'] {
-  color: var(--or);
-  border-color: var(--or);
-}
-
-.partie__apercu-hasard svg {
-  width: 1.4rem;
-  height: 1.4rem;
-}
-
 .partie__fond-message:empty {
   display: none;
 }
 
 .partie__couleurs {
   display: flex;
-  gap: 0.3rem;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
 .partie__couleur {
@@ -3064,20 +3272,14 @@ button.collection__toggle {
   box-shadow: var(--lueur);
 }
 
-.partie__titre {
-  margin: 0 0 0.4rem;
-  font-size: 1.1rem;
-}
-
 .partie__historique {
   padding-left: 1.25rem;
   margin: 0.4rem 0 0;
 }
 
+/* Le triangle du repli reste (il n'existe qu'en « list-item ») ; la cible fait 44 px de haut. */
 .partie__historique-replie summary {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
+  padding-block: 0.6rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -3093,168 +3295,168 @@ button.collection__toggle {
 }
 
 /* --- Galerie des illustrations de fond --- */
-.galerie {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.galerie__entete,
-.galerie__outils {
+/* Les filtres et la recherche. Collés en haut quand le menu est haut (colonne en paysage,
+   tablette en portrait) ; sur une demi-hauteur de téléphone, ils défilent avec les cartes pour
+   leur laisser la place. */
+.galerie__barre {
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  justify-content: space-between;
+  padding-block: 0.5rem;
+  margin-top: -0.5rem;
+  background: var(--surface-pleine);
 }
 
-.galerie__titre {
-  margin: 0;
-  font-size: 1rem;
+@media (min-aspect-ratio: 4 / 3) and (min-width: 34rem), (min-height: 60rem) {
+  .galerie__barre {
+    position: sticky;
+    top: 0;
+  }
 }
 
 .galerie__filtres {
   display: flex;
-  gap: 0.35rem;
+  flex: 1 1 14rem;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  background: var(--champ);
+  border: 1px solid var(--bordure);
+  border-radius: 999px;
 }
 
-.galerie__filtre,
-.galerie__hasard {
+.galerie__filtres button {
+  flex: 1;
   min-height: 2.75rem;
-  padding: 0.25rem 0.8rem;
+  padding: 0 0.6rem;
   font: inherit;
   font-size: 0.85rem;
   color: var(--texte);
-  background: var(--champ);
-  border: 1px solid var(--bordure-forte);
+  background: transparent;
+  border: none;
   border-radius: 999px;
   box-shadow: none;
 }
 
-.galerie__filtre[aria-pressed='true'],
-.galerie__hasard[aria-pressed='true'] {
+.galerie__filtres button[aria-pressed='true'] {
   color: var(--sur-or);
   background: var(--or);
-  border-color: var(--or);
 }
 
-.galerie__hasard {
-  display: inline-grid;
-  justify-items: start;
-  line-height: 1.2;
-  border-radius: 0.75rem;
+.galerie__recherche {
+  flex: 1 1 10rem;
 }
 
-.galerie__hasard small {
-  font-size: 0.7rem;
-  opacity: 0.85;
+.galerie__recherche input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: var(--texte);
+  background: var(--champ);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 999px;
+}
+
+.galerie__aide,
+.galerie__vide {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
 }
 
 .galerie__grille {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  gap: 0.5rem;
-  padding: 0;
+  grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+  gap: 0.9rem 0.5rem;
+  padding: 0.5rem 0.45rem 0 0;
   margin: 0;
   list-style: none;
+}
+
+@media (min-width: 64rem) {
+  .galerie__grille {
+    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  }
 }
 
 .galerie__tuile {
   position: relative;
 }
 
+/* Une carte entière, en petit, jamais rognée : son artiste et son copyright restent visibles. */
 .galerie__choix {
-  display: grid;
+  display: block;
   width: 100%;
+  aspect-ratio: 146 / 204;
   min-height: 0;
-  padding: 0 0 0.35rem;
-  overflow: hidden;
-  font: inherit;
-  color: var(--texte);
-  text-align: left;
-  background: var(--champ);
-  border: 2px solid var(--bordure);
-  border-radius: 0.6rem;
-  box-shadow: none;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4.75% / 3.5%;
+  box-shadow: var(--ombre);
 }
 
-/* L'illustration seule d'une carte classique, en vignette. */
 .galerie__choix img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  background: var(--illustration-fond);
-}
-
-/* Une carte Universes Beyond : entière, jamais rognée (sa ligne de copyright reste visible). */
-.galerie__choix--carte img {
-  aspect-ratio: 488 / 680;
+  height: 100%;
   object-fit: contain;
+  border-radius: inherit;
 }
 
-.galerie__nom,
-.galerie__artiste {
-  padding: 0 2.9rem 0 0.45rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.galerie__nom {
-  padding-top: 0.3rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.galerie__artiste {
-  font-size: 0.7rem;
-  color: var(--texte-doux);
-}
-
+/* La carte en fond : un anneau doré autour, jamais dessus. */
 .galerie__choix[aria-pressed='true'] {
-  border-color: var(--or);
-  box-shadow: 0 0 0 2px var(--or);
+  outline: 3px solid var(--or);
+  outline-offset: 2px;
+  box-shadow: var(--lueur), var(--ombre);
 }
 
-.galerie__tuile[data-actuelle] .galerie__choix:not([aria-pressed='true']) {
-  border-color: color-mix(in srgb, var(--or) 55%, transparent);
+.galerie__choix:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
-/* L'étoile des favorites : sous l'image, jamais dessus. */
+/* L'étoile : une pastille au coin haut droit (comme le nombre d'exemplaires des tuiles), loin
+   de la ligne de l'artiste et du copyright, en bas de la carte. */
 .galerie__favori {
   position: absolute;
-  right: 0.15rem;
-  bottom: 0.15rem;
+  top: -0.6rem;
+  right: -0.5rem;
   display: grid;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
   min-height: 0;
   padding: 0;
-  font-size: 1.35rem;
-  line-height: 1;
-  color: var(--texte-doux);
   background: transparent;
   border: none;
-  border-radius: 50%;
   box-shadow: none;
 }
 
-.galerie__favori[aria-pressed='true'] {
-  color: var(--or);
-}
-
-.galerie__favori:focus-visible,
-.galerie__choix:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.galerie__vide,
-.galerie__mention {
-  margin: 0;
-  font-size: 0.75rem;
+.galerie__favori span {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 1.05rem;
+  line-height: 1;
   color: var(--texte-doux);
+  background: var(--surface-pleine);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 50%;
+}
+
+.galerie__favori[aria-pressed='true'] span {
+  color: var(--sur-or);
+  background: var(--or);
+  border-color: var(--or);
+}
+
+.galerie__favori:focus-visible span {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
 }
 
 /* --- Recadrer l'image de fond d'une extension --- */
@@ -3265,8 +3467,8 @@ button.collection__toggle {
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: color-mix(in srgb, var(--fond) 72%, transparent);
-  backdrop-filter: blur(4px);
+  /* Un voile uni, jamais de flou : derrière, il y a des illustrations de cartes. */
+  background: color-mix(in srgb, var(--fond) 88%, transparent);
 }
 
 .recadrage__panneau {

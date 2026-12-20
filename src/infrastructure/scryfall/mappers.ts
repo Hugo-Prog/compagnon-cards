@@ -82,6 +82,8 @@ export function toCard(card: ScryfallCard): Card {
     securityStamp: card.security_stamp,
     borderColor: card.border_color,
     fullArt: card.full_art,
+    // Une recto verso porte l'illustration de chaque face : celle de la face visible.
+    illustrationId: card.illustration_id ?? card.card_faces?.[0]?.illustration_id,
     layout: card.layout,
     images: toImages(card.image_uris),
     faces: faces?.map(toFace),

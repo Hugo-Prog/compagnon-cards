@@ -1,5 +1,6 @@
 import type { Color } from '../../domain/cards/card';
 import { newGame, type LifeGame } from '../../domain/game/life-counter';
+import { isBackdropKey } from '../../domain/game/card-backdrop';
 import { AMBIANCES, type AmbianceId } from '../../domain/sets/ambiance';
 
 /**
@@ -16,8 +17,13 @@ export interface Side {
   ambiance: AmbianceId | null;
   /** Graine du tirage de la carte qui orne sa moitié (entre 0 et 1), renouvelée à chaque partie. */
   seed: number;
-  /** Carte choisie dans la galerie pour son fond (identifiant), ou null : tirée au hasard. */
+  /**
+   * La carte de son fond (clé « extension/numéro »), une fois retenue : choisie dans la galerie,
+   * ou tirée puis gardée. Null tant qu'aucune n'est retenue : la graine décide.
+   */
   card: string | null;
+  /** Vrai si cette carte a été choisie dans la galerie : elle reste d'une partie à l'autre. */
+  chosen: boolean;
 }
 
 export interface SavedGame {
@@ -33,8 +39,8 @@ const COLORS: readonly Color[] = ['W', 'U', 'B', 'R', 'G'];
 
 /** Le joueur qui tient le téléphone en bas, l'adversaire en haut (écran retourné). */
 export const DEFAULT_SIDES: Side[] = [
-  { name: 'Moi', color: 'R', set: null, ambiance: null, seed: 0, card: null },
-  { name: 'Adversaire', color: 'U', set: null, ambiance: null, seed: 0, card: null },
+  { name: 'Moi', color: 'R', set: null, ambiance: null, seed: 0, card: null, chosen: false },
+  { name: 'Adversaire', color: 'U', set: null, ambiance: null, seed: 0, card: null, chosen: false },
 ];
 
 export function defaultGame(): SavedGame {
@@ -65,7 +71,9 @@ export function parseSavedGame(raw: string | null): SavedGame {
         set: typeof side?.set === 'string' && /^[a-z0-9]{2,8}$/.test(side.set) ? side.set : null,
         ambiance: AMBIANCES.find((a) => a.id === side?.ambiance)?.id ?? null,
         seed: typeof side?.seed === 'number' && side.seed >= 0 && side.seed < 1 ? side.seed : 0,
-        card: typeof side?.card === 'string' && /^[\w-]{1,64}$/.test(side.card) ? side.card : null,
+        // Un ancien identifiant de carte (pas une clé « extension/numéro ») est oublié.
+        card: typeof side?.card === 'string' && isBackdropKey(side.card) ? side.card : null,
+        chosen: side?.chosen === true && typeof side.card === 'string' && isBackdropKey(side.card),
       };
     });
     const wins = DEFAULT_SIDES.map((_, i) => {

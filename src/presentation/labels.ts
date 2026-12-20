@@ -39,3 +39,13 @@ export const TYPE_LABELS: Record<CardType, string> = {
   Battle: 'Bataille',
   Land: 'Terrain',
 };
+
+/**
+ * Le complément d'un nom de joueur : « de Moi », « d’Adversaire » (élision devant une voyelle).
+ * Un nom vide devient « de ce joueur ».
+ */
+export function ofPlayer(name: string): string {
+  const trimmed = name.trim();
+  if (trimmed === '') return 'de ce joueur';
+  return /^[aeiouàâäéèêëîïôöùûü]/iu.test(trimmed) ? `d’${trimmed}` : `de ${trimmed}`;
+}
