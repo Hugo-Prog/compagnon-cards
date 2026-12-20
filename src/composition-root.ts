@@ -40,6 +40,7 @@ import { createScanCards } from './application/scan/scan-cards';
 import { createBackgroundImages } from './application/game/background-images';
 import { DexieBackgroundImageStore } from './infrastructure/db/dexie-background-image-store';
 import { createTesseractReader } from './infrastructure/ocr/tesseract-reader';
+import { bundledSetStyleSheets } from './infrastructure/ambiances/set-style-sheets';
 
 export function createAppServices(): AppServices {
   const db = new CompagnonDatabase();
@@ -100,5 +101,6 @@ export function createAppServices(): AppServices {
     // Scan de cartes : le lecteur de texte se charge au premier scan, depuis le dossier ocr/.
     scanCards: createScanCards(createTesseractReader(`${import.meta.env.BASE_URL}ocr/`)),
     backgroundImages: createBackgroundImages(new DexieBackgroundImageStore(db)),
+    setStyles: bundledSetStyleSheets(),
   };
 }

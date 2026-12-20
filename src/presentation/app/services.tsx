@@ -4,6 +4,7 @@ import type { BackgroundImages } from '../../application/game/background-images'
 import type { PoolFileCodec } from '../../application/ports/pool-file-codec';
 import type { ScanCards } from '../../application/scan/scan-cards';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
+import type { SetStyleSheet } from '../../domain/sets/set-style';
 import type { CardsState, CardsStore } from '../cards/cards-store';
 import type { SymbolsState, SymbolsStore } from '../cards/symbols-store';
 import type { CollectionState, CollectionStore } from '../collection/collection-store';
@@ -27,8 +28,13 @@ export interface AppServices {
   keywords: readonly KeywordDefinition[];
   /** Scan d'une photo de cartes posées à plat. */
   scanCards: ScanCards;
-  /** Images de fond de l'écran de partie, choisies sur l'appareil et gardées dessus. */
+  /**
+   * Images choisies sur l'appareil et gardées dessus : fonds de partie et bandeaux, par
+   * extension, et logos importés.
+   */
   backgroundImages: BackgroundImages;
+  /** Fiches de style des extensions (`ambiances/<code>.json`), par code d'extension. */
+  setStyles: Readonly<Record<string, SetStyleSheet>>;
 }
 
 const ServicesContext = createContext<AppServices | null>(null);

@@ -64,3 +64,28 @@ points, titres en capitales épaisses, couleurs franches.
 - Une partie lancée depuis un deck gardé prend l'ambiance de son extension.
 - Polices : seulement des polices du système (Impact pour les titres de Toile, Bahnschrift ou
   DIN pour Espace), avec un repli générique ; rien à télécharger.
+
+## Bandeau illustré (20 décembre 2026, branche de test `feature/bandeau-illustre`)
+
+Décisions de Hugo, après deux maquettes : les dessins faits main (Toile, Espace, Avatar) sont
+abandonnés au profit des illustrations des cartes de l'extension (règle de CLAUDE.md :
+illustration seule, intacte, crédit dans la même vue).
+
+- **Bandeau** en tête de la galerie : une illustration, sous un dégradé de la couleur de
+  l'extension posé depuis le bord du titre, transparent (l'illustration se voit à travers).
+  Le symbole officiel de l'extension (SVG de Scryfall, tel quel sur une pastille claire), le
+  titre dans la police de la fiche, le crédit de l'illustration.
+- **Sources** (menu ouvert par l'icône en haut à droite) : les plus représentatives (listées
+  par la fiche ; sinon les terrains), les terrains de l'extension (un au hasard, ou tous qui
+  défilent sans fin, arrêtés si l'on réduit les animations), au hasard parmi les marquantes,
+  les favorites (les étoiles de la galerie de la Partie), ou l'image de la personne (importée
+  ou collée, partagée avec la Partie).
+- **Fiches** : `ambiances/<code>.json` (voir `ambiances/README.md`) : couleurs, police libre
+  (Bangers, Cinzel, Michroma, Oranienbaum, Marcellus SC, licence OFL, servies par l'appli),
+  décor étoilé, cartes représentatives. Plusieurs styles possibles (Final Fantasy : « Logo
+  blanc » et « Menu de jeu »). Sans fiche : un dégradé de la couleur dominante des cartes.
+- **Logos** (solution 2) : chacun importe ses logos (fichiers, plusieurs à la fois, ou collés
+  depuis le presse-papiers) ; ils restent sur l'appareil et remplacent le titre écrit.
+  L'appli n'en livre aucun.
+- Sur grand écran, l'illustration reste à droite à une taille raisonnable : l'`art_crop` de
+  Scryfall est petit (environ 626 × 457 pixels), il deviendrait flou en pleine largeur.

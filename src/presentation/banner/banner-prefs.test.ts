@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { defaultBannerPrefs, parseBannerPrefs } from './banner-prefs';
+import { parseLogoIndex } from './use-set-logos';
+
+describe('réglages des bandeaux', () => {
+  it('relit des réglages valides et ignore les abîmés', () => {
+    const raw = JSON.stringify({
+      schemaVersion: 1,
+      sets: {
+        hob: { source: 'lands', lands: 'scroll', seed: 0.5, style: null, logo: 'abc123' },
+        fin: { source: 'image', lands: 'n’importe', seed: 0.1, style: 'menu', logo: '' },
+        BAD: { source: 'lands', seed: 0.5 },
+        trk: { source: 'inconnue', seed: 0.5 },
+        spm: { source: 'lands', seed: 2 },
+      },
+    });
+    expect(parseBannerPrefs(raw)).toEqual({
+      hob: { source: 'lands', lands: 'scroll', seed: 0.5, style: null, logo: 'abc123' },
+      fin: { source: 'image', lands: 'one', seed: 0.1, style: 'menu', logo: null },
+    });
+    expect(parseBannerPrefs(null)).toEqual({});
+    expect(parseBannerPrefs('{abîmé')).toEqual({});
+    expect(parseBannerPrefs(JSON.stringify({ schemaVersion: 2, sets: {} }))).toEqual({});
+  });
+
+  it('part des cartes représentatives, un terrain à la fois, le titre écrit', () => {
+    expect(defaultBannerPrefs(0.3)).toEqual({
+      source: 'representatives',
+      lands: 'one',
+      seed: 0.3,
+      style: null,
+      logo: null,
+    });
+  });
+
+  it('relit la liste des logos, sans doublon ni identifiant abîmé', () => {
+    const raw = JSON.stringify({
+      schemaVersion: 1,
+      sets: { hob: ['abcd', 'abcd', 'x', 'efgh1'], fin: 'pas une liste', trk: [] },
+    });
+    expect(parseLogoIndex(raw)).toEqual({ hob: ['abcd', 'efgh1'] });
+    expect(parseLogoIndex('{')).toEqual({});
+  });
+});

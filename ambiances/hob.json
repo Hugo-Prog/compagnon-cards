@@ -1,0 +1,17 @@
+{
+  "set": "hob",
+  "version": 1,
+  "styles": [
+    {
+      "id": "comte",
+      "label": "La Comté",
+      "tone": "sombre",
+      "gradient": [24, 52, 26],
+      "background": "#121a0e",
+      "title": "#f3d38a",
+      "accent": "#d8b45a",
+      "font": "cinzel"
+    }
+  ],
+  "representatives": []
+}

@@ -1,0 +1,17 @@
+{
+  "set": "ltr",
+  "version": 1,
+  "styles": [
+    {
+      "id": "terre-du-milieu",
+      "label": "Terre du Milieu",
+      "tone": "sombre",
+      "gradient": [40, 28, 14],
+      "background": "#15100a",
+      "title": "#f0d58c",
+      "accent": "#d8b45a",
+      "font": "cinzel"
+    }
+  ],
+  "representatives": []
+}

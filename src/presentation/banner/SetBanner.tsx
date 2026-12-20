@@ -1,0 +1,301 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { displayName, type Card } from '../../domain/cards/card';
+import {
+  backdropForCard,
+  copyrightOf,
+  isUniversesBeyondSet,
+} from '../../domain/game/card-backdrop';
+import { artistsOf, bannerCards } from '../../domain/sets/banner';
+import type { SetInfo } from '../../domain/sets/set-info';
+import { defaultStyle, styleOf } from '../../domain/sets/set-style';
+import { useServices } from '../app/services';
+import { loadFavorites } from '../backdrop/backdrop-favorites';
+import { CropDialog } from '../backdrop/CropDialog';
+import type { Size } from '../backdrop/crop-geometry';
+import { useSetImages } from '../backdrop/use-set-images';
+import { BannerMenu } from './BannerMenu';
+import {
+  defaultBannerPrefs,
+  loadBannerPrefs,
+  storeBannerPrefs,
+  type BannerPrefs,
+} from './banner-prefs';
+import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
+import { useSetLogos } from './use-set-logos';
+
+interface SetBannerProps {
+  setCode: string;
+  setInfo: SetInfo | undefined;
+  /** Les cartes de l'extension, une fois chargées. */
+  cards: readonly Card[] | undefined;
+  /** Nom affiché de l'extension. */
+  title: string;
+  /** Identifiant du titre, pour la section qui le porte. */
+  titleId: string;
+}
+
+/** Une illustration montrée : l'image, et le crédit qui doit l'accompagner (CLAUDE.md). */
+interface Shown {
+  image: string;
+  card: Card;
+}
+
+/**
+ * Le bandeau en tête d'une extension : une illustration de ses cartes (ou ses terrains qui
+ * défilent, ou l'image de la personne), sous un dégradé de la couleur de l'extension, avec
+ * son symbole, son titre (ou un logo importé) et le crédit de l'illustration. L'icône en haut
+ * à droite ouvre son menu. À remonter pour chaque extension (`key`).
+ */
+export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBannerProps) {
+  const { setStyles } = useServices();
+  const sheet = setStyles[setCode];
+  const [prefs, setPrefs] = useState<BannerPrefs>(
+    () => loadBannerPrefs()[setCode] ?? defaultBannerPrefs(Math.random()),
+  );
+  const update = (patch: Partial<BannerPrefs>) => {
+    setPrefs((current) => {
+      const next = { ...current, ...patch };
+      storeBannerPrefs({ ...loadBannerPrefs(), [setCode]: next });
+      return next;
+    });
+  };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const [favorites] = useState(loadFavorites);
+  const images = useSetImages([{ code: setCode }]);
+  const ownImage = images.imageOf({ code: setCode });
+  const logos = useSetLogos(setCode);
+  const logo = logos.logos.find((l) => l.id === prefs.logo);
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+  const [cropping, setCropping] = useState<{ file: Blob; url: string; target: Size } | null>(null);
+
+  const style = useMemo(
+    () => styleOf(sheet, prefs.style) ?? defaultStyle((cards ?? []).map((c) => c.colors)),
+    [sheet, prefs.style, cards],
+  );
+  useEffect(() => {
+    if (style.font) loadStyleFont(style.font);
+  }, [style.font]);
+
+  const universesBeyond = cards
+    ? isUniversesBeyondSet(cards, { code: setCode, name: setInfo?.name ?? title })
+    : false;
+  const result = useMemo(
+    () =>
+      cards
+        ? bannerCards(cards, setCode, prefs, {
+            representatives: sheet?.representatives,
+            favorites: favorites[setCode],
+          })
+        : undefined,
+    [cards, setCode, prefs, sheet, favorites],
+  );
+
+  // Ce que montre le bandeau : ton image, les terrains qui défilent, ou une illustration.
+  const showImage = prefs.source === 'image' && ownImage !== undefined;
+  const credited = (card: Card): Shown | undefined => {
+    const backdrop = backdropForCard(card, setInfo?.name ?? title, universesBeyond, setCode);
+    return backdrop?.kind === 'illustration' && !broken.has(backdrop.image)
+      ? { image: backdrop.image, card }
+      : undefined;
+  };
+  const scrolling = !showImage && result?.scrolling === true;
+  const shownCards = result?.cards ?? [];
+  const strip = scrolling
+    ? shownCards.map(credited).filter((s): s is Shown => s !== undefined)
+    : [];
+  const first = shownCards[0];
+  const single = !showImage && !scrolling && first ? credited(first) : undefined;
+  const singleBackdrop =
+    single && backdropForCard(single.card, setInfo?.name ?? title, universesBeyond, setCode);
+
+  let credit: string | null = null;
+  if (single && singleBackdrop?.kind === 'illustration') {
+    credit = `${displayName(single.card)} · ${singleBackdrop.credit}`;
+  } else if (strip.length > 0) {
+    credit = `Terrains de l’extension · Illustrations : ${artistsOf(strip.map((s) => s.card)).join(', ')} — ${copyrightOf(universesBeyond, setInfo?.name ?? title, [setCode])}`;
+  }
+
+  const markBroken = (url: string) => {
+    setBroken((b) => new Set([...b, url]));
+  };
+
+  const year = setInfo?.releasedAt?.slice(0, 4);
+  const surtitle = [setCode.toUpperCase(), universesBeyond ? 'Universes Beyond' : null, year]
+    .filter(Boolean)
+    .join(' · ');
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  };
+
+  const openCrop = (file: Blob) => {
+    if (!images.canCrop) {
+      void images.save({ code: setCode }, title, file);
+      return;
+    }
+    const rect = header.current?.getBoundingClientRect();
+    const target =
+      rect && rect.width > 0 && rect.height > 0
+        ? { width: rect.width, height: rect.height }
+        : { width: 400, height: 300 };
+    setCropping({ file, url: URL.createObjectURL(file), target });
+  };
+  const closeCrop = () => {
+    if (cropping) URL.revokeObjectURL(cropping.url);
+    setCropping(null);
+  };
+
+  const classes = ['bandeau', `bandeau--${style.tone}`];
+  if (showImage || single || strip.length > 0) classes.push('bandeau--illustre');
+  if (style.backdrop) classes.push(`bandeau--${style.backdrop}`);
+
+  return (
+    <>
+      <header
+        ref={header}
+        className={classes.join(' ')}
+        style={
+          {
+            '--bandeau-rgb': style.gradient.join(' '),
+            '--bandeau-fond': style.background,
+            '--bandeau-titre': style.title,
+            '--bandeau-accent': style.accent,
+            '--bandeau-police': style.font ? FONT_FAMILIES[style.font] : 'var(--police-titres)',
+          } as React.CSSProperties
+        }
+      >
+        {showImage && <img className="bandeau__image" src={ownImage} alt="" />}
+        {single && (
+          <img
+            className="bandeau__image"
+            src={single.image}
+            alt=""
+            onError={() => {
+              markBroken(single.image);
+            }}
+          />
+        )}
+        {strip.length > 0 && (
+          <div
+            className="bandeau__piste"
+            aria-hidden="true"
+            style={{ '--duree': `${String(strip.length * 9)}s` } as React.CSSProperties}
+          >
+            {/* Deux fois la bande : le défilement reprend sans à-coup. */}
+            {[...strip, ...strip].map((s, i) => (
+              <img
+                key={`${s.card.id}-${String(i)}`}
+                src={s.image}
+                alt=""
+                onError={() => {
+                  markBroken(s.image);
+                }}
+              />
+            ))}
+          </div>
+        )}
+        <div className="bandeau__voile" aria-hidden="true" />
+        <div className="bandeau__contenu">
+          <div className="bandeau__haut">
+            <Link to="/">← Extensions</Link>
+            <button
+              ref={menuButton}
+              type="button"
+              className="bandeau__menu"
+              aria-label="Bandeau de l’extension"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setMenuOpen(true);
+              }}
+            >
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <circle cx="9" cy="10" r="2" />
+                <path d="M21 16l-5-5-9 9" />
+              </svg>
+            </button>
+          </div>
+          <div className="bandeau__bloc">
+            <p className="bandeau__surtitre">
+              {setInfo && (
+                // Symbole de l'extension fourni par Scryfall, affiché tel quel sur une pastille.
+                <span className="bandeau__symbole">
+                  <img src={setInfo.iconSvgUri} alt="" width={20} height={20} />
+                </span>
+              )}
+              <span>{surtitle}</span>
+            </p>
+            <h2
+              id={titleId}
+              className={`bandeau__titre${style.uppercase ? ' bandeau__titre--capitales' : ''}`}
+            >
+              {logo ? <img className="bandeau__logo" src={logo.url} alt={title} /> : title}
+            </h2>
+            {credit && <p className="bandeau__credit">{credit}</p>}
+          </div>
+        </div>
+      </header>
+
+      {menuOpen && (
+        <BannerMenu
+          setName={title}
+          prefs={prefs}
+          representativeCount={sheet?.representatives.length ?? 0}
+          favoriteCount={favorites[setCode]?.length ?? 0}
+          styles={sheet?.styles ?? []}
+          scrolling={scrolling}
+          hasImage={ownImage !== undefined}
+          imageMessage={images.message}
+          logos={logos.logos}
+          logoMessage={logos.message}
+          onChange={update}
+          onRedraw={() => {
+            update({ seed: Math.random() });
+          }}
+          onImportImage={openCrop}
+          onResetImage={() => void images.reset({ code: setCode })}
+          onAddLogos={(files) => {
+            void logos.add(files).then((first) => {
+              if (first) update({ logo: first });
+            });
+          }}
+          onRemoveLogo={(id) => {
+            void logos.remove(id);
+            if (prefs.logo === id) update({ logo: null });
+          }}
+          onLogoMessage={logos.setMessage}
+          onClose={closeMenu}
+        />
+      )}
+
+      {cropping && (
+        <CropDialog
+          file={cropping.file instanceof File ? cropping.file : new File([cropping.file], 'image')}
+          url={cropping.url}
+          setName={title}
+          target={cropping.target}
+          targetLabel="le bandeau de l’extension"
+          onSave={(image) => {
+            closeCrop();
+            void images.save({ code: setCode }, title, image);
+          }}
+          onCancel={closeCrop}
+        />
+      )}
+    </>
+  );
+}

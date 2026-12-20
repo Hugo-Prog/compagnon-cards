@@ -65,6 +65,7 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
     keywords: [],
     scanCards: () => Promise.resolve({ findings: [], unknown: [] }),
     backgroundImages: createBackgroundImages(memoryBackgrounds()),
+    setStyles: {},
     ...overrides,
   };
 }

@@ -1,0 +1,19 @@
+{
+  "set": "trk",
+  "version": 1,
+  "styles": [
+    {
+      "id": "espace",
+      "label": "Espace",
+      "tone": "sombre",
+      "gradient": [3, 6, 26],
+      "background": "#020611",
+      "title": "#e9eef5",
+      "accent": "#7fd3ff",
+      "font": "michroma",
+      "uppercase": true,
+      "backdrop": "etoiles"
+    }
+  ],
+  "representatives": []
+}

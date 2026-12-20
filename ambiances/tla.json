@@ -1,0 +1,17 @@
+{
+  "set": "tla",
+  "version": 1,
+  "styles": [
+    {
+      "id": "parchemin",
+      "label": "Parchemin",
+      "tone": "clair",
+      "gradient": [246, 234, 210],
+      "background": "#f6ead2",
+      "title": "#2b1d10",
+      "accent": "#8a3b12",
+      "font": "marcellus-sc"
+    }
+  ],
+  "representatives": []
+}

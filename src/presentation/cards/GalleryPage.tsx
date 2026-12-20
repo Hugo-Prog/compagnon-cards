@@ -10,6 +10,7 @@ import { KeepOffline } from '../offline/KeepOffline';
 import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
 import { cardPath, myCardsPath, poolPath } from '../app/paths';
+import { SetBanner } from '../banner/SetBanner';
 
 /** Adresse de la fiche d'une carte. */
 /** Écran « Galerie » : toutes les cartes d'une extension, filtrables. */
@@ -40,10 +41,14 @@ export function GalleryPage() {
 
   return (
     <section className="gallery" aria-labelledby="titre-galerie">
-      <p>
-        <Link to="/">← Extensions</Link>
-      </p>
-      <h2 id="titre-galerie">{title}</h2>
+      <SetBanner
+        key={setCode}
+        setCode={setCode}
+        setInfo={setInfo}
+        cards={entry?.status === 'ready' ? entry.cards : undefined}
+        title={title}
+        titleId="titre-galerie"
+      />
       <p>
         <Link to={myCardsPath(setCode)} className="gallery__my-cards">
           Mes cartes{owned > 0 ? ` (${String(owned)})` : ''}

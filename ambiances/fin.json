@@ -1,0 +1,28 @@
+{
+  "set": "fin",
+  "version": 1,
+  "styles": [
+    {
+      "id": "clair",
+      "label": "Logo blanc",
+      "tone": "clair",
+      "gradient": [255, 255, 255],
+      "background": "#ffffff",
+      "title": "#000000",
+      "accent": "#1d5fa8",
+      "font": "oranienbaum",
+      "uppercase": true
+    },
+    {
+      "id": "menu",
+      "label": "Menu de jeu",
+      "tone": "sombre",
+      "gradient": [16, 30, 102],
+      "background": "#050a24",
+      "title": "#ffffff",
+      "accent": "#7cc4ff",
+      "font": "cinzel"
+    }
+  ],
+  "representatives": []
+}

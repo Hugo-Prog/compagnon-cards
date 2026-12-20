@@ -3722,3 +3722,457 @@ button.collection__toggle {
   gap: 1rem;
   align-items: center;
 }
+
+/* --- Bandeau en tête d'une extension ---
+ * Une illustration de ses cartes (règle de CLAUDE.md : illustration seule, intacte, sous un
+ * dégradé), avec son crédit dans le bandeau. Le dégradé prend la couleur de la fiche de
+ * l'extension et reste transparent : l'illustration se voit à travers, jusqu'au bord du titre.
+ */
+.bandeau {
+  position: relative;
+  display: flex;
+  min-height: 17.5rem;
+  margin: -1rem -1rem 1rem;
+  overflow: hidden;
+  color: var(--bandeau-titre);
+  background: var(--bandeau-fond);
+  isolation: isolate;
+}
+
+/* Ciel étoilé, derrière l'illustration (vu là où elle ne couvre pas, sur grand écran). */
+.bandeau--etoiles {
+  background:
+    radial-gradient(circle at 20% 30%, rgb(255 255 255) 0 1px, transparent 1.5px) 0 0 / 53px 47px,
+    radial-gradient(circle at 70% 60%, rgb(255 255 255 / 80%) 0 0.8px, transparent 1.3px) 0 0 / 37px
+      41px,
+    radial-gradient(circle at 40% 80%, rgb(180 210 255 / 70%) 0 1px, transparent 1.6px) 0 0 / 71px
+      59px,
+    radial-gradient(22rem 14rem at 10% 90%, rgb(40 70 160 / 45%), transparent 70%),
+    var(--bandeau-fond);
+}
+
+.bandeau__image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+/* Les terrains à la suite, qui défilent sans fin ; arrêtés si l'on réduit les animations. */
+.bandeau__piste {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -2;
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  animation: bandeau-defile var(--duree, 40s) linear infinite;
+}
+
+.bandeau__piste img {
+  height: 100%;
+  width: auto;
+  border-inline: 1px solid rgb(0 0 0 / 60%);
+}
+
+@keyframes bandeau-defile {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(calc(-50% - 2px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bandeau__piste {
+    animation: none;
+  }
+}
+
+:root[data-motion='reduites'] .bandeau__piste {
+  animation: none;
+}
+
+.bandeau__voile {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--bandeau-rgb) / 90%) 0%,
+      rgb(var(--bandeau-rgb) / 62%) 42%,
+      rgb(var(--bandeau-rgb) / 0%) 82%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(0 0 0 / 45%) 0%,
+      transparent 24%,
+      transparent 68%,
+      var(--bandeau-fond) 100%
+    );
+}
+
+.bandeau--clair .bandeau__voile {
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--bandeau-rgb) / 94%) 0%,
+      rgb(var(--bandeau-rgb) / 70%) 42%,
+      rgb(var(--bandeau-rgb) / 0%) 82%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(var(--bandeau-rgb) / 50%) 0%,
+      transparent 24%,
+      transparent 68%,
+      var(--bandeau-fond) 100%
+    );
+}
+
+/* Sans illustration : la couleur de l'extension seule, du bord du titre vers la droite. */
+.bandeau:not(.bandeau--illustre) .bandeau__voile {
+  background: linear-gradient(110deg, rgb(var(--bandeau-rgb) / 95%), var(--bandeau-fond) 85%);
+}
+
+.bandeau__contenu {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 1rem 1.1rem;
+}
+
+.bandeau__haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bandeau__haut a {
+  padding-block: 0.35rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.bandeau__menu {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  place-items: center;
+  color: inherit;
+  background: rgb(0 0 0 / 40%);
+  border: 1px solid var(--bandeau-accent);
+  border-radius: 0.5rem;
+}
+
+.bandeau--clair .bandeau__menu {
+  background: rgb(255 255 255 / 70%);
+}
+
+.bandeau__bloc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-width: 34rem;
+  margin-top: auto;
+}
+
+.bandeau__surtitre {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Le symbole de Scryfall est noir : posé tel quel sur une pastille claire, jamais recoloré. */
+.bandeau__symbole {
+  display: grid;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  /* Toujours claire, quel que soit le thème : le symbole est noir. */
+  background: rgb(244 241 234);
+  border-radius: 50%;
+}
+
+.bandeau__titre {
+  margin: 0;
+  font-family: var(--bandeau-police);
+  font-size: clamp(2rem, 7vw, 3.4rem);
+  line-height: 1.02;
+  color: var(--bandeau-titre);
+  text-shadow: 0 2px 6px rgb(0 0 0 / 55%);
+}
+
+.bandeau--clair .bandeau__titre {
+  text-shadow: none;
+}
+
+.bandeau__titre--capitales {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.bandeau__logo {
+  display: block;
+  max-width: min(18rem, 80%);
+  max-height: 6rem;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.bandeau__credit {
+  margin: 0.25rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  opacity: 0.92;
+}
+
+@media (min-width: 48rem) {
+  .bandeau {
+    min-height: 22rem;
+    margin: 0 0 1.25rem;
+    border-radius: 0.9rem;
+  }
+
+  /* Sur grand écran, l'illustration (de taille modeste chez Scryfall) reste à droite, nette. */
+  .bandeau__image {
+    inset: 0 0 0 auto;
+    width: min(72%, 56rem);
+  }
+
+  .bandeau__voile {
+    background:
+      linear-gradient(
+        90deg,
+        rgb(var(--bandeau-rgb) / 96%) 0%,
+        rgb(var(--bandeau-rgb) / 90%) 28%,
+        rgb(var(--bandeau-rgb) / 55%) 46%,
+        rgb(var(--bandeau-rgb) / 0%) 72%
+      ),
+      linear-gradient(180deg, transparent 70%, var(--bandeau-fond) 100%);
+  }
+
+  .bandeau--etoiles .bandeau__voile {
+    background:
+      linear-gradient(90deg, rgb(var(--bandeau-rgb) / 40%) 0%, rgb(var(--bandeau-rgb) / 0%) 50%),
+      linear-gradient(180deg, transparent 70%, var(--bandeau-fond) 100%);
+  }
+
+  .bandeau__contenu {
+    padding: 1.25rem 1.25rem 1.5rem 2.5rem;
+  }
+}
+
+/* --- Menu du bandeau : une feuille posée en bas de l'écran --- */
+.bandeau-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.bandeau-menu__voile {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: rgb(5 6 14 / 60%);
+  border: 0;
+  border-radius: 0;
+}
+
+.bandeau-menu__feuille {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: 100%;
+  max-width: 34rem;
+  max-height: 88vh;
+  padding: 1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  margin: 0 auto;
+  overflow-y: auto;
+  background: var(--surface-pleine);
+  border-top: 2px solid var(--accent);
+  border-radius: 1rem 1rem 0 0;
+}
+
+.bandeau-menu__tete {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bandeau-menu__tete h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.bandeau-menu__fermer {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 1.4rem;
+  border-radius: 50%;
+}
+
+.bandeau-menu__groupe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.bandeau-menu__groupe legend,
+.bandeau-menu__groupe h3 {
+  padding: 0 0 0.3rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}
+
+.bandeau-menu__option {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  min-height: 2.9rem;
+  padding: 0.45rem 0.75rem;
+  background: var(--surface-douce);
+  border: 1px solid var(--bordure);
+  border-radius: 0.5rem;
+}
+
+.bandeau-menu__option:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.bandeau-menu__option input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.bandeau-menu__option > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.bandeau-menu__option small {
+  color: var(--texte-doux);
+}
+
+.bandeau-menu__pastilles,
+.bandeau-menu__boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.45rem 0 0 1.8rem;
+}
+
+.bandeau-menu__boutons {
+  padding-left: 0;
+}
+
+.bandeau-menu__pastilles button {
+  min-height: 2.5rem;
+  border-radius: 999px;
+}
+
+.bandeau-menu__pastilles button[aria-pressed='true'],
+.bandeau-menu__logos button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.bandeau-menu__image {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.45rem 0 0 1.8rem;
+}
+
+.bandeau-menu__coller {
+  min-height: 4.5rem;
+  padding: 0.6rem;
+  font: inherit;
+  color: var(--texte);
+  background: var(--champ);
+  border: 1px dashed var(--bordure-forte);
+  border-radius: 0.5rem;
+}
+
+.bandeau-menu__logos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  gap: 0.5rem;
+}
+
+.bandeau-menu__logos > button,
+.bandeau-menu__logo > button:first-child {
+  width: 100%;
+  min-height: 3.5rem;
+}
+
+.bandeau-menu__logo {
+  position: relative;
+}
+
+.bandeau-menu__logo img {
+  display: block;
+  max-width: 100%;
+  max-height: 2.8rem;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.bandeau-menu__retirer {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  width: 1.8rem;
+  min-height: 1.8rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* Le titre du bandeau et celui de son menu ne prennent pas le filet des titres de page. */
+.layout__main .bandeau__titre {
+  padding-bottom: 0;
+  font-size: clamp(2rem, 7vw, 3.4rem);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.layout__main .bandeau__titre.bandeau__titre--capitales {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.layout__main .bandeau__titre::after,
+.layout__main .bandeau-menu__tete h2::after {
+  content: none;
+}
+
+.layout__main .bandeau-menu__tete h2 {
+  padding-bottom: 0;
+  font-size: 1.2rem;
+}

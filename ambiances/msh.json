@@ -1,0 +1,17 @@
+{
+  "set": "msh",
+  "version": 1,
+  "styles": [
+    {
+      "id": "comics",
+      "label": "Comics",
+      "tone": "sombre",
+      "gradient": [120, 10, 16],
+      "background": "#0b0b0d",
+      "title": "#ffffff",
+      "accent": "#ff4d4d",
+      "font": "bangers"
+    }
+  ],
+  "representatives": []
+}

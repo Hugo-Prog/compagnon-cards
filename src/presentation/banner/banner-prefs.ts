@@ -1,0 +1,77 @@
+import { BANNER_SOURCES, type BannerSource, type LandMode } from '../../domain/sets/banner';
+
+/*
+ * Les réglages du bandeau de chaque extension, gardés sur l'appareil : d'où viennent ses
+ * illustrations, la graine du tirage, le style de sa fiche et le logo choisi. Une simple
+ * préférence d'affichage : elle vit dans `localStorage`, comme l'apparence.
+ */
+
+export interface BannerPrefs {
+  source: BannerSource;
+  lands: LandMode;
+  /** Graine du tirage (entre 0 et 1) : « Une autre au hasard » la renouvelle. */
+  seed: number;
+  /** Style choisi dans la fiche de l'extension, ou null : le premier. */
+  style: string | null;
+  /** Logo importé montré à la place du titre, ou null : le titre écrit. */
+  logo: string | null;
+}
+
+export type AllBannerPrefs = Readonly<Record<string, BannerPrefs>>;
+
+const KEY = 'compagnon-cards.bandeaux';
+const SCHEMA_VERSION = 1;
+const SET_CODE = /^[a-z0-9]{2,8}$/;
+
+export function defaultBannerPrefs(seed: number): BannerPrefs {
+  return { source: 'representatives', lands: 'one', seed, style: null, logo: null };
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
+
+/** Relit les réglages gardés ; une valeur abîmée est ignorée, extension par extension. */
+export function parseBannerPrefs(raw: string | null): AllBannerPrefs {
+  if (raw === null) return {};
+  try {
+    const value = JSON.parse(raw) as { schemaVersion?: unknown; sets?: unknown };
+    if (value.schemaVersion !== SCHEMA_VERSION || typeof value.sets !== 'object') return {};
+    const prefs: Record<string, BannerPrefs> = {};
+    for (const [code, v] of Object.entries(value.sets as Record<string, unknown>)) {
+      if (!SET_CODE.test(code) || typeof v !== 'object' || v === null) continue;
+      const p = v as Record<string, unknown>;
+      const source = BANNER_SOURCES.find((s) => s === p.source);
+      const seed = typeof p.seed === 'number' && p.seed >= 0 && p.seed < 1 ? p.seed : null;
+      if (!source || seed === null) continue;
+      prefs[code] = {
+        source,
+        lands: p.lands === 'scroll' ? 'scroll' : 'one',
+        seed,
+        style: text(p.style),
+        logo: text(p.logo),
+      };
+    }
+    return prefs;
+  } catch {
+    return {};
+  }
+}
+
+function storage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function loadBannerPrefs(): AllBannerPrefs {
+  return parseBannerPrefs(storage()?.getItem(KEY) ?? null);
+}
+
+export function storeBannerPrefs(prefs: AllBannerPrefs): void {
+  try {
+    storage()?.setItem(KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION, sets: prefs }));
+  } catch {
+    // Stockage plein ou refusé : le réglage vaut pour cette visite.
+  }
+}

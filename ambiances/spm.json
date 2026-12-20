@@ -1,0 +1,17 @@
+{
+  "set": "spm",
+  "version": 1,
+  "styles": [
+    {
+      "id": "comics",
+      "label": "Comics",
+      "tone": "sombre",
+      "gradient": [10, 19, 64],
+      "background": "#070b24",
+      "title": "#ffffff",
+      "accent": "#ff5a5a",
+      "font": "bangers"
+    }
+  ],
+  "representatives": []
+}
