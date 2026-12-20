@@ -39,9 +39,16 @@ export interface SlotOption {
   filter?: SlotFilter;
   /**
    * Extension d'où vient la carte, si ce n'est pas celle du profil : feuille bonus
-   * (« Marvel Universe » dans les boosters Spider-Man), cartes invitées…
+   * (« Marvel Universe » dans les boosters Spider-Man), cartes invitées… Ses cartes doivent
+   * être chargées avec celles de l'extension du profil.
    */
   set?: string;
+  /**
+   * Plage de numéros de collection admis (bornes comprises). Elle écarte les variantes
+   * d'impression (sans bordure, vitrine…) numérotées après les cartes de base, ou retient la
+   * part d'une feuille partagée entre plusieurs extensions.
+   */
+  collectorNumbers?: { from: number; to: number };
 }
 
 /** Sortes de cartes qu'un emplacement peut viser. */

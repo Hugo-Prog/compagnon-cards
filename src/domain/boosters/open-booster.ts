@@ -10,10 +10,14 @@ export interface OpenedCard {
   slot: string;
 }
 
-/** Vrai si la carte est de la sorte demandée par un emplacement. */
-export function matchesFilter(card: Pick<Card, 'typeLine'>, filter: SlotFilter): boolean {
-  const land = /\bLand\b/.test(card.typeLine);
-  const basic = land && /\bBasic\b/.test(card.typeLine);
+/**
+ * Vrai si la carte est de la sorte demandée par un emplacement. Seule compte la face avant :
+ * une carte « sort // terrain » se range avec les sorts.
+ */
+export function matchesFilter(card: Pick<Card, 'typeLine' | 'faces'>, filter: SlotFilter): boolean {
+  const front = card.faces?.[0]?.typeLine ?? card.typeLine.split(' // ')[0] ?? '';
+  const land = /\bLand\b/.test(front);
+  const basic = land && /\bBasic\b/.test(front);
   switch (filter) {
     case 'basic-land':
       return basic;
@@ -26,10 +30,21 @@ export function matchesFilter(card: Pick<Card, 'typeLine'>, filter: SlotFilter):
   }
 }
 
+/** Partie numérique d'un numéro de collection (« 12★ » → 12), ou NaN. */
+function collectorValue(collectorNumber: string): number {
+  return Number.parseInt(collectorNumber, 10);
+}
+
+/** Ordre fixe des cartes, quelle que soit leur provenance (réseau ou cache de l'appareil). */
+function byId(a: Card, b: Card): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
 /**
  * Cartes qui peuvent sortir pour une possibilité d'emplacement : celles de la bonne extension
- * que Scryfall marque « dans les boosters », de la rareté et de la sorte demandées. Les jetons
- * et cartes d'illustration ne comptent jamais.
+ * que Scryfall marque « dans les boosters », de la rareté, de la sorte et des numéros demandés.
+ * Les jetons et cartes d'illustration ne comptent jamais. Elles sont rangées dans un ordre
+ * fixe : la même graine tire les mêmes cartes, que l'extension vienne du réseau ou du cache.
  */
 export function optionCandidates(
   option: SlotOption,
@@ -37,15 +52,21 @@ export function optionCandidates(
   cards: readonly Card[],
 ): Card[] {
   const set = (option.set ?? profileSet).toLowerCase();
-  return cards.filter(
-    (card) =>
-      card.booster &&
-      card.set.toLowerCase() === set &&
-      !isToken(card) &&
-      (option.rarity === undefined || option.rarity.includes(card.rarity)) &&
-      (option.filter === undefined || matchesFilter(card, option.filter)),
-  );
+  const range = option.collectorNumbers;
+  return cards
+    .filter((card) => {
+      if (!card.booster || card.set.toLowerCase() !== set || isToken(card)) return false;
+      if (option.rarity !== undefined && !option.rarity.includes(card.rarity)) return false;
+      if (option.filter !== undefined && !matchesFilter(card, option.filter)) return false;
+      if (range === undefined) return true;
+      const value = collectorValue(card.collectorNumber);
+      return value >= range.from && value <= range.to;
+    })
+    .sort(byId);
 }
+
+/** Ce qui fait « la même carte » dans un booster : son texte de règles, pas son impression. */
+const sameCard = (card: Card) => card.oracleId ?? card.id;
 
 /** Possibilité d'un emplacement à laquelle aucune carte de l'extension ne répond. */
 export interface EmptyOption {
@@ -82,7 +103,8 @@ function weighted<T extends { weight: number }>(items: readonly T[], random: Ran
 /**
  * Ouvre un booster : pour chaque emplacement, une possibilité tirée au prorata des poids
  * (parmi celles qui ont des cartes), puis une carte au hasard parmi ses cartes. Comme dans un
- * vrai booster, une carte non brillante n'y sort pas deux fois, tant qu'il en reste d'autres.
+ * vrai booster, une carte non brillante n'y sort pas deux fois (même sous une autre
+ * impression), tant qu'il en reste d'autres.
  * Un emplacement sans aucune carte possible est laissé vide.
  */
 export function openBooster(
@@ -104,11 +126,11 @@ export function openBooster(
     for (let i = 0; i < slot.count; i++) {
       const { option, cards: candidates } = weighted(options, random);
       const foil = option.foil === true;
-      const fresh = foil ? candidates : candidates.filter((card) => !drawn.has(card.id));
+      const fresh = foil ? candidates : candidates.filter((card) => !drawn.has(sameCard(card)));
       const pool = fresh.length > 0 ? fresh : candidates;
       const card = pool[Math.floor(random() * pool.length)];
       if (card === undefined) continue;
-      if (!foil) drawn.add(card.id);
+      if (!foil) drawn.add(sameCard(card));
       opened.push({ cardId: card.id, foil, slot: slot.label });
     }
   }

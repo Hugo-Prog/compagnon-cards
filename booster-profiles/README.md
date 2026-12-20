@@ -32,7 +32,16 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
   `special`, `bonus`.
 - `filter` (facultatif) : `basic-land`, `nonbasic-land`, `land` ou `nonland`.
 - `foil` (facultatif) : carte brillante.
-- `set` (facultatif) : extension d'une feuille bonus, si ce n'est pas celle du profil.
+- `set` (facultatif) : extension d'une feuille bonus ou de cartes invitées, si ce n'est pas celle
+  du profil. Ses cartes doivent être chargées avec celles de l'extension du profil.
+- `collectorNumbers` (facultatif) : plage de numéros de collection admis, par exemple
+  `{ "from": 1, "to": 271 }`. Elle écarte les variantes d'impression (sans bordure, vitrine…)
+  numérotées après les cartes de base, ou retient la part d'une feuille partagée entre
+  plusieurs extensions.
+
+Une clé inconnue ou mal orthographiée est refusée, pas ignorée. Une carte n'apparaît pas deux
+fois dans un même booster (hors cartes brillantes), même sous deux impressions différentes, et
+le tirage ne dépend pas de l'ordre dans lequel les cartes ont été chargées.
 
 Seules les cartes que Scryfall marque `booster: true` peuvent sortir ; jetons et cartes
 d'illustration jamais. Aucune donnée Scryfall n'est rangée ici : seulement des taux.

@@ -14,7 +14,14 @@ import {
 
 /** Extension fictive : 20 communes, 8 inhabituelles, 4 rares, 2 mythiques, des terrains. */
 function carte(id: string, rarity: Rarity, extra: Partial<Card> = {}): Card {
-  return makeCard({ id, name: id, collectorNumber: id, rarity, ...extra });
+  return makeCard({
+    id,
+    oracleId: `oracle-${id}`,
+    name: id,
+    collectorNumber: id,
+    rarity,
+    ...extra,
+  });
 }
 const serie = (prefixe: string, n: number, rarity: Rarity, extra: Partial<Card> = {}) =>
   Array.from({ length: n }, (_, i) => carte(`${prefixe}${String(i + 1)}`, rarity, extra));
@@ -106,6 +113,10 @@ describe('ouverture d’un booster', () => {
     expect(openBoosters(PROFIL, CARTES, 'soirée', 6)).not.toEqual(
       openBoosters(PROFIL, CARTES, 'autre soirée', 6),
     );
+    // Même ouverture quel que soit l'ordre des cartes (réseau ou cache de l'appareil).
+    expect(openBoosters(PROFIL, [...CARTES].reverse(), 'soirée', 6)).toEqual(
+      openBoosters(PROFIL, CARTES, 'soirée', 6),
+    );
     // Six boosters différents dans une même ouverture.
     const [premier, deuxieme] = openBoosters(PROFIL, CARTES, 'soirée', 2);
     expect(premier).not.toEqual(deuxieme);
@@ -165,6 +176,32 @@ describe('ouverture d’un booster', () => {
     expect(new Set(ids).size).toBe(4);
   });
 
+  it('ne sort pas deux impressions d’une même carte dans un booster', () => {
+    const profil: BoosterProfile = {
+      ...PROFIL,
+      slots: [{ label: 'Rares', count: 2, options: [{ weight: 1, rarity: ['rare'] }] }],
+    };
+    const variantes = [
+      carte('ours', 'rare', { oracleId: 'oracle-ours' }),
+      carte('ours-sans-bordure', 'rare', { oracleId: 'oracle-ours', borderColor: 'borderless' }),
+      carte('loup', 'rare', { oracleId: 'oracle-loup' }),
+    ];
+    for (let i = 0; i < 100; i++) {
+      const ids = openBooster(profil, variantes, seededRandom(i)).map((c) => c.cardId);
+      expect(ids).toContain('loup');
+    }
+  });
+
+  it('limite une possibilité à une plage de numéros de collection', () => {
+    const cartes = [
+      carte('base', 'rare', { collectorNumber: '120' }),
+      carte('variante', 'rare', { collectorNumber: '301' }),
+      carte('etoile', 'rare', { collectorNumber: '12★' }),
+    ];
+    const option = { weight: 1, collectorNumbers: { from: 1, to: 271 } };
+    expect(optionCandidates(option, 'tst', cartes).map((c) => c.id)).toEqual(['base', 'etoile']);
+  });
+
   it('prend les cartes d’une feuille bonus dans leur extension', () => {
     const option = { weight: 1, set: 'BON' };
     expect(optionCandidates(option, 'tst', CARTES).map((c) => c.id)).toEqual([
@@ -198,6 +235,20 @@ describe('sortes de cartes', () => {
       false,
       true,
     ]);
+    // Recto verso : seule la face avant compte.
+    const modale = { typeLine: 'Sorcery // Land' };
+    const transformable = {
+      typeLine: 'Legendary Artifact // Legendary Land',
+      faces: [
+        { name: 'A', typeLine: 'Legendary Artifact' },
+        { name: 'B', typeLine: 'Legendary Land' },
+      ],
+    };
+    const doubleTerrain = { typeLine: 'Land // Land' };
+    expect(matchesFilter(modale, 'nonland')).toBe(true);
+    expect(matchesFilter(modale, 'land')).toBe(false);
+    expect(matchesFilter(transformable, 'nonbasic-land')).toBe(false);
+    expect(matchesFilter(doubleTerrain, 'nonbasic-land')).toBe(true);
   });
 });
 

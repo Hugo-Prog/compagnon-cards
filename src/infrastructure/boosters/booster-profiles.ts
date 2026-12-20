@@ -5,18 +5,18 @@ import { SLOT_FILTERS } from '../../domain/boosters/booster-profile';
 const RARITIES = ['common', 'uncommon', 'rare', 'mythic', 'special', 'bonus'] as const;
 
 /** Schéma d'un fichier `booster-profiles/<code>.json`. */
-export const boosterProfileSchema = z.object({
+export const boosterProfileSchema = z.strictObject({
   set: z.string().regex(/^[a-z0-9]+$/, 'code d’extension en minuscules'),
   version: z.literal(1),
-  source: z.url(),
+  source: z.url({ protocol: /^https$/ }),
   slots: z
     .array(
-      z.object({
+      z.strictObject({
         label: z.string().min(1),
         count: z.number().int().min(1),
         options: z
           .array(
-            z.object({
+            z.strictObject({
               weight: z.number().positive(),
               rarity: z.array(z.enum(RARITIES)).min(1).optional(),
               foil: z.boolean().optional(),
@@ -24,6 +24,10 @@ export const boosterProfileSchema = z.object({
               set: z
                 .string()
                 .regex(/^[a-z0-9]+$/)
+                .optional(),
+              collectorNumbers: z
+                .strictObject({ from: z.number().int().min(1), to: z.number().int().min(1) })
+                .refine((r) => r.from <= r.to, 'plage de numéros à l’envers')
                 .optional(),
             }),
           )
@@ -33,7 +37,10 @@ export const boosterProfileSchema = z.object({
     .min(1),
 });
 
-/** Lit et vérifie un profil ; une faute de saisie lève une erreur claire. */
+/**
+ * Lit et vérifie un profil ; une faute de saisie (clé mal orthographiée comprise) lève une
+ * erreur claire.
+ */
 export function parseBoosterProfile(raw: unknown): BoosterProfile {
   return boosterProfileSchema.parse(raw) as BoosterProfile;
 }
