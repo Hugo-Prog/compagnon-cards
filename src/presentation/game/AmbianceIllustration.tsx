@@ -3,12 +3,16 @@ import type { AmbianceId } from '../../domain/sets/ambiance';
 import { seededRandom } from '../../domain/recommendation/random';
 
 /*
- * Illustrations d'ambiance pour le fond de l'écran de partie, dessinées ici en SVG.
- * Elles reprennent l'esprit des visuels des extensions (une planche de bande dessinée, l'espace
- * en dessin animé) sans rien en copier : aucun personnage, aucun logo, aucun vaisseau ni costume
- * des œuvres d'origine, et aucune image de carte (les règles de Scryfall interdisent d'assombrir
- * ou de filtrer une illustration de carte ; Marvel et Paramount ne sont pas couverts par la
- * politique des contenus de fans de Wizards).
+ * Illustrations d'ambiance pour le fond de l'écran de partie, dessinées ici en SVG. Elles
+ * servent quand aucune carte de l'extension ne peut orner la moitié (cartes pas encore chargées,
+ * carte vedette posée par-dessus). Elles reprennent l'esprit des visuels des extensions (une
+ * planche de bande dessinée, l'espace en dessin animé) sans rien en copier : aucun personnage,
+ * aucun logo, aucun vaisseau ni costume des œuvres d'origine (Marvel et Paramount ne sont pas
+ * couverts par la politique des contenus de fans de Wizards).
+ *
+ * Les illustrations de cartes, elles, viennent de Scryfall et suivent la règle « Images des
+ * cartes » de CLAUDE.md : intactes, sous un dégradé posé par-dessus, artiste et copyright
+ * affichés dans la même moitié.
  *
  * Une moitié d'écran est presque carrée sur téléphone, très large sur PC. Le dessin est donc
  * fait de calques : les fonds et les motifs se répètent à leur taille réelle sur toute la

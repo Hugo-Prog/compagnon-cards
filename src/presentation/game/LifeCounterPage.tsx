@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { Color } from '../../domain/cards/card';
 import {
@@ -16,8 +24,15 @@ import {
   type LifeStep,
   type PlayerCount,
 } from '../../domain/game/life-counter';
-import { displayName, type Card } from '../../domain/cards/card';
-import { cardBackdrop, type CardBackdrop } from '../../domain/game/card-backdrop';
+import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import {
+  backdropKey,
+  backdropPool,
+  drawAnother,
+  resolveBackdrop,
+  type BackdropPoolKind,
+  type CardBackdrop,
+} from '../../domain/game/card-backdrop';
 import { AMBIANCES, ambianceOfSet, type AmbianceId } from '../../domain/sets/ambiance';
 import { compareByReleaseDesc, isLimitedSet } from '../../domain/sets/select-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
@@ -25,8 +40,15 @@ import { FAN_CONTENT_NOTICE } from '../app/Layout';
 import { useCardsStore, useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { CardSheet } from '../cards/CardSheet';
 import { useExtensionAmbiance } from '../app/use-extension-ambiance';
-import { COLOR_LABELS } from '../labels';
+import { COLOR_LABELS, ofPlayer } from '../labels';
 import { AmbianceIllustration } from './AmbianceIllustration';
+import { BackdropGallery } from './BackdropGallery';
+import {
+  loadFavorites,
+  storeFavorites,
+  toggleFavorite,
+  type BackdropFavorites,
+} from './backdrop-favorites';
 import { CropDialog } from './CropDialog';
 import type { Size } from './crop-geometry';
 import { loadSavedGame, storeSavedGame, type SavedGame, type Side } from './life-game-storage';
@@ -381,7 +403,7 @@ function SetOptions(props: {
   );
 }
 
-/** Choisir l'image de fond d'une extension sur l'appareil, ou revenir à notre dessin. */
+/** Choisir l'image de fond d'une extension sur l'appareil, ou la retirer. */
 function BackgroundChoice(props: {
   ambiance: AmbianceId;
   hasImage: boolean;
@@ -408,13 +430,121 @@ function BackgroundChoice(props: {
       </label>
       {props.hasImage && (
         <button type="button" className="button-secondary" onClick={props.onReset}>
-          Reprendre le dessin
+          Retirer mon image
         </button>
       )}
       <small>
         Fond des parties {forSets}. L’image reste sur cet appareil : elle n’est envoyée nulle part.
       </small>
     </div>
+  );
+}
+
+/* --- Le fond d'un joueur, vu du menu --- */
+
+/** Le fond d'un joueur tel qu'il est calculé : la carte, son tirage, son extension chargée. */
+interface SideBackdrop {
+  backdrop: CardBackdrop | undefined;
+  /** D'où viendrait une carte tirée au hasard ; indéfini tant que les cartes ne sont pas là. */
+  pool: BackdropPoolKind | undefined;
+  loaded: { info: SetInfo; cards: Card[] } | null;
+  /** Le message du chargement des cartes quand il a échoué (hors ligne, par exemple). */
+  error: string | null;
+}
+
+const NO_BACKDROP: SideBackdrop = {
+  backdrop: undefined,
+  pool: undefined,
+  loaded: null,
+  error: null,
+};
+
+/** Pas de favorites : une seule liste vide, pour ne pas défaire les calculs mémorisés. */
+const NO_FAVORITES: readonly string[] = [];
+
+/** La vignette d'une carte dans le menu : la carte entière, en petit format (jamais rognée). */
+function CardThumb({ card }: { card: Card | undefined }) {
+  const src = card && frontImages(card)?.small;
+  return (
+    <span className="partie__miniature" aria-hidden="true">
+      {src && <img src={src} alt="" width={146} height={204} />}
+    </span>
+  );
+}
+
+/** D'où vient le fond d'un joueur, en une ligne. */
+function modeText(side: Side, resolved: SideBackdrop, favoriteCount: number): string {
+  if (resolved.error) return resolved.error;
+  const shown = resolved.backdrop && backdropKey(resolved.backdrop.card);
+  if (side.chosen && shown === side.card) {
+    return 'Choisie dans la galerie : elle reste d’une partie à l’autre.';
+  }
+  switch (resolved.pool) {
+    case 'favorites':
+      return `Au hasard parmi tes favorites (${String(favoriteCount)})`;
+    case 'emblematic':
+      return 'Au hasard parmi les rares, mythiques et légendaires';
+    case 'all':
+      return 'Au hasard parmi toutes les cartes';
+    default:
+      return 'Cartes en chargement…';
+  }
+}
+
+/**
+ * L'en-tête d'une vue du menu : retour (sauf à l'accueil), titre qui prend le focus à
+ * l'ouverture de la vue, et fermer.
+ */
+function MenuHeader(props: {
+  title: ReactNode;
+  back?: { label: string; onClick: () => void } | undefined;
+  onClose: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div className="partie__menu-tete">
+      {props.back && (
+        <button
+          type="button"
+          className="partie__menu-retour"
+          aria-label={props.back.label}
+          onClick={props.back.onClick}
+        >
+          <span aria-hidden="true">‹</span>
+        </button>
+      )}
+      <h2 ref={heading} tabIndex={-1} className="partie__menu-titre">
+        {props.title}
+      </h2>
+      <button
+        type="button"
+        className="partie__fermer"
+        aria-label="Fermer le menu"
+        onClick={props.onClose}
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
+  );
+}
+
+/** Vrai quand le menu se range en colonne, à côté de la partie (paysage assez large). */
+const COLUMN_MENU = '(min-aspect-ratio: 4/3) and (min-width: 34rem)';
+
+function useColumnMenu(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== 'function') return () => undefined;
+      const query = window.matchMedia(COLUMN_MENU);
+      query.addEventListener('change', onChange);
+      return () => {
+        query.removeEventListener('change', onChange);
+      };
+    },
+    () => typeof window.matchMedia === 'function' && window.matchMedia(COLUMN_MENU).matches,
   );
 }
 
@@ -433,8 +563,10 @@ interface PlayerHalfProps {
   image: string | undefined;
   /** Ce que les cartes de son extension apportent : une illustration, ou une carte vedette. */
   backdrop: CardBackdrop | undefined;
-  /** Montre en grand la carte vedette. */
+  /** Montre en grand la carte du fond. */
   onShowCard: (card: Card) => void;
+  /** Vrai quand le menu recouvre cette moitié : elle ne réagit plus aux touchers. */
+  covered: boolean;
 }
 
 function PlayerHalf({
@@ -448,14 +580,19 @@ function PlayerHalf({
   image,
   backdrop,
   onShowCard,
+  covered,
 }: PlayerHalfProps) {
   const lost = hasLost(count);
   const shown = steps.slice(-VISIBLE_STEPS);
   const firstShown = steps.length - shown.length;
-  // Le fond, par ordre de préférence : l'image choisie sur l'appareil, l'illustration d'une
-  // carte de son extension (classique), notre dessin de l'ambiance, ou la couleur seule.
-  const art = backdrop?.kind === 'illustration' ? backdrop : undefined;
-  const featured = backdrop?.kind === 'vedette' ? backdrop : undefined;
+  // Une illustration qui ne se charge pas (hors ligne, jamais vue) : on revient au dessin ou à la
+  // couleur, et son crédit disparaît avec elle.
+  const [broken, setBroken] = useState<string | null>(null);
+  // Le fond, par ordre de préférence : l'image choisie sur l'appareil, la carte de son
+  // extension (illustration ou carte entière), notre dessin de l'ambiance, ou la couleur seule.
+  const art =
+    !image && backdrop?.kind === 'illustration' && backdrop.image !== broken ? backdrop : undefined;
+  const featured = !image && backdrop?.kind === 'vedette' ? backdrop : undefined;
   const fond = image ? 'image' : art ? 'illustration' : side.ambiance ? 'dessin' : undefined;
   const classes = ['partie__joueur'];
   if (top) classes.push('partie__joueur--face');
@@ -475,6 +612,7 @@ function PlayerHalf({
       aria-label={side.name}
       data-illustration={side.ambiance ?? undefined}
       data-fond={fond}
+      inert={covered}
     >
       {fond && (
         <div
@@ -484,8 +622,14 @@ function PlayerHalf({
           {image ? (
             <img src={image} alt="" />
           ) : art ? (
-            // L'illustration seule d'une carte, telle quelle : ni voile, ni filtre.
-            <img src={art.image} alt="" />
+            // L'illustration seule d'une carte, telle quelle : le dégradé est posé par-dessus.
+            <img
+              src={art.image}
+              alt=""
+              onError={() => {
+                setBroken(art.image);
+              }}
+            />
           ) : side.ambiance ? (
             <AmbianceIllustration ambiance={side.ambiance} />
           ) : null}
@@ -522,22 +666,9 @@ function PlayerHalf({
           <img src={featured.image} alt="" />
         </button>
       )}
-      {/* Le crédit de l'illustration : la carte, l'artiste et le copyright. Un toucher ouvre la carte. */}
-      {art && (
-        <button
-          type="button"
-          className="partie__credit"
-          aria-label={`Voir la carte : ${displayName(art.card)}. ${art.credit}`}
-          onClick={() => {
-            onShowCard(art.card);
-          }}
-        >
-          <strong>{displayName(art.card)}</strong> · {art.credit}
-        </button>
-      )}
 
       {shown.length > 0 && (
-        <ol className="partie__suivi" aria-label={`Derniers changements de ${side.name}`}>
+        <ol className="partie__suivi" aria-label={`Derniers changements ${ofPlayer(side.name)}`}>
           {shown.map((s, i) => (
             <li key={firstShown + i}>
               <s>{s.before}</s>{' '}
@@ -586,12 +717,30 @@ function PlayerHalf({
         )}
       </div>
 
-      <p className="partie__nom" aria-hidden="true">
-        {side.name}
-      </p>
+      {/* Le pied de la moitié : le nom au milieu, le crédit de l'illustration à droite. */}
+      <div className="partie__pied">
+        <p className="partie__nom" aria-hidden="true">
+          {side.name}
+        </p>
+        {art && (
+          <button
+            type="button"
+            className="partie__credit"
+            aria-label={`Voir la carte : ${displayName(art.card)}. ${art.credit}`}
+            onClick={() => {
+              onShowCard(art.card);
+            }}
+          >
+            <strong>{displayName(art.card)}</strong> · {art.credit}
+          </button>
+        )}
+      </div>
     </section>
   );
 }
+
+/** La vue du menu : l'accueil, les réglages d'un joueur, ou la galerie de ses illustrations. */
+type MenuView = { page: 'accueil' } | { page: 'cote' | 'galerie'; player: number };
 
 /**
  * Compteur de points de vie pour une partie réelle : l'écran est coupé en deux, la moitié du
@@ -601,7 +750,9 @@ function PlayerHalf({
  */
 export function LifeCounterPage() {
   const [saved, setSaved] = useState<SavedGame>(loadSavedGame);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuView | null>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const columnMenu = useColumnMenu();
   const [confirmReset, setConfirmReset] = useState(false);
   const [draw, setDraw] = useState<Draw | null>(null);
   const drawCount = useRef(0);
@@ -619,10 +770,13 @@ export function LifeCounterPage() {
       void backgrounds.save(ambiance, file);
       return;
     }
+    // Les proportions d'une moitié menu fermé : toute la largeur de la partie (en paysage, la
+    // colonne du menu la rétrécit) et la hauteur d'une moitié.
+    const page = pageRef.current?.getBoundingClientRect();
     const rect = pageRef.current?.querySelector('.partie__joueur')?.getBoundingClientRect();
     const half =
-      rect && rect.width > 0 && rect.height > 0
-        ? { width: rect.width, height: rect.height }
+      page && rect && page.width > 0 && rect.height > 0
+        ? { width: page.width, height: rect.height }
         : { width: window.innerWidth || 400, height: (window.innerHeight || 800) / 2 };
     setCropping({ file, url: URL.createObjectURL(file), ambiance, half });
   };
@@ -634,8 +788,8 @@ export function LifeCounterPage() {
   // Lancée depuis un deck (?extension=spm), la partie prend l'ambiance de son extension.
   const [params] = useSearchParams();
   const extensionName = useExtensionAmbiance(params.get('extension')?.toLowerCase() ?? undefined);
-  // Lancée depuis un deck, la partie donne au joueur du bas l'illustration de son extension
-  // (ou aucune, si l'extension n'a pas d'ambiance). Une fois par extension : le menu reste libre.
+  // Lancée depuis un deck, la partie donne au joueur du bas l'extension de ce deck. Une fois par
+  // extension : le menu reste libre. Même extension qu'avant : sa carte reste.
   const [appliedFor, setAppliedFor] = useState<string | undefined>(undefined);
   const launchedSet = params.get('extension')?.toLowerCase();
   if (extensionName !== undefined && launchedSet && extensionName !== appliedFor) {
@@ -644,7 +798,9 @@ export function LifeCounterPage() {
     setSaved((s) => ({
       ...s,
       sides: s.sides.map((side, i) =>
-        i === 0 ? { ...side, set: launchedSet, ambiance, seed: Math.random() } : side,
+        i !== 0 || side.set === launchedSet
+          ? side
+          : { ...side, set: launchedSet, ambiance, seed: Math.random(), card: null, chosen: false },
       ),
     }));
   }
@@ -663,8 +819,7 @@ export function LifeCounterPage() {
   const loadPools = useCollectionStore((st) => st.load);
   const cardsBySet = useCardsStore((st) => st.bySet);
   const loadCards = useCardsStore((st) => st.load);
-  const sideSets = sides.flatMap((side) => (side.set ? [side.set] : []));
-  const sideSetsKey = sideSets.join(',');
+  const sideSetsKey = sides.flatMap((side) => (side.set ? [side.set] : [])).join(',');
   useEffect(() => {
     if (setsStatus === 'idle') void loadSets();
   }, [setsStatus, loadSets]);
@@ -675,17 +830,90 @@ export function LifeCounterPage() {
     for (const code of sideSetsKey.split(',')) if (code) void loadCards(code);
   }, [sideSetsKey, loadCards]);
   const [shownCard, setShownCard] = useState<Card | null>(null);
-  const backdropOf = (side: Side): CardBackdrop | undefined => {
-    const info = side.set ? sets.find((x) => x.code === side.set) : undefined;
-    const entry = side.set ? cardsBySet[side.set] : undefined;
-    // Sans le nom de l'extension, on ne sait pas si elle est Universes Beyond : rien.
-    if (!info || entry?.status !== 'ready') return undefined;
-    return cardBackdrop(entry.cards, { code: info.code, name: info.name }, side.seed);
+  // Cartes favorites par extension : le hasard ne tire que parmi elles.
+  const [favorites, setFavorites] = useState<BackdropFavorites>(loadFavorites);
+  useEffect(() => {
+    storeFavorites(favorites);
+  }, [favorites]);
+
+  // Les deux fonds, calculés une fois par changement (pas à chaque point de vie, ni pendant un
+  // appui long). Deux joueurs de la même extension n'ont pas la même carte, quand c'est possible.
+  const resolved = useMemo((): SideBackdrop[] => {
+    const resolveFor = (side: Side | undefined, avoid: string | undefined): SideBackdrop => {
+      const info = side?.set ? sets.find((x) => x.code === side.set) : undefined;
+      const entry = side?.set ? cardsBySet[side.set] : undefined;
+      if (entry?.status === 'error') {
+        return { ...NO_BACKDROP, error: entry.errorMessage ?? 'Cartes indisponibles.' };
+      }
+      // Sans le nom de l'extension, on ne sait pas si elle est Universes Beyond : rien.
+      if (!side || !info || entry?.status !== 'ready') return NO_BACKDROP;
+      const set = { code: info.code, name: info.name };
+      const result = resolveBackdrop(entry.cards, set, {
+        seed: side.seed,
+        card: side.card,
+        favorites: favorites[set.code],
+        avoid,
+      });
+      return { ...result, loaded: { info, cards: entry.cards }, error: null };
+    };
+    const [s0, s1] = sides;
+    const sameSet = s0?.set != null && s0.set === s1?.set;
+    const r0 = resolveFor(s0, sameSet ? (s1.card ?? undefined) : undefined);
+    const key0 = r0.backdrop && backdropKey(r0.backdrop.card);
+    const r1 = resolveFor(s1, sameSet ? key0 : undefined);
+    return [r0, r1];
+  }, [sides, sets, cardsBySet, favorites]);
+  const displayedKey = (index: number) => {
+    const card = resolved[index]?.backdrop?.card;
+    return card && backdropKey(card);
   };
-  /** Une nouvelle carte pour chacun : à chaque nouvelle partie ou manche. */
-  const reshuffled = (list: Side[]) => list.map((side) => ({ ...side, seed: Math.random() }));
+
   const update = (next: Partial<SavedGame>) => {
     setSaved((s) => ({ ...s, ...next }));
+  };
+  const updateSide = (index: number, next: Partial<Side>) => {
+    setSaved((s) => ({
+      ...s,
+      sides: s.sides.map((side, j) => (j === index ? { ...side, ...next } : side)),
+    }));
+  };
+  /**
+   * Une autre carte pour les joueurs dont le fond est tiré au hasard, jamais la carte qu'ils
+   * avaient, ni celle de l'autre joueur quand c'est possible. Une carte choisie dans la galerie
+   * reste, sauf si on redemande le hasard (`release`) : le joueur repasse alors au tirage.
+   */
+  const redrawn = (indexes: readonly number[], release = false): Side[] => {
+    const next = [...sides];
+    indexes.forEach((i) => {
+      const side = next[i];
+      if (!side || (side.chosen && !release)) return;
+      const loaded = resolved[i]?.loaded;
+      if (!loaded) {
+        next[i] = { ...side, card: null, chosen: false, seed: Math.random() };
+        return;
+      }
+      const other = next[1 - i];
+      const otherKey = other?.set === side.set ? (other.card ?? displayedKey(1 - i)) : undefined;
+      const pool = backdropPool(loaded.cards, loaded.info.code, favorites[loaded.info.code]);
+      const exclude = [displayedKey(i), otherKey].filter((k): k is string => k !== undefined);
+      const card = drawAnother(pool.cards, exclude, Math.random);
+      next[i] = card
+        ? { ...side, card: backdropKey(card), chosen: false }
+        : { ...side, card: null, chosen: false, seed: Math.random() };
+    });
+    return next;
+  };
+  /**
+   * L'étoile d'une carte. Avant tout, chaque joueur de cette extension dont le fond est tiré au
+   * hasard garde sa carte affichée : sinon le tirage change sous ses yeux. Les favorites valent
+   * pour le tirage suivant.
+   */
+  const toggleBackdropFavorite = (setCode: string, key: string) => {
+    sides.forEach((side, j) => {
+      const shown = displayedKey(j);
+      if (side.set === setCode && side.card === null && shown) updateSide(j, { card: shown });
+    });
+    setFavorites((f) => toggleFavorite(f, setCode, key));
   };
   const apply = (player: number, counter: Counter, delta: number) => {
     setSaved((s) => ({ ...s, game: change(s.game, player, counter, delta) }));
@@ -702,10 +930,38 @@ export function LifeCounterPage() {
     update({
       game: newGame(),
       wins: wins.map((w, i) => (i === winner ? w + 1 : w)),
-      sides: reshuffled(sides),
+      sides: redrawn([0, 1]),
     });
     setDraw(null);
   };
+
+  // Le menu, et la moitié qu'il recouvre : jamais celle du joueur qu'on règle.
+  const closeMenu = () => {
+    setMenu(null);
+    setConfirmReset(false);
+    menuButton.current?.focus();
+  };
+  const menuPlace = menu && menu.page !== 'accueil' && menu.player === 1 ? 'bas' : 'haut';
+  const coveredPlayer = menu && !columnMenu ? (menuPlace === 'haut' ? 1 : 0) : null;
+  // Échap revient d'une vue en arrière, puis ferme le menu (pas quand une fiche ou le recadrage
+  // est ouvert par-dessus : ils ont leur propre Échap).
+  useEffect(() => {
+    if (!menu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || shownCard || cropping) return;
+      if (menu.page === 'galerie') setMenu({ page: 'cote', player: menu.player });
+      else if (menu.page === 'cote') setMenu({ page: 'accueil' });
+      else {
+        setMenu(null);
+        setConfirmReset(false);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menu, shownCard, cropping]);
 
   const half = (player: number) => {
     const count = game.players[player];
@@ -724,17 +980,342 @@ export function LifeCounterPage() {
         }}
         onNextRound={winner !== null && winner !== player ? nextRound : undefined}
         image={side.ambiance ? backgrounds.urls[side.ambiance] : undefined}
-        backdrop={backdropOf(side)}
+        backdrop={resolved[player]?.backdrop}
         onShowCard={setShownCard}
+        covered={coveredPlayer === player}
+      />
+    );
+  };
+
+  /** La ligne d'un joueur à l'accueil du menu : sa vignette, son extension, son fond. */
+  const sideLine = (side: Side, i: number) => {
+    const r = resolved[i] ?? NO_BACKDROP;
+    const image = side.ambiance ? backgrounds.urls[side.ambiance] : undefined;
+    const setName = side.set ? (r.loaded?.info.name ?? side.set.toUpperCase()) : 'Couleur seule';
+    const fondText = image
+      ? 'Ton image'
+      : r.backdrop
+        ? displayName(r.backdrop.card)
+        : side.ambiance
+          ? 'Dessin de l’extension'
+          : r.error
+            ? 'Cartes indisponibles'
+            : side.set
+              ? 'Cartes en chargement…'
+              : 'Couleur seule';
+    return (
+      <li key={i}>
+        <button
+          type="button"
+          className="partie__ligne"
+          style={{ '--couleur-joueur': `var(--mana-${side.color})` } as React.CSSProperties}
+          aria-label={`Réglages ${ofPlayer(side.name)}`}
+          onClick={() => {
+            setMenu({ page: 'cote', player: i });
+          }}
+        >
+          <CardThumb card={image ? undefined : r.backdrop?.card} />
+          <span className="partie__ligne-texte">
+            <strong>{side.name}</strong>
+            <small>{setName}</small>
+            {side.set && <small>Fond : {fondText}</small>}
+          </span>
+          <span className="partie__ligne-chevron" aria-hidden="true">
+            ›
+          </span>
+        </button>
+      </li>
+    );
+  };
+
+  /** Les réglages d'un joueur : son extension, son fond, son image, son nom, sa couleur. */
+  const sideSettings = (i: number) => {
+    const side = sides[i];
+    if (!side) return null;
+    const r = resolved[i] ?? NO_BACKDROP;
+    const card = r.backdrop?.card;
+    const key = card && backdropKey(card);
+    const code = r.loaded?.info.code;
+    const favoriteList = code ? (favorites[code] ?? NO_FAVORITES) : NO_FAVORITES;
+    const favorite = key !== undefined && favoriteList.includes(key);
+    const imageActive = side.ambiance !== null && backgrounds.urls[side.ambiance] !== undefined;
+    const blocked = !r.loaded || imageActive;
+    return (
+      <>
+        <MenuHeader
+          title={side.name}
+          back={{
+            label: 'Retour au menu de la partie',
+            onClick: () => {
+              setMenu({ page: 'accueil' });
+            },
+          }}
+          onClose={closeMenu}
+        />
+        <div className="partie__menu-corps">
+          <label className="partie__champ">
+            <span>Extension de son deck</span>
+            <select
+              value={side.set ?? ''}
+              onChange={(e) => {
+                const setCode = e.target.value || null;
+                const name = sets.find((x) => x.code === setCode)?.name;
+                const ambiance = name ? (ambianceOfSet(name) ?? null) : null;
+                updateSide(i, {
+                  set: setCode,
+                  ambiance,
+                  seed: Math.random(),
+                  card: null,
+                  chosen: false,
+                });
+              }}
+            >
+              <option value="">Aucune : la couleur seule</option>
+              <SetOptions sets={sets} pools={pools} current={side.set} />
+            </select>
+          </label>
+
+          {side.set && (
+            <section className="partie__fond-bloc" aria-label={`Fond ${ofPlayer(side.name)}`}>
+              <button
+                type="button"
+                className="partie__apercu"
+                disabled={blocked}
+                aria-label={`Choisir l’illustration ${ofPlayer(side.name)}`}
+                onClick={() => {
+                  setMenu({ page: 'galerie', player: i });
+                }}
+              >
+                <CardThumb card={card} />
+              </button>
+              <p className="partie__apercu-texte">
+                <strong>{card ? displayName(card) : 'Aucune illustration'}</strong>
+                {card?.artist && <small>Illustration : {card.artist}</small>}
+                <small>
+                  {imageActive
+                    ? 'Ton image passe avant les illustrations des cartes : retire-la pour revenir aux cartes.'
+                    : modeText(side, r, favoriteList.length)}
+                </small>
+              </p>
+              <div className="partie__apercu-actions">
+                {r.error && (
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    onClick={() => {
+                      if (side.set) void loadCards(side.set);
+                    }}
+                  >
+                    Réessayer
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="button-secondary"
+                  disabled={blocked}
+                  aria-label={`Illustration au hasard pour ${side.name}`}
+                  onClick={() => {
+                    setSaved((s) => ({ ...s, sides: redrawn([i], true) }));
+                  }}
+                >
+                  Au hasard
+                </button>
+                <button
+                  type="button"
+                  className="partie__etoile"
+                  disabled={blocked || !key || !code}
+                  aria-pressed={favorite}
+                  aria-label={card ? `Favorite : ${displayName(card)}` : 'Favorite'}
+                  onClick={() => {
+                    if (key && code) toggleBackdropFavorite(code, key);
+                  }}
+                >
+                  <span aria-hidden="true">{favorite ? '★' : '☆'}</span>
+                </button>
+              </div>
+              {/* Une autre carte tirée (« Au hasard ») est annoncée aux lecteurs d'écran. */}
+              <p className="visually-hidden" role="status">
+                {card && !imageActive ? `Fond ${ofPlayer(side.name)} : ${displayName(card)}.` : ''}
+              </p>
+            </section>
+          )}
+
+          {side.ambiance && (
+            <BackgroundChoice
+              ambiance={side.ambiance}
+              hasImage={imageActive}
+              onChoose={(file) => {
+                if (side.ambiance) openCrop(side.ambiance, file);
+              }}
+              onReset={() => {
+                if (side.ambiance) void backgrounds.reset(side.ambiance);
+              }}
+            />
+          )}
+
+          <label className="partie__champ">
+            <span>Nom</span>
+            <input
+              type="text"
+              value={side.name}
+              maxLength={20}
+              onChange={(e) => {
+                updateSide(i, { name: e.target.value });
+              }}
+            />
+          </label>
+          <span
+            className="partie__couleurs"
+            role="group"
+            aria-label={`Couleur ${ofPlayer(side.name)}`}
+          >
+            {COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`color-dot color-dot--${c} partie__couleur`}
+                aria-label={COLOR_LABELS[c]}
+                aria-pressed={side.color === c}
+                onClick={() => {
+                  updateSide(i, { color: c });
+                }}
+              />
+            ))}
+          </span>
+          <p className="partie__fond-message" role="status">
+            {backgrounds.message}
+          </p>
+        </div>
+      </>
+    );
+  };
+
+  const homeView = () => (
+    <>
+      <MenuHeader title="Partie" onClose={closeMenu} />
+      <div className="partie__menu-corps">
+        <div className="partie__actions">
+          {confirmReset ? (
+            <div className="partie__confirmation">
+              <span>Tout reprendre à zéro : 20 points de vie, aucune manche gagnée ?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  update({ game: newGame(), wins: [0, 0], sides: redrawn([0, 1]) });
+                  setConfirmReset(false);
+                  setDraw(null);
+                }}
+              >
+                Oui, nouvelle partie
+              </button>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => {
+                  setConfirmReset(false);
+                }}
+              >
+                Non
+              </button>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="partie__action"
+                onClick={() => {
+                  setConfirmReset(true);
+                }}
+              >
+                Nouvelle partie
+              </button>
+              <button
+                type="button"
+                className="partie__action"
+                onClick={() => {
+                  newDraw({ kind: 'de', sides: 20, value: rollDie(Math.random, 20) });
+                  closeMenu();
+                }}
+              >
+                Dé à 20 faces
+              </button>
+              <label className="partie__action partie__action--bascule">
+                <input
+                  type="checkbox"
+                  checked={showPoison}
+                  onChange={(e) => {
+                    update({ showPoison: e.target.checked });
+                  }}
+                />
+                <span>Marqueurs poison (Toxique, Infection)</span>
+              </label>
+            </>
+          )}
+        </div>
+
+        <ul className="partie__joueurs" aria-label="Les deux côtés">
+          {sides.map(sideLine)}
+        </ul>
+
+        <details className="partie__historique-replie">
+          <summary>Historique ({game.history.length})</summary>
+          {game.history.length === 0 ? (
+            <p>Aucun changement pour l'instant.</p>
+          ) : (
+            <ol className="partie__historique">
+              {game.history.map((h, i) => (
+                <li key={i}>
+                  {sides[h.player]?.name} : {formatDelta(h.delta)}{' '}
+                  {h.counter === 'poison' ? 'poison' : 'points de vie'}
+                </li>
+              ))}
+            </ol>
+          )}
+        </details>
+        <p className="partie__fond-message" role="status">
+          {backgrounds.message}
+        </p>
+
+        <p className="partie__quitter">
+          <Link to="/">Quitter la partie</Link> (le compte est gardé sur cet appareil)
+        </p>
+        <p className="partie__mention">{FAN_CONTENT_NOTICE}</p>
+      </div>
+    </>
+  );
+
+  const galleryView = (i: number) => {
+    const side = sides[i];
+    const r = resolved[i];
+    if (!side || !r?.loaded) return sideSettings(i);
+    const loaded = r.loaded;
+    const code = loaded.info.code;
+    return (
+      <BackdropGallery
+        set={{ code, name: loaded.info.name }}
+        cards={loaded.cards}
+        sideName={side.name}
+        current={displayedKey(i)}
+        favorites={favorites[code] ?? NO_FAVORITES}
+        onChoose={(key) => {
+          updateSide(i, { card: key, chosen: true });
+        }}
+        onToggleFavorite={(key) => {
+          toggleBackdropFavorite(code, key);
+        }}
+        onBack={() => {
+          setMenu({ page: 'cote', player: i });
+        }}
+        onClose={closeMenu}
       />
     );
   };
 
   return (
-    <div className="partie" ref={pageRef}>
+    <div className={`partie${menu ? ' partie--menu' : ''}`} ref={pageRef}>
       {half(1)}
 
-      <div className="partie__milieu">
+      <div className="partie__milieu" inert={menu !== null && !columnMenu}>
         <div className="partie__outils" role="group" aria-label="Tirages">
           <button
             type="button"
@@ -782,9 +1363,6 @@ export function LifeCounterPage() {
             }}
           />
         )}
-        <p className="visually-hidden" role="status">
-          {draw ? drawText(draw) : ''}
-        </p>
       </div>
 
       {half(0)}
@@ -795,7 +1373,7 @@ export function LifeCounterPage() {
           disabled={!last}
           aria-label={
             last
-              ? `Annuler ${formatDelta(last.delta)} ${last.counter === 'poison' ? 'poison' : 'points de vie'} de ${sides[last.player]?.name ?? ''}`
+              ? `Annuler ${formatDelta(last.delta)} ${last.counter === 'poison' ? 'poison' : 'points de vie'} ${ofPlayer(sides[last.player]?.name ?? '')}`
               : 'Annuler'
           }
           onClick={() => {
@@ -805,203 +1383,46 @@ export function LifeCounterPage() {
           <UndoIcon />
           <span>Annuler</span>
         </button>
+        <small className="partie__mention-courte">Contenu de fan non officiel</small>
         <button
+          ref={menuButton}
           type="button"
-          aria-expanded={menuOpen}
-          aria-controls="menu-partie"
+          aria-expanded={menu !== null}
+          aria-controls={menu ? 'menu-partie' : undefined}
           onClick={() => {
-            setMenuOpen((o) => !o);
-            setConfirmReset(false);
+            if (menu) closeMenu();
+            else setMenu({ page: 'accueil' });
           }}
         >
           <MenuIcon />
           <span>Menu</span>
         </button>
       </div>
+      {/* Le résultat d'un tirage, pour les lecteurs d'écran : hors de la ligne de partage, que le
+          menu masque, pour être lu même quand le tirage part du menu (« Dé à 20 faces »). */}
+      <p className="visually-hidden" role="status">
+        {draw ? drawText(draw) : ''}
+      </p>
 
-      {menuOpen && (
+      {menu && (
         <div
           id="menu-partie"
-          className="partie__menu"
+          // Sur une seule moitié (jamais celle du joueur qu'on règle : elle sert d'aperçu en
+          // direct) ; en paysage, une colonne à côté de la partie.
+          className={`partie__menu partie__menu--${menuPlace}`}
           role="region"
           aria-label="Menu de la partie"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setMenuOpen(false);
-          }}
         >
-          <p className="partie__fermer">
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => {
-                setMenuOpen(false);
-              }}
-            >
-              Fermer le menu
-            </button>
-          </p>
-          <div className="pool__buttons">
-            {confirmReset ? (
-              <>
-                <span>Tout reprendre à zéro : 20 points de vie, aucune manche gagnée ?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    update({ game: newGame(), wins: [0, 0], sides: reshuffled(sides) });
-                    setConfirmReset(false);
-                    setDraw(null);
-                  }}
-                >
-                  Oui, nouvelle partie
-                </button>
-                <button
-                  type="button"
-                  className="button-secondary"
-                  onClick={() => {
-                    setConfirmReset(false);
-                  }}
-                >
-                  Non
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmReset(true);
-                }}
-              >
-                Nouvelle partie
-              </button>
-            )}
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => {
-                newDraw({ kind: 'de', sides: 20, value: rollDie(Math.random, 20) });
-                setMenuOpen(false);
-              }}
-            >
-              Dé à 20 faces
-            </button>
+          <div
+            className="partie__menu-vue"
+            key={menu.page === 'accueil' ? 'accueil' : `${menu.page}-${String(menu.player)}`}
+          >
+            {menu.page === 'accueil'
+              ? homeView()
+              : menu.page === 'cote'
+                ? sideSettings(menu.player)
+                : galleryView(menu.player)}
           </div>
-
-          <label className="partie__option">
-            <input
-              type="checkbox"
-              checked={showPoison}
-              onChange={(e) => {
-                update({ showPoison: e.target.checked });
-              }}
-            />{' '}
-            Marqueurs poison (Toxique, Infection)
-          </label>
-
-          <fieldset className="partie__cotes">
-            <legend>Les deux côtés</legend>
-            {sides.map((side, i) => (
-              <div key={i} className="partie__cote">
-                <label>
-                  Nom
-                  <input
-                    type="text"
-                    value={side.name}
-                    maxLength={20}
-                    onChange={(e) => {
-                      const name = e.target.value;
-                      update({ sides: sides.map((s, j) => (j === i ? { ...s, name } : s)) });
-                    }}
-                  />
-                </label>
-                <label>
-                  Extension de son deck
-                  <select
-                    value={side.set ?? ''}
-                    onChange={(e) => {
-                      const code = e.target.value || null;
-                      const name = sets.find((x) => x.code === code)?.name;
-                      const ambiance = name ? (ambianceOfSet(name) ?? null) : null;
-                      update({
-                        sides: sides.map((s, j) =>
-                          j === i ? { ...s, set: code, ambiance, seed: Math.random() } : s,
-                        ),
-                      });
-                    }}
-                  >
-                    <option value="">Aucune : la couleur seule</option>
-                    <SetOptions sets={sets} pools={pools} current={side.set} />
-                  </select>
-                </label>
-                {side.set && (
-                  <button
-                    type="button"
-                    className="button-secondary"
-                    onClick={() => {
-                      update({
-                        sides: sides.map((s, j) => (j === i ? { ...s, seed: Math.random() } : s)),
-                      });
-                    }}
-                  >
-                    Autre carte
-                  </button>
-                )}
-                {side.ambiance && (
-                  <BackgroundChoice
-                    ambiance={side.ambiance}
-                    hasImage={backgrounds.urls[side.ambiance] !== undefined}
-                    onChoose={(file) => {
-                      if (side.ambiance) openCrop(side.ambiance, file);
-                    }}
-                    onReset={() => {
-                      if (side.ambiance) void backgrounds.reset(side.ambiance);
-                    }}
-                  />
-                )}
-                <span
-                  className="partie__couleurs"
-                  role="group"
-                  aria-label={`Couleur de ${side.name}`}
-                >
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      className={`color-dot color-dot--${c} partie__couleur`}
-                      aria-label={COLOR_LABELS[c]}
-                      aria-pressed={side.color === c}
-                      onClick={() => {
-                        update({ sides: sides.map((s, j) => (j === i ? { ...s, color: c } : s)) });
-                      }}
-                    />
-                  ))}
-                </span>
-              </div>
-            ))}
-          </fieldset>
-          <p className="partie__fond-message" role="status">
-            {backgrounds.message}
-          </p>
-
-          <section aria-label="Historique">
-            <h2 className="partie__titre">Historique</h2>
-            {game.history.length === 0 ? (
-              <p>Aucun changement pour l'instant.</p>
-            ) : (
-              <ol className="partie__historique">
-                {game.history.map((h, i) => (
-                  <li key={i}>
-                    {sides[h.player]?.name} : {formatDelta(h.delta)}{' '}
-                    {h.counter === 'poison' ? 'poison' : 'points de vie'}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-
-          <p>
-            <Link to="/">Quitter la partie</Link> (le compte est gardé sur cet appareil)
-          </p>
-          <p className="partie__mention">{FAN_CONTENT_NOTICE}</p>
         </div>
       )}
 

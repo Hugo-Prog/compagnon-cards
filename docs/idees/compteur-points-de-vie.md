@@ -101,3 +101,51 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
   - **Carte vedette** : gardée pour une carte dont l'artiste est inconnu (la carte entière,
     intacte, de biais, avec un halo autour) ; un toucher l'ouvre en grand.
   - Les cartes de l'extension elle-même passent avant celles de ses feuilles bonus.
+
+## Galerie, favorites, menu compact et grand écran (20 décembre 2026)
+
+Retour de Hugo après essai : joli sur téléphone, très laid sur un grand écran de PC, menu trop
+envahissant, et l'envie de choisir les illustrations.
+
+- **Quelle carte au hasard** : d'abord les **favorites** de l'extension (marquées d'une étoile,
+  gardées sur l'appareil, par extension) ; sans favorites, les cartes **emblématiques** (rares,
+  mythiques, légendaires, sans bordure ou pleine image : souvent les illustrations les plus
+  marquantes), s'il y en a au moins six ; sinon toutes. Deviner une « jolie » illustration est
+  impossible : les favorites laissent la personne décider. Le menu dit d'où vient le tirage
+  (« Au hasard parmi tes favorites (3) », « … parmi les rares, mythiques et légendaires »…).
+  Une même illustration imprimée plusieurs fois ne compte qu'une fois.
+- **Choisir une illustration précise** : dans les réglages d'un joueur, l'**aperçu** de son fond
+  (la carte en petit, son nom, l'artiste) ouvre la **galerie** de toutes les illustrations de son
+  extension, emblématiques d'abord, avec un filtre « Favorites » et une recherche par nom. Toucher
+  une carte la met en fond tout de suite (la moitié du joueur reste visible : on voit le
+  résultat) ; elle reste alors d'une partie à l'autre. « Au hasard » (qui remplace « Autre
+  carte ») revient au tirage. La carte choisie et les favorites sont rangées par extension et
+  numéro de collection, pas par l'identifiant de l'impression, qui change quand l'impression
+  française arrive sur Scryfall.
+- **Les cartes de la galerie et des aperçus sont montrées entières**, en petit (le format
+  `small`, déjà gardé hors ligne), jamais rognées : leur artiste et leur copyright restent
+  lisibles sur la carte elle-même, Universes Beyond compris. L'étoile et l'anneau de la carte en
+  fond sont posés autour de la carte, jamais dessus.
+- **Menu compact, en trois vues** : l'accueil (nouvelle partie, dé à 20 faces, poison, une ligne
+  par joueur, historique replié, quitter), les réglages d'un joueur (extension, fond, image,
+  nom, couleur), puis sa galerie. Sur téléphone, il couvre exactement une moitié : jamais celle
+  du joueur qu'on règle (celle d'en bas quand on règle le joueur d'en haut). En paysage (écran
+  plus large que haut, 34rem au moins), c'est une colonne à côté de la partie, qui la pousse au
+  lieu de la recouvrir : une illustration n'est jamais visible sans son crédit. Échap revient
+  d'une vue en arrière, puis ferme le menu.
+- **Grand écran** : quand une moitié est au moins 1,75 fois plus large que haute, l'illustration
+  n'est plus étirée sur toute la largeur (un `art_crop` ne fait qu'environ 626 pixels de large :
+  étiré, il devenait flou). Elle garde au plus 1,75 fois la hauteur de la moitié (entre 36 et
+  60rem), au centre, et ses bords se fondent dans la nuit, à peine teintée de la couleur du
+  joueur, par un dégradé posé par-dessus : ni masque, ni flou, l'image reste intacte. Les + et −,
+  l'historique, le nom et le crédit suivent l'illustration ; la pièce et le dé se rapprochent du
+  score, au milieu.
+- **Moitié basse** (téléphone en paysage) : le nom passe à gauche et le crédit prend la largeur
+  restante, pour ne jamais toucher le total.
+- **Ton image** passe avant les cartes : tant qu'elle est là, le choix des cartes attend (le menu
+  le dit), et aucun crédit de carte ne s'affiche par-dessus. « Retirer mon image » (qui remplace
+  « Reprendre le dessin ») rend le fond aux cartes.
+- **Cartes indisponibles** (hors ligne, extension jamais ouverte) : le menu le dit, avec
+  « Réessayer ».
+- La mention « Contenu de fan non officiel » reste visible en petit dans le bandeau, et en entier
+  dans le menu.

@@ -65,6 +65,7 @@ export const scryfallCardFaceSchema = z.object({
   loyalty: z.string().optional(),
   defense: z.string().optional(),
   colors: z.array(colorSchema).optional(),
+  illustration_id: z.string().optional(),
   image_uris: imageUrisSchema.optional(),
 });
 
@@ -99,6 +100,7 @@ export const scryfallCardSchema = z.object({
   security_stamp: z.string().optional(),
   border_color: z.string().optional(),
   full_art: z.boolean().optional(),
+  illustration_id: z.string().optional(),
   layout: z.string(),
   /** « highres_scan », « lowres », « placeholder » ou « missing ». */
   image_status: z.string().optional(),

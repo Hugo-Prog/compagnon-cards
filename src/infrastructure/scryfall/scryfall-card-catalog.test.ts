@@ -92,6 +92,23 @@ describe('ScryfallCardCatalog', () => {
     expect(card?.images?.normal).toContain('/en/');
   });
 
+  it('garde la marque de sécurité, la bordure et l’identifiant d’illustration', async () => {
+    const carte = fakeScryfallCard({
+      security_stamp: 'triangle',
+      border_color: 'borderless',
+      full_art: true,
+      illustration_id: 'illu-1',
+    });
+    const { catalog } = fakeClient(fakeList([carte]), introuvable);
+    const [card] = await catalog.fetchSetCards('tst');
+    expect(card).toMatchObject({
+      securityStamp: 'triangle',
+      borderColor: 'borderless',
+      fullArt: true,
+      illustrationId: 'illu-1',
+    });
+  });
+
   it('convertit une carte recto verso, images et couleurs par face', async () => {
     const face = (name: string, colors: string[], lang = 'en') => ({
       name,
@@ -99,6 +116,7 @@ describe('ScryfallCardCatalog', () => {
       type_line: 'Creature — Human',
       oracle_text: 'Flying',
       colors,
+      illustration_id: `illu-${name}`,
       image_uris: fakeScryfallCard({ lang, collector_number: name }).image_uris,
     });
     const recto = fakeScryfallCard({
@@ -119,6 +137,8 @@ describe('ScryfallCardCatalog', () => {
     expect(card?.colors).toEqual(['U', 'B']);
     expect(card?.typeLine).toBe('Creature — Human // Creature — Human');
     expect(card?.cmc).toBe(0);
+    // L'illustration de la face visible.
+    expect(card?.illustrationId).toBe('illu-Day');
   });
 
   it('garde les textes français d’une recto verso sans images françaises', async () => {

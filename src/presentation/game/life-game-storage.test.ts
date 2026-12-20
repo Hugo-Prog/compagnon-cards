@@ -25,8 +25,25 @@ describe('partie gardée sur l’appareil', () => {
       JSON.stringify({
         game,
         sides: [
-          { name: 'Hugo', color: 'G', set: 'stk', ambiance: 'cosmos', seed: 0.25 },
-          { name: '', color: 'violet', set: '../x', ambiance: 'inconnue', seed: 7 },
+          {
+            name: 'Hugo',
+            color: 'G',
+            set: 'stk',
+            ambiance: 'cosmos',
+            seed: 0.25,
+            card: 'stk/12',
+            chosen: true,
+          },
+          // Un ancien identifiant de carte, une carte « choisie » sans clé : oubliés.
+          {
+            name: '',
+            color: 'violet',
+            set: '../x',
+            ambiance: 'inconnue',
+            seed: 7,
+            card: 'id-abc',
+            chosen: true,
+          },
         ],
         showPoison: true,
         wins: [1, -2],
@@ -34,7 +51,15 @@ describe('partie gardée sur l’appareil', () => {
     );
     expect(relue.game).toEqual(game);
     expect(relue.sides).toEqual([
-      { name: 'Hugo', color: 'G', set: 'stk', ambiance: 'cosmos', seed: 0.25 },
+      {
+        name: 'Hugo',
+        color: 'G',
+        set: 'stk',
+        ambiance: 'cosmos',
+        seed: 0.25,
+        card: 'stk/12',
+        chosen: true,
+      },
       // Code d'extension impossible, graine hors bornes : on repart de zéro.
       DEFAULT_SIDES[1],
     ]);
