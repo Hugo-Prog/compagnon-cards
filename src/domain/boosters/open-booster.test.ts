@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import type { Card, Rarity } from '../cards/card';
+import { makeCard } from '../../test/fixtures';
+import { seededRandom } from '../recommendation/random';
+import { boosterSize, type BoosterProfile } from './booster-profile';
+import {
+  emptyOptions,
+  matchesFilter,
+  openBooster,
+  openBoosters,
+  optionCandidates,
+  poolEntries,
+} from './open-booster';
+
+/** Extension fictive : 20 communes, 8 inhabituelles, 4 rares, 2 mythiques, des terrains. */
+function carte(id: string, rarity: Rarity, extra: Partial<Card> = {}): Card {
+  return makeCard({
+    id,
+    oracleId: `oracle-${id}`,
+    name: id,
+    collectorNumber: id,
+    rarity,
+    ...extra,
+  });
+}
+const serie = (prefixe: string, n: number, rarity: Rarity, extra: Partial<Card> = {}) =>
+  Array.from({ length: n }, (_, i) => carte(`${prefixe}${String(i + 1)}`, rarity, extra));
+
+const communes = serie('c', 20, 'common');
+const inhabituelles = serie('u', 8, 'uncommon');
+const rares = serie('r', 4, 'rare');
+const mythiques = serie('m', 2, 'mythic');
+const basiques = serie('b', 5, 'common', { typeLine: 'Basic Land — Forest' });
+const terrains = serie('t', 2, 'common', { typeLine: 'Land' });
+const jeton = carte('jeton', 'common', { layout: 'token', typeLine: 'Token Creature — Bear' });
+const horsBooster = carte('promo', 'rare', { booster: false });
+const bonus = serie('bonus', 3, 'rare', { set: 'bon' });
+const CARTES = [
+  ...communes,
+  ...inhabituelles,
+  ...rares,
+  ...mythiques,
+  ...basiques,
+  ...terrains,
+  jeton,
+  horsBooster,
+  ...bonus,
+];
+
+/** Profil fictif, sur le modèle du Play Booster (taux inventés pour le test). */
+const PROFIL: BoosterProfile = {
+  set: 'tst',
+  version: 1,
+  source: 'https://exemple.test/profil-fictif',
+  slots: [
+    {
+      label: 'Communes',
+      count: 6,
+      options: [{ weight: 1, rarity: ['common'], filter: 'nonland' }],
+    },
+    {
+      label: 'Commune ou bonus',
+      count: 1,
+      options: [
+        { weight: 9, rarity: ['common'], filter: 'nonland' },
+        { weight: 1, set: 'bon' },
+      ],
+    },
+    { label: 'Inhabituelles', count: 3, options: [{ weight: 1, rarity: ['uncommon'] }] },
+    {
+      label: 'Rare ou mythique',
+      count: 1,
+      options: [
+        { weight: 6, rarity: ['rare'] },
+        { weight: 1, rarity: ['mythic'] },
+      ],
+    },
+    {
+      label: 'Terrain',
+      count: 1,
+      options: [
+        { weight: 4, filter: 'basic-land' },
+        { weight: 1, filter: 'nonbasic-land', foil: true },
+      ],
+    },
+    { label: 'Joker', count: 1, options: [{ weight: 1 }] },
+    { label: 'Joker brillant', count: 1, options: [{ weight: 1, foil: true }] },
+  ],
+};
+
+const parId = new Map(CARTES.map((c) => [c.id, c]));
+const rarete = (id: string) => parId.get(id)?.rarity;
+
+describe('ouverture d’un booster', () => {
+  it('remplit chaque emplacement selon le profil', () => {
+    const booster = openBooster(PROFIL, CARTES, seededRandom('graine'));
+    expect(booster).toHaveLength(boosterSize(PROFIL));
+    expect(boosterSize(PROFIL)).toBe(14);
+    const duSlot = (label: string) => booster.filter((c) => c.slot === label);
+    expect(duSlot('Communes').map((c) => rarete(c.cardId))).toEqual(Array(6).fill('common'));
+    expect(duSlot('Inhabituelles').every((c) => rarete(c.cardId) === 'uncommon')).toBe(true);
+    expect(['rare', 'mythic']).toContain(rarete(duSlot('Rare ou mythique')[0]?.cardId ?? ''));
+    const terrain = parId.get(duSlot('Terrain')[0]?.cardId ?? '');
+    expect(terrain?.typeLine).toMatch(/Land/);
+    expect(duSlot('Joker brillant')[0]?.foil).toBe(true);
+    expect(duSlot('Joker')[0]?.foil).toBe(false);
+  });
+
+  it('se rejoue à l’identique avec la même graine', () => {
+    expect(openBoosters(PROFIL, CARTES, 'soirée', 6)).toEqual(
+      openBoosters(PROFIL, CARTES, 'soirée', 6),
+    );
+    expect(openBoosters(PROFIL, CARTES, 'soirée', 6)).not.toEqual(
+      openBoosters(PROFIL, CARTES, 'autre soirée', 6),
+    );
+    // Même ouverture quel que soit l'ordre des cartes (réseau ou cache de l'appareil).
+    expect(openBoosters(PROFIL, [...CARTES].reverse(), 'soirée', 6)).toEqual(
+      openBoosters(PROFIL, CARTES, 'soirée', 6),
+    );
+    // Six boosters différents dans une même ouverture.
+    const [premier, deuxieme] = openBoosters(PROFIL, CARTES, 'soirée', 2);
+    expect(premier).not.toEqual(deuxieme);
+  });
+
+  it('ne sort ni jeton, ni carte hors booster, ni deux fois la même carte non brillante', () => {
+    for (let i = 0; i < 300; i++) {
+      const booster = openBooster(PROFIL, CARTES, seededRandom(i));
+      const ids = booster.map((c) => c.cardId);
+      expect(ids).not.toContain('jeton');
+      expect(ids).not.toContain('promo');
+      const nonBrillantes = booster.filter((c) => !c.foil).map((c) => c.cardId);
+      expect(new Set(nonBrillantes).size).toBe(nonBrillantes.length);
+    }
+  });
+
+  it('respecte les poids : environ une mythique pour sept boosters', () => {
+    const n = 3500;
+    let mythiquesSorties = 0;
+    let bonusSortis = 0;
+    for (let i = 0; i < n; i++) {
+      const booster = openBooster(PROFIL, CARTES, seededRandom(`stat-${String(i)}`));
+      const rare = booster.find((c) => c.slot === 'Rare ou mythique');
+      if (rarete(rare?.cardId ?? '') === 'mythic') mythiquesSorties++;
+      if (booster.some((c) => c.slot === 'Commune ou bonus' && c.cardId.startsWith('bonus')))
+        bonusSortis++;
+    }
+    expect(mythiquesSorties / n).toBeGreaterThan(1 / 7 - 0.02);
+    expect(mythiquesSorties / n).toBeLessThan(1 / 7 + 0.02);
+    expect(bonusSortis / n).toBeGreaterThan(0.08);
+    expect(bonusSortis / n).toBeLessThan(0.12);
+  });
+
+  it('ignore une possibilité sans carte, et laisse vide un emplacement impossible', () => {
+    const sansMythique = CARTES.filter((c) => c.rarity !== 'mythic' && c.set === 'tst');
+    expect(emptyOptions(PROFIL, sansMythique)).toEqual([
+      { slot: 'Commune ou bonus', option: { weight: 1, set: 'bon' } },
+      { slot: 'Rare ou mythique', option: { weight: 1, rarity: ['mythic'] } },
+    ]);
+    for (let i = 0; i < 50; i++) {
+      const booster = openBooster(PROFIL, sansMythique, seededRandom(i));
+      expect(rarete(booster.find((c) => c.slot === 'Rare ou mythique')?.cardId ?? '')).toBe('rare');
+    }
+    const sansTerrain = sansMythique.filter((c) => !c.typeLine.includes('Land'));
+    const booster = openBooster(PROFIL, sansTerrain, seededRandom('x'));
+    expect(booster.some((c) => c.slot === 'Terrain')).toBe(false);
+    expect(booster).toHaveLength(13);
+  });
+
+  it('accepte de répéter une carte quand il n’en reste pas d’autre', () => {
+    const profil: BoosterProfile = {
+      ...PROFIL,
+      slots: [{ label: 'Rares', count: 6, options: [{ weight: 1, rarity: ['rare'] }] }],
+    };
+    const ids = openBooster(profil, CARTES, seededRandom('r')).map((c) => c.cardId);
+    expect(ids).toHaveLength(6);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it('ne sort pas deux impressions d’une même carte dans un booster', () => {
+    const profil: BoosterProfile = {
+      ...PROFIL,
+      slots: [{ label: 'Rares', count: 2, options: [{ weight: 1, rarity: ['rare'] }] }],
+    };
+    const variantes = [
+      carte('ours', 'rare', { oracleId: 'oracle-ours' }),
+      carte('ours-sans-bordure', 'rare', { oracleId: 'oracle-ours', borderColor: 'borderless' }),
+      carte('loup', 'rare', { oracleId: 'oracle-loup' }),
+    ];
+    for (let i = 0; i < 100; i++) {
+      const ids = openBooster(profil, variantes, seededRandom(i)).map((c) => c.cardId);
+      expect(ids).toContain('loup');
+    }
+  });
+
+  it('limite une possibilité à une plage de numéros de collection', () => {
+    const cartes = [
+      carte('base', 'rare', { collectorNumber: '120' }),
+      carte('variante', 'rare', { collectorNumber: '301' }),
+      carte('etoile', 'rare', { collectorNumber: '12★' }),
+    ];
+    const option = { weight: 1, collectorNumbers: { from: 1, to: 271 } };
+    expect(optionCandidates(option, 'tst', cartes).map((c) => c.id)).toEqual(['base', 'etoile']);
+  });
+
+  it('prend les cartes d’une feuille bonus dans leur extension', () => {
+    const option = { weight: 1, set: 'BON' };
+    expect(optionCandidates(option, 'tst', CARTES).map((c) => c.id)).toEqual([
+      'bonus1',
+      'bonus2',
+      'bonus3',
+    ]);
+  });
+});
+
+describe('sortes de cartes', () => {
+  it('distingue terrains de base, autres terrains et sorts', () => {
+    const foret = { typeLine: 'Basic Land — Forest' };
+    const neigeuse = { typeLine: 'Basic Snow Land — Island' };
+    const dual = { typeLine: 'Land — Forest Island' };
+    const ours = { typeLine: 'Creature — Bear' };
+    expect([foret, neigeuse, dual, ours].map((c) => matchesFilter(c, 'basic-land'))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect([foret, dual, ours].map((c) => matchesFilter(c, 'nonbasic-land'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect([foret, dual, ours].map((c) => matchesFilter(c, 'land'))).toEqual([true, true, false]);
+    expect([foret, dual, ours].map((c) => matchesFilter(c, 'nonland'))).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    // Recto verso : seule la face avant compte.
+    const modale = { typeLine: 'Sorcery // Land' };
+    const transformable = {
+      typeLine: 'Legendary Artifact // Legendary Land',
+      faces: [
+        { name: 'A', typeLine: 'Legendary Artifact' },
+        { name: 'B', typeLine: 'Legendary Land' },
+      ],
+    };
+    const doubleTerrain = { typeLine: 'Land // Land' };
+    expect(matchesFilter(modale, 'nonland')).toBe(true);
+    expect(matchesFilter(modale, 'land')).toBe(false);
+    expect(matchesFilter(transformable, 'nonbasic-land')).toBe(false);
+    expect(matchesFilter(doubleTerrain, 'nonbasic-land')).toBe(true);
+  });
+});
+
+describe('lot issu des boosters', () => {
+  it('compte chaque carte, brillante ou non', () => {
+    expect(
+      poolEntries([
+        [
+          { cardId: 'a', foil: false, slot: 'x' },
+          { cardId: 'b', foil: true, slot: 'y' },
+        ],
+        [
+          { cardId: 'a', foil: true, slot: 'y' },
+          { cardId: 'c', foil: false, slot: 'x' },
+        ],
+      ]),
+    ).toEqual([
+      { cardId: 'a', qty: 2 },
+      { cardId: 'b', qty: 1 },
+      { cardId: 'c', qty: 1 },
+    ]);
+  });
+});
