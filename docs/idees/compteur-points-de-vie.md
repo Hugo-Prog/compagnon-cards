@@ -92,11 +92,12 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
     joueur, intacte, sous un dégradé sombre (exception décidée par Hugo et notée dans CLAUDE.md).
     Un crédit, en bas à droite, donne la carte, l'artiste et « ™ & © Wizards of the Coast » ; il
     ouvre la carte en grand. Le total a un contour sombre, l'historique et le nom des pastilles.
-  - **Universes Beyond** (marque triangle sur une carte de l'extension, ou extension connue comme
-    Spider-Man ou Star Trek) : jamais l'illustration seule. La carte entière, intacte, ligne de
-    copyright comprise, est posée de biais sur la moitié du joueur, avec un halo à sa couleur
-    autour (jamais dessus) : c'est la **carte vedette**, de préférence une impression sans bordure,
-    presque toute en illustration. Un toucher l'ouvre en grand. En fond : l'image choisie sur
-    l'appareil, sinon notre dessin de l'ambiance.
-  - Seules les cartes de l'extension elle-même, pas celles de ses feuilles bonus, peuvent donner
-    une illustration seule.
+  - **Universes Beyond** : d'abord la carte vedette (la carte entière, posée de biais), puis,
+    sur décision de Hugo du 20 décembre 2026 (notée dans CLAUDE.md), l'illustration seule comme
+    pour une extension classique. Le crédit nomme alors aussi les ayants droit : « ™ & © Marvel »
+    pour Spider-Man, « ™ & © CBS Studios Inc. » pour Star Trek, « ™ & © leurs ayants droit »
+    sinon, puis Wizards of the Coast. Si Wizards demandait le retrait (point 3 de sa politique des
+    contenus de fans : la propriété d'autrui), on reviendrait à la carte entière.
+  - **Carte vedette** : gardée pour une carte dont l'artiste est inconnu (la carte entière,
+    intacte, de biais, avec un halo autour) ; un toucher l'ouvre en grand.
+  - Les cartes de l'extension elle-même passent avant celles de ses feuilles bonus.

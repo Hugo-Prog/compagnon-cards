@@ -25,8 +25,25 @@ const CARDS: Record<string, Card[]> = {
     makeCard({ id: 't1', name: 'Ourse des bois', artist: 'Artiste Un', images: imagesOf('t1') }),
     makeCard({ id: 't2', name: 'Elfe guetteuse', artist: 'Artiste Deux', images: imagesOf('t2') }),
   ],
-  spm: [makeCard({ id: 's1', set: 'spm', name: 'Héros masqué', images: imagesOf('s1') })],
-  stk: [makeCard({ id: 'k1', set: 'stk', name: 'Capitaine fictif', images: imagesOf('k1') })],
+  // Artiste inconnu : la carte est montrée entière, en vedette.
+  spm: [
+    makeCard({
+      id: 's1',
+      set: 'spm',
+      name: 'Héros masqué',
+      artist: undefined,
+      images: imagesOf('s1'),
+    }),
+  ],
+  stk: [
+    makeCard({
+      id: 'k1',
+      set: 'stk',
+      name: 'Capitaine fictif',
+      artist: 'Artiste Trois',
+      images: imagesOf('k1'),
+    }),
+  ],
 };
 
 function partieServices() {
@@ -217,17 +234,31 @@ describe('compteur de points de vie', () => {
     const { choixMoi, choixAdversaire } = await openSides(user);
     await user.selectOptions(choixAdversaire, 'stk');
     expect(adversaire).toHaveAttribute('data-illustration', 'cosmos');
-    // Universes Beyond : notre dessin en fond, et la carte entière posée dessus.
+    // Universes Beyond aussi : l'illustration seule, avec l'artiste et les ayants droit.
+    await vi.waitFor(() => {
+      expect(adversaire).toHaveAttribute('data-fond', 'illustration');
+    });
+    expect(adversaire.querySelector('.partie__illustration img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/art_crop/k1.jpg',
+    );
+    expect(
+      within(adversaire).getByRole('button', { name: /^Voir la carte : Capitaine fictif/ }),
+    ).toHaveTextContent(
+      'Illustration : Artiste Trois — ™ & © CBS Studios Inc., ™ & © Wizards of the Coast',
+    );
+
+    // Une carte sans artiste connu : entière, en vedette, sur notre dessin de l'ambiance.
+    await user.selectOptions(choixAdversaire, 'spm');
     const vedette = await within(adversaire).findByRole('button', {
-      name: 'Voir la carte : Capitaine fictif',
+      name: 'Voir la carte : Héros masqué',
     });
     expect(vedette.querySelector('img')).toHaveAttribute(
       'src',
-      'https://cards.example.test/normal/k1.jpg',
+      'https://cards.example.test/normal/s1.jpg',
     );
     expect(adversaire).toHaveAttribute('data-fond', 'dessin');
     expect(adversaire.querySelector('.partie__illustration svg')).not.toBeNull();
-    expect(adversaire.querySelector('[src*="art_crop"]')).toBeNull();
 
     // Deux fois le même dessin : chaque dessin garde ses propres identifiants.
     await user.selectOptions(choixMoi, 'spm');

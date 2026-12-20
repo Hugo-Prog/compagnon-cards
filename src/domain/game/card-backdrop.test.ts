@@ -3,6 +3,7 @@ import { makeCard } from '../../test/fixtures';
 import {
   backdropCandidates,
   cardBackdrop,
+  copyrightOf,
   isUniversesBeyond,
   pickBackdropCard,
   WIZARDS_COPYRIGHT,
@@ -54,29 +55,39 @@ describe('fond tiré des cartes', () => {
     });
   });
 
-  it('montre la carte entière pour Universes Beyond, ou si l’artiste est inconnu', () => {
-    const parNom = cardBackdrop([ours], { code: 'tst', name: 'Star Trek' }, 0);
-    expect(parNom).toEqual({
-      kind: 'vedette',
+  it('montre aussi l’illustration seule pour Universes Beyond, avec ses ayants droit', () => {
+    expect(cardBackdrop([ours], { code: 'tst', name: 'Star Trek' }, 0)).toEqual({
+      kind: 'illustration',
       card: ours,
+      image: 'https://cards.example.test/art_crop/c001.jpg',
+      credit: `Illustration : Artiste Un — ™ & © CBS Studios Inc., ${WIZARDS_COPYRIGHT}`,
+    });
+    expect(cardBackdrop([ours], { code: 'tst', name: 'Marvel’s Spider-Man' }, 0)?.kind).toBe(
+      'illustration',
+    );
+    expect(copyrightOf(true, 'Marvel’s Spider-Man')).toBe(`™ & © Marvel, ${WIZARDS_COPYRIGHT}`);
+    // Une rare marquée du triangle suffit : toute l'extension est Universes Beyond.
+    const marquee = { ...elfe, securityStamp: 'triangle' };
+    expect(cardBackdrop([ours, marquee], TEST, 0)).toMatchObject({
+      credit: `Illustration : Artiste Un — ™ & © leurs ayants droit, ${WIZARDS_COPYRIGHT}`,
+    });
+  });
+
+  it('montre la carte entière, en vedette, quand l’artiste est inconnu', () => {
+    expect(cardBackdrop([{ ...ours, artist: undefined }], TEST, 0)).toEqual({
+      kind: 'vedette',
+      card: { ...ours, artist: undefined },
       image: 'https://cards.example.test/normal/c001.jpg',
     });
-    // Une seule carte marquée du triangle (une rare) suffit : toute l'extension est Universes
-    // Beyond, et la carte vedette est de préférence une impression sans bordure.
-    const marquee = { ...elfe, securityStamp: 'triangle' };
-    expect(cardBackdrop([ours, marquee, pleine], TEST, 0)).toMatchObject({
-      kind: 'vedette',
-      card: { id: 'c6' },
-    });
-    expect(cardBackdrop([{ ...ours, artist: undefined }], TEST, 0)?.kind).toBe('vedette');
     expect(cardBackdrop([], TEST, 0)).toBeUndefined();
   });
 
-  it('ne tire une illustration seule que dans l’extension elle-même, pas ses feuilles bonus', () => {
+  it('tire d’abord parmi les cartes de l’extension elle-même, puis ses feuilles bonus', () => {
     const bonus = { ...ours, id: 'b1', set: 'bon' };
-    // Les cartes de l'extension passent d'abord…
     expect(cardBackdrop([bonus, elfe], TEST, 0)).toMatchObject({ card: { id: 'c2' } });
-    // … et une carte d'une feuille bonus n'est montrée qu'entière.
-    expect(cardBackdrop([bonus], TEST, 0)?.kind).toBe('vedette');
+    expect(cardBackdrop([bonus], TEST, 0)).toMatchObject({
+      kind: 'illustration',
+      card: { id: 'b1' },
+    });
   });
 });
