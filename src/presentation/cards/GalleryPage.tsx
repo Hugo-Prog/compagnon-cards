@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { NavLink } from 'react-router';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { displayName, frontImages, type Card } from '../../domain/cards/card';
@@ -6,10 +7,10 @@ import { formatShortDate } from '../format';
 import { useCollectionStore, useServices } from '../app/services';
 import { collectionOfSet } from '../collection/collection-store';
 import { poolSize, quantityOf, type Pool } from '../../domain/collection/pool';
-import { KeepOffline } from '../offline/KeepOffline';
+import { OfflineButton, OfflineDialog } from '../offline/OfflineDialog';
 import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
-import { cardPath, myCardsPath, poolPath } from '../app/paths';
+import { cardPath, decksPath, myCardsPath, poolPath } from '../app/paths';
 import { SetBanner } from '../banner/SetBanner';
 
 /** Adresse de la fiche d'une carte. */
@@ -31,6 +32,18 @@ export function GalleryPage() {
     ),
   );
 
+  // La recherche (et ses filtres) se déplie depuis la loupe du bandeau ; elle reste ouverte
+  // tant qu'une recherche ou un filtre est en cours.
+  const filtering =
+    filters.query.trim() !== '' ||
+    filters.colors.length +
+      filters.rarities.length +
+      filters.types.length +
+      filters.manaValues.length >
+      0;
+  const [searchOpen, setSearchOpen] = useState(filtering);
+  const [offlineOpen, setOfflineOpen] = useState(false);
+
   // Dernière carte ajoutée en mode ajout, pour l'annoncer et pouvoir l'annuler.
   const [lastAdded, setLastAdded] = useState<Card | null>(null);
   const add = (card: Card) => {
@@ -48,12 +61,51 @@ export function GalleryPage() {
         cards={entry?.status === 'ready' ? entry.cards : undefined}
         title={title}
         titleId="titre-galerie"
+        actions={
+          <>
+            <button
+              type="button"
+              className="bandeau__menu"
+              aria-label="Recherche et filtres"
+              aria-expanded={searchOpen || filtering}
+              onClick={() => {
+                setSearchOpen((v) => !v);
+              }}
+            >
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-4-4" />
+              </svg>
+            </button>
+            <OfflineButton
+              setCode={setCode}
+              className="bandeau__menu"
+              disabled={entry?.status !== 'ready'}
+              onOpen={() => {
+                setOfflineOpen(true);
+              }}
+            />
+          </>
+        }
       />
-      <p>
-        <Link to={myCardsPath(setCode)} className="gallery__my-cards">
+      <nav className="extension-onglets" aria-label="Sections de l’extension">
+        <NavLink to={`/extensions/${setCode}`} end>
+          Galerie
+        </NavLink>
+        <NavLink to={myCardsPath(setCode)} className="gallery__my-cards">
           Mes cartes{owned > 0 ? ` (${String(owned)})` : ''}
-        </Link>
-      </p>
+        </NavLink>
+        <NavLink to={decksPath(setCode)}>Decks</NavLink>
+      </nav>
       {addingTo && (
         <div role="status" className="notice notice--adding">
           <p>Ajout au lot « {addingTo.name} » : touche une carte pour en ajouter un exemplaire.</p>
@@ -89,16 +141,27 @@ export function GalleryPage() {
               Scryfall est injoignable : cartes en cache du {formatShortDate(entry.fetchedAt)}.
             </p>
           )}
-          <KeepOffline setCode={setCode} cards={entry.cards} />
-          <GalleryFilters
-            filters={filters}
-            onChange={(patch) => {
-              cardsStore.getState().setFilters(setCode, patch);
-            }}
-            onReset={() => {
-              cardsStore.getState().resetFilters(setCode);
-            }}
-          />
+          {offlineOpen && (
+            <OfflineDialog
+              setCode={setCode}
+              setName={title}
+              cards={entry.cards}
+              onClose={() => {
+                setOfflineOpen(false);
+              }}
+            />
+          )}
+          {(searchOpen || filtering) && (
+            <GalleryFilters
+              filters={filters}
+              onChange={(patch) => {
+                cardsStore.getState().setFilters(setCode, patch);
+              }}
+              onReset={() => {
+                cardsStore.getState().resetFilters(setCode);
+              }}
+            />
+          )}
           <p className="gallery__count" aria-live="polite">
             {visible.length} carte{visible.length > 1 ? 's' : ''} sur {entry.cards.length}
           </p>

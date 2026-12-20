@@ -10,7 +10,8 @@
       "background": "#0b0b0d",
       "title": "#ffffff",
       "accent": "#ff4d4d",
-      "font": "bangers"
+      "font": "bangers",
+      "shape": "net"
     }
   ],
   "representatives": []

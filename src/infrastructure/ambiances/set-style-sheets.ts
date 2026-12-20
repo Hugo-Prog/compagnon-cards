@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { STYLE_FONTS, type SetStyleSheet } from '../../domain/sets/set-style';
+import { STYLE_FONTS, STYLE_SHAPES, type SetStyleSheet } from '../../domain/sets/set-style';
 
 const channel = z.number().int().min(0).max(255);
 const cssColor = z
@@ -22,7 +22,7 @@ export const setStyleSheetSchema = z.strictObject({
         accent: cssColor,
         font: z.enum(STYLE_FONTS).optional(),
         uppercase: z.boolean().optional(),
-        backdrop: z.enum(['etoiles']).optional(),
+        shape: z.enum(STYLE_SHAPES).optional(),
       }),
     )
     .min(1),

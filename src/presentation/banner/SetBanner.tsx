@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { displayName, type Card } from '../../domain/cards/card';
 import {
@@ -22,6 +22,7 @@ import {
   type BannerPrefs,
 } from './banner-prefs';
 import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
+import { useFicheTheme } from './use-fiche-theme';
 import { useSetLogos } from './use-set-logos';
 
 interface SetBannerProps {
@@ -33,6 +34,8 @@ interface SetBannerProps {
   title: string;
   /** Identifiant du titre, pour la section qui le porte. */
   titleId: string;
+  /** Boutons de l'écran, posés en haut du bandeau avant celui de son menu (rechercher…). */
+  actions?: ReactNode;
 }
 
 /** Une illustration montrée : l'image, et le crédit qui doit l'accompagner (CLAUDE.md). */
@@ -47,7 +50,7 @@ interface Shown {
  * son symbole, son titre (ou un logo importé) et le crédit de l'illustration. L'icône en haut
  * à droite ouvre son menu. À remonter pour chaque extension (`key`).
  */
-export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBannerProps) {
+export function SetBanner({ setCode, setInfo, cards, title, titleId, actions }: SetBannerProps) {
   const { setStyles } = useServices();
   const sheet = setStyles[setCode];
   const [prefs, setPrefs] = useState<BannerPrefs>(
@@ -60,7 +63,10 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBanner
       return next;
     });
   };
-  const [menuOpen, setMenuOpen] = useState(false);
+  // Le menu, et où le poser sur grand écran : sous son bouton.
+  const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number } | null>(null);
+  const menuOpen = menuAnchor !== null;
+  const [artistsShown, setArtistsShown] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   const [favorites] = useState(loadFavorites);
@@ -78,6 +84,9 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBanner
   useEffect(() => {
     if (style.font) loadStyleFont(style.font);
   }, [style.font]);
+  // Les couleurs et la forme de la fiche sur tout l'écran (une extension sans fiche garde la
+  // charte de l'appli).
+  useFicheTheme(sheet ? style : undefined, true);
 
   const universesBeyond = cards
     ? isUniversesBeyondSet(cards, { code: setCode, name: setInfo?.name ?? title })
@@ -111,11 +120,33 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBanner
   const singleBackdrop =
     single && backdropForCard(single.card, setInfo?.name ?? title, universesBeyond, setCode);
 
-  let credit: string | null = null;
+  let credit: ReactNode = null;
   if (single && singleBackdrop?.kind === 'illustration') {
     credit = `${displayName(single.card)} · ${singleBackdrop.credit}`;
   } else if (strip.length > 0) {
-    credit = `Terrains de l’extension · Illustrations : ${artistsOf(strip.map((s) => s.card)).join(', ')} — ${copyrightOf(universesBeyond, setInfo?.name ?? title, [setCode])}`;
+    // Une bande compte des dizaines d'artistes : le copyright reste visible, les noms se
+    // déplient d'un toucher (ils restent dans la même vue, comme le veut CLAUDE.md).
+    const artists = artistsOf(strip.map((s) => s.card));
+    credit = (
+      <>
+        Terrains de l’extension · {copyrightOf(universesBeyond, setInfo?.name ?? title, [setCode])}{' '}
+        <button
+          type="button"
+          className="bandeau__artistes"
+          aria-expanded={artistsShown}
+          onClick={() => {
+            setArtistsShown((v) => !v);
+          }}
+        >
+          {artistsShown
+            ? 'Masquer les artistes'
+            : `+ ${String(artists.length)} artiste${artists.length > 1 ? 's' : ''}`}
+        </button>
+        {artistsShown && (
+          <span className="bandeau__liste-artistes">Illustrations : {artists.join(', ')}</span>
+        )}
+      </>
+    );
   }
 
   const markBroken = (url: string) => {
@@ -128,7 +159,7 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBanner
     .join(' · ');
 
   const closeMenu = () => {
-    setMenuOpen(false);
+    setMenuAnchor(null);
     menuButton.current?.focus();
   };
 
@@ -151,10 +182,27 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBanner
 
   const classes = ['bandeau', `bandeau--${style.tone}`];
   if (showImage || single || strip.length > 0) classes.push('bandeau--illustre');
-  if (style.backdrop) classes.push(`bandeau--${style.backdrop}`);
 
   return (
     <>
+      {/*
+        Sur ordinateur, l'illustration couvre le haut de toute la page, sous un voile de la couleur
+        de l'extension ; le bandeau, transparent, n'en garde que le titre et le crédit.
+      */}
+      {(showImage || single) && (
+        <div
+          className="fond-page"
+          aria-hidden="true"
+          style={
+            {
+              '--bandeau-rgb': style.gradient.join(' '),
+              '--bandeau-fond': style.background,
+            } as React.CSSProperties
+          }
+        >
+          <img src={showImage ? ownImage : single?.image} alt="" />
+        </div>
+      )}
       <header
         ref={header}
         className={classes.join(' ')}
@@ -202,14 +250,16 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBanner
         <div className="bandeau__contenu">
           <div className="bandeau__haut">
             <Link to="/">← Extensions</Link>
+            {actions}
             <button
               ref={menuButton}
               type="button"
               className="bandeau__menu"
               aria-label="Bandeau de l’extension"
               aria-haspopup="dialog"
-              onClick={() => {
-                setMenuOpen(true);
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setMenuAnchor({ top: r.bottom + 8, right: window.innerWidth - r.right });
               }}
             >
               <svg
@@ -252,6 +302,7 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId }: SetBanner
 
       {menuOpen && (
         <BannerMenu
+          anchor={menuAnchor}
           setName={title}
           prefs={prefs}
           representativeCount={sheet?.representatives.length ?? 0}

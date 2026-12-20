@@ -32,7 +32,8 @@ de cartes. Les illustrations viennent de Scryfall au moment de l'affichage, avec
 - `gradient` : la couleur « r g b » du dégradé, posé depuis le bord du titre avec de la
   transparence : l'illustration reste visible à travers.
 - `font` : `bangers`, `cinzel`, `michroma`, `oranienbaum` ou `marcellus-sc` (licence OFL).
-- `backdrop` : `etoiles` pour un ciel étoilé derrière l'illustration (grand écran).
+- `shape` : forme des onglets, boutons et cadres : `cadre`, `pilule`, `net`, `menu` (fenêtres
+  de menu de jeu vidéo) ou `comics`.
 - `representatives` : les cartes les plus représentatives de l'extension, par clé
   « code/numéro », choisies à la main en regardant la galerie (les favorites qu'on y met avec
   l'étoile donnent une bonne liste). Vide : les terrains de l'extension servent.

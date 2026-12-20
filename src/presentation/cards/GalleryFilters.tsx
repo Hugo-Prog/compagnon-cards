@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import {
   CARD_TYPES,
   MAX_MANA_VALUE_FILTER,
@@ -55,9 +55,13 @@ interface GalleryFiltersProps {
   onReset: () => void;
 }
 
-/** Filtres de la galerie : recherche, couleur, rareté, type et coût de mana. */
+/**
+ * Filtres de la galerie : une barre de recherche (son libellé en indication dans le champ) et
+ * le bouton des filtres (entonnoir) qui déplie couleur, rareté, type et coût de mana.
+ */
 export function GalleryFilters({ filters, onChange, onReset }: GalleryFiltersProps) {
   const searchId = useId();
+  const panelId = useId();
   const manaLabel = (v: number) => (v === MAX_MANA_VALUE_FILTER ? `${String(v)}+` : String(v));
   const active =
     filters.colors.length +
@@ -65,23 +69,64 @@ export function GalleryFilters({ filters, onChange, onReset }: GalleryFiltersPro
     filters.types.length +
     filters.manaValues.length;
 
+  // Replié par défaut (sur téléphone, les filtres prendraient tout l'écran), sauf s'il y en a.
+  const [open, setOpen] = useState(active > 0);
+  const filtersLabel = `Filtres${active > 0 ? ` (${String(active)} actif${active > 1 ? 's' : ''})` : ''}`;
+
   return (
     <div className="gallery-filters">
-      <label htmlFor={searchId}>Rechercher une carte</label>
-      <input
-        id={searchId}
-        type="search"
-        placeholder="Nom en français ou en anglais"
-        value={filters.query}
-        onChange={(e) => {
-          onChange({ query: e.target.value });
-        }}
-      />
-      {/* Replié par défaut : sur téléphone, les filtres prendraient tout l'écran. */}
-      <details className="gallery-filters__panel">
-        <summary>
-          Filtres{active > 0 ? ` (${String(active)} actif${active > 1 ? 's' : ''})` : ''}
-        </summary>
+      <div className="gallery-filters__barre">
+        <label htmlFor={searchId} className="gallery-filters__recherche">
+          <span className="visually-hidden">Rechercher une carte</span>
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
+          </svg>
+          <input
+            id={searchId}
+            type="search"
+            placeholder="Rechercher une carte"
+            value={filters.query}
+            onChange={(e) => {
+              onChange({ query: e.target.value });
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="gallery-filters__entonnoir"
+          aria-label={filtersLabel}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => {
+            setOpen((v) => !v);
+          }}
+        >
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          >
+            <path d="M4 5h16l-6 8v5l-4 2v-7z" />
+          </svg>
+          {active > 0 && <span className="gallery-filters__compte">{active}</span>}
+        </button>
+      </div>
+      <div id={panelId} className="gallery-filters__panel" hidden={!open}>
         <ChipGroup
           legend="Couleur"
           values={COLOR_FILTERS}
@@ -130,7 +175,7 @@ export function GalleryFilters({ filters, onChange, onReset }: GalleryFiltersPro
             onChange({ manaValues });
           }}
         />
-      </details>
+      </div>
       {/* Rien à effacer tant qu'aucun filtre ni aucune recherche n'est en cours. */}
       {(active > 0 || filters.query.trim() !== '') && (
         <button type="button" className="button-secondary" onClick={onReset}>

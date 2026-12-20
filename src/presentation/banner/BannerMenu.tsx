@@ -1,20 +1,36 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { BannerSource, LandMode } from '../../domain/sets/banner';
+import type { BannerSource } from '../../domain/sets/banner';
 import type { SetStyle } from '../../domain/sets/set-style';
 import { ImportImage } from '../backdrop/ImportImage';
 import type { BannerPrefs } from './banner-prefs';
 import { imagesFromPaste, readClipboardImages } from './clipboard-images';
 import type { SetLogo } from './use-set-logos';
 
-const SOURCES: readonly { id: BannerSource; label: string }[] = [
-  { id: 'representatives', label: 'Les plus représentatives' },
-  { id: 'lands', label: 'Les terrains de l’extension' },
-  { id: 'emblematic', label: 'Au hasard parmi les marquantes' },
-  { id: 'favorites', label: 'Mes favorites' },
-  { id: 'image', label: 'Mon image' },
-];
+/** Les choix du menu : les terrains en comptent deux, côte à côte (un au hasard, ou tous). */
+type Choice = BannerSource | 'lands-scroll';
+
+const LABELS: Record<Choice, string> = {
+  representatives: 'Les plus représentatives',
+  lands: 'Terrain aléatoire',
+  'lands-scroll': 'Terrains défilants',
+  emblematic: 'Au hasard parmi les marquantes',
+  favorites: 'Mes favorites',
+  image: 'Mon image',
+};
+
+const patchOf = (choice: Choice): Partial<BannerPrefs> =>
+  choice === 'lands-scroll'
+    ? { source: 'lands', lands: 'scroll' }
+    : choice === 'lands'
+      ? { source: 'lands', lands: 'one' }
+      : { source: choice };
+
+const choiceOf = (prefs: BannerPrefs): Choice =>
+  prefs.source === 'lands' && prefs.lands === 'scroll' ? 'lands-scroll' : prefs.source;
 
 export interface BannerMenuProps {
+  /** Où poser le menu sur grand écran (sous son bouton) ; sur téléphone, il part du bas. */
+  anchor: { top: number; right: number } | null;
   setName: string;
   prefs: BannerPrefs;
   /** Nombre de cartes représentatives listées par la fiche de l'extension. */
@@ -52,15 +68,31 @@ export function BannerMenu(props: BannerMenuProps) {
   useEffect(() => {
     closeButton.current?.focus();
   }, []);
+  // Échap ferme, même quand le focus est sorti de la fenêtre (un bouton remplacé par un
+  // message, par exemple). Marqué comme traité : l'écran dessous ne recule pas aussi.
+  const { onClose } = props;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
 
-  const subtitle = (id: BannerSource): string => {
+  const subtitle = (id: Choice): string => {
     switch (id) {
       case 'representatives':
         return props.representativeCount > 0
           ? 'choisies pour cette extension'
           : 'pas encore choisies : les terrains en attendant';
       case 'lands':
-        return 'un terrain au hasard, ou tous qui défilent';
+        return 'un de ses terrains';
+      case 'lands-scroll':
+        return 'tous, sans fin';
       case 'emblematic':
         return 'rares, mythiques, légendaires, sans bordure…';
       case 'favorites':
@@ -71,6 +103,23 @@ export function BannerMenu(props: BannerMenuProps) {
         return 'importée de l’appareil, ou collée';
     }
   };
+
+  const option = (id: Choice) => (
+    <label className="bandeau-menu__option">
+      <input
+        type="radio"
+        name="bandeau-source"
+        checked={choiceOf(props.prefs) === id}
+        onChange={() => {
+          props.onChange(patchOf(id));
+        }}
+      />
+      <span>
+        <span>{LABELS[id]}</span>
+        <small>{subtitle(id)}</small>
+      </span>
+    </label>
+  );
 
   const paste = async (target: 'logo' | 'image') => {
     const images = await readClipboardImages();
@@ -88,15 +137,7 @@ export function BannerMenu(props: BannerMenuProps) {
   };
 
   return (
-    <div
-      className="bandeau-menu"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          props.onClose();
-        }
-      }}
-    >
+    <div className="bandeau-menu">
       <button
         type="button"
         className="bandeau-menu__voile"
@@ -105,7 +146,15 @@ export function BannerMenu(props: BannerMenuProps) {
         onClick={props.onClose}
       />
       <section
-        className="bandeau-menu__feuille"
+        className={`bandeau-menu__feuille${props.anchor ? ' bandeau-menu__feuille--ancree' : ''}`}
+        style={
+          props.anchor
+            ? ({
+                '--ancre-haut': `${String(props.anchor.top)}px`,
+                '--ancre-droite': `${String(props.anchor.right)}px`,
+              } as React.CSSProperties)
+            : undefined
+        }
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -125,64 +174,33 @@ export function BannerMenu(props: BannerMenuProps) {
 
         <fieldset className="bandeau-menu__groupe">
           <legend>Illustrations du bandeau</legend>
-          {SOURCES.map((s) => (
-            <div key={s.id} className="bandeau-menu__choix">
-              <label className="bandeau-menu__option">
-                <input
-                  type="radio"
-                  name="bandeau-source"
-                  checked={props.prefs.source === s.id}
-                  onChange={() => {
-                    props.onChange({ source: s.id });
-                  }}
-                />
-                <span>
-                  <span>{s.label}</span>
-                  <small>{subtitle(s.id)}</small>
-                </span>
-              </label>
-              {s.id === 'lands' && props.prefs.source === 'lands' && (
-                <div className="bandeau-menu__pastilles" role="group" aria-label="Terrains">
-                  {(
-                    [
-                      ['one', 'Un au hasard'],
-                      ['scroll', 'Qui défilent'],
-                    ] as const satisfies readonly (readonly [LandMode, string])[]
-                  ).map(([mode, label]) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      aria-pressed={props.prefs.lands === mode}
-                      onClick={() => {
-                        props.onChange({ lands: mode });
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {s.id === 'image' && props.prefs.source === 'image' && (
-                <div className="bandeau-menu__image">
-                  <ImportImage
-                    setName={props.setName}
-                    use="Bandeau de l’extension (et fond des parties)"
-                    hasImage={props.hasImage}
-                    onChoose={props.onImportImage}
-                    onReset={props.onResetImage}
-                  />
-                  <button
-                    type="button"
-                    className="button-secondary"
-                    onClick={() => void paste('image')}
-                  >
-                    Coller une image
-                  </button>
-                  {props.imageMessage && <p role="status">{props.imageMessage}</p>}
-                </div>
-              )}
+          {option('representatives')}
+          <div className="bandeau-menu__paire">
+            {option('lands')}
+            {option('lands-scroll')}
+          </div>
+          {option('emblematic')}
+          {option('favorites')}
+          {option('image')}
+          {props.prefs.source === 'image' && (
+            <div className="bandeau-menu__image">
+              <ImportImage
+                setName={props.setName}
+                use="Bandeau de l’extension (et fond des parties)"
+                hasImage={props.hasImage}
+                onChoose={props.onImportImage}
+                onReset={props.onResetImage}
+              />
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => void paste('image')}
+              >
+                Coller une image
+              </button>
+              {props.imageMessage && <p role="status">{props.imageMessage}</p>}
             </div>
-          ))}
+          )}
         </fieldset>
 
         <button

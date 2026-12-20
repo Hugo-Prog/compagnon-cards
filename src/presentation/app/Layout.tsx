@@ -156,8 +156,12 @@ export function Layout() {
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   }, [pathname]);
 
+  // La galerie d'une extension a son propre bandeau (titre, symbole) : sur téléphone, l'en-tête
+  // de l'appli y serait redondant.
+  const ownHeader = /^\/extensions\/[^/]+\/?$/.test(pathname);
+
   return (
-    <div className="layout">
+    <div className={`layout${ownHeader ? ' layout--bandeau' : ''}`}>
       <header className="layout__side">
         <div className="layout__brand">
           <svg

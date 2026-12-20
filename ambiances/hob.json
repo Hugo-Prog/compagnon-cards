@@ -6,11 +6,12 @@
       "id": "comte",
       "label": "La Comté",
       "tone": "sombre",
-      "gradient": [24, 52, 26],
+      "gradient": [30, 72, 34],
       "background": "#121a0e",
       "title": "#f3d38a",
       "accent": "#d8b45a",
-      "font": "cinzel"
+      "font": "cinzel",
+      "shape": "cadre"
     }
   ],
   "representatives": []

@@ -25,7 +25,8 @@ test('parcours : liste, galerie, fiche puis définition d’un mot-clé', async 
   await expect(page.getByText('8 cartes sur 8')).toBeVisible();
 
   // Filtre « rouge » : une seule carte rouge dans l'extension fictive.
-  await page.getByText(/^Filtres/).click();
+  await page.getByRole('button', { name: 'Recherche et filtres' }).click();
+  await page.getByRole('button', { name: 'Filtres', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Rouge' }).check();
   await expect(page.getByText('1 carte sur 8')).toBeVisible();
   await page.getByRole('button', { name: 'Effacer les filtres' }).click();
@@ -59,9 +60,11 @@ test('garder une extension hors ligne, puis la consulter en mode avion', async (
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 
   await page.getByRole('link', { name: new RegExp(EXTENSION.nom) }).click();
+  await page.getByRole('button', { name: 'Hors ligne', exact: true }).click();
   await expect(page.getByText(/Environ .* les images des 8 cartes/)).toBeVisible();
   await page.getByRole('button', { name: 'Garder hors ligne' }).click();
   await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
 
   // Mode avion : plus de Scryfall simulé, plus de réseau du tout.
   await context.unrouteAll({ behavior: 'ignoreErrors' });

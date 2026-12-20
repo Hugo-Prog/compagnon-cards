@@ -10,7 +10,8 @@
       "background": "#15100a",
       "title": "#f0d58c",
       "accent": "#d8b45a",
-      "font": "cinzel"
+      "font": "cinzel",
+      "shape": "cadre"
     }
   ],
   "representatives": []

@@ -11,7 +11,8 @@
       "title": "#000000",
       "accent": "#1d5fa8",
       "font": "oranienbaum",
-      "uppercase": true
+      "uppercase": true,
+      "shape": "net"
     },
     {
       "id": "menu",
@@ -21,7 +22,8 @@
       "background": "#050a24",
       "title": "#ffffff",
       "accent": "#7cc4ff",
-      "font": "cinzel"
+      "font": "cinzel",
+      "shape": "menu"
     }
   ],
   "representatives": []

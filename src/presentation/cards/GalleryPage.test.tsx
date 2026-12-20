@@ -74,11 +74,17 @@ describe('GalleryPage', () => {
     const user = userEvent.setup();
     renderGallery(() => Promise.resolve(result()));
     await screen.findByText('3 cartes sur 3');
+    // La loupe du bandeau déplie la recherche ; l'entonnoir, ses filtres.
+    await user.click(screen.getByRole('button', { name: 'Recherche et filtres' }));
     expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filtres' }));
 
     await user.click(screen.getByRole('checkbox', { name: 'Rouge' }));
     expect(screen.getByText('1 carte sur 3')).toBeInTheDocument();
-    expect(screen.getByText('Filtres (1 actif)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filtres (1 actif)' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
 
     await user.click(screen.getByRole('checkbox', { name: 'Créature' }));
     expect(screen.getByText('Aucune carte ne correspond à ces filtres.')).toBeInTheDocument();
@@ -92,6 +98,8 @@ describe('GalleryPage', () => {
     const user = userEvent.setup();
     renderGallery(() => Promise.resolve(result()));
     await screen.findByText('3 cartes sur 3');
+    await user.click(screen.getByRole('button', { name: 'Recherche et filtres' }));
+    await user.click(screen.getByRole('button', { name: 'Filtres' }));
 
     await user.type(screen.getByLabelText('Rechercher une carte'), 'ours');
     expect(screen.getByText('1 carte sur 3')).toBeInTheDocument();

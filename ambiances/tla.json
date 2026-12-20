@@ -10,7 +10,8 @@
       "background": "#f6ead2",
       "title": "#2b1d10",
       "accent": "#8a3b12",
-      "font": "marcellus-sc"
+      "font": "marcellus-sc",
+      "shape": "pilule"
     }
   ],
   "representatives": []

@@ -116,6 +116,18 @@ describe('bandeau en tête d’une extension', () => {
     expect(header?.querySelector('.bandeau__titre')).toHaveClass('bandeau__titre--capitales');
   });
 
+  it('habille tout l’écran aux couleurs et à la forme de la fiche, le temps qu’il est ouvert', async () => {
+    const { unmount } = renderBanner({ tst: FICHE });
+    await imageDuBandeau();
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue('--fond')).toBe('#ffffff');
+    expect(root.style.getPropertyValue('--accent')).toBe('#1d5fa8');
+    expect(root.style.getPropertyValue('--texte')).toBe('#000000');
+    expect(root.dataset.forme).toBeUndefined();
+    unmount();
+    expect(root.style.getPropertyValue('--fond')).toBe('');
+  });
+
   it('change de source, de terrain et de style depuis son menu, et s’en souvient', async () => {
     const user = userEvent.setup();
     const { unmount } = renderBanner({ tst: FICHE });
@@ -126,18 +138,22 @@ describe('bandeau en tête d’une extension', () => {
     expect(within(menu).getByRole('radio', { name: /Les plus représentatives/ })).toBeChecked();
 
     // Les terrains, qui défilent : tous à la suite, deux fois, avec leurs artistes.
-    await user.click(within(menu).getByRole('radio', { name: /Les terrains de l’extension/ }));
-    await user.click(within(menu).getByRole('button', { name: 'Qui défilent' }));
+    await user.click(within(menu).getByRole('radio', { name: /Terrains défilants/ }));
     const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
-    expect(header?.querySelectorAll('.bandeau__piste img')).toHaveLength(4);
+    if (!header) throw new Error('bandeau absent');
+    expect(header.querySelectorAll('.bandeau__piste img')).toHaveLength(4);
+    // Le copyright reste visible ; les artistes se déplient d'un toucher.
+    expect(header).toHaveTextContent('Terrains de l’extension · ™ & © Wizards of the Coast');
+    expect(header).not.toHaveTextContent('Peintre Un');
+    await user.click(within(header).getByRole('button', { name: '+ 2 artistes' }));
     expect(header).toHaveTextContent('Illustrations : Peintre Un, Peintre Deux');
     expect(within(menu).getByRole('button', { name: 'Une autre au hasard' })).toBeDisabled();
 
     // Un seul terrain, puis un autre au hasard.
-    await user.click(within(menu).getByRole('button', { name: 'Un au hasard' }));
+    await user.click(within(menu).getByRole('radio', { name: /Terrain aléatoire/ }));
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     await user.click(within(menu).getByRole('button', { name: 'Une autre au hasard' }));
-    expect(header?.querySelector('.bandeau__image')).toHaveAttribute(
+    expect(header.querySelector('.bandeau__image')).toHaveAttribute(
       'src',
       'https://cards.example.test/art_crop/t2.jpg',
     );

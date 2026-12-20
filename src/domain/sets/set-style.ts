@@ -17,6 +17,17 @@ export const STYLE_FONTS = [
 ] as const;
 export type StyleFont = (typeof STYLE_FONTS)[number];
 
+/**
+ * Formes des onglets, boutons et cadres de cartes :
+ * - `cadre` : coins discrets, filet de la couleur d'accent (Le Hobbit) ;
+ * - `pilule` : tout arrondis (Star Trek, Avatar) ;
+ * - `net` : coins vifs, aplats francs (Marvel, Final Fantasy clair) ;
+ * - `menu` : fenêtres de menu de jeu vidéo, dégradé et bord clair (Final Fantasy menu) ;
+ * - `comics` : penchés, bord blanc et ombre décalée (Spider-Man).
+ */
+export const STYLE_SHAPES = ['cadre', 'pilule', 'net', 'menu', 'comics'] as const;
+export type StyleShape = (typeof STYLE_SHAPES)[number];
+
 /** Une couleur « r g b », de 0 à 255, pour la composer avec une transparence en CSS. */
 export type Rgb = readonly [number, number, number];
 
@@ -39,8 +50,8 @@ export interface SetStyle {
   font?: StyleFont | undefined;
   /** Titre en capitales. */
   uppercase?: boolean | undefined;
-  /** Décor derrière l'illustration, là où elle ne couvre pas tout (grand écran). */
-  backdrop?: 'etoiles' | undefined;
+  /** Forme des onglets, des boutons et des cadres de cartes (voir `STYLE_SHAPES`). */
+  shape?: StyleShape | undefined;
 }
 
 export interface SetStyleSheet {
@@ -98,7 +109,8 @@ export function defaultStyle(colors: readonly (readonly string[])[]): SetStyle {
     tone: 'sombre',
     gradient: MANA_GRADIENTS[dominant] ?? [44, 48, 64],
     background: 'var(--fond)',
-    title: 'var(--texte)',
+    // Le titre est posé sur le dégradé sombre : toujours clair, même en mode clair.
+    title: '#f4f1ea',
     accent: 'var(--accent)',
   };
 }

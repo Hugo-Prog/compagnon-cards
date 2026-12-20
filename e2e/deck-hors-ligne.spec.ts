@@ -31,8 +31,10 @@ test('parcours complet : lot, trois decks, guide, deck gardé puis consulté en 
   await page.getByRole('link', { name: new RegExp(GRANDE_EXTENSION.nom) }).click();
   const total = GRANDE_EXTENSION.cartes + EXTENSION_BONUS.cartes;
   await expect(page.getByText(`${String(total)} cartes sur ${String(total)}`)).toBeVisible();
+  await page.getByRole('button', { name: 'Hors ligne', exact: true }).click();
   await page.getByRole('button', { name: 'Garder hors ligne' }).click();
   await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
 
   // Saisie du lot : 46 numéros, quelques doublons, et une carte bonus par son nom.
   await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
