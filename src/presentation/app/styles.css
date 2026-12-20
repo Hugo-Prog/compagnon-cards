@@ -661,6 +661,11 @@ a {
   gap: 0.75rem;
 }
 
+/* Replié : la règle « display » ci-dessus ne doit pas l'emporter sur l'attribut hidden. */
+.gallery-filters__panel[hidden] {
+  display: none;
+}
+
 .gallery-filters__panel summary {
   font-weight: 600;
   cursor: pointer;
@@ -4461,71 +4466,6 @@ button.collection__toggle {
     0 0 14px color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
-/* --- Sur ordinateur : l'illustration du bandeau sur le haut de toute la page --- */
-.fond-page {
-  display: none;
-}
-
-@media (min-width: 64rem) {
-  .layout__content {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .fond-page {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    display: block;
-    height: min(100vh, 60rem);
-    overflow: hidden;
-    background: var(--bandeau-fond);
-  }
-
-  /* L'illustration de la carte, intacte ; le voile seul la fond dans la page. */
-  .fond-page img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 50% 30%;
-  }
-
-  .fond-page::after {
-    position: absolute;
-    inset: 0;
-    content: '';
-    background:
-      linear-gradient(
-        90deg,
-        rgb(var(--bandeau-rgb) / 92%) 0%,
-        rgb(var(--bandeau-rgb) / 72%) 28%,
-        rgb(var(--bandeau-rgb) / 25%) 60%,
-        rgb(var(--bandeau-rgb) / 10%) 100%
-      ),
-      linear-gradient(
-        180deg,
-        transparent 35%,
-        rgb(var(--bandeau-rgb) / 85%) 72%,
-        var(--bandeau-fond) 100%
-      );
-  }
-
-  /* Le bandeau ne garde que son texte : l'illustration est derrière toute la page. */
-  .layout--bandeau .bandeau.bandeau--illustre:not(:has(.bandeau__piste)) {
-    min-height: 20rem;
-    background: transparent;
-  }
-
-  .layout--bandeau .bandeau.bandeau--illustre:not(:has(.bandeau__piste)) .bandeau__image,
-  .layout--bandeau .bandeau.bandeau--illustre:not(:has(.bandeau__piste)) .bandeau__voile {
-    display: none;
-  }
-
-  .layout--bandeau .bandeau--illustre .bandeau__contenu {
-    padding-left: 0;
-  }
-}
-
 /* Les deux choix de terrains, côte à côte, gardent la hauteur des autres choix. */
 .bandeau-menu__paire .bandeau-menu__option {
   gap: 0.45rem;
@@ -4536,4 +4476,41 @@ button.collection__toggle {
 .bandeau-menu__boutons {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* --- Sur ordinateur, la galerie d'une extension part du menu de gauche, comme la maquette --- */
+@media (min-width: 64rem) {
+  .layout--bandeau .layout__main {
+    max-width: none;
+    padding: 0 2.5rem 1.5rem;
+  }
+
+  .layout--bandeau .bandeau {
+    margin: 0 -2.5rem 1.5rem;
+    border-radius: 0;
+  }
+
+  .layout--bandeau .bandeau__contenu {
+    padding: 1.25rem 2.5rem 1.75rem;
+  }
+
+  .layout--bandeau .layout__footer {
+    max-width: none;
+    padding-inline: 2.5rem;
+  }
+}
+
+/* De l'air entre le surtitre, le titre, le crédit et les copyrights. */
+.bandeau__bloc {
+  gap: 0.55rem;
+}
+
+.bandeau__credit {
+  max-width: 40rem;
+  margin-top: 0.15rem;
+}
+
+.bandeau__artistes {
+  margin-left: 0.35rem;
+  vertical-align: baseline;
 }

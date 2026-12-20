@@ -26,6 +26,9 @@ test('parcours : liste, galerie, fiche puis définition d’un mot-clé', async 
 
   // Filtre « rouge » : une seule carte rouge dans l'extension fictive.
   await page.getByRole('button', { name: 'Recherche et filtres' }).click();
+  // La loupe n'ouvre que la barre de recherche ; l'entonnoir déplie les filtres.
+  await expect(page.getByRole('searchbox', { name: 'Rechercher une carte' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Rouge' })).toBeHidden();
   await page.getByRole('button', { name: 'Filtres', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Rouge' }).check();
   await expect(page.getByText('1 carte sur 8')).toBeVisible();

@@ -185,24 +185,6 @@ export function SetBanner({ setCode, setInfo, cards, title, titleId, actions }: 
 
   return (
     <>
-      {/*
-        Sur ordinateur, l'illustration couvre le haut de toute la page, sous un voile de la couleur
-        de l'extension ; le bandeau, transparent, n'en garde que le titre et le crédit.
-      */}
-      {(showImage || single) && (
-        <div
-          className="fond-page"
-          aria-hidden="true"
-          style={
-            {
-              '--bandeau-rgb': style.gradient.join(' '),
-              '--bandeau-fond': style.background,
-            } as React.CSSProperties
-          }
-        >
-          <img src={showImage ? ownImage : single?.image} alt="" />
-        </div>
-      )}
       <header
         ref={header}
         className={classes.join(' ')}
