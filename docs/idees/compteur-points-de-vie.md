@@ -101,3 +101,27 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
   - **Carte vedette** : gardée pour une carte dont l'artiste est inconnu (la carte entière,
     intacte, de biais, avec un halo autour) ; un toucher l'ouvre en grand.
   - Les cartes de l'extension elle-même passent avant celles de ses feuilles bonus.
+
+## Galerie, favorites, menu compact et grand écran (20 décembre 2026)
+
+Retour de Hugo après essai : joli sur téléphone, très laid sur un grand écran de PC, menu trop
+envahissant, et l'envie de choisir les illustrations.
+
+- **Quelle carte au hasard** : d'abord les **favorites** de l'extension (marquées d'une étoile
+  dans la galerie, gardées sur l'appareil par extension) ; sans favorites, les cartes
+  **emblématiques** (rares, mythiques ou légendaires, souvent les illustrations les plus
+  marquantes), s'il y en a au moins six ; sinon toutes. Deviner une « jolie » illustration est
+  impossible : les favorites laissent la personne décider.
+- **Choisir une illustration précise** : dans le menu, l'**aperçu** du fond de chaque joueur
+  (vignette, nom de la carte, artiste) ouvre la **galerie** de toutes les illustrations de son
+  extension. Toucher une vignette la met en fond tout de suite, et elle reste d'une partie à
+  l'autre ; « Au hasard » (le dé de l'aperçu, ou le bouton de la galerie) revient au tirage.
+  Vignettes selon les règles : l'illustration seule d'une carte classique, avec son artiste et le
+  copyright ; la carte entière pour Universes Beyond. Les images se chargent au fil du défilement.
+- **Menu compact** : sur téléphone, il ne couvre qu'une moitié (celle d'en haut ; celle d'en bas
+  quand on règle le fond du joueur d'en haut), pour voir l'autre moitié changer en direct. Sur un
+  grand écran, c'est un panneau sur le côté. Nom et couleur tiennent sur une ligne, l'historique
+  est replié.
+- **Grand écran** : quand une moitié est très large (plus de 1,9 fois plus large que haute),
+  l'illustration n'est plus étirée sur toute la largeur. Elle reste centrée, à une largeur proche
+  de sa forme d'origine, nette, et le dégradé sombre la fond dans le noir sur ses côtés.

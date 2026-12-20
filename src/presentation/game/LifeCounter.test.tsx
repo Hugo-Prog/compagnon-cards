@@ -204,8 +204,12 @@ describe('compteur de points de vie', () => {
       'true',
     );
 
-    // Historique.
-    const historique = within(menu).getByRole('region', { name: 'Historique' });
+    // Historique, replié pour gagner de la place.
+    const historique = within(menu)
+      .getByText(/^Historique \(\d+\)$/)
+      .closest('details');
+    if (!historique) throw new Error('historique absent');
+    expect(historique).toHaveTextContent('Historique (2)');
     expect(historique).toHaveTextContent('Hugo : −1 points de vie');
     expect(historique).toHaveTextContent('Adversaire : +1 poison');
 
@@ -294,9 +298,9 @@ describe('compteur de points de vie', () => {
       'Ourse des bois · Illustration : Artiste Un — ™ & © Wizards of the Coast',
     );
 
-    // « Autre carte » tire une autre illustration ; une nouvelle partie aussi.
+    // « Au hasard » tire une autre illustration ; une nouvelle partie aussi.
     hasard.mockReturnValue(0.9);
-    await user.click(screen.getByRole('button', { name: 'Autre carte' }));
+    await user.click(screen.getByRole('button', { name: 'Illustration au hasard pour Moi' }));
     expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
       'src',
       'https://cards.example.test/art_crop/t2.jpg',
@@ -313,6 +317,90 @@ describe('compteur de points de vie', () => {
     await user.click(screen.getByRole('button', { name: 'Fermer le menu' }));
     await user.click(within(moi).getByRole('button', { name: /^Voir la carte : Ourse des bois/ }));
     expect(screen.getByRole('dialog', { name: /Ourse des bois/ })).toBeInTheDocument();
+  });
+
+  it('choisit une illustration précise dans la galerie, et des favorites pour le hasard', async () => {
+    const user = userEvent.setup();
+    const hasard = vi.spyOn(Math, 'random').mockReturnValue(0);
+    renderRoute('/partie', partieServices());
+    const moi = screen.getByRole('region', { name: 'Moi' });
+    const fond = () => moi.querySelector('.partie__illustration img')?.getAttribute('src');
+    const { choixMoi } = await openSides(user);
+    await user.selectOptions(choixMoi, 'tst');
+    await vi.waitFor(() => {
+      expect(moi).toHaveAttribute('data-fond', 'illustration');
+    });
+
+    // L'aperçu du fond ouvre la galerie de l'extension.
+    await user.click(screen.getByRole('button', { name: "Choisir l'illustration de Moi" }));
+    let galerie = screen.getByRole('region', { name: 'Illustrations : Extension de test' });
+    const choix = () =>
+      within(galerie).getAllByRole('button', { name: /^Choisir l'illustration : / });
+    expect(choix()).toHaveLength(2);
+    // Illustration seule d'une carte classique : avec son artiste, et le copyright.
+    expect(within(galerie).getByText('Artiste Deux')).toBeInTheDocument();
+    expect(galerie).toHaveTextContent('Illustrations ™ & © Wizards of the Coast.');
+
+    // Choisir une illustration la met en fond tout de suite, et elle reste d'une partie à l'autre.
+    await user.click(
+      within(galerie).getByRole('button', { name: "Choisir l'illustration : Elfe guetteuse" }),
+    );
+    expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+    expect(
+      within(galerie).getByRole('button', { name: "Choisir l'illustration : Elfe guetteuse" }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(galerie).getByRole('button', { name: 'Terminé' }));
+    hasard.mockReturnValue(0);
+    await user.click(screen.getByRole('button', { name: 'Nouvelle partie' }));
+    await user.click(screen.getByRole('button', { name: 'Oui, nouvelle partie' }));
+    expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
+
+    // Une favorite : le hasard ne tire plus que parmi elle(s), gardées sur l'appareil.
+    await user.click(screen.getByRole('button', { name: "Choisir l'illustration de Moi" }));
+    galerie = screen.getByRole('region', { name: 'Illustrations : Extension de test' });
+    await user.click(
+      within(galerie).getByRole('button', { name: 'Ajouter aux favorites : Ourse des bois' }),
+    );
+    expect(
+      within(galerie).getByRole('button', { name: 'Retirer des favorites : Ourse des bois' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    hasard.mockReturnValue(0.99);
+    await user.click(within(galerie).getByRole('button', { name: /^Au hasard/ }));
+    expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
+    await user.click(within(galerie).getByRole('button', { name: 'Favorites (1)' }));
+    expect(choix()).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem('compagnon-cards.fonds-favoris') ?? '{}')).toEqual({
+      tst: ['t1'],
+    });
+
+    // Échap referme la galerie, puis le menu.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: /^Illustrations/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Menu de la partie' })).toBeInTheDocument();
+  });
+
+  it('montre les cartes Universes Beyond entières dans la galerie', async () => {
+    const user = userEvent.setup();
+    renderRoute('/partie', partieServices());
+    const { choixAdversaire } = await openSides(user);
+    await user.selectOptions(choixAdversaire, 'stk');
+    await user.click(
+      await screen.findByRole('button', { name: "Choisir l'illustration de Adversaire" }),
+    );
+    await vi.waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Illustrations : Star Trek' })).toBeInTheDocument();
+    });
+    const galerie = screen.getByRole('region', { name: 'Illustrations : Star Trek' });
+    const tuile = within(galerie).getByRole('button', {
+      name: "Choisir l'illustration : Capitaine fictif",
+    });
+    expect(tuile.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/small/k1.jpg',
+    );
+    expect(galerie).toHaveTextContent(
+      'Illustrations ™ & © CBS Studios Inc., ™ & © Wizards of the Coast.',
+    );
   });
 
   it('met en fond l’image choisie sur l’appareil pour l’extension, puis reprend le dessin', async () => {

@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import {
   backdropCandidates,
+  backdropForCard,
+  backdropPool,
   cardBackdrop,
   copyrightOf,
+  galleryThumbnail,
+  isEmblematic,
+  isUniversesBeyondSet,
+  MIN_EMBLEMATIC,
   isUniversesBeyond,
   pickBackdropCard,
   WIZARDS_COPYRIGHT,
@@ -89,5 +95,65 @@ describe('fond tiré des cartes', () => {
       kind: 'illustration',
       card: { id: 'b1' },
     });
+  });
+
+  it('reconnaît les cartes emblématiques : rares, mythiques ou légendaires', () => {
+    expect(isEmblematic({ rarity: 'common', typeLine: 'Creature — Bear' })).toBe(false);
+    expect(isEmblematic({ rarity: 'rare', typeLine: 'Instant' })).toBe(true);
+    expect(isEmblematic({ rarity: 'mythic', typeLine: 'Sorcery' })).toBe(true);
+    expect(isEmblematic({ rarity: 'uncommon', typeLine: 'Legendary Creature — Hero' })).toBe(true);
+  });
+
+  it('tire parmi les favorites, sinon les emblématiques s’il y en a assez, sinon toutes', () => {
+    const communes = Array.from({ length: 4 }, (_, i) =>
+      makeCard({ id: `co${String(i)}`, rarity: 'common' }),
+    );
+    const rares = Array.from({ length: MIN_EMBLEMATIC }, (_, i) =>
+      makeCard({ id: `ra${String(i)}`, rarity: 'rare' }),
+    );
+    const bonus = makeCard({ id: 'bo1', set: 'bon', rarity: 'common' });
+    const ids = (cards: { id: string }[]) => cards.map((c) => c.id);
+
+    // Trop peu d'emblématiques : toutes les cartes de l'extension, sans la feuille bonus.
+    expect(ids(backdropPool([...communes, rares[0] ?? ours, bonus], 'tst'))).toHaveLength(5);
+    // Assez d'emblématiques : seulement elles.
+    expect(ids(backdropPool([...communes, ...rares, bonus], 'tst'))).toEqual(ids(rares));
+    // Des favorites (même d'une feuille bonus) : seulement elles ; un identifiant inconnu ne compte pas.
+    expect(ids(backdropPool([...communes, ...rares, bonus], 'tst', ['bo1', 'co2', 'zzz']))).toEqual(
+      ['bo1', 'co2'],
+    );
+    expect(ids(backdropPool([...communes], 'tst', ['zzz']))).toEqual(ids(communes));
+  });
+
+  it('garde la carte choisie à la main, et retombe sur le tirage si elle n’existe plus', () => {
+    expect(cardBackdrop([ours, elfe], TEST, 0, { chosen: 'c2' })).toMatchObject({
+      card: { id: 'c2' },
+    });
+    expect(cardBackdrop([ours, elfe], TEST, 0, { chosen: 'disparue' })).toMatchObject({
+      card: { id: 'c1' },
+    });
+    expect(cardBackdrop([ours, elfe], TEST, 0, { favorites: ['c2'] })).toMatchObject({
+      card: { id: 'c2' },
+    });
+  });
+
+  it('donne le fond d’une carte précise, et sa vignette selon les règles des images', () => {
+    expect(backdropForCard(ours, 'Extension de test', false)).toMatchObject({
+      kind: 'illustration',
+      credit: `Illustration : Artiste Un — ${WIZARDS_COPYRIGHT}`,
+    });
+    expect(backdropForCard(sansImage, 'Extension de test', false)).toBeUndefined();
+    expect(isUniversesBeyondSet([ours], TEST)).toBe(false);
+    expect(isUniversesBeyondSet([{ ...ours, securityStamp: 'triangle' }], TEST)).toBe(true);
+    // Hors fond plein écran : l'illustration seule d'une carte classique, la carte entière sinon.
+    expect(galleryThumbnail(ours, false, 'Extension de test')).toEqual({
+      kind: 'illustration',
+      url: 'https://cards.example.test/art_crop/c001.jpg',
+    });
+    expect(galleryThumbnail(ours, true, 'Star Trek')).toEqual({
+      kind: 'carte',
+      url: 'https://cards.example.test/small/c001.jpg',
+    });
+    expect(galleryThumbnail(sansImage, false, 'Extension de test')).toBeUndefined();
   });
 });

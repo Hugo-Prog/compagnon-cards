@@ -2278,6 +2278,37 @@ button.collection__toggle {
   filter: none;
 }
 
+/* Moitié très large (PC, tablette en paysage) : l'illustration n'est plus étirée sur toute la
+   largeur (floue, réduite à une bande). Elle reste centrée, à une largeur proche de sa forme
+   d'origine, et le dégradé sombre la fond dans le noir sur ses côtés. */
+@container (min-aspect-ratio: 19 / 10) {
+  .partie__illustration--carte img {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: min(100%, 190cqh);
+    height: 100%;
+    translate: -50% 0;
+  }
+
+  .partie__illustration--carte::after {
+    background:
+      linear-gradient(
+        to right,
+        var(--illustration-fond) calc(50% - 95cqh),
+        transparent calc(50% - 95cqh + 30cqh),
+        transparent calc(50% + 95cqh - 30cqh),
+        var(--illustration-fond) calc(50% + 95cqh)
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--illustration-fond) 60%, transparent) 0%,
+        color-mix(in srgb, var(--illustration-fond) 30%, transparent) 50%,
+        color-mix(in srgb, var(--illustration-fond) 75%, transparent) 100%
+      );
+  }
+}
+
 .partie__joueur--carte .partie__vie {
   paint-order: stroke fill;
   -webkit-text-stroke: 0.06em var(--illustration-fond);
@@ -2400,6 +2431,27 @@ button.collection__toggle {
 
 .partie__joueur--illustre .partie__vie {
   text-shadow: 0 0.03em 0.15em color-mix(in srgb, var(--illustration-fond) 85%, transparent);
+}
+
+/* Chaque zone a sa rangée : le menu peut alors se poser sur une moitié sans décaler les autres. */
+.partie > * {
+  grid-column: 1;
+}
+
+.partie__joueur {
+  grid-row: 3;
+}
+
+.partie__joueur--face {
+  grid-row: 1;
+}
+
+.partie__milieu {
+  grid-row: 2;
+}
+
+.partie__bandeau {
+  grid-row: 4;
 }
 
 /* L'adversaire est assis en face : sa moitié est retournée. */
@@ -2741,25 +2793,79 @@ button.collection__toggle {
   height: 1.25rem;
 }
 
+/* Le menu : en portrait, il ne couvre qu'une moitié (celle d'en haut ; celle d'en bas quand on
+   règle le fond du joueur d'en haut), pour voir l'autre en direct. En paysage (téléphone tourné,
+   tablette, PC), c'est un panneau sur le côté, au-dessus du bandeau. */
 .partie__menu {
-  position: fixed;
-  inset: auto 0 0;
   z-index: 20;
   display: grid;
-  gap: 1rem;
-  max-height: 75vh;
-  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  grid-row: 1;
+  grid-column: 1;
+  align-content: start;
+  gap: 0.7rem;
+  min-height: 0;
+  padding: 0.75rem 0.9rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface-pleine);
-  border-top: 1px solid var(--fiche-bordure);
-  border-radius: 1.1rem 1.1rem 0 0;
+  border-bottom: 1px solid var(--fiche-bordure);
   box-shadow: var(--fiche-ombre);
 }
 
-.partie__fermer {
+/* Menu ouvert : la pièce, le dé et le score de la ligne de partage s'effacent. */
+.partie--menu .partie__milieu {
+  visibility: hidden;
+}
+
+.partie__menu--bas {
+  grid-row: 3;
+  border-top: 1px solid var(--fiche-bordure);
+  border-bottom: none;
+}
+
+@media (orientation: landscape) and (min-width: 40rem) {
+  .partie__menu,
+  .partie__menu--bas {
+    grid-row: 1 / 4;
+    justify-self: end;
+    width: min(26rem, 45vw);
+    border-top: none;
+    border-bottom: none;
+    border-left: 1px solid var(--fiche-bordure);
+  }
+}
+
+.partie__menu-entete {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.partie__menu-entete .partie__titre {
   margin: 0;
+}
+
+.partie__fermer {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--texte);
+  background: transparent;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.partie__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
 }
 
 .partie__option {
@@ -2767,33 +2873,40 @@ button.collection__toggle {
   gap: 0.5rem;
   align-items: center;
   min-height: 2.75rem;
+  font-size: 0.9rem;
 }
 
-.partie__cotes {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0;
-  margin: 0;
-  border: none;
-}
-
-.partie__cotes legend {
-  margin-bottom: 0.5rem;
-  font-weight: 700;
-}
-
+/* Les réglages d'un joueur : nom et couleur sur une ligne, son extension, son fond. */
 .partie__cote {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: color-mix(in srgb, var(--champ) 55%, transparent);
+  border: 1px solid var(--bordure);
+  border-radius: 0.75rem;
+}
+
+.partie__cote-ligne {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: flex-end;
+  gap: 0.5rem;
+  align-items: center;
 }
 
-.partie__cote label {
-  display: grid;
-  flex: 1 1 12rem;
-  gap: 0.25rem;
+.partie__nom-champ {
+  flex: 1 1 7rem;
   min-width: 0;
+}
+
+.partie__nom-champ input {
+  width: 100%;
+}
+
+.partie__extension {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--texte-doux);
 }
 
 .partie__cote select {
@@ -2835,13 +2948,98 @@ button.collection__toggle {
   color: var(--texte-doux);
 }
 
+/* L'aperçu du fond d'un joueur : vignette, nom, artiste, et le dé « au hasard ». */
+.partie__apercu {
+  display: grid;
+  flex-basis: 100%;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.4rem;
+  background: var(--champ);
+  border: 1px solid var(--bordure);
+  border-radius: 0.75rem;
+}
+
+.partie__vignette {
+  justify-self: center;
+  width: 5.5rem;
+  aspect-ratio: 4 / 3;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--illustration-fond);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.5rem;
+  box-shadow: none;
+}
+
+.partie__vignette img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Carte Universes Beyond : entière, jamais rognée. */
+.partie__vignette--carte {
+  width: 3.6rem;
+  aspect-ratio: 488 / 680;
+}
+
+.partie__vignette--carte img {
+  object-fit: contain;
+}
+
+.partie__apercu-texte {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.partie__apercu-texte strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.partie__apercu-texte small {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+}
+
+.partie__apercu-hasard {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  color: var(--texte);
+  background: transparent;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.partie__apercu-hasard[aria-pressed='true'] {
+  color: var(--or);
+  border-color: var(--or);
+}
+
+.partie__apercu-hasard svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
 .partie__fond-message:empty {
   display: none;
 }
 
 .partie__couleurs {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.3rem;
 }
 
 .partie__couleur {
@@ -2864,10 +3062,188 @@ button.collection__toggle {
 
 .partie__historique {
   padding-left: 1.25rem;
+  margin: 0.4rem 0 0;
+}
+
+.partie__historique-replie summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.partie__quitter {
   margin: 0;
+  font-size: 0.9rem;
 }
 
 .partie__mention {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+}
+
+/* --- Galerie des illustrations de fond --- */
+.galerie {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.galerie__entete,
+.galerie__outils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.galerie__titre {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.galerie__filtres {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.galerie__filtre,
+.galerie__hasard {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--texte);
+  background: var(--champ);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.galerie__filtre[aria-pressed='true'],
+.galerie__hasard[aria-pressed='true'] {
+  color: var(--sur-or);
+  background: var(--or);
+  border-color: var(--or);
+}
+
+.galerie__hasard {
+  display: inline-grid;
+  justify-items: start;
+  line-height: 1.2;
+  border-radius: 0.75rem;
+}
+
+.galerie__hasard small {
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.galerie__grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.galerie__tuile {
+  position: relative;
+}
+
+.galerie__choix {
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  padding: 0 0 0.35rem;
+  overflow: hidden;
+  font: inherit;
+  color: var(--texte);
+  text-align: left;
+  background: var(--champ);
+  border: 2px solid var(--bordure);
+  border-radius: 0.6rem;
+  box-shadow: none;
+}
+
+/* L'illustration seule d'une carte classique, en vignette. */
+.galerie__choix img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--illustration-fond);
+}
+
+/* Une carte Universes Beyond : entière, jamais rognée (sa ligne de copyright reste visible). */
+.galerie__choix--carte img {
+  aspect-ratio: 488 / 680;
+  object-fit: contain;
+}
+
+.galerie__nom,
+.galerie__artiste {
+  padding: 0 2.9rem 0 0.45rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.galerie__nom {
+  padding-top: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.galerie__artiste {
+  font-size: 0.7rem;
+  color: var(--texte-doux);
+}
+
+.galerie__choix[aria-pressed='true'] {
+  border-color: var(--or);
+  box-shadow: 0 0 0 2px var(--or);
+}
+
+.galerie__tuile[data-actuelle] .galerie__choix:not([aria-pressed='true']) {
+  border-color: color-mix(in srgb, var(--or) 55%, transparent);
+}
+
+/* L'étoile des favorites : sous l'image, jamais dessus. */
+.galerie__favori {
+  position: absolute;
+  right: 0.15rem;
+  bottom: 0.15rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  font-size: 1.35rem;
+  line-height: 1;
+  color: var(--texte-doux);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.galerie__favori[aria-pressed='true'] {
+  color: var(--or);
+}
+
+.galerie__favori:focus-visible,
+.galerie__choix:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.galerie__vide,
+.galerie__mention {
+  margin: 0;
   font-size: 0.75rem;
   color: var(--texte-doux);
 }
