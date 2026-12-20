@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { COLORS, displayName } from '../../domain/cards/card';
 import type { PoolCard } from '../../domain/collection/pool';
 import { basicLandLabel } from '../../domain/deck/deck';
@@ -9,6 +9,7 @@ import type {
   ProposedCard,
 } from '../../domain/recommendation/deck-proposals';
 import { CardSheet } from '../cards/CardSheet';
+import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount } from '../format';
 import { PLAY_GUIDE_ID, PlayGuideSection } from '../guides/PlayGuideSection';
@@ -133,7 +134,8 @@ export function DeckView({
   /** Actions propres à l'écran (garder, copier, supprimer…). */
   children?: ReactNode;
 }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  // Carte ouverte gardée dans l'adresse : « retour » depuis la fiche complète rouvre la fiche.
+  const [openId, setOpenId] = useOpenCard();
   // Cartes dans l'ordre de l'écran (piles par coût), pour passer de l'une à l'autre dans la fiche.
   const ordered = byCost(proposal.spells).flatMap(([, items]) => items);
   const openIndex = ordered.findIndex((s) => s.card.id === openId);

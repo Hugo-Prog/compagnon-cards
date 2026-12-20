@@ -13,6 +13,17 @@ import { KeywordList } from './KeywordList';
 import { ManaCost } from './ManaSymbols';
 import { useCardSwipe } from './swipe';
 
+/**
+ * État de navigation posé par les liens de la fiche vers la fiche complète : la page de la
+ * carte propose alors « Retour », qui revient à l'écran d'où l'on vient, fiche rouverte.
+ */
+export const FROM_SHEET = { fromSheet: true } as const;
+
+/** Vrai si la page a été ouverte depuis la fiche d'un écran (deck, lot, collection). */
+export function isFromSheet(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'fromSheet' in state;
+}
+
 const score = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
 /** Note sur 5 en étoiles (demi-étoiles comprises), lue en clair par les lecteurs d'écran. */
@@ -147,15 +158,23 @@ export function CardSheet({
         )}
         <div className="sheet__head">
           {/* La clé rejoue l'apparition de l'image à chaque nouvelle carte. */}
+          {/* Toucher la petite carte ouvre sa fiche complète, comme le bouton du bas. */}
           {images ? (
-            <img
-              key={card.id}
-              className="sheet__image"
-              src={images.normal}
-              alt=""
-              width={488}
-              height={680}
-            />
+            <Link
+              to={cardPath(card, setCode)}
+              state={FROM_SHEET}
+              className="sheet__image-link"
+              aria-label={`Fiche complète : ${name}`}
+            >
+              <img
+                key={card.id}
+                className="sheet__image"
+                src={images.normal}
+                alt=""
+                width={488}
+                height={680}
+              />
+            </Link>
           ) : null}
           <div className="sheet__summary">
             <h2 id={titleId} className="sheet__title">
@@ -192,7 +211,11 @@ export function CardSheet({
         <KeywordList key={card.id} keywords={card.keywords} />
         {children}
         <div className="sheet__footer">
-          <Link to={cardPath(card, setCode)} className="button-like button-secondary">
+          <Link
+            to={cardPath(card, setCode)}
+            state={FROM_SHEET}
+            className="button-like button-secondary"
+          >
             Fiche complète
           </Link>
           <button type="button" onClick={onClose}>

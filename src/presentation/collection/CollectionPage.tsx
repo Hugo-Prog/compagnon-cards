@@ -22,6 +22,7 @@ import {
   useSetsStore,
 } from '../app/services';
 import { CardSheet } from '../cards/CardSheet';
+import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
 import { decksPath } from '../decks/DecksPage';
 import { formatCardCount, formatShortDate } from '../format';
@@ -74,11 +75,13 @@ export function CollectionPage() {
   const bySet = useCardsStore((s) => s.bySet);
   const wide = useWideScreen();
   const searchId = useId();
-  const [view, setView] = useState<'ext' | 'all'>('ext');
   const [query, setQuery] = useState('');
   // Téléphone : les extensions ouvertes (la première au départ) ; grand écran : toutes.
   const [opened, setOpened] = useState<ReadonlySet<string> | null>(null);
-  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  // Carte ouverte gardée dans l'adresse : « retour » depuis la fiche complète rouvre la fiche,
+  // et l'écran revient alors sur « Toutes mes cartes », la seule vue qui ouvre des fiches.
+  const [openCardId, setOpenCardId] = useOpenCard();
+  const [view, setView] = useState<'ext' | 'all'>(() => (openCardId === null ? 'ext' : 'all'));
 
   const groups = useMemo(() => groupPoolsBySet(pools), [pools]);
   // Les cartes des extensions des lots, principales et complémentaires.

@@ -15,6 +15,7 @@ import {
 } from '../../domain/collection/pool';
 import { useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { CardSheet } from '../cards/CardSheet';
+import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
 import { Thumbnail } from '../cards/Thumbnail';
 import { useCardsOfSets } from '../cards/use-set-cards';
@@ -386,7 +387,8 @@ function NameEntry({
 function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: string }) {
   const { collectionStore } = useServices();
   const [filter, setFilter] = useState<PoolColorGroup | 'all'>('all');
-  const [openId, setOpenId] = useState<string | null>(null);
+  // Carte ouverte gardée dans l'adresse : « retour » depuis la fiche complète rouvre la fiche.
+  const [openId, setOpenId] = useOpenCard();
   const counts = countByColorGroup(contents);
   const groups = GROUP_ORDER.filter((g) => counts[g]);
   const active = filter !== 'all' && !counts[filter] ? 'all' : filter;

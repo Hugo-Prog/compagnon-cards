@@ -165,6 +165,27 @@ describe('Mes cartes : toute la collection', () => {
     expect(screen.getByText('Aucune carte ne correspond.')).toBeVisible();
   });
 
+  it('revient de la fiche complète sur « Toutes mes cartes », fiche rouverte', async () => {
+    const { user } = await setup();
+    await user.click(await screen.findByRole('button', { name: 'Toutes mes cartes' }));
+    await user.click(await screen.findByRole('button', { name: /^Loup des Brumes/ }));
+    await user.click(screen.getByRole('link', { name: 'Fiche complète' }));
+    await user.click(await screen.findByRole('button', { name: '← Retour' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Loup des Brumes' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Toutes mes cartes' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // Fermée, la fiche laisse l'écran sur la même vue.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Toutes mes cartes' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
   it('ouvre toutes les extensions côte à côte sur grand écran', async () => {
     ecran(true);
     await setup();
