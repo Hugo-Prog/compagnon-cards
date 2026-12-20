@@ -11,11 +11,11 @@ import {
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { RARITY_LABELS } from '../labels';
 import { FROM_SHEET, isFromSheet } from './CardSheet';
-import { cardPath } from './GalleryPage';
 import { KeywordList } from './KeywordList';
 import { CardText, ManaCost } from './ManaSymbols';
 import { useCardSwipe } from './swipe';
 import { useSetCards } from './use-set-cards';
+import { cardPath } from '../app/paths';
 
 /** Écran « Fiche » : une carte en grand, avec tout son texte. */
 export function CardPage() {

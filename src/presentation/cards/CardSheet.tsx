@@ -8,10 +8,10 @@ import {
   type Card,
 } from '../../domain/cards/card';
 import { evaluateCard, ROLE_LABELS } from '../../domain/recommendation/card-evaluation';
-import { cardPath } from './GalleryPage';
 import { KeywordList } from './KeywordList';
 import { ManaCost } from './ManaSymbols';
 import { useCardSwipe } from './swipe';
+import { cardPath } from '../app/paths';
 
 /**
  * État de navigation posé par les liens de la fiche vers la fiche complète : la page de la

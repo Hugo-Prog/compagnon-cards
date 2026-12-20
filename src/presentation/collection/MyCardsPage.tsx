@@ -5,11 +5,7 @@ import { useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { useSetCards } from '../cards/use-set-cards';
 import { collectionOfSet, poolsOfSet } from './collection-store';
-
-/** Adresse de « Mes cartes » d'une extension, et d'un de ses lots. */
-export const myCardsPath = (setCode: string) => `/extensions/${setCode}/mes-cartes`;
-export const poolPath = (setCode: string, poolId: string) =>
-  `${myCardsPath(setCode)}/${encodeURIComponent(poolId)}`;
+import { poolPath } from '../app/paths';
 
 /** Écran « Mes cartes » d'une extension : ses lots et le total possédé. */
 export function MyCardsPage() {

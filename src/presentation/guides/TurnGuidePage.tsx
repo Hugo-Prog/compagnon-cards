@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { GUIDES_PATH } from './GuidesPage';
+import { GUIDES_PATH } from '../app/paths';
 
 /** Rappel du tour de jeu : étapes, combat et pile, avec des exemples. Écrit par nous. */
 export function TurnGuidePage() {

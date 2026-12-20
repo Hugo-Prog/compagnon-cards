@@ -1,25 +1,17 @@
 import { useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { collectorLabel, displayName, frontImages, type Card } from '../../domain/cards/card';
+import { displayName, frontImages, type Card } from '../../domain/cards/card';
 import { formatShortDate } from '../format';
 import { useCollectionStore, useServices } from '../app/services';
 import { collectionOfSet } from '../collection/collection-store';
-import { myCardsPath, poolPath } from '../collection/MyCardsPage';
 import { poolSize, quantityOf, type Pool } from '../../domain/collection/pool';
 import { KeepOffline } from '../offline/KeepOffline';
 import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
+import { cardPath, myCardsPath, poolPath } from '../app/paths';
 
 /** Adresse de la fiche d'une carte. */
-/**
- * Adresse de la fiche d'une carte, vue depuis une extension (la sienne par défaut).
- * Une carte bonus garde l'extension principale : « …/spm/cartes/MAR%2012 ».
- */
-export function cardPath(card: Pick<Card, 'set' | 'collectorNumber'>, setCode = card.set): string {
-  return `/extensions/${setCode}/cartes/${encodeURIComponent(collectorLabel(card, setCode))}`;
-}
-
 /** Écran « Galerie » : toutes les cartes d'une extension, filtrables. */
 export function GalleryPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
