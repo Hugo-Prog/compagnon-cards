@@ -5,8 +5,8 @@ import { normalizeText } from '../sets/select-sets';
  * Fond de partie tiré des cartes de l'extension d'un joueur (CLAUDE.md, « Images des cartes ») :
  * l'illustration seule (art_crop) d'une carte, Universes Beyond compris depuis la décision de
  * Hugo du 20 décembre 2026, sert de fond sous un dégradé sombre, avec l'artiste et le copyright
- * affichés à côté. Une carte sans artiste connu, ou d'une licence Universes Beyond dont
- * l'ayant droit n'est pas connu ici, est montrée entière, en « carte vedette ».
+ * affichés à côté : celui de Wizards et, pour Universes Beyond, celui de l'ayant droit de la
+ * licence. Seule une carte sans artiste connu est montrée entière, en « carte vedette ».
  * Ailleurs (galerie, aperçus), les cartes sont toujours montrées entières.
  */
 
@@ -163,15 +163,20 @@ const RIGHTS_HOLDERS: readonly { matches: RegExp; copyright: string }[] = [
   { matches: /star trek/i, copyright: '™ & © CBS Studios Inc.' },
 ];
 
+/** Le crédit des licences dont l'ayant droit n'est pas connu ici (Secret Lair, licence nouvelle). */
+export const UNKNOWN_RIGHTS_HOLDERS = '© leurs ayants droit respectifs';
+
 /**
- * Le copyright à afficher sous une illustration seule : celui des ayants droit, puis Wizards.
- * Pour une extension Universes Beyond dont l'ayant droit n'est pas connu ici : rien, car le
- * crédit doit le nommer (CLAUDE.md) ; la carte est alors montrée entière, copyright intact.
+ * Le copyright à afficher sous une illustration seule : celui de l'ayant droit de la licence,
+ * puis Wizards. Pour une licence Universes Beyond dont l'ayant droit n'est pas connu ici, le
+ * crédit le dit sans le nommer (CLAUDE.md).
  */
-export function copyrightOf(universesBeyond: boolean, setName: string): string | undefined {
+export function copyrightOf(universesBeyond: boolean, setName: string): string {
   if (!universesBeyond) return WIZARDS_COPYRIGHT;
   const holder = RIGHTS_HOLDERS.find((h) => h.matches.test(setName))?.copyright;
-  return holder === undefined ? undefined : `${holder}, ${WIZARDS_COPYRIGHT}`;
+  return holder === undefined
+    ? `${WIZARDS_COPYRIGHT}, ${UNKNOWN_RIGHTS_HOLDERS}`
+    : `${holder}, ${WIZARDS_COPYRIGHT}`;
 }
 
 /** Vrai pour une extension Universes Beyond : nom connu, ou une de ses cartes marquée du triangle. */
@@ -195,8 +200,8 @@ export function backdropForCard(
   if (!images) return undefined;
   const universesBeyond = universesBeyondSet || isUniversesBeyond(card, setName);
   const copyright = copyrightOf(universesBeyond, setName);
-  // Artiste ou ayant droit inconnu : la carte entière, dont la ligne du bas les nomme.
-  if (card.artist === undefined || copyright === undefined) {
+  // Artiste inconnu : la carte entière, dont la ligne du bas le nomme.
+  if (card.artist === undefined) {
     return { kind: 'vedette', card, image: images.normal };
   }
   return {
