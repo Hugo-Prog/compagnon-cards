@@ -1,6 +1,6 @@
 import { CardsLoadError } from './CardsLoadError';
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import {
   displayName,
   gameName,
@@ -10,6 +10,7 @@ import {
 } from '../../domain/cards/card';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { RARITY_LABELS } from '../labels';
+import { FROM_SHEET, isFromSheet } from './CardSheet';
 import { cardPath } from './GalleryPage';
 import { KeywordList } from './KeywordList';
 import { CardText, ManaCost } from './ManaSymbols';
@@ -23,6 +24,8 @@ export function CardPage() {
   const number = params.number ?? '';
   const { entry, visible } = useSetCards(setCode);
   const navigate = useNavigate();
+  // Venue de la fiche d'un écran (deck, lot, collection) : voir `back` plus bas.
+  const fromSheet = isFromSheet(useLocation().state);
   const card =
     entry?.status === 'ready' ? findByCollectorNumber(entry.cards, number, setCode) : undefined;
   // Précédente et suivante parmi les cartes visibles avec les filtres de la galerie.
@@ -33,11 +36,30 @@ export function CardPage() {
   // pour que « retour » ramène à la galerie et non à chaque carte vue.
   const swipe = useCardSwipe((direction) => {
     const target = direction === 'next' ? next : previous;
-    if (target) void navigate(cardPath(target, setCode), { replace: true });
+    // L'état de navigation suit : venue d'une fiche, la page garde son « Retour ».
+    if (target)
+      void navigate(cardPath(target, setCode), {
+        replace: true,
+        state: fromSheet ? FROM_SHEET : null,
+      });
   });
+  // Venue de la fiche d'un écran (deck, lot, collection) : « Retour » y ramène, fiche rouverte
+  // sur la carte (elle est gardée dans l'adresse de l'écran). Sinon, lien vers la galerie.
   const back = (
     <p>
-      <Link to={`/extensions/${setCode}`}>← Galerie</Link>
+      {fromSheet ? (
+        <button
+          type="button"
+          className="button-link"
+          onClick={() => {
+            void navigate(-1);
+          }}
+        >
+          ← Retour
+        </button>
+      ) : (
+        <Link to={`/extensions/${setCode}`}>← Galerie</Link>
+      )}
     </p>
   );
 

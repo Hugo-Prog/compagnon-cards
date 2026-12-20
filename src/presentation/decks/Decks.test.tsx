@@ -141,6 +141,38 @@ describe('écrans des decks', () => {
     );
   });
 
+  it('ouvre la fiche complète depuis la petite carte, et « Retour » rouvre la fiche du deck', async () => {
+    const user = userEvent.setup();
+    const { router } = await setup('/extensions/tst/decks/proposition/RG');
+    const tuiles = await screen.findAllByRole('button', { name: /: détail et échange$/ }, attente);
+    await user.click(premier(tuiles.slice(1)));
+    const nom = tuiles[1]?.getAttribute('aria-label')?.split(',')[0] ?? '';
+    // La carte ouverte est dans l'adresse, sans entrée d'historique en plus.
+    expect(router.state.location.search).toContain('carte=');
+    expect(router.state.historyAction).toBe('REPLACE');
+
+    await user.click(screen.getByRole('link', { name: `Fiche complète : ${nom}` }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: new RegExp(`^${nom}`) }),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '← Galerie' })).not.toBeInTheDocument();
+    // Passer à la carte suivante de la fiche complète garde le « Retour » vers le deck.
+    const avant = router.state.location.pathname;
+    await user.keyboard('{ArrowRight}');
+    expect(router.state.location.pathname).not.toBe(avant);
+
+    await user.click(screen.getByRole('button', { name: '← Retour' }));
+    expect(await screen.findByRole('dialog', { name: nom }, attente)).toHaveTextContent(
+      `2 / ${String(tuiles.length)}`,
+    );
+
+    // Fermer la fiche retire la carte de l'adresse.
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.search).not.toContain('carte=');
+  });
+
   it('ne garde pas deux fois le même deck', async () => {
     const user = userEvent.setup();
     const { services, router } = await setup('/extensions/tst/decks/proposition/RG');

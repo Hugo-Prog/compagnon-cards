@@ -1383,8 +1383,19 @@ a {
   align-items: flex-start;
 }
 
-.sheet__image {
+/* La petite carte ouvre la fiche complète : le lien épouse l'image, focus visible autour. */
+.sheet__image-link {
+  display: block;
   flex: none;
+  border-radius: 4.75% / 3.5%;
+}
+
+.sheet__image-link:focus-visible {
+  outline-offset: 3px;
+}
+
+.sheet__image {
+  display: block;
   width: 8.5rem;
   height: auto;
   border-radius: 4.75% / 3.5%;
