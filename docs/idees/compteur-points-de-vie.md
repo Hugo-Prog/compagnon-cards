@@ -83,3 +83,20 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
   WebP), dans IndexedDB sur cet appareil seulement, jamais envoyée ni mise dans le dépôt. Elle
   sert de fond, **grisée** (luminosité 55 %, couleurs un peu éteintes), à toutes les parties de
   cette extension, pour les deux joueurs. « Reprendre le dessin » revient à notre illustration.
+- **Fond tiré des cartes de l'extension** (20 décembre 2026) : dans le menu, chaque joueur choisit
+  l'extension de son deck parmi toutes les extensions (les siennes d'abord) ; une partie lancée
+  depuis un deck la prend toute seule. Une carte de cette extension est tirée au hasard, nouvelle
+  à chaque partie et à chaque manche (« Autre carte » en tire une autre). Les cartes viennent du
+  cache de l'appli : aucun appel de plus à Scryfall, et tout marche hors ligne.
+  - **Extension classique** : l'illustration seule (`art_crop`) de la carte couvre la moitié du
+    joueur, intacte, sous un dégradé sombre (exception décidée par Hugo et notée dans CLAUDE.md).
+    Un crédit, en bas à droite, donne la carte, l'artiste et « ™ & © Wizards of the Coast » ; il
+    ouvre la carte en grand. Le total a un contour sombre, l'historique et le nom des pastilles.
+  - **Universes Beyond** (marque triangle sur une carte de l'extension, ou extension connue comme
+    Spider-Man ou Star Trek) : jamais l'illustration seule. La carte entière, intacte, ligne de
+    copyright comprise, est posée de biais sur la moitié du joueur, avec un halo à sa couleur
+    autour (jamais dessus) : c'est la **carte vedette**, de préférence une impression sans bordure,
+    presque toute en illustration. Un toucher l'ouvre en grand. En fond : l'image choisie sur
+    l'appareil, sinon notre dessin de l'ambiance.
+  - Seules les cartes de l'extension elle-même, pas celles de ses feuilles bonus, peuvent donner
+    une illustration seule.

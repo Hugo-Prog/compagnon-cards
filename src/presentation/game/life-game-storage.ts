@@ -10,8 +10,12 @@ import { AMBIANCES, type AmbianceId } from '../../domain/sets/ambiance';
 export interface Side {
   name: string;
   color: Color;
-  /** L'extension du deck de ce joueur, quand elle a une ambiance : son illustration en fond. */
+  /** Code de l'extension du deck de ce joueur (« blb »), ou null : la couleur seule. */
+  set: string | null;
+  /** L'ambiance de cette extension, s'il y en a une (son dessin, ou ton image, en fond). */
   ambiance: AmbianceId | null;
+  /** Graine du tirage de la carte qui orne sa moitié (entre 0 et 1), renouvelée à chaque partie. */
+  seed: number;
 }
 
 export interface SavedGame {
@@ -27,8 +31,8 @@ const COLORS: readonly Color[] = ['W', 'U', 'B', 'R', 'G'];
 
 /** Le joueur qui tient le téléphone en bas, l'adversaire en haut (écran retourné). */
 export const DEFAULT_SIDES: Side[] = [
-  { name: 'Moi', color: 'R', ambiance: null },
-  { name: 'Adversaire', color: 'U', ambiance: null },
+  { name: 'Moi', color: 'R', set: null, ambiance: null, seed: 0 },
+  { name: 'Adversaire', color: 'U', set: null, ambiance: null, seed: 0 },
 ];
 
 export function defaultGame(): SavedGame {
@@ -56,7 +60,9 @@ export function parseSavedGame(raw: string | null): SavedGame {
       return {
         name: typeof side?.name === 'string' && side.name.trim() !== '' ? side.name : fallback.name,
         color: side && COLORS.includes(side.color) ? side.color : fallback.color,
+        set: typeof side?.set === 'string' && /^[a-z0-9]{2,8}$/.test(side.set) ? side.set : null,
         ambiance: AMBIANCES.find((a) => a.id === side?.ambiance)?.id ?? null,
+        seed: typeof side?.seed === 'number' && side.seed >= 0 && side.seed < 1 ? side.seed : 0,
       };
     });
     const wins = DEFAULT_SIDES.map((_, i) => {

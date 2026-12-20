@@ -71,6 +71,15 @@ export interface Card {
   /** Vrai si la carte peut sortir d'un booster. */
   booster: boolean;
   artist?: string | undefined;
+  /**
+   * Marque de sécurité imprimée (« oval », « triangle »…). Le triangle signale une carte
+   * Universes Beyond (Marvel, Star Trek…). Absente des cartes gardées avant la v0.4.
+   */
+  securityStamp?: string | undefined;
+  /** Couleur de la bordure (« black », « borderless »…). */
+  borderColor?: string | undefined;
+  /** Vrai si l'illustration couvre toute la carte. */
+  fullArt?: boolean | undefined;
   /** Disposition Scryfall (« normal », « transform », « modal_dfc », « split »…). */
   layout: string;
   /** Images de la carte ; absentes pour une carte recto verso (images par face). */

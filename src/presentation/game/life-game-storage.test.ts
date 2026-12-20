@@ -25,8 +25,8 @@ describe('partie gardée sur l’appareil', () => {
       JSON.stringify({
         game,
         sides: [
-          { name: 'Hugo', color: 'G', ambiance: 'cosmos' },
-          { name: '', color: 'violet', ambiance: 'inconnue' },
+          { name: 'Hugo', color: 'G', set: 'stk', ambiance: 'cosmos', seed: 0.25 },
+          { name: '', color: 'violet', set: '../x', ambiance: 'inconnue', seed: 7 },
         ],
         showPoison: true,
         wins: [1, -2],
@@ -34,7 +34,8 @@ describe('partie gardée sur l’appareil', () => {
     );
     expect(relue.game).toEqual(game);
     expect(relue.sides).toEqual([
-      { name: 'Hugo', color: 'G', ambiance: 'cosmos' },
+      { name: 'Hugo', color: 'G', set: 'stk', ambiance: 'cosmos', seed: 0.25 },
+      // Code d'extension impossible, graine hors bornes : on repart de zéro.
       DEFAULT_SIDES[1],
     ]);
     expect(relue.showPoison).toBe(true);

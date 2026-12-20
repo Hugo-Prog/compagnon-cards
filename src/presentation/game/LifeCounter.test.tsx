@@ -1,7 +1,55 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Card } from '../../domain/cards/card';
+import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
+import { createCardsStore } from '../cards/cards-store';
+import { createSetsStore } from '../sets/sets-store';
+
+/** Images fictives d'une carte, reconnaissables à son identifiant. */
+const imagesOf = (id: string) => ({
+  small: `https://cards.example.test/small/${id}.jpg`,
+  normal: `https://cards.example.test/normal/${id}.jpg`,
+  artCrop: `https://cards.example.test/art_crop/${id}.jpg`,
+});
+
+/** Une extension classique, puis Spider-Man et Star Trek (Universes Beyond), avec leurs cartes. */
+const SETS = [
+  makeSet({ code: 'tst', name: 'Extension de test' }),
+  makeSet({ code: 'spm', name: 'Marvel’s Spider-Man' }),
+  makeSet({ code: 'stk', name: 'Star Trek' }),
+];
+const CARDS: Record<string, Card[]> = {
+  tst: [
+    makeCard({ id: 't1', name: 'Ourse des bois', artist: 'Artiste Un', images: imagesOf('t1') }),
+    makeCard({ id: 't2', name: 'Elfe guetteuse', artist: 'Artiste Deux', images: imagesOf('t2') }),
+  ],
+  spm: [makeCard({ id: 's1', set: 'spm', name: 'Héros masqué', images: imagesOf('s1') })],
+  stk: [makeCard({ id: 'k1', set: 'stk', name: 'Capitaine fictif', images: imagesOf('k1') })],
+};
+
+function partieServices() {
+  return makeServices({
+    setsStore: createSetsStore(() =>
+      Promise.resolve({ sets: SETS, fetchedAt: new Date(), source: 'cache' }),
+    ),
+    cardsStore: createCardsStore((code) =>
+      Promise.resolve({ cards: CARDS[code] ?? [], fetchedAt: new Date(), source: 'cache' }),
+    ),
+  });
+}
+
+/** Ouvre le menu et rend les deux listes d'extensions, une fois les extensions chargées. */
+async function openSides(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Menu' }));
+  await screen.findAllByRole('option', { name: 'Star Trek' });
+  const [choixMoi, choixAdversaire] = screen.getAllByRole('combobox', {
+    name: 'Extension de son deck',
+  });
+  if (!choixMoi || !choixAdversaire) throw new Error('choix absents');
+  return { choixMoi, choixAdversaire };
+}
 
 /** Le total d'un joueur, tel qu'un lecteur d'écran le lit : « Moi : 20 points de vie ». */
 function total(nom: string, vie: number) {
@@ -159,33 +207,81 @@ describe('compteur de points de vie', () => {
     expect(screen.queryByRole('region', { name: 'Menu de la partie' })).not.toBeInTheDocument();
   });
 
-  it('met en fond l’illustration de l’extension de chaque joueur, choisie dans le menu', async () => {
+  it('met en fond ce que donne l’extension de chaque joueur, choisie dans le menu', async () => {
     const user = userEvent.setup();
-    renderRoute('/partie');
+    renderRoute('/partie', partieServices());
     const moi = screen.getByRole('region', { name: 'Moi' });
     const adversaire = screen.getByRole('region', { name: 'Adversaire' });
-    expect(adversaire).not.toHaveAttribute('data-illustration');
+    expect(adversaire).not.toHaveAttribute('data-fond');
 
-    await user.click(screen.getByRole('button', { name: 'Menu' }));
-    const [choixMoi, choixAdversaire] = screen.getAllByRole('combobox', {
-      name: 'Extension de son deck',
-    });
-    if (!choixMoi || !choixAdversaire) throw new Error('choix absents');
-    await user.selectOptions(choixAdversaire, 'cosmos');
+    const { choixMoi, choixAdversaire } = await openSides(user);
+    await user.selectOptions(choixAdversaire, 'stk');
     expect(adversaire).toHaveAttribute('data-illustration', 'cosmos');
+    // Universes Beyond : notre dessin en fond, et la carte entière posée dessus.
+    const vedette = await within(adversaire).findByRole('button', {
+      name: 'Voir la carte : Capitaine fictif',
+    });
+    expect(vedette.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/normal/k1.jpg',
+    );
+    expect(adversaire).toHaveAttribute('data-fond', 'dessin');
     expect(adversaire.querySelector('.partie__illustration svg')).not.toBeNull();
+    expect(adversaire.querySelector('[src*="art_crop"]')).toBeNull();
 
-    // Deux fois la même illustration : chaque dessin garde ses propres identifiants.
-    await user.selectOptions(choixMoi, 'toile');
-    await user.selectOptions(choixAdversaire, 'toile');
+    // Deux fois le même dessin : chaque dessin garde ses propres identifiants.
+    await user.selectOptions(choixMoi, 'spm');
+    await user.selectOptions(choixAdversaire, 'spm');
     expect(moi).toHaveAttribute('data-illustration', 'toile');
     const ids = [...document.querySelectorAll('.partie__illustration [id]')].map((e) => e.id);
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);
 
     await user.selectOptions(choixAdversaire, '');
-    expect(adversaire).not.toHaveAttribute('data-illustration');
+    expect(adversaire).not.toHaveAttribute('data-fond');
     expect(adversaire.querySelector('.partie__illustration')).toBeNull();
+    expect(within(adversaire).queryByRole('button', { name: /Voir la carte/ })).toBeNull();
+  });
+
+  it('met en fond l’illustration d’une carte d’extension classique, avec son artiste', async () => {
+    const user = userEvent.setup();
+    const hasard = vi.spyOn(Math, 'random').mockReturnValue(0);
+    renderRoute('/partie', partieServices());
+    const moi = screen.getByRole('region', { name: 'Moi' });
+    const { choixMoi } = await openSides(user);
+    await user.selectOptions(choixMoi, 'tst');
+
+    await vi.waitFor(() => {
+      expect(moi).toHaveAttribute('data-fond', 'illustration');
+    });
+    expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/art_crop/t1.jpg',
+    );
+    const credit = within(moi).getByRole('button', { name: /^Voir la carte : Ourse des bois/ });
+    expect(credit).toHaveTextContent(
+      'Ourse des bois · Illustration : Artiste Un — ™ & © Wizards of the Coast',
+    );
+
+    // « Autre carte » tire une autre illustration ; une nouvelle partie aussi.
+    hasard.mockReturnValue(0.9);
+    await user.click(screen.getByRole('button', { name: 'Autre carte' }));
+    expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/art_crop/t2.jpg',
+    );
+    hasard.mockReturnValue(0);
+    await user.click(screen.getByRole('button', { name: 'Nouvelle partie' }));
+    await user.click(screen.getByRole('button', { name: 'Oui, nouvelle partie' }));
+    expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/art_crop/t1.jpg',
+    );
+
+    // Le crédit ouvre la carte en grand.
+    await user.click(screen.getByRole('button', { name: 'Fermer le menu' }));
+    await user.click(within(moi).getByRole('button', { name: /^Voir la carte : Ourse des bois/ }));
+    expect(screen.getByRole('dialog', { name: /Ourse des bois/ })).toBeInTheDocument();
   });
 
   it('met en fond l’image choisie sur l’appareil pour l’extension, puis reprend le dessin', async () => {
@@ -197,14 +293,12 @@ describe('compteur de points de vie', () => {
     });
     Object.defineProperty(URL, 'revokeObjectURL', { value: revoke, configurable: true });
     try {
-      const services = makeServices();
+      const services = partieServices();
       const premiere = renderRoute('/partie', services);
-      await user.click(screen.getByRole('button', { name: 'Menu' }));
-      const [choixMoi] = screen.getAllByRole('combobox', { name: 'Extension de son deck' });
-      if (!choixMoi) throw new Error('choix absent');
+      const { choixMoi } = await openSides(user);
       // Sans extension à ambiance, pas d'image à choisir.
       expect(screen.queryByLabelText('Choisir une image sur l’appareil')).not.toBeInTheDocument();
-      await user.selectOptions(choixMoi, 'toile');
+      await user.selectOptions(choixMoi, 'spm');
       expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
 
       // Importer ouvre le recadrage, sur l'extension du joueur ; « Annuler » ne garde rien.
