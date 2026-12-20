@@ -1,12 +1,10 @@
 import { frontImages, isToken, type Card } from '../cards/card';
 
 /*
- * Fond de partie tiré des cartes de l'extension d'un joueur. Deux règles le décident
- * (CLAUDE.md, « Images des cartes ») :
- * - une illustration seule (art_crop) ne s'affiche qu'avec l'artiste et le copyright ailleurs à
- *   l'écran, et jamais assombrie ni filtrée ;
- * - une carte Universes Beyond ne s'affiche qu'en image complète, ligne de copyright intacte :
- *   jamais son illustration seule. Elle devient alors la « carte vedette » du joueur.
+ * Fond de partie tiré des cartes de l'extension d'un joueur (CLAUDE.md, « Images des cartes ») :
+ * l'illustration seule (art_crop) d'une carte, Universes Beyond compris depuis la décision de
+ * Hugo du 20 décembre 2026, sert de fond sous un dégradé sombre, avec l'artiste et le copyright
+ * affichés à côté. Une carte sans artiste connu est montrée entière, en « carte vedette ».
  */
 
 /** Copyright des cartes Magic de Wizards, affiché avec l'artiste sous une illustration seule. */
@@ -57,10 +55,24 @@ export type CardBackdrop =
   /** Carte entière, posée sur la moitié du joueur (Universes Beyond, ou artiste inconnu). */
   | { kind: 'vedette'; card: Card; image: string };
 
+/** Ayants droit des extensions Universes Beyond connues, nommés dans le crédit. */
+const RIGHTS_HOLDERS: readonly { matches: RegExp; copyright: string }[] = [
+  { matches: /marvel|spider-man/i, copyright: '™ & © Marvel' },
+  { matches: /star trek/i, copyright: '™ & © CBS Studios Inc.' },
+];
+
+/** Le copyright à afficher sous une illustration seule : celui des ayants droit, puis Wizards. */
+export function copyrightOf(universesBeyond: boolean, setName: string): string {
+  if (!universesBeyond) return WIZARDS_COPYRIGHT;
+  const holder =
+    RIGHTS_HOLDERS.find((h) => h.matches.test(setName))?.copyright ?? '™ & © leurs ayants droit';
+  return `${holder}, ${WIZARDS_COPYRIGHT}`;
+}
+
 /**
- * Le fond tiré des cartes d'une extension, pour une graine donnée. Une extension dont une carte
- * porte le triangle est Universes Beyond. Seules les cartes de l'extension elle-même (pas celles
- * de ses feuilles bonus) peuvent donner une illustration seule.
+ * Le fond tiré des cartes d'une extension, pour une graine donnée. Les cartes de l'extension
+ * elle-même passent avant celles de ses feuilles bonus. Une extension dont une carte porte le
+ * triangle est Universes Beyond.
  */
 export function cardBackdrop(
   cards: readonly Card[],
@@ -70,21 +82,15 @@ export function cardBackdrop(
   const own = cards.filter((c) => c.set === set.code);
   const universesBeyondSet =
     UNIVERSES_BEYOND_NAMES.test(set.name) || own.some((c) => c.securityStamp === 'triangle');
-  const card = pickBackdropCard(own.length > 0 ? own : cards, seed, universesBeyondSet);
+  const card = pickBackdropCard(own.length > 0 ? own : cards, seed, false);
   const images = card && frontImages(card);
   if (!card || !images) return undefined;
-  const illustration =
-    !universesBeyondSet &&
-    card.set === set.code &&
-    !isUniversesBeyond(card, set.name) &&
-    card.artist !== undefined;
-  if (illustration) {
-    return {
-      kind: 'illustration',
-      card,
-      image: images.artCrop,
-      credit: `Illustration : ${card.artist ?? ''} — ${WIZARDS_COPYRIGHT}`,
-    };
-  }
-  return { kind: 'vedette', card, image: images.normal };
+  if (card.artist === undefined) return { kind: 'vedette', card, image: images.normal };
+  const universesBeyond = universesBeyondSet || isUniversesBeyond(card, set.name);
+  return {
+    kind: 'illustration',
+    card,
+    image: images.artCrop,
+    credit: `Illustration : ${card.artist} — ${copyrightOf(universesBeyond, set.name)}`,
+  };
 }
