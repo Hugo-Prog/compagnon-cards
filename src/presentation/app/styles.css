@@ -2357,6 +2357,13 @@ button.collection__toggle {
   box-shadow: none;
 }
 
+/* Moitié basse (téléphone en paysage) : le crédit passe à gauche des + et −. */
+@container (max-height: 15rem) {
+  .partie__credit {
+    right: 4rem;
+  }
+}
+
 .partie__credit:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -2415,7 +2422,7 @@ button.collection__toggle {
 }
 
 .partie__joueur--vedette .partie__vie {
-  font-size: clamp(4rem, min(30vw, 20vh), 11rem);
+  font-size: clamp(3rem, min(30cqw, 48cqh), 11rem);
 }
 
 .partie__joueur--vedette .partie__suivi {
@@ -2526,7 +2533,9 @@ button.collection__toggle {
   font-family:
     'Bahnschrift Condensed', 'DIN Condensed', 'Avenir Next Condensed', 'Roboto Condensed',
     'Arial Narrow', sans-serif-condensed, var(--police-texte);
-  font-size: clamp(5rem, min(42vw, 24vh), 14rem);
+  /* Proportionnel à la moitié elle-même (unités de conteneur) : il tient aussi dans une moitié
+     basse (téléphone en paysage) ou très large (PC). */
+  font-size: clamp(3rem, min(40cqw, 58cqh), 14rem);
   font-weight: 700;
   font-stretch: condensed;
   font-variant-numeric: tabular-nums;
