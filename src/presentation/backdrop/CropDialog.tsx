@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { AMBIANCES, type AmbianceId } from '../../domain/sets/ambiance';
 import {
   clampView,
   coverScale,
@@ -18,23 +17,28 @@ interface CropDialogProps {
   file: File;
   /** Adresse locale (blob:) de l'image, créée et libérée par l'écran qui ouvre le recadrage. */
   url: string;
-  /** L'extension proposée : celle du joueur depuis lequel on importe. */
-  ambiance: AmbianceId;
-  /** Une moitié d'écran de partie, en pixels d'écran : le cadre en reprend les proportions. */
-  half: Size;
-  onSave: (ambiance: AmbianceId, image: Blob) => void;
+  /** Nom de l'extension pour laquelle l'image est gardée. */
+  setName: string;
+  /**
+   * La zone que l'image couvrira, en pixels d'écran (une moitié d'écran de partie, un bandeau) :
+   * le cadre en reprend les proportions, et l'image est découpée à sa taille réelle.
+   */
+  target: Size;
+  /** Ce que montre le cadre, dit à la personne (« la moitié d'écran d'un joueur »). */
+  targetLabel: string;
+  onSave: (image: Blob) => void;
   onCancel: () => void;
 }
 
-/** Découpe ce que montre le cadre, à la taille réelle de la moitié d'écran. Null sans canvas. */
+/** Découpe ce que montre le cadre, à la taille réelle de la zone couverte. Null sans canvas. */
 async function cropToBlob(
   img: HTMLImageElement,
   view: CropView,
   image: Size,
   frame: Size,
-  half: Size,
+  target: Size,
 ): Promise<Blob | null> {
-  const out = outputSize(half, window.devicePixelRatio || 1);
+  const out = outputSize(target, window.devicePixelRatio || 1);
   const canvas = document.createElement('canvas');
   canvas.width = out.width;
   canvas.height = out.height;
@@ -51,11 +55,19 @@ async function cropToBlob(
 }
 
 /**
- * Recadrer une image importée au format d'une moitié d'écran de partie : on la fait glisser,
- * on zoome (deux doigts, molette, curseur ou touches + et −), puis on choisit son extension.
- * L'aperçu montre l'image assombrie comme pendant la partie, avec un total par-dessus.
+ * Recadrer une image importée au format de la zone qu'elle couvrira (moitié d'écran de partie,
+ * bandeau d'une extension) : on la fait glisser, on zoome (deux doigts, molette, curseur ou
+ * touches + et −). L'aperçu montre l'image assombrie comme à l'écran.
  */
-export function CropDialog({ file, url, ambiance, half, onSave, onCancel }: CropDialogProps) {
+export function CropDialog({
+  file,
+  url,
+  setName,
+  target,
+  targetLabel,
+  onSave,
+  onCancel,
+}: CropDialogProps) {
   const titleId = useId();
   const frameRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -63,7 +75,6 @@ export function CropDialog({ file, url, ambiance, half, onSave, onCancel }: Crop
   const [image, setImage] = useState<Size | null>(null);
   const [frame, setFrame] = useState<Size | null>(null);
   const [view, setView] = useState<CropView | null>(null);
-  const [extension, setExtension] = useState<AmbianceId>(ambiance);
   const [saving, setSaving] = useState(false);
 
   // Le cadre suit la place disponible (rotation de l'écran comprise).
@@ -95,9 +106,9 @@ export function CropDialog({ file, url, ambiance, half, onSave, onCancel }: Crop
     setSaving(true);
     let cropped: Blob | null = null;
     if (current && image && frame && imgRef.current) {
-      cropped = await cropToBlob(imgRef.current, current, image, frame, half).catch(() => null);
+      cropped = await cropToBlob(imgRef.current, current, image, frame, target).catch(() => null);
     }
-    onSave(extension, cropped ?? (await shrinkImage(file)));
+    onSave(cropped ?? (await shrinkImage(file)));
   };
 
   const scale = current && image && frame ? coverScale(image, frame) * current.zoom : 0;
@@ -121,12 +132,13 @@ export function CropDialog({ file, url, ambiance, half, onSave, onCancel }: Crop
           Recadrer l'image
         </h2>
         <p className="recadrage__aide">
-          Fais glisser l'image et zoome : le cadre montre la moitié d'écran d'un joueur.
+          Fais glisser l'image et zoome : le cadre montre {targetLabel}. Image gardée pour {setName}
+          .
         </p>
         <div
           ref={frameRef}
           className="recadrage__cadre"
-          style={{ '--cadre-ratio': String(half.width / half.height) } as React.CSSProperties}
+          style={{ '--cadre-ratio': String(target.width / target.height) } as React.CSSProperties}
           tabIndex={0}
           role="group"
           aria-label="Cadre de l'image : flèches pour la déplacer, + et − pour zoomer"
@@ -224,22 +236,6 @@ export function CropDialog({ file, url, ambiance, half, onSave, onCancel }: Crop
               update((v, i, f) => zoomView(v, zoom, i, f));
             }}
           />
-        </label>
-
-        <label className="recadrage__extension">
-          Extension
-          <select
-            value={extension}
-            onChange={(e) => {
-              setExtension(AMBIANCES.find((a) => a.id === e.target.value)?.id ?? ambiance);
-            }}
-          >
-            {AMBIANCES.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.forSets}
-              </option>
-            ))}
-          </select>
         </label>
 
         <div className="pool__buttons">
