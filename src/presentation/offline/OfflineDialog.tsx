@@ -38,7 +38,7 @@ export function OfflineDialog(props: {
     <div className="fenetre">
       <button
         type="button"
-        className="fenetre__voile"
+        className="fenetre__voile voile-plein"
         aria-label="Fermer la fenêtre"
         tabIndex={-1}
         onClick={props.onClose}

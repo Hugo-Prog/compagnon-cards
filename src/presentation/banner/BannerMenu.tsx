@@ -126,7 +126,7 @@ export function BannerMenu(props: BannerMenuProps) {
     <div className="bandeau-menu">
       <button
         type="button"
-        className="bandeau-menu__voile"
+        className="bandeau-menu__voile voile-plein"
         aria-label="Fermer le menu du bandeau"
         tabIndex={-1}
         onClick={props.onClose}

@@ -4405,9 +4405,11 @@ button.collection__toggle {
   }
 }
 
-/* --- Formes des fiches d'extension : onglets, boutons et cadres de cartes --- */
+/* --- Formes des fiches d'extension : onglets, boutons et cadres de cartes ---
+ * Les voiles plein écran (`.voile-plein`, des boutons qui ferment une fenêtre) et les cartes de
+ * la galerie restent hors de ces règles : arrondi, un voile deviendrait un disque d'ombre. */
 :root[data-forme='cadre'] .extension-onglets a,
-:root[data-forme='cadre'] .layout__main button {
+:root[data-forme='cadre'] .layout__main button:not(.voile-plein, .gallery__add) {
   border-radius: 0.25rem;
 }
 
@@ -4417,13 +4419,13 @@ button.collection__toggle {
 }
 
 :root[data-forme='pilule'] .extension-onglets a,
-:root[data-forme='pilule'] .layout__main button,
+:root[data-forme='pilule'] .layout__main button:not(.voile-plein, .gallery__add),
 :root[data-forme='pilule'] .gallery-filters__recherche {
   border-radius: 999px;
 }
 
 :root[data-forme='net'] .extension-onglets a,
-:root[data-forme='net'] .layout__main button,
+:root[data-forme='net'] .layout__main button:not(.voile-plein, .gallery__add),
 :root[data-forme='net'] .gallery-filters__recherche {
   border-radius: 0.125rem;
 }

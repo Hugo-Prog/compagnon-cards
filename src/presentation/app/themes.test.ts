@@ -61,3 +61,18 @@ describe('thèmes', () => {
     }
   });
 });
+
+describe('formes des fiches d’extension', () => {
+  it('n’arrondissent ni les voiles plein écran ni les cartes de la galerie', () => {
+    // Un voile arrondi devient un disque d'ombre au milieu de l'écran (retour de Hugo).
+    const selecteurs = sansCommentaires(styles)
+      .split(/[{}]/)
+      // Virgules entre sélecteurs, pas celles d'un :not(…).
+      .flatMap((bloc) => bloc.split(/,(?![^(]*\))/))
+      .map((s) => s.trim())
+      .filter((s) => s.includes('data-forme') && /\bbutton\b/.test(s));
+    expect(selecteurs.length).toBeGreaterThan(0);
+    for (const selecteur of selecteurs)
+      expect(selecteur).toMatch(/:not\(\.voile-plein, \.gallery__add\)/);
+  });
+});

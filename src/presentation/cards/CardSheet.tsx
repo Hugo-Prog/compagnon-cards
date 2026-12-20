@@ -121,7 +121,7 @@ export function CardSheet({
     <div className="sheet">
       <button
         type="button"
-        className="sheet__backdrop"
+        className="sheet__backdrop voile-plein"
         aria-label="Fermer la fiche"
         tabIndex={-1}
         onClick={onClose}
