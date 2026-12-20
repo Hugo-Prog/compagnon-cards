@@ -563,7 +563,7 @@ describe('compteur de points de vie', () => {
       const services = partieServices();
       const premiere = renderRoute('/partie', services);
       const choix = await openSide(user, 'Réglages de Moi');
-      // Sans extension à ambiance, pas d'image à choisir.
+      // Sans extension (la couleur seule), pas d'image à choisir.
       expect(screen.queryByLabelText('Choisir une image sur l’appareil')).not.toBeInTheDocument();
       await user.selectOptions(choix, 'spm');
       expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
@@ -576,18 +576,18 @@ describe('compteur de points de vie', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       // Échap a fermé le recadrage seulement : le menu reste ouvert.
       expect(screen.getByRole('region', { name: 'Menu de la partie' })).toBeInTheDocument();
-      await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
+      await expect(services.backgroundImages.load('spm')).resolves.toBeUndefined();
 
+      // L'image est gardée pour l'extension du joueur, sous son code.
       await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
       recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
-      expect(within(recadrage).getByRole('combobox', { name: 'Extension' })).toHaveValue('toile');
+      expect(recadrage).toHaveTextContent('Image gardée pour Marvel’s Spider-Man.');
       expect(within(recadrage).getByRole('slider', { name: 'Zoom' })).toBeDisabled();
       await user.click(within(recadrage).getByRole('button', { name: 'Enregistrer' }));
       expect(
-        await screen.findByText(
-          'Image gardée pour Marvel’s Spider-Man et les feuilles Marvel, sur cet appareil.',
-        ),
+        await screen.findByText('Image gardée pour Marvel’s Spider-Man, sur cet appareil.'),
       ).toBeInTheDocument();
+      await expect(services.backgroundImages.load('spm')).resolves.toBeDefined();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       const moi = screen.getByRole('region', { name: 'Moi' });
       expect(moi).toHaveAttribute('data-fond', 'image');
@@ -622,21 +622,7 @@ describe('compteur de points de vie', () => {
       await vi.waitFor(() => {
         expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
       });
-      await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
-
-      // Une image peut être rangée sous une autre extension que celle du joueur.
-      await user.upload(screen.getByLabelText('Choisir une image sur l’appareil'), fichier);
-      recadrage = screen.getByRole('dialog', { name: "Recadrer l'image" });
-      await user.selectOptions(
-        within(recadrage).getByRole('combobox', { name: 'Extension' }),
-        'cosmos',
-      );
-      await user.click(within(recadrage).getByRole('button', { name: 'Enregistrer' }));
-      expect(
-        await screen.findByText('Image gardée pour Star Trek, sur cet appareil.'),
-      ).toBeInTheDocument();
-      expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
-      await expect(services.backgroundImages.load('cosmos')).resolves.toBeDefined();
+      await expect(services.backgroundImages.load('spm')).resolves.toBeUndefined();
     } finally {
       Reflect.deleteProperty(URL, 'createObjectURL');
       Reflect.deleteProperty(URL, 'revokeObjectURL');
@@ -818,6 +804,41 @@ describe('compteur de points de vie', () => {
     });
     Reflect.deleteProperty(navigator, 'wakeLock');
   });
+  it('reprend l’image gardée sous l’ancienne ambiance, et la retire avec celle de l’extension', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:ancienne'),
+      configurable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+    try {
+      const services = partieServices();
+      // Une image gardée avant la v0.4, sous l'ambiance « toile » (Spider-Man et Marvel).
+      await services.backgroundImages.save('toile', new Blob(['x'], { type: 'image/png' }));
+      renderRoute('/partie', services);
+      await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'spm');
+      await vi.waitFor(() => {
+        expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'image');
+      });
+      await user.click(screen.getByRole('button', { name: 'Retirer mon image' }));
+      await vi.waitFor(() => {
+        expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
+      });
+      await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
+
+      // Toute extension peut avoir son image, même sans ambiance dessinée.
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Extension de son deck' }),
+        'tst',
+      );
+      expect(screen.getByLabelText('Choisir une image sur l’appareil')).toBeInTheDocument();
+      expect(screen.getByText(/Fond des parties : Extension de test\./u)).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
+  });
+
   it('donne deux cartes différentes à deux joueurs de la même extension, sans que l’un change l’autre', async () => {
     const user = userEvent.setup();
     vi.spyOn(Math, 'random').mockReturnValue(0);

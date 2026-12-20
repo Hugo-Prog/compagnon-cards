@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { Color } from '../../domain/cards/card';
 import {
@@ -33,24 +25,26 @@ import {
   type BackdropPoolKind,
   type CardBackdrop,
 } from '../../domain/game/card-backdrop';
-import { AMBIANCES, ambianceOfSet, type AmbianceId } from '../../domain/sets/ambiance';
+import { ambianceOfSet } from '../../domain/sets/ambiance';
 import { compareByReleaseDesc, isLimitedSet } from '../../domain/sets/select-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
-import { useCardsStore, useCollectionStore, useServices, useSetsStore } from '../app/services';
+import { useCardsStore, useCollectionStore, useSetsStore } from '../app/services';
 import { CardSheet } from '../cards/CardSheet';
 import { useExtensionAmbiance } from '../app/use-extension-ambiance';
 import { COLOR_LABELS, ofPlayer } from '../labels';
 import { AmbianceIllustration } from './AmbianceIllustration';
-import { BackdropGallery } from './BackdropGallery';
+import { BackdropGallery } from '../backdrop/BackdropGallery';
 import {
   loadFavorites,
   storeFavorites,
   toggleFavorite,
   type BackdropFavorites,
-} from './backdrop-favorites';
-import { CropDialog } from './CropDialog';
-import type { Size } from './crop-geometry';
+} from '../backdrop/backdrop-favorites';
+import { CropDialog } from '../backdrop/CropDialog';
+import type { Size } from '../backdrop/crop-geometry';
+import { ImportImage } from '../backdrop/ImportImage';
+import { useSetImages, type ImageTarget } from '../backdrop/use-set-images';
 import { loadSavedGame, storeSavedGame, type SavedGame, type Side } from './life-game-storage';
 
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
@@ -294,70 +288,6 @@ function DrawResult({ draw, onClose }: { draw: Draw; onClose: () => void }) {
   );
 }
 
-/* --- Images de fond choisies sur l'appareil --- */
-
-type BackgroundUrls = Partial<Record<AmbianceId, string>>;
-
-const canShowBlobs = () => typeof URL.createObjectURL === 'function';
-
-/**
- * Les images de fond que la personne a choisies, une par ambiance d'extension, prêtes à
- * afficher. Elles viennent de l'appareil et y restent : rien n'est envoyé.
- */
-function useBackgroundImages() {
-  const { backgroundImages } = useServices();
-  const [urls, setUrls] = useState<BackgroundUrls>({});
-  const [message, setMessage] = useState<string | null>(null);
-  // Copie des adresses affichées, pour les libérer même une fois l'écran quitté.
-  const shown = useRef<BackgroundUrls>({});
-  const show = (ambiance: AmbianceId, image: Blob | undefined) => {
-    const previous = shown.current[ambiance];
-    if (previous) URL.revokeObjectURL(previous);
-    const next = { ...shown.current };
-    if (image && canShowBlobs()) next[ambiance] = URL.createObjectURL(image);
-    else Reflect.deleteProperty(next, ambiance);
-    shown.current = next;
-    setUrls(next);
-  };
-  useEffect(() => {
-    let active = true;
-    for (const { id } of AMBIANCES) {
-      void backgroundImages.load(id).then((image) => {
-        if (active && image) show(id, image);
-      });
-    }
-    return () => {
-      active = false;
-      Object.values(shown.current).forEach((url) => {
-        URL.revokeObjectURL(url);
-      });
-      shown.current = {};
-    };
-  }, [backgroundImages]);
-
-  const save = async (ambiance: AmbianceId, image: Blob) => {
-    setMessage(null);
-    const result = await backgroundImages.save(ambiance, image);
-    const forSets = AMBIANCES.find((a) => a.id === ambiance)?.forSets ?? '';
-    if (result === 'saved') {
-      show(ambiance, image);
-      setMessage(`Image gardée pour ${forSets}, sur cet appareil.`);
-    } else {
-      setMessage(
-        result === 'too-big'
-          ? 'Cette image est trop lourde : choisis-en une plus petite.'
-          : 'Ce fichier n’est pas une image.',
-      );
-    }
-  };
-  const reset = async (ambiance: AmbianceId) => {
-    setMessage(null);
-    await backgroundImages.remove(ambiance);
-    show(ambiance, undefined);
-  };
-  return { urls, message, save, reset };
-}
-
 /**
  * Les extensions proposées pour un joueur : d'abord celles de tes lots, puis toutes celles qui
  * se jouent en limité, de la plus récente à la plus ancienne.
@@ -398,43 +328,6 @@ function SetOptions(props: {
         </optgroup>
       )}
     </>
-  );
-}
-
-/** Choisir l'image de fond d'une extension sur l'appareil, ou la retirer. */
-function BackgroundChoice(props: {
-  ambiance: AmbianceId;
-  hasImage: boolean;
-  onChoose: (file: File) => void;
-  onReset: () => void;
-}) {
-  const inputId = useId();
-  const forSets = AMBIANCES.find((a) => a.id === props.ambiance)?.forSets ?? '';
-  return (
-    <div className="partie__fond">
-      <label htmlFor={inputId} className="button-like button-secondary">
-        {props.hasImage ? 'Changer d’image' : 'Choisir une image sur l’appareil'}
-        <input
-          id={inputId}
-          className="visually-hidden"
-          type="file"
-          accept="image/*"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) props.onChoose(file);
-            e.target.value = '';
-          }}
-        />
-      </label>
-      {props.hasImage && (
-        <button type="button" className="button-secondary" onClick={props.onReset}>
-          Retirer mon image
-        </button>
-      )}
-      <small>
-        Fond des parties {forSets}. L’image reste sur cet appareil : elle n’est envoyée nulle part.
-      </small>
-    </div>
   );
 }
 
@@ -747,6 +640,12 @@ function PlayerHalf({
   );
 }
 
+/** L'extension d'un joueur, pour son image importée : son code, et son ancienne ambiance. */
+function imageTargetOf(side: Side): ImageTarget | null {
+  return side.set ? { code: side.set, legacy: side.ambiance } : null;
+}
+const isTarget = (t: ImageTarget | null): t is ImageTarget => t !== null;
+
 /** La vue du menu : l'accueil, les réglages d'un joueur, ou la galerie de ses illustrations. */
 type MenuView = { page: 'accueil' } | { page: 'cote' | 'galerie'; player: number };
 
@@ -773,18 +672,20 @@ export function LifeCounterPage() {
   }, [confirmReset]);
   const [draw, setDraw] = useState<Draw | null>(null);
   const drawCount = useRef(0);
-  const backgrounds = useBackgroundImages();
+  // Les images importées des extensions des deux joueurs (et leur ancienne image d'ambiance).
+  const backgrounds = useSetImages(saved.sides.map(imageTargetOf).filter(isTarget));
   const pageRef = useRef<HTMLDivElement>(null);
   // L'image en cours de recadrage, avec son adresse locale, libérée en refermant.
   const [cropping, setCropping] = useState<{
     file: File;
     url: string;
-    ambiance: AmbianceId;
+    target: ImageTarget;
+    setName: string;
     half: Size;
   } | null>(null);
-  const openCrop = (ambiance: AmbianceId, file: File) => {
-    if (!canShowBlobs()) {
-      void backgrounds.save(ambiance, file);
+  const openCrop = (target: ImageTarget, setName: string, file: File) => {
+    if (!backgrounds.canCrop) {
+      void backgrounds.save(target, setName, file);
       return;
     }
     // Les proportions d'une moitié menu fermé : toute la largeur de la partie (en paysage, la
@@ -795,7 +696,7 @@ export function LifeCounterPage() {
       page && rect && page.width > 0 && rect.height > 0
         ? { width: page.width, height: rect.height }
         : { width: window.innerWidth || 400, height: (window.innerHeight || 800) / 2 };
-    setCropping({ file, url: URL.createObjectURL(file), ambiance, half });
+    setCropping({ file, url: URL.createObjectURL(file), target, setName, half });
   };
   const closeCrop = () => {
     if (cropping) URL.revokeObjectURL(cropping.url);
@@ -1027,7 +928,7 @@ export function LifeCounterPage() {
           apply(player, counter, delta);
         }}
         onNextRound={winner !== null && winner !== player ? nextRound : undefined}
-        image={side.ambiance ? backgrounds.urls[side.ambiance] : undefined}
+        image={backgrounds.imageOf(imageTargetOf(side))}
         backdrop={resolved[player]?.backdrop}
         onShowCard={setShownCard}
         covered={coveredPlayer === player}
@@ -1038,7 +939,7 @@ export function LifeCounterPage() {
   /** La ligne d'un joueur à l'accueil du menu : sa vignette, son extension, son fond. */
   const sideLine = (side: Side, i: number) => {
     const r = resolved[i] ?? NO_BACKDROP;
-    const image = side.ambiance ? backgrounds.urls[side.ambiance] : undefined;
+    const image = backgrounds.imageOf(imageTargetOf(side));
     const setName = side.set ? (r.loaded?.info.name ?? side.set.toUpperCase()) : 'Couleur seule';
     const fondText = image
       ? 'Ton image'
@@ -1088,7 +989,8 @@ export function LifeCounterPage() {
     const code = r.loaded?.info.code;
     const favoriteList = code ? (favorites[code] ?? NO_FAVORITES) : NO_FAVORITES;
     const favorite = key !== undefined && favoriteList.includes(key);
-    const imageActive = side.ambiance !== null && backgrounds.urls[side.ambiance] !== undefined;
+    const target = imageTargetOf(side);
+    const imageActive = backgrounds.imageOf(target) !== undefined;
     const blocked = !r.loaded || imageActive;
     return (
       <>
@@ -1190,15 +1092,16 @@ export function LifeCounterPage() {
             </section>
           )}
 
-          {side.ambiance && (
-            <BackgroundChoice
-              ambiance={side.ambiance}
+          {target && (
+            <ImportImage
+              setName={r.loaded?.info.name ?? target.code.toUpperCase()}
+              use="Fond des parties"
               hasImage={imageActive}
               onChoose={(file) => {
-                if (side.ambiance) openCrop(side.ambiance, file);
+                openCrop(target, r.loaded?.info.name ?? target.code.toUpperCase(), file);
               }}
               onReset={() => {
-                if (side.ambiance) void backgrounds.reset(side.ambiance);
+                void backgrounds.reset(target);
               }}
             />
           )}
@@ -1499,11 +1402,12 @@ export function LifeCounterPage() {
         <CropDialog
           file={cropping.file}
           url={cropping.url}
-          ambiance={cropping.ambiance}
-          half={cropping.half}
-          onSave={(ambiance, image) => {
+          setName={cropping.setName}
+          target={cropping.half}
+          targetLabel="la moitié d'écran d'un joueur"
+          onSave={(image) => {
             closeCrop();
-            void backgrounds.save(ambiance, image);
+            void backgrounds.save(cropping.target, cropping.setName, image);
           }}
           onCancel={closeCrop}
         />

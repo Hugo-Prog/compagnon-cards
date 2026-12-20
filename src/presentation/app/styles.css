@@ -3599,8 +3599,7 @@ button.collection__toggle {
   pointer-events: none;
 }
 
-.recadrage__zoom,
-.recadrage__extension {
+.recadrage__zoom {
   display: flex;
   gap: 0.6rem;
   align-items: center;
@@ -3609,18 +3608,6 @@ button.collection__toggle {
 .recadrage__zoom input {
   flex: 1;
   accent-color: var(--or);
-}
-
-.recadrage__extension select {
-  flex: 1;
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0 0.6rem;
-  font: inherit;
-  color: var(--texte);
-  background: var(--champ);
-  border: 1px solid var(--bordure-forte);
-  border-radius: 0.5rem;
 }
 
 /* --- Scanner des cartes --- */
