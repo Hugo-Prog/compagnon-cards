@@ -96,6 +96,9 @@ export const scryfallCardSchema = z.object({
   rarity: z.enum(['common', 'uncommon', 'rare', 'mythic', 'special', 'bonus']),
   booster: z.boolean(),
   artist: z.string().optional(),
+  security_stamp: z.string().optional(),
+  border_color: z.string().optional(),
+  full_art: z.boolean().optional(),
   layout: z.string(),
   /** « highres_scan », « lowres », « placeholder » ou « missing ». */
   image_status: z.string().optional(),

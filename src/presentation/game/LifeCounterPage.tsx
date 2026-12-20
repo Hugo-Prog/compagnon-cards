@@ -16,9 +16,14 @@ import {
   type LifeStep,
   type PlayerCount,
 } from '../../domain/game/life-counter';
+import { displayName, type Card } from '../../domain/cards/card';
+import { cardBackdrop, type CardBackdrop } from '../../domain/game/card-backdrop';
 import { AMBIANCES, ambianceOfSet, type AmbianceId } from '../../domain/sets/ambiance';
+import { compareByReleaseDesc, isLimitedSet } from '../../domain/sets/select-sets';
+import type { SetInfo } from '../../domain/sets/set-info';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
-import { useServices } from '../app/services';
+import { useCardsStore, useCollectionStore, useServices, useSetsStore } from '../app/services';
+import { CardSheet } from '../cards/CardSheet';
 import { useExtensionAmbiance } from '../app/use-extension-ambiance';
 import { COLOR_LABELS } from '../labels';
 import { AmbianceIllustration } from './AmbianceIllustration';
@@ -333,6 +338,49 @@ function useBackgroundImages() {
   return { urls, message, save, reset };
 }
 
+/**
+ * Les extensions proposées pour un joueur : d'abord celles de tes lots, puis toutes celles qui
+ * se jouent en limité, de la plus récente à la plus ancienne.
+ */
+function SetOptions(props: {
+  sets: readonly SetInfo[];
+  pools: readonly { set: string; extraSets: readonly string[] }[];
+  current: string | null;
+}) {
+  const owned = new Set(props.pools.map((p) => p.set));
+  const sorted = [...props.sets].sort(compareByReleaseDesc);
+  const mine = sorted.filter((x) => owned.has(x.code));
+  const others = sorted.filter(
+    (x) => !owned.has(x.code) && (isLimitedSet(x) || x.code === props.current),
+  );
+  const known = props.current === null || props.sets.some((x) => x.code === props.current);
+  return (
+    <>
+      {!known && props.current && (
+        <option value={props.current}>{props.current.toUpperCase()}</option>
+      )}
+      {mine.length > 0 && (
+        <optgroup label="Tes extensions">
+          {mine.map((x) => (
+            <option key={x.code} value={x.code}>
+              {x.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {others.length > 0 && (
+        <optgroup label="Toutes les extensions">
+          {others.map((x) => (
+            <option key={x.code} value={x.code}>
+              {x.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
+}
+
 /** Choisir l'image de fond d'une extension sur l'appareil, ou revenir à notre dessin. */
 function BackgroundChoice(props: {
   ambiance: AmbianceId;
@@ -383,6 +431,10 @@ interface PlayerHalfProps {
   onNextRound: (() => void) | undefined;
   /** L'image choisie sur l'appareil pour l'extension de ce joueur, s'il y en a une. */
   image: string | undefined;
+  /** Ce que les cartes de son extension apportent : une illustration, ou une carte vedette. */
+  backdrop: CardBackdrop | undefined;
+  /** Montre en grand la carte vedette. */
+  onShowCard: (card: Card) => void;
 }
 
 function PlayerHalf({
@@ -394,25 +446,49 @@ function PlayerHalf({
   onChange,
   onNextRound,
   image,
+  backdrop,
+  onShowCard,
 }: PlayerHalfProps) {
   const lost = hasLost(count);
   const shown = steps.slice(-VISIBLE_STEPS);
   const firstShown = steps.length - shown.length;
+  // Le fond, par ordre de préférence : l'image choisie sur l'appareil, l'illustration d'une
+  // carte de son extension (classique), notre dessin de l'ambiance, ou la couleur seule.
+  const art = backdrop?.kind === 'illustration' ? backdrop : undefined;
+  const featured = backdrop?.kind === 'vedette' ? backdrop : undefined;
+  const fond = image ? 'image' : art ? 'illustration' : side.ambiance ? 'dessin' : undefined;
   const classes = ['partie__joueur'];
   if (top) classes.push('partie__joueur--face');
-  if (side.ambiance) classes.push('partie__joueur--illustre');
+  if (fond) classes.push('partie__joueur--illustre');
+  if (fond === 'illustration') classes.push('partie__joueur--carte');
+  if (featured) classes.push('partie__joueur--vedette');
+  const glow = featured?.card.colors[0];
   return (
     <section
       className={classes.join(' ')}
-      style={{ '--couleur-joueur': `var(--mana-${side.color})` } as React.CSSProperties}
+      style={
+        {
+          '--couleur-joueur': `var(--mana-${side.color})`,
+          '--couleur-vedette': glow ? `var(--mana-${glow})` : 'var(--or)',
+        } as React.CSSProperties
+      }
       aria-label={side.name}
       data-illustration={side.ambiance ?? undefined}
-      data-fond={side.ambiance ? (image ? 'image' : 'dessin') : undefined}
+      data-fond={fond}
     >
-      {/* En fond, pour l'extension de son deck : l'image choisie sur l'appareil, sinon notre dessin. */}
-      {side.ambiance && (
-        <div className="partie__illustration" aria-hidden="true">
-          {image ? <img src={image} alt="" /> : <AmbianceIllustration ambiance={side.ambiance} />}
+      {fond && (
+        <div
+          className={`partie__illustration${fond === 'illustration' ? ' partie__illustration--carte' : ''}`}
+          aria-hidden="true"
+        >
+          {image ? (
+            <img src={image} alt="" />
+          ) : art ? (
+            // L'illustration seule d'une carte, telle quelle : ni voile, ni filtre.
+            <img src={art.image} alt="" />
+          ) : side.ambiance ? (
+            <AmbianceIllustration ambiance={side.ambiance} />
+          ) : null}
         </div>
       )}
       {/* Deux grandes zones : la moitié haute ajoute un point, la basse en retire un. */}
@@ -432,6 +508,33 @@ function PlayerHalf({
           onChange('life', -1);
         }}
       />
+
+      {/* La carte vedette : la carte entière, intacte, posée sur sa moitié. Un toucher l'agrandit. */}
+      {featured && (
+        <button
+          type="button"
+          className="partie__vedette"
+          aria-label={`Voir la carte : ${displayName(featured.card)}`}
+          onClick={() => {
+            onShowCard(featured.card);
+          }}
+        >
+          <img src={featured.image} alt="" />
+        </button>
+      )}
+      {/* Le crédit de l'illustration : la carte, l'artiste et le copyright. Un toucher ouvre la carte. */}
+      {art && (
+        <button
+          type="button"
+          className="partie__credit"
+          aria-label={`Voir la carte : ${displayName(art.card)}. ${art.credit}`}
+          onClick={() => {
+            onShowCard(art.card);
+          }}
+        >
+          <strong>{displayName(art.card)}</strong> · {art.credit}
+        </button>
+      )}
 
       {shown.length > 0 && (
         <ol className="partie__suivi" aria-label={`Derniers changements de ${side.name}`}>
@@ -534,12 +637,15 @@ export function LifeCounterPage() {
   // Lancée depuis un deck, la partie donne au joueur du bas l'illustration de son extension
   // (ou aucune, si l'extension n'a pas d'ambiance). Une fois par extension : le menu reste libre.
   const [appliedFor, setAppliedFor] = useState<string | undefined>(undefined);
-  if (extensionName !== undefined && extensionName !== appliedFor) {
+  const launchedSet = params.get('extension')?.toLowerCase();
+  if (extensionName !== undefined && launchedSet && extensionName !== appliedFor) {
     setAppliedFor(extensionName);
     const ambiance = ambianceOfSet(extensionName) ?? null;
     setSaved((s) => ({
       ...s,
-      sides: s.sides.map((side, i) => (i === 0 ? { ...side, ambiance } : side)),
+      sides: s.sides.map((side, i) =>
+        i === 0 ? { ...side, set: launchedSet, ambiance, seed: Math.random() } : side,
+      ),
     }));
   }
   useEffect(() => {
@@ -547,6 +653,37 @@ export function LifeCounterPage() {
   }, [saved]);
 
   const { game, sides, showPoison, wins } = saved;
+
+  // Les extensions (pour le menu) et les cartes de celles des joueurs (pour leur fond).
+  const sets = useSetsStore((st) => st.sets);
+  const setsStatus = useSetsStore((st) => st.status);
+  const loadSets = useSetsStore((st) => st.load);
+  const pools = useCollectionStore((st) => st.pools);
+  const poolsStatus = useCollectionStore((st) => st.status);
+  const loadPools = useCollectionStore((st) => st.load);
+  const cardsBySet = useCardsStore((st) => st.bySet);
+  const loadCards = useCardsStore((st) => st.load);
+  const sideSets = sides.flatMap((side) => (side.set ? [side.set] : []));
+  const sideSetsKey = sideSets.join(',');
+  useEffect(() => {
+    if (setsStatus === 'idle') void loadSets();
+  }, [setsStatus, loadSets]);
+  useEffect(() => {
+    if (poolsStatus === 'idle') void loadPools();
+  }, [poolsStatus, loadPools]);
+  useEffect(() => {
+    for (const code of sideSetsKey.split(',')) if (code) void loadCards(code);
+  }, [sideSetsKey, loadCards]);
+  const [shownCard, setShownCard] = useState<Card | null>(null);
+  const backdropOf = (side: Side): CardBackdrop | undefined => {
+    const info = side.set ? sets.find((x) => x.code === side.set) : undefined;
+    const entry = side.set ? cardsBySet[side.set] : undefined;
+    // Sans le nom de l'extension, on ne sait pas si elle est Universes Beyond : rien.
+    if (!info || entry?.status !== 'ready') return undefined;
+    return cardBackdrop(entry.cards, { code: info.code, name: info.name }, side.seed);
+  };
+  /** Une nouvelle carte pour chacun : à chaque nouvelle partie ou manche. */
+  const reshuffled = (list: Side[]) => list.map((side) => ({ ...side, seed: Math.random() }));
   const update = (next: Partial<SavedGame>) => {
     setSaved((s) => ({ ...s, ...next }));
   };
@@ -562,7 +699,11 @@ export function LifeCounterPage() {
   const winner = winnerOf(game);
   const nextRound = () => {
     if (winner === null) return;
-    update({ game: newGame(), wins: wins.map((w, i) => (i === winner ? w + 1 : w)) });
+    update({
+      game: newGame(),
+      wins: wins.map((w, i) => (i === winner ? w + 1 : w)),
+      sides: reshuffled(sides),
+    });
     setDraw(null);
   };
 
@@ -583,6 +724,8 @@ export function LifeCounterPage() {
         }}
         onNextRound={winner !== null && winner !== player ? nextRound : undefined}
         image={side.ambiance ? backgrounds.urls[side.ambiance] : undefined}
+        backdrop={backdropOf(side)}
+        onShowCard={setShownCard}
       />
     );
   };
@@ -704,7 +847,7 @@ export function LifeCounterPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    update({ game: newGame(), wins: [0, 0] });
+                    update({ game: newGame(), wins: [0, 0], sides: reshuffled(sides) });
                     setConfirmReset(false);
                     setDraw(null);
                   }}
@@ -773,20 +916,35 @@ export function LifeCounterPage() {
                 <label>
                   Extension de son deck
                   <select
-                    value={side.ambiance ?? ''}
+                    value={side.set ?? ''}
                     onChange={(e) => {
-                      const ambiance = AMBIANCES.find((a) => a.id === e.target.value)?.id ?? null;
-                      update({ sides: sides.map((s, j) => (j === i ? { ...s, ambiance } : s)) });
+                      const code = e.target.value || null;
+                      const name = sets.find((x) => x.code === code)?.name;
+                      const ambiance = name ? (ambianceOfSet(name) ?? null) : null;
+                      update({
+                        sides: sides.map((s, j) =>
+                          j === i ? { ...s, set: code, ambiance, seed: Math.random() } : s,
+                        ),
+                      });
                     }}
                   >
-                    <option value="">Une autre : la couleur seule</option>
-                    {AMBIANCES.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.forSets}
-                      </option>
-                    ))}
+                    <option value="">Aucune : la couleur seule</option>
+                    <SetOptions sets={sets} pools={pools} current={side.set} />
                   </select>
                 </label>
+                {side.set && (
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    onClick={() => {
+                      update({
+                        sides: sides.map((s, j) => (j === i ? { ...s, seed: Math.random() } : s)),
+                      });
+                    }}
+                  >
+                    Autre carte
+                  </button>
+                )}
                 {side.ambiance && (
                   <BackgroundChoice
                     ambiance={side.ambiance}
@@ -845,6 +1003,15 @@ export function LifeCounterPage() {
           </p>
           <p className="partie__mention">{FAN_CONTENT_NOTICE}</p>
         </div>
+      )}
+
+      {shownCard && (
+        <CardSheet
+          card={shownCard}
+          onClose={() => {
+            setShownCard(null);
+          }}
+        />
       )}
 
       {cropping && (

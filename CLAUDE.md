@@ -45,7 +45,8 @@ Hugo : ancien développeur web (React, PHP/Symfony), aujourd'hui chef de projet,
 
 - Jamais recadrées pour masquer l'artiste ou le copyright, ni déformées, filtrées ou marquées d'un filigrane.
 - Avec `art_crop`, artiste et copyright sont affichés ailleurs dans l'écran.
-- Les cartes Universes Beyond (Star Trek, Marvel…) ne s'affichent que via les images Scryfall, ligne de copyright intacte.
+- Exception (décision de Hugo, 20 décembre 2026) : l'illustration seule (`art_crop`) d'une carte d'extension classique peut servir de fond plein écran (compteur de points de vie), avec un dégradé sombre (`linear-gradient`) posé par-dessus pour la lisibilité. L'image elle-même n'est ni modifiée ni filtrée, et l'artiste (champ `artist`) et le copyright (™ & © Wizards of the Coast) restent affichés dans la même vue.
+- Les cartes Universes Beyond (Star Trek, Marvel…) ne s'affichent que via les images Scryfall, ligne de copyright intacte : jamais leur illustration seule, même avec un crédit (droits de Marvel, Paramount…, non couverts par la politique des contenus de fans de Wizards).
 
 **Interdits**
 
