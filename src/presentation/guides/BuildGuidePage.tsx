@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { ROLE_LABELS, type Role } from '../../domain/recommendation/card-evaluation';
-import { GUIDES_PATH } from './GuidesPage';
+import { GUIDES_PATH } from '../app/paths';
 
 /** Ce que veut dire chaque rôle donné par l'appli à une carte. */
 const ROLE_MEANINGS: Record<Role, string> = {

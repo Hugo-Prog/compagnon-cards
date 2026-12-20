@@ -13,8 +13,8 @@ import {
 } from '../../domain/deck/gathering';
 import { useDecksStore, useServices } from '../app/services';
 import { Thumbnail } from '../cards/Thumbnail';
-import { decksPath, savedDeckPath } from './DecksPage';
 import { useReserve } from './use-reserve';
+import { decksPath, savedDeckPath } from '../app/paths';
 
 /** Cartes du deck réparties en piles de couleur, dans l'ordre d'un lot trié à la main. */
 function groupByPile(cards: readonly PoolCard[]): { pile: ColorPile; cards: PoolCard[] }[] {

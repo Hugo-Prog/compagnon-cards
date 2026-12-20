@@ -25,6 +25,24 @@ export default defineConfig({
   // Chemin de publication : « / » en local, « /compagnon-cards/ » sur GitHub Pages
   // (fourni par le workflow de déploiement).
   base: process.env.BASE_PATH ?? '/',
+  build: {
+    rolldownOptions: {
+      output: {
+        // Bibliothèques chargées dès le démarrage, rangées à part du code de l'appli : elles
+        // changent rarement, et restent donc en cache d'une version de l'appli à l'autre.
+        // (Les écrans, eux, sont chargés à la demande : voir src/presentation/app/routes.tsx.)
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+            },
+            { name: 'donnees', test: /node_modules[\\/](dexie|zod)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     contentSecurityPolicy(),

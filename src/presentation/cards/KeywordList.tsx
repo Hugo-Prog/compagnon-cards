@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { findKeyword } from '../../domain/keywords/keyword';
 import { Link } from 'react-router';
 import { useServices } from '../app/services';
-import { lexiconSearchPath } from '../guides/LexiconPage';
+import { lexiconSearchPath } from '../app/paths';
 
 /**
  * Mots-clés de la carte. Toucher un mot-clé connu affiche sa définition juste en

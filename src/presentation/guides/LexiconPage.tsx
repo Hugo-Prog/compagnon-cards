@@ -7,12 +7,9 @@ import {
 } from '../../domain/keywords/keyword';
 import { normalizeText } from '../../domain/sets/select-sets';
 import { useServices } from '../app/services';
-import { GUIDES_PATH, LEXICON_PATH } from './GuidesPage';
+import { GUIDES_PATH } from '../app/paths';
 
 const FAMILIES: KeywordFamily[] = ['capacite', 'action', 'mot-capacite', 'jeton'];
-
-/** Adresse du lexique, avec un terme déjà cherché. */
-export const lexiconSearchPath = (term: string) => `${LEXICON_PATH}?q=${encodeURIComponent(term)}`;
 
 /** Ancre d'un terme du lexique (« #capacite-first-strike »), pour y renvoyer. */
 export const lexiconAnchor = (entry: Pick<KeywordDefinition, 'en'>) =>

@@ -93,5 +93,11 @@ test('parcours complet : lot, trois decks, guide, deck gardé puis consulté en 
   await expect(page.getByRole('heading', { name: /^Les \d+ cartes$/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Terrains à ajouter' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Comment jouer ce deck' })).toBeVisible();
+
+  // Écrans jamais ouverts jusqu'ici : leur code, chargé à la demande, est déjà sur l'appareil.
+  await page.goto('./#/guides/capacites');
+  await expect(page.getByRole('heading', { name: 'Lexique des capacités' })).toBeVisible();
+  await page.goto('./#/reglages');
+  await expect(page.getByRole('heading', { name: 'Réglages', level: 2 })).toBeVisible();
   expect(erreurs).toEqual([]);
 });

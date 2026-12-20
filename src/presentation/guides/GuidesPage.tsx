@@ -1,10 +1,5 @@
 import { Link } from 'react-router';
-import { LIFE_COUNTER_PATH } from '../game/LifeCounterPage';
-
-export const GUIDES_PATH = '/guides';
-export const BUILD_GUIDE_PATH = '/guides/construire';
-export const TURN_GUIDE_PATH = '/guides/tour-de-jeu';
-export const LEXICON_PATH = '/guides/capacites';
+import { BUILD_GUIDE_PATH, LEXICON_PATH, LIFE_COUNTER_PATH, TURN_GUIDE_PATH } from '../app/paths';
 
 /** Accueil des guides : construire son deck, jouer un deck proposé, rappel du tour de jeu. */
 export function GuidesPage() {

@@ -5,10 +5,9 @@ import { deckToText, findSameDeck } from '../../domain/deck/deck';
 import { gatheringProgress } from '../../domain/deck/gathering';
 import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore, useServices } from '../app/services';
-import { decksPath, gatherPath, savedDeckPath } from './DecksPage';
 import { DeckView, deckCardsOf, swapCard } from './DeckView';
-import { LIFE_COUNTER_PATH } from '../game/LifeCounterPage';
 import { useProposals, useReserve } from './use-reserve';
+import { LIFE_COUNTER_PATH, decksPath, gatherPath, savedDeckPath } from '../app/paths';
 
 const toEntries = (cards: readonly PoolCard[]) =>
   cards.map(({ card, qty }) => ({ cardId: card.id, qty }));

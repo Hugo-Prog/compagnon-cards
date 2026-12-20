@@ -24,12 +24,8 @@ import {
 import { CardSheet } from '../cards/CardSheet';
 import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
-import { decksPath } from '../decks/DecksPage';
 import { formatCardCount, formatShortDate } from '../format';
-import { myCardsPath, poolPath } from './MyCardsPage';
-
-/** Adresse de l'onglet « Mes cartes » : toute la collection. */
-export const COLLECTION_PATH = '/mes-cartes';
+import { decksPath, myCardsPath, poolPath } from '../app/paths';
 
 const WIDE = '(min-width: 64rem)';
 

@@ -53,8 +53,6 @@ import { CropDialog } from './CropDialog';
 import type { Size } from './crop-geometry';
 import { loadSavedGame, storeSavedGame, type SavedGame, type Side } from './life-game-storage';
 
-export const LIFE_COUNTER_PATH = '/partie';
-
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
 
 /** Combien de changements l'historique de chaque moitié montre : les plus récents. */

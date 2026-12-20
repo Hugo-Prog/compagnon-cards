@@ -25,8 +25,7 @@ import { formatCardCount } from '../format';
 import { POOL_GROUP_LABELS } from '../labels';
 import { CardsLoadError } from '../cards/CardsLoadError';
 import { ScanPanel } from './ScanPanel';
-import { decksPath } from '../decks/DecksPage';
-import { myCardsPath } from './MyCardsPage';
+import { decksPath, myCardsPath } from '../app/paths';
 
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];

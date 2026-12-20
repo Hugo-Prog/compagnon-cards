@@ -3686,3 +3686,11 @@ button.collection__toggle {
   font-size: 0.9rem;
   color: var(--texte-doux);
 }
+
+/* Écran d'erreur des routes : un écran dont le code n'a pas pu être chargé. */
+.route-error__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}

@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { routes } from '../presentation/app/routes';
 import { ServicesProvider, type AppServices } from '../presentation/app/services';
 import { createCardsStore } from '../presentation/cards/cards-store';
@@ -69,9 +69,28 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
   };
 }
 
+/**
+ * Routes dont les écrans sont déjà chargés : dans l'appli, chaque écran arrive à la demande
+ * (`lazy`) ; ici, on les charge une fois pour toutes, pour que l'écran s'affiche dès le rendu.
+ * Le chargement à la demande lui-même est vérifié par `routes.test.tsx`.
+ */
+export async function resolveLazyRoutes(list: RouteObject[]): Promise<RouteObject[]> {
+  return Promise.all(
+    list.map(async (route) => {
+      const { lazy, children, ...rest } = route;
+      const loaded = typeof lazy === 'function' ? await lazy() : {};
+      const resolved = { ...rest, ...loaded } as RouteObject;
+      if (children) resolved.children = await resolveLazyRoutes(children);
+      return resolved;
+    }),
+  );
+}
+
+const loadedRoutes = await resolveLazyRoutes(routes);
+
 /** Affiche l'appli à une adresse donnée, avec un routeur en mémoire. */
 export function renderRoute(path: string, services: AppServices = makeServices()) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const router = createMemoryRouter(loadedRoutes, { initialEntries: [path] });
   const view = render(
     <ServicesProvider services={services}>
       <RouterProvider router={router} />

@@ -1,45 +1,62 @@
 import type { RouteObject } from 'react-router';
-import { CardPage } from '../cards/CardPage';
-import { GalleryPage } from '../cards/GalleryPage';
-import { COLLECTION_PATH, CollectionPage } from '../collection/CollectionPage';
-import { MyCardsPage } from '../collection/MyCardsPage';
-import { PoolPage } from '../collection/PoolPage';
-import { ProposalPage, SavedDeckPage } from '../decks/DeckPages';
-import { DecksPage } from '../decks/DecksPage';
-import { LIFE_COUNTER_PATH, LifeCounterPage } from '../game/LifeCounterPage';
-import { GatherDeckPage } from '../decks/GatherDeckPage';
-import { BuildGuidePage } from '../guides/BuildGuidePage';
-import { GuidesPage } from '../guides/GuidesPage';
-import { LexiconPage } from '../guides/LexiconPage';
-import { TurnGuidePage } from '../guides/TurnGuidePage';
-import { SettingsPage } from '../offline/SettingsPage';
 import { SetsPage } from '../sets/SetsPage';
 import { Layout } from './Layout';
+import { lazyPage } from './lazy-page';
 import { NotFoundPage } from './NotFoundPage';
+import { COLLECTION_PATH, LIFE_COUNTER_PATH } from './paths';
+import { RouteError } from './RouteError';
+
+/*
+ * Chaque écran, sauf l'accueil, est chargé seulement quand on l'ouvre : l'appli démarre plus
+ * vite. Tous les morceaux restent gardés par la PWA pour le hors ligne.
+ */
+const page = {
+  card: lazyPage(() => import('../cards/CardPage').then((m) => m.CardPage)),
+  gallery: lazyPage(() => import('../cards/GalleryPage').then((m) => m.GalleryPage)),
+  collection: lazyPage(() => import('../collection/CollectionPage').then((m) => m.CollectionPage)),
+  myCards: lazyPage(() => import('../collection/MyCardsPage').then((m) => m.MyCardsPage)),
+  pool: lazyPage(() => import('../collection/PoolPage').then((m) => m.PoolPage)),
+  decks: lazyPage(() => import('../decks/DecksPage').then((m) => m.DecksPage)),
+  proposal: lazyPage(() => import('../decks/DeckPages').then((m) => m.ProposalPage)),
+  savedDeck: lazyPage(() => import('../decks/DeckPages').then((m) => m.SavedDeckPage)),
+  gather: lazyPage(() => import('../decks/GatherDeckPage').then((m) => m.GatherDeckPage)),
+  lifeCounter: lazyPage(() => import('../game/LifeCounterPage').then((m) => m.LifeCounterPage)),
+  guides: lazyPage(() => import('../guides/GuidesPage').then((m) => m.GuidesPage)),
+  buildGuide: lazyPage(() => import('../guides/BuildGuidePage').then((m) => m.BuildGuidePage)),
+  turnGuide: lazyPage(() => import('../guides/TurnGuidePage').then((m) => m.TurnGuidePage)),
+  lexicon: lazyPage(() => import('../guides/LexiconPage').then((m) => m.LexiconPage)),
+  settings: lazyPage(() => import('../offline/SettingsPage').then((m) => m.SettingsPage)),
+};
 
 /** Écrans de l'appli et leurs adresses (après le « # » en ligne). */
 export const routes: RouteObject[] = [
   // Partie en cours : plein écran, sans menu, téléphone posé à plat entre les joueurs.
-  { path: LIFE_COUNTER_PATH.slice(1), element: <LifeCounterPage /> },
+  { path: LIFE_COUNTER_PATH.slice(1), lazy: page.lifeCounter, errorElement: <RouteError /> },
   {
     element: <Layout />,
     children: [
-      { index: true, element: <SetsPage /> },
-      { path: COLLECTION_PATH.slice(1), element: <CollectionPage /> },
-      { path: 'extensions/:code', element: <GalleryPage /> },
-      { path: 'extensions/:code/cartes/:number', element: <CardPage /> },
-      { path: 'extensions/:code/mes-cartes', element: <MyCardsPage /> },
-      { path: 'extensions/:code/mes-cartes/:poolId', element: <PoolPage /> },
-      { path: 'extensions/:code/decks', element: <DecksPage /> },
-      { path: 'extensions/:code/decks/proposition/:proposalId', element: <ProposalPage /> },
-      { path: 'extensions/:code/decks/:deckId', element: <SavedDeckPage /> },
-      { path: 'extensions/:code/decks/:deckId/constituer', element: <GatherDeckPage /> },
-      { path: 'guides', element: <GuidesPage /> },
-      { path: 'guides/construire', element: <BuildGuidePage /> },
-      { path: 'guides/tour-de-jeu', element: <TurnGuidePage /> },
-      { path: 'guides/capacites', element: <LexiconPage /> },
-      { path: 'reglages', element: <SettingsPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        // Un écran qui ne s'ouvre pas laisse le menu et la mention de contenu de fan en place.
+        errorElement: <RouteError />,
+        children: [
+          { index: true, element: <SetsPage /> },
+          { path: COLLECTION_PATH.slice(1), lazy: page.collection },
+          { path: 'extensions/:code', lazy: page.gallery },
+          { path: 'extensions/:code/cartes/:number', lazy: page.card },
+          { path: 'extensions/:code/mes-cartes', lazy: page.myCards },
+          { path: 'extensions/:code/mes-cartes/:poolId', lazy: page.pool },
+          { path: 'extensions/:code/decks', lazy: page.decks },
+          { path: 'extensions/:code/decks/proposition/:proposalId', lazy: page.proposal },
+          { path: 'extensions/:code/decks/:deckId', lazy: page.savedDeck },
+          { path: 'extensions/:code/decks/:deckId/constituer', lazy: page.gather },
+          { path: 'guides', lazy: page.guides },
+          { path: 'guides/construire', lazy: page.buildGuide },
+          { path: 'guides/tour-de-jeu', lazy: page.turnGuide },
+          { path: 'guides/capacites', lazy: page.lexicon },
+          { path: 'reglages', lazy: page.settings },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ];

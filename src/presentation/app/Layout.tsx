@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
-import { COLLECTION_PATH } from '../collection/CollectionPage';
 import { motionAllowed } from './appearance';
 import { useExtensionAmbiance } from './use-extension-ambiance';
 import { useCollectionStore, useServices, useSetsStore } from './services';
+import { COLLECTION_PATH } from './paths';
 
 /** Mention exigée par la Politique des contenus de fans de Wizards. */
 export const FAN_CONTENT_NOTICE =

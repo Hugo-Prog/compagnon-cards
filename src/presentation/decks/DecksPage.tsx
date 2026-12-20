@@ -5,21 +5,11 @@ import { findSameDeck } from '../../domain/deck/deck';
 import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
-import { myCardsPath } from '../collection/MyCardsPage';
 import { CardsLoadError } from '../cards/CardsLoadError';
 import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
 import { useProposals, useReserve } from './use-reserve';
-
-/** Adresses des decks d'une extension. */
-export const decksPath = (setCode: string) => `/extensions/${setCode}/decks`;
-export const proposalPath = (setCode: string, proposalId: string) =>
-  `${decksPath(setCode)}/proposition/${encodeURIComponent(proposalId)}`;
-export const savedDeckPath = (setCode: string, deckId: string) =>
-  `${decksPath(setCode)}/${encodeURIComponent(deckId)}`;
-/** Écran pour constituer un deck gardé avec ses vraies cartes. */
-export const gatherPath = (setCode: string, deckId: string) =>
-  `${savedDeckPath(setCode, deckId)}/constituer`;
+import { myCardsPath, proposalPath, savedDeckPath } from '../app/paths';
 
 /** Cartes d'une proposition (sorts et terrains spéciaux), comme les range un deck gardé. */
 const entriesOf = (p: DeckProposal) =>
