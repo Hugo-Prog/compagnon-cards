@@ -1,12 +1,13 @@
 import { displayName, frontImages, isToken, type Card } from '../cards/card';
 import { normalizeText } from '../sets/select-sets';
+import { rightsHolderOf } from './rights-holders';
 
 /*
  * Fond de partie tiré des cartes de l'extension d'un joueur (CLAUDE.md, « Images des cartes ») :
  * l'illustration seule (art_crop) d'une carte, Universes Beyond compris depuis la décision de
  * Hugo du 20 décembre 2026, sert de fond sous un dégradé sombre, avec l'artiste et le copyright
- * affichés à côté. Une carte sans artiste connu, ou d'une licence Universes Beyond dont
- * l'ayant droit n'est pas connu ici, est montrée entière, en « carte vedette ».
+ * affichés à côté : celui de Wizards et, pour Universes Beyond, celui de l'ayant droit de la
+ * licence. Seule une carte sans artiste connu est montrée entière, en « carte vedette ».
  * Ailleurs (galerie, aperçus), les cartes sont toujours montrées entières.
  */
 
@@ -18,7 +19,7 @@ export const WIZARDS_COPYRIGHT = '™ & © Wizards of the Coast';
  * portent pas leur marque (gardées avant la v0.4). Dans le doute, on traite en Universes Beyond.
  */
 const UNIVERSES_BEYOND_NAMES =
-  /marvel|spider-man|star trek|lord of the rings|middle-earth|warhammer|doctor who|fallout|assassin'?s creed|final fantasy|jurassic world|transformers|street fighter|fortnite|walking dead|stranger things|tomb raider|avatar|ninja turtles|monty python|hatsune miku|sonic the hedgehog/i;
+  /marvel|spider-man|star trek|lord of the rings|middle-earth|warhammer|doctor who|fallout|assassin'?s creed|final fantasy|jurassic world|transformers|street fighter|fortnite|walking dead|stranger things|tomb raider|avatar|ninja turtles|monty python|hatsune miku|sonic the hedgehog|hobbit|masters of the universe/i;
 
 /** Vrai pour une carte Universes Beyond : marque triangle, ou extension connue comme telle. */
 export function isUniversesBeyond(card: Pick<Card, 'securityStamp'>, setName: string): boolean {
@@ -157,30 +158,37 @@ export type CardBackdrop =
   /** Carte entière, posée sur la moitié du joueur (artiste inconnu). */
   | { kind: 'vedette'; card: Card; image: string };
 
-/** Ayants droit des extensions Universes Beyond connues, nommés dans le crédit. */
-const RIGHTS_HOLDERS: readonly { matches: RegExp; copyright: string }[] = [
-  { matches: /marvel|spider-man/i, copyright: '™ & © Marvel' },
-  { matches: /star trek/i, copyright: '™ & © CBS Studios Inc.' },
-];
+/** Le crédit des licences dont l'ayant droit n'est pas connu ici (Secret Lair, licence nouvelle). */
+export const UNKNOWN_RIGHTS_HOLDERS = '© leurs ayants droit respectifs';
 
 /**
- * Le copyright à afficher sous une illustration seule : celui des ayants droit, puis Wizards.
- * Pour une extension Universes Beyond dont l'ayant droit n'est pas connu ici : rien, car le
- * crédit doit le nommer (CLAUDE.md) ; la carte est alors montrée entière, copyright intact.
+ * Le copyright à afficher sous une illustration seule : celui de l'ayant droit de la licence,
+ * puis Wizards. Pour une licence Universes Beyond dont l'ayant droit n'est pas connu ici, le
+ * crédit le dit sans le nommer (CLAUDE.md).
  */
-export function copyrightOf(universesBeyond: boolean, setName: string): string | undefined {
+export function copyrightOf(
+  universesBeyond: boolean,
+  setName: string,
+  codes: readonly (string | undefined)[] = [],
+): string {
   if (!universesBeyond) return WIZARDS_COPYRIGHT;
-  const holder = RIGHTS_HOLDERS.find((h) => h.matches.test(setName))?.copyright;
-  return holder === undefined ? undefined : `${holder}, ${WIZARDS_COPYRIGHT}`;
+  const holder = rightsHolderOf(codes, setName)?.copyright;
+  return holder === undefined
+    ? `${WIZARDS_COPYRIGHT}, ${UNKNOWN_RIGHTS_HOLDERS}`
+    : `${holder}, ${WIZARDS_COPYRIGHT}`;
 }
 
-/** Vrai pour une extension Universes Beyond : nom connu, ou une de ses cartes marquée du triangle. */
+/**
+ * Vrai pour une extension Universes Beyond : nom ou code connu, ou une de ses cartes marquée du
+ * triangle.
+ */
 export function isUniversesBeyondSet(
   cards: readonly Card[],
   set: { code: string; name: string },
 ): boolean {
   return (
     UNIVERSES_BEYOND_NAMES.test(set.name) ||
+    rightsHolderOf([set.code], '') !== undefined ||
     cards.some((c) => c.set === set.code && c.securityStamp === 'triangle')
   );
 }
@@ -190,13 +198,15 @@ export function backdropForCard(
   card: Card,
   setName: string,
   universesBeyondSet: boolean,
+  setCode?: string,
 ): CardBackdrop | undefined {
   const images = frontImages(card);
   if (!images) return undefined;
   const universesBeyond = universesBeyondSet || isUniversesBeyond(card, setName);
-  const copyright = copyrightOf(universesBeyond, setName);
-  // Artiste ou ayant droit inconnu : la carte entière, dont la ligne du bas les nomme.
-  if (card.artist === undefined || copyright === undefined) {
+  // L'ayant droit : par l'extension de la carte (une feuille bonus), puis par celle ouverte.
+  const copyright = copyrightOf(universesBeyond, setName, [card.set, setCode]);
+  // Artiste inconnu : la carte entière, dont la ligne du bas le nomme.
+  if (card.artist === undefined) {
     return { kind: 'vedette', card, image: images.normal };
   }
   return {
@@ -240,7 +250,7 @@ export function resolveBackdrop(
     : undefined;
   const card = kept ?? pickBySeed(pool.cards, options.seed, options.avoid);
   return {
-    backdrop: card && backdropForCard(card, set.name, isUniversesBeyondSet(cards, set)),
+    backdrop: card && backdropForCard(card, set.name, isUniversesBeyondSet(cards, set), set.code),
     pool: pool.kind,
   };
 }

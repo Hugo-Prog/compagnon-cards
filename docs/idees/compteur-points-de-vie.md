@@ -94,9 +94,10 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
     ouvre la carte en grand. Le total a un contour sombre, l'historique et le nom des pastilles.
   - **Universes Beyond** : d'abord la carte vedette (la carte entière, posée de biais), puis,
     sur décision de Hugo du 20 décembre 2026 (notée dans CLAUDE.md), l'illustration seule comme
-    pour une extension classique. Le crédit nomme alors aussi les ayants droit : « ™ & © Marvel »
-    pour Spider-Man, « ™ & © CBS Studios Inc. » pour Star Trek, « ™ & © leurs ayants droit »
-    sinon, puis Wizards of the Coast. Si Wizards demandait le retrait (point 3 de sa politique des
+    pour une extension classique. Le crédit nomme alors aussi l'ayant droit de la licence
+    (« © MARVEL », « ™ & © CBS Studios Inc. », « © SQUARE ENIX »…, liste et sources dans
+    `docs/ayants-droit.md`), ou « © leurs ayants droit respectifs » s'il n'est pas connu, puis
+    Wizards of the Coast. Si Wizards demandait le retrait (point 3 de sa politique des
     contenus de fans : la propriété d'autrui), on reviendrait à la carte entière.
   - **Carte vedette** : gardée pour une carte dont l'artiste est inconnu (la carte entière,
     intacte, de biais, avec un halo autour) ; un toucher l'ouvre en grand.

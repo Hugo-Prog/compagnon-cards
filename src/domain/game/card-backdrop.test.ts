@@ -8,6 +8,7 @@ import {
   backdropPool,
   cardBackdrop,
   copyrightOf,
+  UNKNOWN_RIGHTS_HOLDERS,
   drawAnother,
   galleryCards,
   illustrationKey,
@@ -200,13 +201,16 @@ describe('fond tiré des cartes : illustration et crédit', () => {
       kind: 'illustration',
       credit: `Illustration : Artiste Un — ™ & © CBS Studios Inc., ${WIZARDS_COPYRIGHT}`,
     });
-    expect(copyrightOf(true, 'Marvel’s Spider-Man')).toBe(`™ & © Marvel, ${WIZARDS_COPYRIGHT}`);
+    expect(copyrightOf(true, 'Marvel’s Spider-Man')).toBe(`© MARVEL, ${WIZARDS_COPYRIGHT}`);
     expect(copyrightOf(false, 'Marvel’s Spider-Man')).toBe(WIZARDS_COPYRIGHT);
     // Une rare marquée du triangle suffit : toute l'extension est Universes Beyond. Son
-    // ayant droit n'est pas connu ici : la carte est montrée entière, copyright intact.
+    // ayant droit n'est pas connu ici : l'illustration reste, le crédit le dit sans le nommer.
     const marquee = carte(2, { securityStamp: 'triangle' });
-    expect(copyrightOf(true, TEST.name)).toBeUndefined();
-    expect(cardBackdrop([ours, marquee], TEST, { seed: 0 })).toMatchObject({ kind: 'vedette' });
+    expect(copyrightOf(true, TEST.name)).toBe(`${WIZARDS_COPYRIGHT}, ${UNKNOWN_RIGHTS_HOLDERS}`);
+    expect(cardBackdrop([ours, marquee], TEST, { seed: 0 })).toMatchObject({
+      kind: 'illustration',
+      credit: `Illustration : Artiste Un — ${WIZARDS_COPYRIGHT}, ${UNKNOWN_RIGHTS_HOLDERS}`,
+    });
   });
 
   it('montre la carte entière, en vedette, quand l’artiste est inconnu', () => {
