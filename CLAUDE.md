@@ -96,6 +96,7 @@ gitGraph
 
 - **Commits** : Conventional Commits en français, par exemple `feat(boosters): …`, `fix(deck): …`, `docs: …`, `test: …`, `refactor: …`, `chore: …`, `ci: …`.
 - **Versions** : SemVer. Chaque version a son document de périmètre dans `docs/versions/`, rédigé « à venir » au début puis complété en « bilan » à la sortie. Le README est mis à jour à chaque version.
+- **Tags et versions GitHub** : créés par le workflow `.github/workflows/versions.yml` à la fusion d'une Pull Request `release/*` ou `hotfix/*` dans `main` (préversion si le numéro de `package.json` contient un tiret). Ni tag ni version à créer à la main ; le workflow se relance depuis l'onglet Actions si une version manque.
 
 ## Commandes
 
