@@ -10,7 +10,7 @@ import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
 import { cardPath, poolPath } from '../app/paths';
 import { useExtensionContext } from './ExtensionLayout';
-import { toggleRepresentative, useRepresentatives } from '../banner/representatives';
+import { toggleFavoriteCard, useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CardZoom } from './CardZoom';
 import { useCardZoom } from './card-zoom';
 
@@ -23,7 +23,7 @@ export function GalleryPage() {
   const { cardsStore, collectionStore } = useServices();
   const { entry, filters, visible } = useSetCards(setCode);
   const { searchOpen, picking, setPicking } = useExtensionContext();
-  const representatives = useRepresentatives(setCode);
+  const representatives = useSetFavorites(setCode);
   const zoom = useCardZoom();
   // Mode « ajouter à mon lot » : un toucher sur une carte l'ajoute au lot au lieu d'ouvrir sa fiche.
   const [searchParams] = useSearchParams();
@@ -49,8 +49,8 @@ export function GalleryPage() {
       {picking && (
         <div role="status" className="notice notice--adding">
           <p>
-            Touche les cartes qui représentent le mieux l’extension : leurs illustrations serviront
-            au bandeau ({representatives.length} choisie
+            Étoile tes cartes favorites : leurs illustrations servent au bandeau de l’extension et
+            au fond de la Partie ({representatives.length} favorite
             {representatives.length > 1 ? 's' : ''}).
           </p>
           <button
@@ -126,7 +126,7 @@ export function GalleryPage() {
                     card={card}
                     chosen={representatives.includes(backdropKey(card))}
                     onToggle={() => {
-                      toggleRepresentative(setCode, backdropKey(card));
+                      toggleFavoriteCard(setCode, backdropKey(card));
                     }}
                   />
                 ) : (
@@ -151,7 +151,7 @@ function useGalleryImage(images: ReturnType<typeof frontImages>): string | undef
   return zoom >= 2 ? images?.normal : images?.small;
 }
 
-/** Une tuile en mode « choisir les représentatives » : un toucher la choisit ou la retire. */
+/** Une tuile en mode « étoiler ses favorites » : un toucher l'étoile ou la retire. */
 function RepresentativeItem(props: { card: Card; chosen: boolean; onToggle: () => void }) {
   const images = frontImages(props.card);
   const src = useGalleryImage(images);
@@ -162,7 +162,7 @@ function RepresentativeItem(props: { card: Card; chosen: boolean; onToggle: () =
         type="button"
         className={`gallery__link gallery__add${props.chosen ? ' gallery__choisie' : ''}`}
         aria-pressed={props.chosen}
-        aria-label={`Représentative : ${name}`}
+        aria-label={`Favorite : ${name}`}
         onClick={props.onToggle}
       >
         {images ? (

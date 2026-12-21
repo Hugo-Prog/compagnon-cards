@@ -48,19 +48,33 @@ describe('bandeau : les cartes représentatives', () => {
 describe('bandeau : le choix des illustrations', () => {
   const cartes = [terrain(10), terrain(11), carte(1, { rarity: 'rare' }), carte(2)];
 
-  it('donne une carte représentative quand la fiche en liste', () => {
-    const r = bannerCards(
+  it('donne les favorites étoilées, sinon les représentatives de la fiche', () => {
+    const etoilees = bannerCards(
       cartes,
       'tst',
-      { source: 'representatives', display: 'one', seed: 0 },
+      { source: 'favorites', display: 'one', seed: 0 },
+      { favorites: ['tst/1'], representatives: ['tst/2'] },
+    );
+    expect(etoilees).toMatchObject({ source: 'favorites', scrolling: false });
+    expect(etoilees.cards.map((c) => c.id)).toEqual(['c1']);
+    const fiche = bannerCards(
+      cartes,
+      'tst',
+      { source: 'favorites', display: 'one', seed: 0 },
       { representatives: ['tst/2'] },
     );
-    expect(r).toMatchObject({ source: 'representatives', scrolling: false });
-    expect(r.cards.map((c) => c.id)).toEqual(['c2']);
+    expect(fiche.cards.map((c) => c.id)).toEqual(['c2']);
+  });
+
+  it('tire parmi toutes les cartes, une fois par œuvre', () => {
+    const r = bannerCards(cartes, 'tst', { source: 'all', display: 'scroll', seed: 0 });
+    expect(r).toMatchObject({ source: 'all', scrolling: true });
+    // Comme la galerie des fonds : sans les terrains de base.
+    expect(r.cards.map((c) => c.id)).toEqual(['c1', 'c2']);
   });
 
   it('passe aux terrains sans fiche, et un terrain au hasard selon la graine', () => {
-    const r = bannerCards(cartes, 'tst', { source: 'representatives', display: 'one', seed: 0.9 });
+    const r = bannerCards(cartes, 'tst', { source: 'favorites', display: 'one', seed: 0.9 });
     expect(r.source).toBe('lands');
     expect(r.cards.map((c) => c.id)).toEqual(['c11']);
   });
@@ -112,13 +126,13 @@ describe('bandeau : le choix des illustrations', () => {
       cartes,
       'tst',
       {
-        source: 'representatives',
+        source: 'favorites',
         display: 'scroll',
         seed: 0,
       },
       { representatives: ['tst/2'] },
     );
-    expect(r).toMatchObject({ source: 'representatives', scrolling: false });
+    expect(r).toMatchObject({ source: 'favorites', scrolling: false });
     expect(r.cards).toHaveLength(1);
   });
 

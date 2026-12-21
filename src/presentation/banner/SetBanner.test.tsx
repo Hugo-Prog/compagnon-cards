@@ -7,6 +7,7 @@ import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { createCardsStore } from '../cards/cards-store';
 import { createSetsStore } from '../sets/sets-store';
+import { reloadFavorites } from '../backdrop/backdrop-favorites';
 
 /** Images fictives d'une carte, reconnaissables à son identifiant. */
 const imagesOf = (id: string) => ({
@@ -86,6 +87,7 @@ const imageDuBandeau = async () => {
 describe('bandeau en tête d’une extension', () => {
   beforeEach(() => {
     localStorage.clear();
+    reloadFavorites();
     vi.spyOn(Math, 'random').mockReturnValue(0);
   });
   afterEach(() => {
@@ -135,7 +137,7 @@ describe('bandeau en tête d’une extension', () => {
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
     const menu = screen.getByRole('dialog', { name: 'Bandeau de Extension de test' });
     expect(within(menu).getByRole('button', { name: 'Fermer' })).toHaveFocus();
-    expect(within(menu).getByRole('radio', { name: /Les plus représentatives/ })).toBeChecked();
+    expect(within(menu).getByRole('radio', { name: /Mes favorites/ })).toBeChecked();
 
     // Les terrains, qui défilent : tous à la suite, deux fois, avec leurs artistes.
     await user.click(within(menu).getByRole('radio', { name: /Les terrains de l’extension/ }));
@@ -174,11 +176,12 @@ describe('bandeau en tête d’une extension', () => {
     expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/t2.jpg');
   });
 
-  it('prend les cartes marquantes, puis les favorites de la Partie', async () => {
+  it('prend les cartes marquantes, puis les favorites partagées avec la Partie', async () => {
     localStorage.setItem(
       'compagnon-cards.partie.favorites',
       JSON.stringify({ schemaVersion: 1, parExtension: { tst: ['tst/2'] } }),
     );
+    reloadFavorites();
     const user = userEvent.setup();
     renderBanner();
     await imageDuBandeau();
@@ -190,8 +193,9 @@ describe('bandeau en tête d’une extension', () => {
       'src',
       'https://cards.example.test/art_crop/h1.jpg',
     );
+    // Les étoiles de la Partie sont celles du bandeau : une seule liste par extension.
     expect(within(menu).getByRole('radio', { name: /Mes favorites/ })).toHaveAccessibleName(
-      /\(1\)/,
+      /★ 1 carte, partagées avec la Partie/,
     );
     await user.click(within(menu).getByRole('radio', { name: /Mes favorites/ }));
     expect(header?.querySelector('.bandeau__image')).toHaveAttribute(

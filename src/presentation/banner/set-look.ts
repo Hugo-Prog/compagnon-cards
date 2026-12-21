@@ -13,9 +13,8 @@ import {
   type SetStyleSheet,
 } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
-import { loadFavorites } from '../backdrop/backdrop-favorites';
+import { useFavorites, type BackdropFavorites } from '../backdrop/backdrop-favorites';
 import { defaultBannerPrefs, loadBannerPrefs, type AllBannerPrefs } from './banner-prefs';
-import { useAllRepresentatives, type RepresentativeChoices } from './representatives';
 import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
 
 /*
@@ -64,8 +63,7 @@ export function setLook(
   context: {
     sheet: SetStyleSheet | undefined;
     prefs: AllBannerPrefs;
-    representatives: RepresentativeChoices;
-    favorites: Readonly<Record<string, readonly string[]>>;
+    favorites: BackdropFavorites;
   },
 ): SetLook {
   const { code, name, cards } = input;
@@ -74,14 +72,13 @@ export function setLook(
     styleOf(context.sheet, prefs.style) ?? defaultStyle((cards ?? []).map((c) => c.colors));
   const themed = context.sheet !== undefined;
   if (!cards || cards.length === 0) return { code, style, themed, shown: undefined };
-  const chosen = context.representatives[code] ?? [];
   const result = bannerCards(
     cards,
     code,
     { ...prefs, display: 'one' },
     {
-      representatives: chosen.length > 0 ? chosen : (context.sheet?.representatives ?? []),
       favorites: context.favorites[code],
+      representatives: context.sheet?.representatives,
     },
   );
   const card = result.cards[0];
@@ -110,17 +107,16 @@ export function setLook(
 /** L'allure de plusieurs extensions ; les polices de leurs fiches sont chargées au besoin. */
 export function useSetLooks(inputs: readonly SetLookInput[]): Readonly<Record<string, SetLook>> {
   const { setStyles } = useServices();
-  const representatives = useAllRepresentatives();
+  const favorites = useFavorites();
   const looks = useMemo(() => {
     const prefs = loadBannerPrefs();
-    const favorites = loadFavorites();
     return Object.fromEntries(
       inputs.map((input) => [
         input.code,
-        setLook(input, { sheet: setStyles[input.code], prefs, representatives, favorites }),
+        setLook(input, { sheet: setStyles[input.code], prefs, favorites }),
       ]),
     );
-  }, [inputs, setStyles, representatives]);
+  }, [inputs, setStyles, favorites]);
   useEffect(() => {
     for (const look of Object.values(looks)) if (look.style.font) loadStyleFont(look.style.font);
   }, [looks]);

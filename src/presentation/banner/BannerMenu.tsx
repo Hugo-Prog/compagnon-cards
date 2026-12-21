@@ -7,10 +7,10 @@ import { imagesFromPaste, readClipboardImages } from './clipboard-images';
 import type { SetLogo } from './use-set-logos';
 
 const LABELS: Record<BannerSource, string> = {
-  representatives: 'Les plus représentatives',
+  favorites: 'Mes favorites',
   lands: 'Les terrains de l’extension',
   emblematic: 'Au hasard parmi les marquantes',
-  favorites: 'Mes favorites',
+  all: 'Au hasard parmi toutes les cartes',
   image: 'Mon image',
 };
 
@@ -19,9 +19,10 @@ export interface BannerMenuProps {
   anchor: { top: number; right: number } | null;
   setName: string;
   prefs: BannerPrefs;
-  /** Nombre de cartes représentatives listées par la fiche de l'extension. */
-  representativeCount: number;
+  /** Nombre de cartes étoilées de l'extension (partagées avec la Partie). */
   favoriteCount: number;
+  /** Nombre de cartes représentatives listées par sa fiche, à défaut d'étoile. */
+  sheetCount: number;
   /** Les styles de la fiche (le choix n'apparaît qu'à partir de deux). */
   styles: readonly SetStyle[];
   /** Vrai quand les illustrations défilent : « Une autre au hasard » n'a pas de sens. */
@@ -32,7 +33,7 @@ export interface BannerMenuProps {
   logoMessage: string | null;
   onChange: (patch: Partial<BannerPrefs>) => void;
   onRedraw: () => void;
-  /** Passe la galerie en mode « choisir les cartes représentatives ». */
+  /** Passe la galerie en mode « étoiler ses favorites ». */
   onPickRepresentatives: () => void;
   onImportImage: (file: Blob) => void;
   onResetImage: () => void;
@@ -73,18 +74,19 @@ export function BannerMenu(props: BannerMenuProps) {
 
   const subtitle = (id: BannerSource): string => {
     switch (id) {
-      case 'representatives':
-        return props.representativeCount > 0
-          ? `choisies pour cette extension (${String(props.representativeCount)})`
-          : 'pas encore choisies : les terrains en attendant';
+      case 'favorites':
+        if (props.favoriteCount > 0) {
+          return `★ ${String(props.favoriteCount)} carte${props.favoriteCount > 1 ? 's' : ''}, partagées avec la Partie`;
+        }
+        return props.sheetCount > 0
+          ? 'aucune étoile : les cartes choisies pour l’extension en attendant'
+          : 'aucune étoile : les terrains en attendant';
       case 'lands':
         return 'ses paysages';
       case 'emblematic':
         return 'rares, mythiques, légendaires, sans bordure…';
-      case 'favorites':
-        return props.favoriteCount > 0
-          ? `les étoiles de la galerie de la Partie (${String(props.favoriteCount)})`
-          : 'aucune étoile pour l’instant : les terrains en attendant';
+      case 'all':
+        return 'toutes ses illustrations';
       case 'image':
         return 'importée de l’appareil, ou collée';
     }
@@ -160,21 +162,21 @@ export function BannerMenu(props: BannerMenuProps) {
 
         <fieldset className="bandeau-menu__groupe">
           <legend>Illustrations du bandeau</legend>
-          {option('representatives')}
-          {props.prefs.source === 'representatives' && (
+          {option('favorites')}
+          {props.prefs.source === 'favorites' && (
             <button
               type="button"
               className="button-secondary bandeau-menu__choisir"
               onClick={props.onPickRepresentatives}
             >
-              {props.representativeCount > 0
-                ? 'Changer les représentatives dans la galerie'
-                : 'Les choisir dans la galerie'}
+              {props.favoriteCount > 0
+                ? 'Changer mes favorites dans la galerie'
+                : 'Les étoiler dans la galerie'}
             </button>
           )}
           {option('lands')}
           {option('emblematic')}
-          {option('favorites')}
+          {option('all')}
           {option('image')}
           {props.prefs.source === 'image' && (
             <div className="bandeau-menu__image">

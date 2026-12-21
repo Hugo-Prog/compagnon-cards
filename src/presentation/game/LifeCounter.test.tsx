@@ -6,6 +6,7 @@ import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { CARDS_ERROR_MESSAGE, createCardsStore } from '../cards/cards-store';
 import { createSetsStore } from '../sets/sets-store';
+import { reloadFavorites } from '../backdrop/backdrop-favorites';
 
 /** Images fictives d'une carte, reconnaissables à son identifiant. */
 const imagesOf = (id: string) => ({
@@ -119,6 +120,7 @@ function total(nom: string, vie: number) {
 
 afterEach(() => {
   localStorage.clear();
+  reloadFavorites();
   vi.restoreAllMocks();
 });
 
@@ -367,6 +369,33 @@ describe('compteur de points de vie', () => {
     expect(screen.queryByRole('region', { name: 'Fond d’Adversaire' })).not.toBeInTheDocument();
   });
 
+  it('choisit d’où vient le fond en pastilles, et quitte depuis la barre du bas', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    renderRoute('/partie', partieServices());
+    // Quitter est dans la barre du bas : le compte reste gardé, rien à confirmer.
+    expect(screen.getByRole('link', { name: 'Quitter la partie' })).toHaveAttribute('href', '/');
+    await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
+    const pastilles = await screen.findByRole('group', { name: 'Fond de la partie de Moi' });
+    const pastille = (nom: RegExp) => within(pastilles).getByRole('button', { name: nom });
+    await vi.waitFor(() => {
+      expect(pastille(/Favorites/)).toBeEnabled();
+    });
+    expect(pastille(/Favorites/)).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(pastille(/Toutes/));
+    expect(pastille(/Toutes/)).toHaveAttribute('aria-pressed', 'true');
+    expect(pastille(/Favorites/)).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('region', { name: 'Fond de Moi' })).toHaveTextContent(
+      'Au hasard parmi toutes les cartes',
+    );
+    // « Choisie » ouvre la galerie des illustrations.
+    await user.click(pastille(/Choisie/));
+    expect(
+      screen.queryByRole('group', { name: 'Fond de la partie de Moi' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('met en fond l’illustration d’une carte d’extension classique, avec son artiste', async () => {
     const user = userEvent.setup();
     const hasard = vi.spyOn(Math, 'random').mockReturnValue(0);
@@ -388,7 +417,7 @@ describe('compteur de points de vie', () => {
     expect(moi).not.toHaveAttribute('inert');
     // Aucune rare ni mythique : le hasard tire parmi toutes les cartes de l'extension.
     const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
-    expect(bloc).toHaveTextContent('Au hasard parmi toutes les cartes');
+    expect(bloc).toHaveTextContent(/au hasard parmi toutes les cartes/i);
 
     // « Au hasard » tire une autre illustration ; une nouvelle partie aussi.
     hasard.mockReturnValue(0.9);
@@ -508,14 +537,14 @@ describe('compteur de points de vie', () => {
     await user.click(screen.getByRole('button', { name: 'Illustration au hasard de Moi' }));
     expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
     const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
-    expect(bloc).toHaveTextContent('Au hasard parmi tes favorites (1)');
+    expect(bloc).toHaveTextContent('Au hasard parmi ta favorite');
     // L'étoile des réglages : la carte affichée quitte les favorites.
     const etoile = within(bloc).getByRole('button', { name: 'Favorite : Ourse des bois' });
     expect(etoile).toHaveAttribute('aria-pressed', 'true');
     await user.click(etoile);
     expect(etoile).toHaveAttribute('aria-pressed', 'false');
     expect(fond()).toBe('https://cards.example.test/art_crop/t1.jpg');
-    expect(bloc).toHaveTextContent('Au hasard parmi toutes les cartes');
+    expect(bloc).toHaveTextContent(/au hasard parmi toutes les cartes/i);
 
     // Échap : de la galerie aux réglages, puis à l'accueil du menu.
     await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
@@ -669,6 +698,7 @@ describe('compteur de points de vie', () => {
       'compagnon-cards.partie.favorites',
       JSON.stringify({ schemaVersion: 1, parExtension: { tst: ['tst/2'] } }),
     );
+    reloadFavorites();
     renderRoute('/partie', partieServices());
     const moi = screen.getByRole('region', { name: 'Moi' });
     const fond = () => moi.querySelector('.partie__illustration img')?.getAttribute('src');
@@ -679,7 +709,7 @@ describe('compteur de points de vie', () => {
       expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
     });
     const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
-    expect(bloc).toHaveTextContent('Au hasard parmi tes favorites (1)');
+    expect(bloc).toHaveTextContent('Au hasard parmi ta favorite');
 
     // Une carte choisie dans la galerie ne suit pas le joueur dans une autre extension.
     await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
@@ -701,7 +731,7 @@ describe('compteur de points de vie', () => {
       expect(fond()).toBe('https://cards.example.test/art_crop/t2.jpg');
     });
     expect(screen.getByRole('region', { name: 'Fond de Moi' })).toHaveTextContent(
-      'Au hasard parmi tes favorites (1)',
+      'Au hasard parmi ta favorite',
     );
   });
 
@@ -750,6 +780,7 @@ describe('compteur de points de vie', () => {
       'compagnon-cards.partie.favorites',
       JSON.stringify({ schemaVersion: 1, parExtension: { tst: ['tst/1', 'tst/2'] } }),
     );
+    reloadFavorites();
     renderRoute('/partie', partieServices());
     await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'tst');
     const apercu = screen.getByRole('button', { name: 'Choisir l’illustration de Moi' });
@@ -897,7 +928,7 @@ describe('compteur de points de vie', () => {
     });
     await openSide(user, 'Réglages de Moi');
     expect(screen.getByRole('region', { name: 'Fond de Moi' })).toHaveTextContent(
-      'Au hasard parmi toutes les cartes',
+      /au hasard parmi toutes les cartes/i,
     );
 
     // « Nouvelle partie » retire bien une carte, au lieu de rester sur la carte disparue.

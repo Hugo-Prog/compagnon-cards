@@ -1,6 +1,6 @@
 import type { Color } from '../../domain/cards/card';
 import { newGame, type LifeGame } from '../../domain/game/life-counter';
-import { isBackdropKey } from '../../domain/game/card-backdrop';
+import { isBackdropKey, type BackdropPoolKind } from '../../domain/game/card-backdrop';
 import { AMBIANCES, type AmbianceId } from '../../domain/sets/ambiance';
 
 /**
@@ -24,6 +24,8 @@ export interface Side {
   card: string | null;
   /** Vrai si cette carte a été choisie dans la galerie : elle reste d'une partie à l'autre. */
   chosen: boolean;
+  /** Où le hasard tire sa carte : ses favorites (par défaut), les marquantes ou toutes. */
+  source: BackdropPoolKind;
 }
 
 export interface SavedGame {
@@ -39,8 +41,26 @@ const COLORS: readonly Color[] = ['W', 'U', 'B', 'R', 'G'];
 
 /** Le joueur qui tient le téléphone en bas, l'adversaire en haut (écran retourné). */
 export const DEFAULT_SIDES: Side[] = [
-  { name: 'Moi', color: 'R', set: null, ambiance: null, seed: 0, card: null, chosen: false },
-  { name: 'Adversaire', color: 'U', set: null, ambiance: null, seed: 0, card: null, chosen: false },
+  {
+    name: 'Moi',
+    color: 'R',
+    set: null,
+    ambiance: null,
+    seed: 0,
+    card: null,
+    chosen: false,
+    source: 'favorites',
+  },
+  {
+    name: 'Adversaire',
+    color: 'U',
+    set: null,
+    ambiance: null,
+    seed: 0,
+    card: null,
+    chosen: false,
+    source: 'favorites',
+  },
 ];
 
 export function defaultGame(): SavedGame {
@@ -74,7 +94,8 @@ export function parseSavedGame(raw: string | null): SavedGame {
         // Un ancien identifiant de carte (pas une clé « extension/numéro ») est oublié.
         card: typeof side?.card === 'string' && isBackdropKey(side.card) ? side.card : null,
         chosen: side?.chosen === true && typeof side.card === 'string' && isBackdropKey(side.card),
-      };
+        source: side?.source === 'emblematic' || side?.source === 'all' ? side.source : 'favorites',
+      } satisfies Side;
     });
     const wins = DEFAULT_SIDES.map((_, i) => {
       const w = value.wins?.[i];

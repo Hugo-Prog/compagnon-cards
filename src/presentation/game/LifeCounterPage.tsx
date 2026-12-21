@@ -35,12 +35,7 @@ import { useSetName } from '../app/use-set-name';
 import { COLOR_LABELS, ofPlayer } from '../labels';
 import { AmbianceIllustration } from './AmbianceIllustration';
 import { BackdropGallery } from '../backdrop/BackdropGallery';
-import {
-  loadFavorites,
-  storeFavorites,
-  toggleFavorite,
-  type BackdropFavorites,
-} from '../backdrop/backdrop-favorites';
+import { toggleFavoriteCard, useFavorites } from '../backdrop/backdrop-favorites';
 import { CropDialog } from '../backdrop/CropDialog';
 import type { Size } from '../backdrop/crop-geometry';
 import { ImportImage } from '../backdrop/ImportImage';
@@ -237,6 +232,14 @@ function UndoIcon() {
   );
 }
 
+function QuitIcon() {
+  return (
+    <Icon>
+      <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />
+    </Icon>
+  );
+}
+
 function MenuIcon() {
   return (
     <Icon>
@@ -372,15 +375,27 @@ function modeText(side: Side, resolved: SideBackdrop, favoriteCount: number): st
   }
   switch (resolved.pool) {
     case 'favorites':
-      return `Au hasard parmi tes favorites (${String(favoriteCount)})`;
+      return `Au hasard parmi ${favoriteCount > 1 ? `tes ${String(favoriteCount)} favorites` : 'ta favorite'} : les mêmes étoiles que le bandeau de l’extension.`;
     case 'emblematic':
-      return 'Au hasard parmi les cartes marquantes (rares, mythiques, légendaires, sans bordure ou pleine image)';
+      return side.source === 'favorites'
+        ? 'Aucune favorite encore (étoile une carte) : au hasard parmi les cartes marquantes.'
+        : 'Au hasard parmi les cartes marquantes (rares, mythiques, légendaires, sans bordure ou pleine image)';
     case 'all':
-      return 'Au hasard parmi toutes les cartes';
+      return side.source === 'favorites'
+        ? 'Aucune favorite encore (étoile une carte) : au hasard parmi toutes les cartes.'
+        : 'Au hasard parmi toutes les cartes';
     default:
       return 'Cartes en chargement…';
   }
 }
+
+/** Les façons de choisir le fond d'un joueur, en pastilles. */
+const SOURCE_PILLS: readonly { source: Side['source'] | 'chosen'; label: string }[] = [
+  { source: 'favorites', label: '★ Favorites' },
+  { source: 'emblematic', label: 'Marquantes' },
+  { source: 'all', label: 'Toutes' },
+  { source: 'chosen', label: 'Choisie' },
+];
 
 /**
  * L'en-tête d'une vue du menu : retour (sauf à l'accueil), titre qui prend le focus à
@@ -748,11 +763,8 @@ export function LifeCounterPage() {
     for (const code of sideSetsKey.split(',')) if (code) void loadCards(code);
   }, [sideSetsKey, loadCards]);
   const [shownCard, setShownCard] = useState<Card | null>(null);
-  // Cartes favorites par extension : le hasard ne tire que parmi elles.
-  const [favorites, setFavorites] = useState<BackdropFavorites>(loadFavorites);
-  useEffect(() => {
-    storeFavorites(favorites);
-  }, [favorites]);
+  // Cartes favorites par extension, partagées avec le bandeau de l'extension.
+  const favorites = useFavorites();
 
   // Les deux fonds, calculés une fois par changement (pas à chaque point de vie, ni pendant un
   // appui long). Deux joueurs de la même extension n'ont pas la même carte, quand c'est possible.
@@ -770,6 +782,7 @@ export function LifeCounterPage() {
         seed: side.seed,
         card: side.card,
         favorites: favorites[set.code],
+        prefer: side.source,
         avoid,
       });
       return { ...result, loaded: { info, cards: entry.cards }, error: null };
@@ -839,7 +852,12 @@ export function LifeCounterPage() {
       const other = next[1 - i];
       // La carte que l'autre joueur montre vraiment (pas une carte choisie disparue).
       const otherKey = other?.set === side.set ? displayedKey(1 - i) : undefined;
-      const pool = backdropPool(loaded.cards, loaded.info.code, favorites[loaded.info.code]);
+      const pool = backdropPool(
+        loaded.cards,
+        loaded.info.code,
+        favorites[loaded.info.code],
+        side.source,
+      );
       const exclude = [displayedKey(i), otherKey].filter((k): k is string => k !== undefined);
       const card = drawAnother(pool.cards, exclude, Math.random);
       next[i] = card
@@ -858,7 +876,7 @@ export function LifeCounterPage() {
       const shown = displayedKey(j);
       if (side.set === setCode && side.card === null && shown) updateSide(j, { card: shown });
     });
-    setFavorites((f) => toggleFavorite(f, setCode, key));
+    toggleFavoriteCard(setCode, key);
   };
   const apply = (player: number, counter: Counter, delta: number) => {
     setSaved((s) => ({ ...s, game: change(s.game, player, counter, delta) }));
@@ -1005,27 +1023,97 @@ export function LifeCounterPage() {
           onClose={closeMenu}
         />
         <div className="partie__menu-corps">
-          <label className="partie__champ">
-            <span>Extension de son deck</span>
-            <select
-              value={side.set ?? ''}
-              onChange={(e) => {
-                const setCode = e.target.value || null;
-                const name = sets.find((x) => x.code === setCode)?.name;
-                const ambiance = name ? (ambianceOfSet(name) ?? null) : null;
-                updateSideKeepingOther(i, {
-                  set: setCode,
-                  ambiance,
-                  seed: Math.random(),
-                  card: null,
-                  chosen: false,
-                });
-              }}
+          <div className="partie__champs">
+            <label className="partie__champ">
+              <span>Nom</span>
+              <input
+                type="text"
+                value={side.name}
+                maxLength={20}
+                onChange={(e) => {
+                  updateSide(i, { name: e.target.value });
+                }}
+              />
+            </label>
+            <label className="partie__champ">
+              <span>Extension de son deck</span>
+              <select
+                value={side.set ?? ''}
+                onChange={(e) => {
+                  const setCode = e.target.value || null;
+                  const name = sets.find((x) => x.code === setCode)?.name;
+                  const ambiance = name ? (ambianceOfSet(name) ?? null) : null;
+                  updateSideKeepingOther(i, {
+                    set: setCode,
+                    ambiance,
+                    seed: Math.random(),
+                    card: null,
+                    chosen: false,
+                  });
+                }}
+              >
+                <option value="">Aucune : la couleur seule</option>
+                <SetOptions sets={sets} pools={pools} current={side.set} />
+              </select>
+            </label>
+          </div>
+          <span
+            className="partie__couleurs"
+            role="group"
+            aria-label={`Couleur ${ofPlayer(side.name)}`}
+          >
+            {COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`color-dot color-dot--${c} partie__couleur`}
+                aria-label={COLOR_LABELS[c]}
+                aria-pressed={side.color === c}
+                onClick={() => {
+                  updateSide(i, { color: c });
+                }}
+              />
+            ))}
+          </span>
+          <h3 className="partie__sous-titre">Fond de la partie</h3>
+
+          {side.set && (
+            <div
+              className="partie__sources"
+              role="group"
+              aria-label={`Fond de la partie ${ofPlayer(side.name)}`}
             >
-              <option value="">Aucune : la couleur seule</option>
-              <SetOptions sets={sets} pools={pools} current={side.set} />
-            </select>
-          </label>
+              {SOURCE_PILLS.map((pill) => {
+                const active =
+                  pill.source === 'chosen'
+                    ? side.chosen
+                    : !side.chosen && side.source === pill.source;
+                return (
+                  <button
+                    key={pill.source}
+                    type="button"
+                    className="partie__source"
+                    aria-pressed={active}
+                    disabled={blocked}
+                    onClick={() => {
+                      if (pill.source === 'chosen') {
+                        setMenu({ page: 'galerie', player: i });
+                        return;
+                      }
+                      updateSideKeepingOther(i, {
+                        source: pill.source,
+                        card: null,
+                        chosen: false,
+                        seed: Math.random(),
+                      });
+                    }}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {side.set && (
             <section className="partie__fond-bloc" aria-label={`Fond ${ofPlayer(side.name)}`}>
@@ -1070,7 +1158,7 @@ export function LifeCounterPage() {
                     setSaved((s) => ({ ...s, sides: redrawn([i], true) }));
                   }}
                 >
-                  Au hasard
+                  Une autre
                 </button>
                 <button
                   type="button"
@@ -1106,35 +1194,6 @@ export function LifeCounterPage() {
             />
           )}
 
-          <label className="partie__champ">
-            <span>Nom</span>
-            <input
-              type="text"
-              value={side.name}
-              maxLength={20}
-              onChange={(e) => {
-                updateSide(i, { name: e.target.value });
-              }}
-            />
-          </label>
-          <span
-            className="partie__couleurs"
-            role="group"
-            aria-label={`Couleur ${ofPlayer(side.name)}`}
-          >
-            {COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={`color-dot color-dot--${c} partie__couleur`}
-                aria-label={COLOR_LABELS[c]}
-                aria-pressed={side.color === c}
-                onClick={() => {
-                  updateSide(i, { color: c });
-                }}
-              />
-            ))}
-          </span>
           <p className="partie__fond-message" role="status">
             {backgrounds.message}
           </p>
@@ -1185,24 +1244,32 @@ export function LifeCounterPage() {
               <button
                 ref={resetButton}
                 type="button"
-                className="partie__action"
+                className="partie__action partie__tuile"
                 onClick={() => {
                   setConfirmReset(true);
                 }}
               >
+                <span className="partie__tuile-icone" aria-hidden="true">
+                  ↺
+                </span>
                 Nouvelle partie
+                <small aria-hidden="true">20 points chacun</small>
               </button>
               <button
                 type="button"
-                className="partie__action"
+                className="partie__action partie__tuile"
                 onClick={() => {
                   newDraw({ kind: 'de', sides: 20, value: rollDie(Math.random, 20) });
                   closeMenu();
                 }}
               >
+                <span className="partie__tuile-icone" aria-hidden="true">
+                  ⚀
+                </span>
                 Dé à 20 faces
+                <small aria-hidden="true">résultat au milieu</small>
               </button>
-              <label className="partie__action partie__action--bascule">
+              <label className="partie__action partie__action--bascule partie__tuile">
                 <input
                   type="checkbox"
                   checked={showPoison}
@@ -1239,8 +1306,11 @@ export function LifeCounterPage() {
           {backgrounds.message}
         </p>
 
-        <p className="partie__quitter">
-          <Link to="/">Quitter la partie</Link> (le compte est gardé sur cet appareil)
+        <Link to="/" className="partie__quitter">
+          Quitter la partie
+        </Link>
+        <p className="partie__quitter-note">
+          Le compte reste sur cet appareil : tu le retrouves en revenant.
         </p>
         <p className="partie__mention">{FAN_CONTENT_NOTICE}</p>
       </div>
@@ -1346,7 +1416,6 @@ export function LifeCounterPage() {
           <UndoIcon />
           <span>Annuler</span>
         </button>
-        <small className="partie__mention-courte">Contenu de fan non officiel</small>
         <button
           ref={menuButton}
           type="button"
@@ -1360,6 +1429,12 @@ export function LifeCounterPage() {
           <MenuIcon />
           <span>Menu</span>
         </button>
+        {/* Quitter : le compte reste gardé, rien à confirmer. */}
+        <Link to="/" className="partie__quitter-bas" aria-label="Quitter la partie">
+          <QuitIcon />
+          <span>Quitter</span>
+        </Link>
+        <small className="partie__mention-courte">Contenu de fan non officiel</small>
       </div>
       {/* Le résultat d'un tirage, pour les lecteurs d'écran : hors de la ligne de partage, que le
           menu masque, pour être lu même quand le tirage part du menu (« Dé à 20 faces »). */}

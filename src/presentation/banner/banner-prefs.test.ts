@@ -26,9 +26,18 @@ describe('réglages des bandeaux', () => {
     expect(parseBannerPrefs(JSON.stringify({ schemaVersion: 2, sets: {} }))).toEqual({});
   });
 
-  it('part des cartes représentatives, un terrain à la fois, le titre écrit', () => {
+  it('part des favorites, une illustration à la fois, le titre écrit', () => {
+    // L'ancienne source « représentatives » est devenue « Mes favorites ».
+    expect(
+      parseBannerPrefs(
+        JSON.stringify({
+          schemaVersion: 1,
+          sets: { hob: { source: 'representatives', seed: 0.5 } },
+        }),
+      ).hob?.source,
+    ).toBe('favorites');
     expect(defaultBannerPrefs(0.3)).toEqual({
-      source: 'representatives',
+      source: 'favorites',
       display: 'one',
       seed: 0.3,
       style: null,

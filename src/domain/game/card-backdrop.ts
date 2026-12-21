@@ -98,21 +98,28 @@ export const MIN_EMBLEMATIC = 6;
 export type BackdropPoolKind = 'favorites' | 'emblematic' | 'all';
 
 /**
- * Les cartes parmi lesquelles le hasard tire : les favorites de la personne (feuilles bonus
- * permises), s'il y en a ; sinon les emblématiques de l'extension elle-même, s'il y en a assez ;
- * sinon toutes ses cartes (toutes celles chargées, si elle n'en a aucune en propre).
+ * Les cartes parmi lesquelles le hasard tire, selon ce qu'on préfère (`prefer`) :
+ * - « favorites » (par défaut) : les favorites de la personne (feuilles bonus permises), s'il y
+ *   en a ; sinon comme « emblematic » ;
+ * - « emblematic » : les emblématiques de l'extension elle-même, s'il y en a assez ; sinon
+ *   toutes ses cartes ;
+ * - « all » : toutes ses cartes (toutes celles chargées, si elle n'en a aucune en propre).
  */
 export function backdropPool(
   cards: readonly Card[],
   setCode: string,
   favorites: readonly string[] = [],
+  prefer: BackdropPoolKind = 'favorites',
 ): { kind: BackdropPoolKind; cards: Card[] } {
   const all = backdropCandidates(cards, setCode);
-  const wanted = new Set(favorites);
-  const favored = all.filter((c) => wanted.has(backdropKey(c)));
-  if (favored.length > 0) return { kind: 'favorites', cards: favored };
+  if (prefer === 'favorites') {
+    const wanted = new Set(favorites);
+    const favored = all.filter((c) => wanted.has(backdropKey(c)));
+    if (favored.length > 0) return { kind: 'favorites', cards: favored };
+  }
   const own = all.filter((c) => c.set === setCode);
   const source = own.length > 0 ? own : all;
+  if (prefer === 'all') return { kind: 'all', cards: source };
   const emblematic = source.filter(isEmblematic);
   return emblematic.length >= MIN_EMBLEMATIC
     ? { kind: 'emblematic', cards: emblematic }
@@ -225,6 +232,8 @@ export interface BackdropOptions {
   card?: string | null | undefined;
   /** Les clés des cartes favorites de l'extension. */
   favorites?: readonly string[] | undefined;
+  /** Où tirer au hasard : favorites (par défaut), marquantes ou toutes (voir `backdropPool`). */
+  prefer?: BackdropPoolKind | undefined;
   /** La clé de la carte de l'autre joueur, à éviter s'il joue la même extension. */
   avoid?: string | undefined;
 }
@@ -244,7 +253,7 @@ export function resolveBackdrop(
   set: { code: string; name: string },
   options: BackdropOptions,
 ): ResolvedBackdrop {
-  const pool = backdropPool(cards, set.code, options.favorites);
+  const pool = backdropPool(cards, set.code, options.favorites, options.prefer);
   const kept = options.card
     ? backdropCandidates(cards, set.code).find((c) => backdropKey(c) === options.card)
     : undefined;

@@ -27,7 +27,7 @@ const cartes = [
   makeCard({ id: 'a', set: 'spm', collectorNumber: '1', artist: 'Peintre Un' }),
   makeCard({ id: 'b', set: 'spm', collectorNumber: '2', artist: 'Peintre Deux' }),
 ];
-const context = { sheet: fiche, prefs: {}, representatives: {}, favorites: {} };
+const context = { sheet: fiche, prefs: {}, favorites: {} };
 
 describe('allure d’une extension hors de son écran', () => {
   it('prend le style de la fiche et l’illustration de son bandeau, crédit compris', () => {
@@ -40,10 +40,10 @@ describe('allure d’une extension hors de son écran', () => {
     expect(look.shown?.card.id).toBe('b');
   });
 
-  it('préfère les représentatives choisies dans la galerie', () => {
+  it('préfère les favorites étoilées (partagées avec la Partie) à la fiche', () => {
     const look = setLook(
       { code: 'spm', name: 'Marvel’s Spider-Man', cards: cartes },
-      { ...context, representatives: { spm: ['spm/1'] } },
+      { ...context, favorites: { spm: ['spm/1'] } },
     );
     expect(look.shown?.card.id).toBe('a');
   });

@@ -33,6 +33,7 @@ describe('partie gardée sur l’appareil', () => {
             seed: 0.25,
             card: 'stk/12',
             chosen: true,
+            source: 'all',
           },
           // Un ancien identifiant de carte, une carte « choisie » sans clé : oubliés.
           {
@@ -59,6 +60,7 @@ describe('partie gardée sur l’appareil', () => {
         seed: 0.25,
         card: 'stk/12',
         chosen: true,
+        source: 'all',
       },
       // Code d'extension impossible, graine hors bornes : on repart de zéro.
       DEFAULT_SIDES[1],

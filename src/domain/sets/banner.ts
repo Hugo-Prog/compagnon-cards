@@ -1,5 +1,11 @@
 import { frontImages, isToken, type Card } from '../cards/card';
-import { backdropKey, backdropPool, illustrationKey, pickBySeed } from '../game/card-backdrop';
+import {
+  backdropCandidates,
+  backdropKey,
+  backdropPool,
+  illustrationKey,
+  pickBySeed,
+} from '../game/card-backdrop';
 
 /*
  * Le bandeau en tête d'une extension : quelles illustrations y mettre. Fonctions pures ; le
@@ -8,13 +14,13 @@ import { backdropKey, backdropPool, illustrationKey, pickBySeed } from '../game/
  */
 
 /** D'où viennent les illustrations du bandeau. */
-export type BannerSource = 'representatives' | 'lands' | 'emblematic' | 'favorites' | 'image';
+export type BannerSource = 'favorites' | 'lands' | 'emblematic' | 'all' | 'image';
 
 export const BANNER_SOURCES: readonly BannerSource[] = [
-  'representatives',
+  'favorites',
   'lands',
   'emblematic',
-  'favorites',
+  'all',
   'image',
 ];
 
@@ -80,20 +86,22 @@ export interface BannerResult {
 }
 
 /**
- * Les illustrations du bandeau. Une source sans carte passe la main : les représentatives (sans
- * liste) aux terrains, les favorites (sans étoile) aux terrains, les terrains (une extension
- * sans terrain propre) aux cartes marquantes. « Mon image » ne donne aucune carte : l'écran
- * montre l'image importée, s'il y en a une, sinon les terrains. Quelle que soit la source, on
- * montre une illustration tirée au hasard, ou toutes à la suite, qui défilent (au plus
- * `MAX_SCROLLING`, à partir d'un point que donne la graine).
+ * Les illustrations du bandeau. « Mes favorites » : les cartes étoilées de l'extension (les
+ * mêmes que pour la Partie) ; sans étoile, celles de sa fiche ; sans fiche, ses terrains. Les
+ * terrains (une extension sans terrain propre) passent aux cartes marquantes. « Mon image » ne
+ * donne aucune carte : l'écran montre l'image importée, s'il y en a une, sinon les terrains.
+ * Quelle que soit la source, on montre une illustration tirée au hasard, ou toutes à la suite,
+ * qui défilent (au plus `MAX_SCROLLING`, à partir d'un point que donne la graine).
  */
 export function bannerCards(
   cards: readonly Card[],
   setCode: string,
   choice: BannerChoice,
   options: {
-    representatives?: readonly string[] | undefined;
+    /** Les cartes étoilées de l'extension. */
     favorites?: readonly string[] | undefined;
+    /** Les cartes représentatives de sa fiche, à défaut d'étoile. */
+    representatives?: readonly string[] | undefined;
   } = {},
 ): BannerResult {
   const present = (pool: Card[], source: BannerSource): BannerResult => {
@@ -112,16 +120,16 @@ export function bannerCards(
       : present(backdropPool(cards, setCode).cards, 'emblematic');
   };
   switch (choice.source) {
-    case 'representatives': {
-      const pool = representativeCards(cards, options.representatives ?? []);
-      return pool.length > 0 ? present(pool, 'representatives') : lands();
+    case 'favorites': {
+      const starred = representativeCards(cards, options.favorites ?? []);
+      if (starred.length > 0) return present(starred, 'favorites');
+      const listed = representativeCards(cards, options.representatives ?? []);
+      return listed.length > 0 ? present(listed, 'favorites') : lands();
     }
     case 'emblematic':
-      return present(backdropPool(cards, setCode).cards, 'emblematic');
-    case 'favorites': {
-      const pool = backdropPool(cards, setCode, options.favorites ?? []);
-      return pool.kind === 'favorites' ? present(pool.cards, 'favorites') : lands();
-    }
+      return present(backdropPool(cards, setCode, [], 'emblematic').cards, 'emblematic');
+    case 'all':
+      return present(uniqueArtworks(backdropCandidates(cards, setCode)), 'all');
     case 'lands':
     case 'image':
       return lands();

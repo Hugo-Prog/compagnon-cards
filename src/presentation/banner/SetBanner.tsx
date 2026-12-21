@@ -11,7 +11,7 @@ import type { SetInfo } from '../../domain/sets/set-info';
 import { defaultStyle, styleOf } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
 import { useAppearance } from '../app/appearance';
-import { loadFavorites } from '../backdrop/backdrop-favorites';
+import { useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CropDialog } from '../backdrop/CropDialog';
 import type { Size } from '../backdrop/crop-geometry';
 import { useSetImages } from '../backdrop/use-set-images';
@@ -24,7 +24,6 @@ import {
 } from './banner-prefs';
 import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
 import { useFicheTheme } from './use-fiche-theme';
-import { useRepresentatives } from './representatives';
 import { useSetLogos } from './use-set-logos';
 
 interface SetBannerProps {
@@ -50,10 +49,10 @@ interface Shown {
 
 /** Ce que montre une bande défilante, selon sa source. */
 const STRIP_LABELS: Record<BannerSource, string> = {
-  representatives: 'Cartes représentatives',
+  favorites: 'Tes favorites',
   lands: 'Terrains de l’extension',
   emblematic: 'Cartes marquantes',
-  favorites: 'Tes illustrations favorites',
+  all: 'Toutes les cartes',
   image: 'Terrains de l’extension',
 };
 
@@ -90,13 +89,10 @@ export function SetBanner({
   const [artistsShown, setArtistsShown] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
-  const [favorites] = useState(loadFavorites);
+  // Les étoiles de l'extension, partagées avec la Partie ; sans étoile, la fiche.
+  const favorites = useSetFavorites(setCode);
   // Les représentatives choisies dans la galerie passent avant celles de la fiche.
-  const chosen = useRepresentatives(setCode);
-  const representatives = useMemo(
-    () => (chosen.length > 0 ? chosen : (sheet?.representatives ?? [])),
-    [chosen, sheet],
-  );
+  const representatives = sheet?.representatives;
   const images = useSetImages([{ code: setCode }]);
   const ownImage = images.imageOf({ code: setCode });
   const logos = useSetLogos(setCode);
@@ -125,8 +121,8 @@ export function SetBanner({
     () =>
       cards
         ? bannerCards(cards, setCode, prefs, {
+            favorites,
             representatives,
-            favorites: favorites[setCode],
           })
         : undefined,
     [cards, setCode, prefs, representatives, favorites],
@@ -318,8 +314,8 @@ export function SetBanner({
           anchor={menuAnchor}
           setName={title}
           prefs={prefs}
-          representativeCount={representatives.length}
-          favoriteCount={favorites[setCode]?.length ?? 0}
+          favoriteCount={favorites.length}
+          sheetCount={representatives?.length ?? 0}
           styles={sheet?.styles ?? []}
           scrolling={scrolling}
           hasImage={ownImage !== undefined}

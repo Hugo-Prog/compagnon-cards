@@ -6,7 +6,7 @@ import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { createSetsStore } from '../sets/sets-store';
 import { createCardsStore } from './cards-store';
-import { reloadRepresentatives } from '../banner/representatives';
+import { reloadFavorites } from '../backdrop/backdrop-favorites';
 import { reloadCardZoom } from './card-zoom';
 
 const cartes = [
@@ -132,31 +132,31 @@ describe('GalleryPage', () => {
     expect(await screen.findByText('3 cartes sur 3')).toBeInTheDocument();
   });
 
-  it('choisit les cartes représentatives du bandeau dans la galerie', async () => {
+  it('étoile les favorites du bandeau et de la Partie dans la galerie', async () => {
     localStorage.clear();
-    reloadRepresentatives();
+    reloadFavorites();
     const user = userEvent.setup();
     renderGallery(() => Promise.resolve(result()));
     await screen.findByText('3 cartes sur 3');
 
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
-    await user.click(screen.getByRole('button', { name: 'Les choisir dans la galerie' }));
+    await user.click(screen.getByRole('button', { name: 'Les étoiler dans la galerie' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText(/0 choisie\b/)).toBeVisible();
+    expect(screen.getByText(/0 favorite\b/)).toBeVisible();
 
     // Un toucher choisit la carte au lieu d'ouvrir sa fiche ; un second la retire.
-    const bolt = screen.getByRole('button', { name: 'Représentative : Bolt' });
+    const bolt = screen.getByRole('button', { name: 'Favorite : Bolt' });
     await user.click(bolt);
     expect(bolt).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Représentative : Faceless' }));
-    expect(screen.getByText(/2 choisies/)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Représentative : Faceless' }));
-    expect(screen.getByText(/1 choisie\b/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Favorite : Faceless' }));
+    expect(screen.getByText(/2 favorites/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Favorite : Faceless' }));
+    expect(screen.getByText(/1 favorite\b/)).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Terminé' }));
-    expect(screen.queryByRole('button', { name: /^Représentative/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Favorite :/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Bolt/ })).toBeVisible();
-    expect(localStorage.getItem('compagnon-cards.representatives')).toContain('tst/2');
+    expect(localStorage.getItem('compagnon-cards.partie.favorites')).toContain('tst/2');
   });
 
   it('garde le bandeau et change seulement le contenu d’un onglet à l’autre', async () => {

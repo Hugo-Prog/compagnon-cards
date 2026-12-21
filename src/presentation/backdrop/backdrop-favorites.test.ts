@@ -1,10 +1,15 @@
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   loadFavorites,
   MAX_FAVORITES,
   parseFavorites,
+  reloadFavorites,
   storeFavorites,
   toggleFavorite,
+  toggleFavoriteCard,
+  useFavorites,
+  useSetFavorites,
 } from './backdrop-favorites';
 
 afterEach(() => {
@@ -57,5 +62,36 @@ describe('cartes favorites pour le fond de partie', () => {
       parExtension: { spm: ['spm/1'] },
     });
     expect(loadFavorites()).toEqual({ spm: ['spm/1'] });
+  });
+});
+
+describe('favorites partagées', () => {
+  it('reprennent une fois les représentatives choisies avant, et suivent les étoiles', () => {
+    localStorage.clear();
+    localStorage.setItem(
+      'compagnon-cards.partie.favorites',
+      JSON.stringify({ schemaVersion: 1, parExtension: { spm: ['spm/1'] } }),
+    );
+    localStorage.setItem(
+      'compagnon-cards.representatives',
+      JSON.stringify({ schemaVersion: 1, sets: { spm: ['spm/2', 'spm/1'], hob: ['hob/3'] } }),
+    );
+    reloadFavorites();
+    const { result } = renderHook(() => useFavorites());
+    expect(result.current).toEqual({ spm: ['spm/1', 'spm/2'], hob: ['hob/3'] });
+    // L'ancienne liste a été fondue : elle disparaît.
+    expect(localStorage.getItem('compagnon-cards.representatives')).toBeNull();
+
+    const { result: spm } = renderHook(() => useSetFavorites('spm'));
+    act(() => {
+      toggleFavoriteCard('spm', 'spm/1');
+    });
+    expect(spm.current).toEqual(['spm/2']);
+    expect(parseFavorites(localStorage.getItem('compagnon-cards.partie.favorites'))).toEqual({
+      spm: ['spm/2'],
+      hob: ['hob/3'],
+    });
+    localStorage.clear();
+    reloadFavorites();
   });
 });

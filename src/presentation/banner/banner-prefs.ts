@@ -25,7 +25,7 @@ const SCHEMA_VERSION = 1;
 const SET_CODE = /^[a-z0-9]{2,8}$/;
 
 export function defaultBannerPrefs(seed: number): BannerPrefs {
-  return { source: 'representatives', display: 'one', seed, style: null, logo: null };
+  return { source: 'favorites', display: 'one', seed, style: null, logo: null };
 }
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
@@ -40,7 +40,9 @@ export function parseBannerPrefs(raw: string | null): AllBannerPrefs {
     for (const [code, v] of Object.entries(value.sets as Record<string, unknown>)) {
       if (!SET_CODE.test(code) || typeof v !== 'object' || v === null) continue;
       const p = v as Record<string, unknown>;
-      const source = BANNER_SOURCES.find((s) => s === p.source);
+      // « Les plus représentatives » est devenu « Mes favorites » (une seule liste d'étoiles).
+      const named = p.source === 'representatives' ? 'favorites' : p.source;
+      const source = BANNER_SOURCES.find((s) => s === named);
       const seed = typeof p.seed === 'number' && p.seed >= 0 && p.seed < 1 ? p.seed : null;
       if (!source || seed === null) continue;
       prefs[code] = {
