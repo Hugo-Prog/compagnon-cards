@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { displayName } from '../../domain/cards/card';
 import { bannerVariables, type SetLook } from './set-look';
+import { useImageShape } from './use-image-shape';
 
 /**
  * Le bandeau d'une extension en petit, pour les écrans qui en réunissent plusieurs : son
@@ -23,11 +24,20 @@ export function SetStrip({
   trailing?: ReactNode;
 }) {
   const { style, shown } = look;
+  const shape = useImageShape(shown?.image);
   const classes = ['ext-bandeau', `bandeau--${style.tone}`];
   if (shown) classes.push('ext-bandeau--illustre');
   return (
     <span className={classes.join(' ')} style={bannerVariables(style)}>
-      {shown && <img className="ext-bandeau__image" src={shown.image} alt="" loading="lazy" />}
+      {shown && (
+        <img
+          className={`ext-bandeau__image${shape.tall ? ' ext-bandeau__image--entiere' : ''}`}
+          src={shown.image}
+          alt=""
+          loading="lazy"
+          onLoad={shape.onLoad}
+        />
+      )}
       <span className="ext-bandeau__voile" aria-hidden="true" />
       <span className="ext-bandeau__contenu">
         <span className="ext-bandeau__surtitre">

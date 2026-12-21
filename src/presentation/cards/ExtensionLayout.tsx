@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router';
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
 import { poolSize } from '../../domain/collection/pool';
 import { decksPath, myCardsPath } from '../app/paths';
 import { useCollectionStore } from '../app/services';
@@ -30,6 +38,7 @@ export function useExtensionContext(): ExtensionContext {
 export function ExtensionLayout() {
   const setCode = (useParams().code ?? '').toLowerCase();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { entry, setInfo, filters } = useSetCards(setCode);
   const title = setInfo?.name ?? setCode.toUpperCase();
   const owned = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
@@ -65,7 +74,9 @@ export function ExtensionLayout() {
         title={title}
         titleId="titre-galerie"
         onPickRepresentatives={() => {
+          // On étoile dans la galerie : elle s'ouvre si l'on était sur un autre onglet.
           setPicking(true);
+          if (!onGallery) void navigate(`/extensions/${setCode}`);
         }}
         actions={
           <>

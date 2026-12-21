@@ -16,6 +16,7 @@ import { CropDialog } from '../backdrop/CropDialog';
 import type { Size } from '../backdrop/crop-geometry';
 import { useSetImages } from '../backdrop/use-set-images';
 import { BannerMenu } from './BannerMenu';
+import { useImageShape } from './use-image-shape';
 import {
   defaultBannerPrefs,
   loadBannerPrefs,
@@ -147,6 +148,8 @@ export function SetBanner({
   const singleBackdrop =
     single && backdropForCard(single.card, setInfo?.name ?? title, universesBeyond, setCode);
 
+  // Une illustration plus haute que large (carte sans bordure, saga) se montre entière.
+  const singleShape = useImageShape(single?.image);
   let credit: ReactNode = null;
   if (single && singleBackdrop?.kind === 'illustration') {
     credit = `${displayName(single.card)} · ${singleBackdrop.credit}`;
@@ -229,9 +232,10 @@ export function SetBanner({
         {showImage && <img className="bandeau__image" src={ownImage} alt="" />}
         {single && (
           <img
-            className="bandeau__image"
+            className={`bandeau__image${singleShape.tall ? ' bandeau__image--entiere' : ''}`}
             src={single.image}
             alt=""
+            onLoad={singleShape.onLoad}
             onError={() => {
               markBroken(single.image);
             }}

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { LoadSetCards, LoadSetCardsResult } from '../../application/cards/load-set-cards';
@@ -197,5 +197,19 @@ describe('GalleryPage', () => {
     expect(ours().getAttribute('src')).toMatch(/normal/);
     localStorage.clear();
     reloadCardZoom();
+  });
+
+  it('ouvre la galerie pour étoiler ses favorites, depuis un autre onglet', async () => {
+    localStorage.clear();
+    reloadFavorites();
+    const user = userEvent.setup();
+    const { router } = renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    await act(() => router.navigate('/extensions/tst/decks'));
+    await screen.findByRole('heading', { name: 'Mes decks gardés' });
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    await user.click(screen.getByRole('button', { name: 'Les étoiler dans la galerie' }));
+    expect(router.state.location.pathname).toBe('/extensions/tst');
+    expect(await screen.findByRole('button', { name: 'Favorite : Bolt' })).toBeVisible();
   });
 });

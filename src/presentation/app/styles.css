@@ -5224,3 +5224,15 @@ button.collection__toggle {
   font-size: 0.8rem;
   color: var(--texte-doux);
 }
+
+/* Une illustration plus haute que large (sans bordure, saga) : entière, calée à droite. */
+.bandeau__image--entiere,
+.ext-bandeau__image--entiere {
+  object-fit: contain;
+  object-position: right center;
+}
+
+/* Un message de mode (étoiler, ajouter au lot) se détache de la recherche en dessous. */
+.gallery > .notice--adding {
+  margin-bottom: 0.75rem;
+}
