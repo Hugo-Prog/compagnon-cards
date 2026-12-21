@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { defaultBannerPrefs, parseBannerPrefs } from './banner-prefs';
+import {
+  DEFAULT_IMAGE_FRAME,
+  defaultBannerPrefs,
+  parseBannerPrefs,
+  parseImageFrame,
+} from './banner-prefs';
 import { parseLogoIndex } from './use-set-logos';
 
 describe('réglages des bandeaux', () => {
@@ -32,6 +37,7 @@ describe('réglages des bandeaux', () => {
         logo: 'abc123',
         speed: 'rapide',
         card: null,
+        image: DEFAULT_IMAGE_FRAME,
       },
       msh: {
         source: 'emblematic',
@@ -41,6 +47,7 @@ describe('réglages des bandeaux', () => {
         logo: null,
         speed: 'normale',
         card: null,
+        image: DEFAULT_IMAGE_FRAME,
       },
       fin: {
         source: 'image',
@@ -50,6 +57,7 @@ describe('réglages des bandeaux', () => {
         logo: null,
         speed: 'normale',
         card: null,
+        image: DEFAULT_IMAGE_FRAME,
       },
     });
     expect(parseBannerPrefs(null)).toEqual({});
@@ -75,6 +83,7 @@ describe('réglages des bandeaux', () => {
       logo: null,
       speed: 'normale',
       card: null,
+      image: DEFAULT_IMAGE_FRAME,
     });
   });
 
@@ -85,5 +94,16 @@ describe('réglages des bandeaux', () => {
     });
     expect(parseLogoIndex(raw)).toEqual({ hob: ['abcd', 'efgh1'] });
     expect(parseLogoIndex('{')).toEqual({});
+  });
+
+  it('relit le cadrage de « Mon image », bornes comprises', () => {
+    expect(parseImageFrame({ format: 'ecran', fit: 'remplir', x: 120, y: -4, zoom: 9 })).toEqual({
+      format: 'ecran',
+      fit: 'remplir',
+      x: 100,
+      y: 0,
+      zoom: 3,
+    });
+    expect(parseImageFrame('abîmé')).toEqual(DEFAULT_IMAGE_FRAME);
   });
 });

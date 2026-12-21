@@ -14,6 +14,9 @@ import { useServices } from '../app/services';
 import { useAppearance } from '../app/appearance';
 import { useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CropDialog } from '../backdrop/CropDialog';
+import { shrinkImage } from '../backdrop/shrink-image';
+import { FrameDialog } from './FrameDialog';
+import { ScreenBackdrop } from './ScreenBackdrop';
 import type { Size } from '../backdrop/crop-geometry';
 import { useSetImages } from '../backdrop/use-set-images';
 import { BannerMenu } from './BannerMenu';
@@ -150,6 +153,9 @@ export function SetBanner({
 
   // Ce que montre le bandeau : ton image, les terrains qui défilent, ou une illustration.
   const showImage = prefs.source === 'image' && ownImage !== undefined;
+  // « Mon image » sur tout l'écran : derrière le bandeau et le contenu, cadrée.
+  const screenImage = showImage && prefs.image.format === 'ecran' ? ownImage : undefined;
+  const [framing, setFraming] = useState(false);
   const credited = (card: Card): Shown | undefined => {
     const backdrop = backdropForCard(card, setInfo?.name ?? title, universesBeyond, setCode);
     return backdrop?.kind === 'illustration' && !broken.has(backdrop.image)
@@ -216,6 +222,11 @@ export function SetBanner({
   };
 
   const openCrop = (file: Blob) => {
+    // Tout l'écran : l'image est gardée en grand, sans recadrage ; on la cadre ensuite.
+    if (prefs.image.format === 'ecran') {
+      void shrinkImage(file, 2400).then((image) => images.save({ code: setCode }, title, image));
+      return;
+    }
     if (!images.canCrop) {
       void images.save({ code: setCode }, title, file);
       return;
@@ -234,10 +245,12 @@ export function SetBanner({
 
   const classes = ['bandeau', `bandeau--${style.tone}`];
   if (compact) classes.push('bandeau--compact');
+  if (screenImage) classes.push('bandeau--ecran');
   if (showImage || single || strip.length > 0) classes.push('bandeau--illustre');
 
   return (
     <>
+      {screenImage && <ScreenBackdrop image={screenImage} frame={prefs.image} style={style} />}
       <header
         ref={header}
         className={classes.join(' ')}
@@ -251,7 +264,7 @@ export function SetBanner({
           } as React.CSSProperties
         }
       >
-        {showImage && <img className="bandeau__image" src={ownImage} alt="" />}
+        {showImage && !screenImage && <img className="bandeau__image" src={ownImage} alt="" />}
         {single && (
           <img
             className={`bandeau__image${singleShape.tall ? ' bandeau__image--entiere' : ''}`}
@@ -367,6 +380,10 @@ export function SetBanner({
             onPickRepresentatives?.();
           }}
           onImportImage={openCrop}
+          onFrameImage={() => {
+            setMenuAnchor(null);
+            setFraming(true);
+          }}
           onResetImage={() => void images.reset({ code: setCode })}
           onAddLogos={(files) => {
             void logos.add(files).then((first) => {
@@ -382,6 +399,20 @@ export function SetBanner({
         />
       )}
 
+      {framing && ownImage && (
+        <FrameDialog
+          image={ownImage}
+          style={style}
+          initial={prefs.image}
+          onSave={(frame) => {
+            setFraming(false);
+            update({ image: frame });
+          }}
+          onCancel={() => {
+            setFraming(false);
+          }}
+        />
+      )}
       {cropping && (
         <CropDialog
           file={cropping.file instanceof File ? cropping.file : new File([cropping.file], 'image')}

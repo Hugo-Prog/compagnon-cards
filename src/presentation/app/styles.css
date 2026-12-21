@@ -5408,3 +5408,165 @@ button.collection__toggle {
   margin: 0;
   border: 0;
 }
+
+/* --- « Mon image » sur tout l'écran de l'extension, cadrée --- */
+.fond-ecran {
+  position: fixed;
+  inset: 0;
+  /* Derrière tout le contenu (aucun parent ne crée de contexte d'empilement). */
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: rgb(var(--bandeau-rgb));
+}
+
+.fond-ecran__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.fond-ecran__voile {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--bandeau-rgb)) 0%,
+      rgb(var(--bandeau-rgb) / 78%) 26%,
+      rgb(var(--bandeau-rgb) / 15%) 62%,
+      transparent 85%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 30%,
+      color-mix(in srgb, var(--fond) 75%, transparent) 62%,
+      var(--fond) 100%
+    );
+}
+
+.bandeau--ecran {
+  background: transparent;
+}
+
+.bandeau--ecran .bandeau__voile {
+  background: none;
+}
+
+/* La fenêtre de cadrage : aperçus ordinateur et téléphone, puis les réglages. */
+.cadrage {
+  width: min(100%, 40rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.cadrage__apercus {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.cadrage__ordinateur,
+.cadrage__telephone {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.5rem;
+}
+
+.cadrage__ordinateur {
+  flex: 1;
+  aspect-ratio: 16 / 10;
+  cursor: grab;
+  touch-action: none;
+}
+
+.cadrage__ordinateur:active {
+  cursor: grabbing;
+}
+
+.cadrage__telephone {
+  flex: none;
+  width: 5.5rem;
+  aspect-ratio: 9 / 19;
+}
+
+.cadrage__fond {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: rgb(var(--bandeau-rgb));
+}
+
+.cadrage__etiquette {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.3rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.65rem;
+  color: rgb(255 255 255);
+  background: rgb(0 0 0 / 55%);
+  border-radius: 0.3rem;
+}
+
+.cadrage__groupe {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.cadrage__groupe legend {
+  margin-bottom: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+.cadrage__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+/*
+ * Le fond de la page se peindrait par-dessus « Mon image » (posée derrière tout le contenu) :
+ * tant qu'elle est là, le fond de la page devient transparent, la couleur passe à <html>.
+ */
+body:has(.fond-ecran) {
+  background: transparent;
+}
+
+html:has(.fond-ecran) {
+  background: var(--fond);
+}
+
+/* Pastilles à choix unique : celle qui est choisie se distingue des autres. */
+.cadrage .bandeau-menu__pastilles button,
+.bandeau-menu .bandeau-menu__pastilles button {
+  color: var(--texte);
+  background: var(--surface-douce);
+  border: 1px solid var(--bordure-forte);
+}
+
+.cadrage .bandeau-menu__pastilles button[aria-pressed='true'],
+.bandeau-menu .bandeau-menu__pastilles button[aria-pressed='true'] {
+  color: var(--sur-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.cadrage .bandeau-menu__pastilles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Entière : les bords de l'image se fondent dans la couleur de l'extension. */
+.fond-ecran__image--entiere {
+  mask-image:
+    linear-gradient(90deg, transparent, black 18%, black 82%, transparent),
+    linear-gradient(180deg, transparent, black 12%, black 88%, transparent);
+  mask-composite: intersect;
+}

@@ -21,6 +21,46 @@ export interface BannerPrefs {
   speed: ScrollSpeed;
   /** La carte choisie dans la galerie pour la source « Une carte choisie » (« spm/14 »). */
   card: string | null;
+  /** Comment montrer « Mon image » : dans le bandeau seulement, ou sur tout l'écran, cadrée. */
+  image: ImageFrame;
+}
+
+/** Le cadrage de « Mon image ». */
+export interface ImageFrame {
+  /** Dans le bandeau seulement (recadrée à sa taille), ou en fond de tout l'écran. */
+  format: 'bandeau' | 'ecran';
+  /** Entière (le reste à la couleur de l'extension), ou remplissant l'écran (rognée). */
+  fit: 'entiere' | 'remplir';
+  /** Point de l'image gardé au centre du cadrage, en pourcentage (0 : gauche ou haut). */
+  x: number;
+  y: number;
+  /** Agrandissement, de 1 à `MAX_IMAGE_ZOOM`. */
+  zoom: number;
+}
+
+export const MAX_IMAGE_ZOOM = 3;
+export const DEFAULT_IMAGE_FRAME: ImageFrame = {
+  format: 'bandeau',
+  fit: 'entiere',
+  x: 100,
+  y: 50,
+  zoom: 1,
+};
+
+const clamp = (v: unknown, min: number, max: number, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+
+/** Relit un cadrage ; une valeur abîmée reprend celle par défaut. */
+export function parseImageFrame(v: unknown): ImageFrame {
+  if (typeof v !== 'object' || v === null) return DEFAULT_IMAGE_FRAME;
+  const f = v as Record<string, unknown>;
+  return {
+    format: f.format === 'ecran' ? 'ecran' : 'bandeau',
+    fit: f.fit === 'remplir' ? 'remplir' : 'entiere',
+    x: clamp(f.x, 0, 100, DEFAULT_IMAGE_FRAME.x),
+    y: clamp(f.y, 0, 100, DEFAULT_IMAGE_FRAME.y),
+    zoom: clamp(f.zoom, 1, MAX_IMAGE_ZOOM, 1),
+  };
 }
 
 export type ScrollSpeed = 'lente' | 'normale' | 'rapide';
@@ -43,6 +83,7 @@ export function defaultBannerPrefs(seed: number): BannerPrefs {
     logo: null,
     speed: 'normale',
     card: null,
+    image: DEFAULT_IMAGE_FRAME,
   };
 }
 
@@ -72,6 +113,7 @@ export function parseBannerPrefs(raw: string | null): AllBannerPrefs {
         logo: text(p.logo),
         speed: SCROLL_SPEEDS.find((v) => v === p.speed) ?? 'normale',
         card: typeof p.card === 'string' && isBackdropKey(p.card) ? p.card : null,
+        image: parseImageFrame(p.image),
       };
     }
     return prefs;

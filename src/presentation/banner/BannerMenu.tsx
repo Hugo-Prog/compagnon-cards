@@ -41,6 +41,8 @@ export interface BannerMenuProps {
   /** Passe la galerie en mode « choisir la carte du bandeau ». */
   onPickCard: () => void;
   onImportImage: (file: Blob) => void;
+  /** Ouvre le cadrage de « Mon image » sur tout l'écran. */
+  onFrameImage: () => void;
   onResetImage: () => void;
   onAddLogos: (images: readonly Blob[]) => void;
   onRemoveLogo: (id: string) => void;
@@ -214,6 +216,40 @@ export function BannerMenu(props: BannerMenuProps) {
                 Coller une image
               </button>
               {props.imageMessage && <p role="status">{props.imageMessage}</p>}
+              <h3>Format de mon image</h3>
+              <div
+                className="bandeau-menu__pastilles"
+                role="group"
+                aria-label="Format de mon image"
+              >
+                {(
+                  [
+                    ['bandeau', 'Bandeau seulement'],
+                    ['ecran', 'Tout l’écran'],
+                  ] as const
+                ).map(([format, label]) => (
+                  <button
+                    key={format}
+                    type="button"
+                    aria-pressed={props.prefs.image.format === format}
+                    onClick={() => {
+                      props.onChange({ image: { ...props.prefs.image, format } });
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <small className="bandeau-menu__note">
+                {props.prefs.image.format === 'ecran'
+                  ? 'En fond de tout l’écran, sous un dégradé de la couleur de l’extension.'
+                  : 'Recadrée à la taille du bandeau.'}
+              </small>
+              {props.prefs.image.format === 'ecran' && props.hasImage && (
+                <button type="button" className="button-secondary" onClick={props.onFrameImage}>
+                  Cadrer mon image
+                </button>
+              )}
             </div>
           )}
         </fieldset>
