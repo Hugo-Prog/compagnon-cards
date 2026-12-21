@@ -31,6 +31,7 @@ describe('réglages des bandeaux', () => {
         style: null,
         logo: 'abc123',
         speed: 'rapide',
+        card: null,
       },
       msh: {
         source: 'emblematic',
@@ -39,6 +40,7 @@ describe('réglages des bandeaux', () => {
         style: null,
         logo: null,
         speed: 'normale',
+        card: null,
       },
       fin: {
         source: 'image',
@@ -47,6 +49,7 @@ describe('réglages des bandeaux', () => {
         style: 'menu',
         logo: null,
         speed: 'normale',
+        card: null,
       },
     });
     expect(parseBannerPrefs(null)).toEqual({});
@@ -71,6 +74,7 @@ describe('réglages des bandeaux', () => {
       style: null,
       logo: null,
       speed: 'normale',
+      card: null,
     });
   });
 
