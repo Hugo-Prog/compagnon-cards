@@ -106,7 +106,10 @@ export function SetBanner({
     [setCode],
   );
   const update = (patch: Partial<BannerPrefs>) => {
-    updateBannerPrefs(setCode, patch, prefs);
+    // Mon image et la carte choisie ne défilent pas : les choisir repasse l'affichage en
+    // « Unique » (sinon le repli d'attente défilerait et la vitesse resterait proposée).
+    const fixed = patch.source === 'image' || patch.source === 'chosen';
+    updateBannerPrefs(setCode, fixed ? { ...patch, display: 'one' } : patch, prefs);
   };
   // Le menu, et où le poser sur grand écran : sous son bouton.
   const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -210,6 +213,7 @@ export function SetBanner({
       kind: 'strip',
       images: strip.slice(0, 3).map((s) => s.image),
       count: strip.length,
+      available: result?.available ?? strip.length,
       source: result?.source ?? prefs.source,
     };
   }

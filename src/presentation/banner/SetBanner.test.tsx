@@ -8,6 +8,7 @@ import { makeServices, renderRoute } from '../../test/render-app';
 import { createCardsStore } from '../cards/cards-store';
 import { createSetsStore } from '../sets/sets-store';
 import { reloadFavorites } from '../backdrop/backdrop-favorites';
+import { defaultBannerPrefs, storeBannerPrefs } from './banner-prefs';
 
 /** Images fictives d'une carte, reconnaissables à son identifiant. */
 const imagesOf = (id: string) => ({
@@ -498,7 +499,7 @@ describe('bandeau en tête d’une extension', () => {
     }
   });
 
-  it('garde le chemin vers la galerie pour la carte choisie, même quand le bandeau défile', async () => {
+  it('garde le chemin vers la galerie pour la carte choisie, sans dé ni défilement', async () => {
     const terrains = Array.from({ length: 30 }, (_, i) =>
       carte(`l${String(i)}`, 300 + i, { name: `Plaine ${String(i)}`, typeLine: 'Basic Land' }),
     );
@@ -508,11 +509,10 @@ describe('bandeau en tête d’une extension', () => {
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
     const menu = screen.getByRole('dialog');
     await user.click(pastille(menu, 'Défilement'));
-    // Aucune carte encore choisie : le bandeau continue de défiler en attendant.
+    // Aucune carte encore choisie : une seule illustration en attendant, plus de défilement.
     await user.click(pastille(menu, 'Choisie'));
-    expect(menu).toHaveTextContent(
-      'Aucune carte choisie : ces illustrations défilent en attendant.',
-    );
+    expect(menu).toHaveTextContent('Aucune carte choisie');
+    expect(pastille(menu, 'Unique')).toHaveAttribute('aria-pressed', 'true');
     expect(pastille(menu, 'Unique')).toBeDisabled();
     // Pas de hasard : ni dé, ni étoile ; le bouton et la vignette mènent à la galerie.
     expect(within(menu).queryByRole('button', { name: 'Mélanger l’ordre' })).toBeNull();
@@ -523,6 +523,30 @@ describe('bandeau en tête d’une extension', () => {
     expect(
       within(menu).getByRole('button', { name: 'Choisir une carte dans la galerie' }),
     ).toHaveAttribute('title', 'Choisir une carte dans la galerie');
+    await user.click(
+      within(menu).getByRole('button', { name: /^Choisir une carte dans la galerie \(aperçu/ }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('garde aussi le chemin vers la galerie si un ancien réglage fait défiler la carte choisie', async () => {
+    // Réglage enregistré avant que « Choisie » ne repasse en « Unique » : la bande défile.
+    storeBannerPrefs({ tst: { ...defaultBannerPrefs(0.1), source: 'chosen', display: 'scroll' } });
+    const terrains = Array.from({ length: 30 }, (_, i) =>
+      carte(`l${String(i)}`, 300 + i, { name: `Plaine ${String(i)}`, typeLine: 'Basic Land' }),
+    );
+    const user = userEvent.setup();
+    renderBanner({}, terrains);
+    await screen.findByRole('heading', { name: 'Extension de test' });
+    await vi.waitFor(() => {
+      expect(document.querySelector('.bandeau__piste img')).not.toBeNull();
+    });
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    const menu = screen.getByRole('dialog');
+    expect(menu).toHaveTextContent(
+      'Aucune carte choisie : ces illustrations défilent en attendant.',
+    );
+    expect(within(menu).queryByRole('button', { name: 'Mélanger l’ordre' })).toBeNull();
     const vignette = within(menu).getByRole('button', {
       name: 'Choisir une carte dans la galerie (aperçu)',
     });
@@ -544,12 +568,39 @@ describe('bandeau en tête d’une extension', () => {
     const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
     const premiere = () => header?.querySelector('.bandeau__piste img')?.getAttribute('src');
     expect(premiere()).toBe('https://cards.example.test/art_crop/l0.jpg');
-    // La bande en montre 24 : le dé choisit où elle commence.
-    expect(menu).toHaveTextContent('24 illustrations, sans fin');
+    // La bande en montre 24 sur 30, et le dit : le dé choisit où elle commence.
+    expect(menu).toHaveTextContent('24 tirées parmi 30 illustrations, sans fin');
     expect(menu.querySelectorAll('.bandeau-menu__vignette--bande img')).toHaveLength(3);
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     await user.click(within(menu).getByRole('button', { name: 'Mélanger l’ordre' }));
     expect(premiere()).toBe('https://cards.example.test/art_crop/l15.jpg');
+  });
+
+  it('repasse en « Unique » et cache la vitesse quand on choisit Mon image ou la carte choisie', async () => {
+    const terrains = Array.from({ length: 5 }, (_, i) =>
+      carte(`m${String(i)}`, 400 + i, { name: `Marais ${String(i)}`, typeLine: 'Basic Land' }),
+    );
+    const user = userEvent.setup();
+    renderBanner({}, terrains);
+    await imageDuBandeau();
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    const menu = screen.getByRole('dialog');
+    await user.click(pastille(menu, 'Défilement'));
+    expect(within(menu).getByRole('button', { name: 'Rapide' })).toBeInTheDocument();
+
+    // Mon image ne défile pas : l'affichage repasse en « Unique », la vitesse disparaît.
+    await user.click(pastille(menu, 'Mon image'));
+    expect(pastille(menu, 'Unique')).toHaveAttribute('aria-pressed', 'true');
+    expect(pastille(menu, 'Défilement')).toHaveAttribute('aria-pressed', 'false');
+    expect(within(menu).queryByRole('button', { name: 'Rapide' })).toBeNull();
+
+    // Pareil pour la carte choisie, après être revenu au défilement.
+    await user.click(pastille(menu, 'Terrains'));
+    await user.click(pastille(menu, 'Défilement'));
+    expect(within(menu).getByRole('button', { name: 'Rapide' })).toBeInTheDocument();
+    await user.click(pastille(menu, 'Choisie'));
+    expect(pastille(menu, 'Unique')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(menu).queryByRole('button', { name: 'Rapide' })).toBeNull();
   });
 
   it('nomme l’ayant droit d’une licence Universes Beyond', async () => {

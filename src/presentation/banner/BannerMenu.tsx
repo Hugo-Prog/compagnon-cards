@@ -38,7 +38,15 @@ export type BannerPreview =
       /** La source vraiment utilisée (une source vide passe la main à la suivante). */
       source: BannerSource;
     }
-  | { kind: 'strip'; images: readonly string[]; count: number; source: BannerSource };
+  | {
+      kind: 'strip';
+      images: readonly string[];
+      /** Illustrations dans la bande qui défile (au plus MAX_SCROLLING). */
+      count: number;
+      /** Illustrations que la source propose en tout (la bande en tire au plus 24). */
+      available: number;
+      source: BannerSource;
+    };
 
 /** Une action qu'on peut encore annuler (« Image retirée · Annuler »). */
 export interface BannerUndo {
@@ -469,7 +477,9 @@ export function BannerMenu(props: BannerMenuProps) {
             <span className="bandeau-menu__apercu-texte">
               <strong>Défilement</strong>
               <small>
-                {strip.count} illustration{strip.count > 1 ? 's' : ''}, sans fin
+                {strip.available > strip.count
+                  ? `${String(strip.count)} tirées parmi ${String(strip.available)} illustrations, sans fin`
+                  : `${String(strip.count)} illustration${strip.count > 1 ? 's' : ''}, sans fin`}
               </small>
               <small>
                 {source === 'chosen'
