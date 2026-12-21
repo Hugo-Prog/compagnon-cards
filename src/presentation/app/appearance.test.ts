@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_APPEARANCE,
   applyAppearance,
-  effectiveAmbiance,
   motionAllowed,
   parseAppearance,
   setAppearance,
-  setOpenExtensionAmbiance,
+  setForcedMode,
 } from './appearance';
 
 afterEach(() => {
+  setForcedMode(undefined);
   setAppearance(DEFAULT_APPEARANCE);
   localStorage.clear();
   vi.unstubAllGlobals();
@@ -24,19 +24,36 @@ describe('parseAppearance', () => {
     );
   });
 
-  it('lit une apparence enregistrée', () => {
-    expect(parseAppearance('{"mode":"clair","ambiance":"cosmos","motion":"reduites"}')).toEqual({
-      mode: 'clair',
-      ambiance: 'cosmos',
-      motion: 'reduites',
-    });
+  it('lit une apparence enregistrée, le style d’une extension compris', () => {
+    expect(
+      parseAppearance(
+        '{"mode":"clair","ambiance":"fiche","fiche":"fin/clair","motion":"reduites"}',
+      ),
+    ).toEqual({ mode: 'clair', ambiance: 'fiche', fiche: 'fin/clair', motion: 'reduites' });
     expect(parseAppearance('{"mode":"sombre","ambiance":"classique"}').ambiance).toBe('classique');
+    // Un style mal nommé : retour à l'ambiance de l'extension ouverte.
+    expect(parseAppearance('{"ambiance":"fiche","fiche":"../x"}')).toMatchObject({
+      ambiance: 'extension',
+      fiche: null,
+    });
+  });
+
+  it('remplace les anciennes ambiances dessinées par le style de leur extension', () => {
+    expect(parseAppearance('{"ambiance":"toile"}')).toMatchObject({
+      ambiance: 'fiche',
+      fiche: 'spm/comics',
+    });
+    expect(parseAppearance('{"ambiance":"cosmos"}')).toMatchObject({
+      ambiance: 'fiche',
+      fiche: 'trk/espace',
+    });
   });
 
   it('reprend l’ancien réglage « theme » comme mode', () => {
     expect(parseAppearance('{"theme":"parchemin","motion":"completes"}')).toEqual({
       mode: 'clair',
       ambiance: 'extension',
+      fiche: null,
       motion: 'completes',
     });
     expect(parseAppearance('{"theme":"nuit"}').mode).toBe('sombre');
@@ -59,6 +76,7 @@ describe('setAppearance', () => {
     expect(parseAppearance(localStorage.getItem('compagnon-cards.apparence'))).toEqual({
       mode: 'clair',
       ambiance: 'classique',
+      fiche: null,
       motion: 'completes',
     });
     meta.remove();
@@ -72,23 +90,15 @@ describe('setAppearance', () => {
   });
 });
 
-describe('ambiance', () => {
-  it('prend celle de l’extension ouverte, selon le réglage', () => {
-    setAppearance({ ambiance: 'extension' });
-    expect(document.documentElement.dataset.ambiance).toBe('classique');
-    setOpenExtensionAmbiance('toile');
-    expect(document.documentElement.dataset.ambiance).toBe('toile');
-
-    setAppearance({ ambiance: 'classique' });
-    expect(document.documentElement.dataset.ambiance).toBe('classique');
-    setAppearance({ ambiance: 'cosmos' });
-    expect(document.documentElement.dataset.ambiance).toBe('cosmos');
-
-    setOpenExtensionAmbiance(undefined);
-    expect(effectiveAmbiance({ ...DEFAULT_APPEARANCE, ambiance: 'extension' })).toBe('classique');
-    expect(effectiveAmbiance({ ...DEFAULT_APPEARANCE, ambiance: 'extension' }, 'cosmos')).toBe(
-      'cosmos',
-    );
+describe('mode imposé par un style', () => {
+  it('passe avant le réglage, puis le rend', () => {
+    setAppearance({ mode: 'sombre' });
+    setForcedMode('clair');
+    expect(document.documentElement.dataset.mode).toBe('clair');
+    setAppearance({ motion: 'reduites' });
+    expect(document.documentElement.dataset.mode).toBe('clair');
+    setForcedMode(undefined);
+    expect(document.documentElement.dataset.mode).toBe('sombre');
   });
 });
 

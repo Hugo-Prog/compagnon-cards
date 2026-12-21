@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
-import type { SetStyle } from '../../domain/sets/set-style';
+import { styleOf, type SetStyle } from '../../domain/sets/set-style';
+import { setForcedMode, useAppearance } from '../app/appearance';
+import { useServices } from '../app/services';
+import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
 
 /*
  * Les couleurs et les formes de la fiche d'une extension, sur tout l'écran de l'extension : le
@@ -28,6 +31,8 @@ export function ficheVariables(style: SetStyle): Record<string, string> {
     '--filet-titre': `linear-gradient(90deg, ${a}, transparent)`,
     '--fond-decor': 'none',
     '--etoiles': 'none',
+    // Les titres de l'écran prennent la police de la fiche.
+    ...(style.font ? { '--police-titres': FONT_FAMILIES[style.font] } : {}),
   };
   if (style.tone === 'clair') {
     return {
@@ -73,6 +78,9 @@ export function useFicheTheme(style: SetStyle | undefined, active: boolean): voi
       root.style.getPropertyValue(name),
     ]);
     for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
+    if (style.font) loadStyleFont(style.font);
+    // Un style a son propre ton (Logo blanc est clair) : il passe avant le réglage Sombre/Clair.
+    setForcedMode(style.tone);
     const shapeBefore = root.dataset.forme;
     if (style.shape) root.dataset.forme = style.shape;
     else Reflect.deleteProperty(root.dataset, 'forme');
@@ -87,8 +95,24 @@ export function useFicheTheme(style: SetStyle | undefined, active: boolean): voi
       if (shapeBefore) root.dataset.forme = shapeBefore;
       else Reflect.deleteProperty(root.dataset, 'forme');
       if (colorBefore) meta?.setAttribute('content', colorBefore);
+      setForcedMode(undefined);
     };
     // La fiche est comparée par sa valeur (`key`), pas par son identité.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+}
+
+/** Le style choisi pour l'ambiance « Celle d'une extension, partout », s'il existe encore. */
+export function useChosenFiche(): SetStyle | undefined {
+  const { ambiance, fiche } = useAppearance();
+  const { setStyles } = useServices();
+  if (ambiance !== 'fiche' || fiche === null) return undefined;
+  const [set = '', id] = fiche.split('/');
+  const sheet = setStyles[set];
+  return sheet ? styleOf(sheet, id) : undefined;
+}
+
+/** Pose sur toute l'appli le style choisi dans les Réglages (ambiance « fiche »). */
+export function useAmbianceFiche(): void {
+  useFicheTheme(useChosenFiche(), true);
 }

@@ -1,14 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useOfflineStore, useServices, useSetsStore } from '../app/services';
-import {
-  setAppearance,
-  useAppearance,
-  type AmbianceChoice,
-  type Mode,
-  type Motion,
-} from '../app/appearance';
-import { AMBIANCES } from '../../domain/sets/ambiance';
+import { setAppearance, useAppearance, type Mode, type Motion } from '../app/appearance';
+import { useChosenFiche } from '../banner/use-fiche-theme';
+import { FicheDialog, useFicheChoices } from './FicheDialog';
 import { formatBytes, formatShortDate } from '../format';
 
 /** Écran « Réglages » : extensions gardées hors ligne et place occupée. */
@@ -33,7 +28,7 @@ export function SettingsPage() {
       </p>
       <h2 id="titre-reglages">Réglages</h2>
 
-      <AppearanceSettings />
+      <AppearanceSettings nameOf={nameOf} />
 
       <h3>Extensions gardées hors ligne</h3>
       {status === 'error' && (
@@ -104,22 +99,8 @@ export function SettingsPage() {
 }
 
 const MODES: { value: Mode; label: string; hint: string }[] = [
-  { value: 'sombre', label: 'Sombre', hint: 'fond de nuit (Nuit arcane en ambiance classique)' },
-  { value: 'clair', label: 'Clair', hint: 'fond clair (Parchemin en ambiance classique)' },
-];
-
-const AMBIANCE_CHOICES: { value: AmbianceChoice; label: string; hint: string }[] = [
-  {
-    value: 'extension',
-    label: 'Celle de l’extension ouverte',
-    hint: 'dans une extension qui a la sienne ; classique ailleurs',
-  },
-  { value: 'classique', label: 'Classique partout', hint: 'Nuit arcane ou Parchemin' },
-  ...AMBIANCES.map((a) => ({
-    value: a.id,
-    label: `${a.label}, partout`,
-    hint: `l’ambiance de ${a.forSets}, sur toute l’appli`,
-  })),
+  { value: 'sombre', label: 'Sombre', hint: 'fond de nuit' },
+  { value: 'clair', label: 'Clair', hint: 'fond clair' },
 ];
 
 const MOTIONS: { value: Motion; label: string; hint: string }[] = [
@@ -128,12 +109,19 @@ const MOTIONS: { value: Motion; label: string; hint: string }[] = [
 ];
 
 /** Mode, ambiance et animations, gardés sur l'appareil. */
-function AppearanceSettings() {
-  const { mode, ambiance, motion } = useAppearance();
+function AppearanceSettings({ nameOf }: { nameOf: (code: string) => string }) {
+  const { mode, ambiance, fiche, motion } = useAppearance();
+  const chosen = useChosenFiche();
+  const choices = useFicheChoices(nameOf);
+  const [choosing, setChoosing] = useState(false);
+  // Un style choisi pour toute l'appli impose son ton : le mode se grise, et dit pourquoi.
+  const imposed = ambiance === 'fiche' && chosen ? chosen.tone : undefined;
+  const chosenName = fiche ? nameOf(fiche.split('/')[0] ?? '') : '';
+  const other = imposed === 'clair' ? 'sombre' : 'clair';
   return (
     <div className="panel appearance">
       <h3>Apparence</h3>
-      <fieldset className="appearance__group">
+      <fieldset className="appearance__group" disabled={imposed !== undefined}>
         <legend>Mode</legend>
         {MODES.map((m) => (
           <label key={m.value} className={`appearance__option appearance__option--${m.value}`}>
@@ -141,7 +129,7 @@ function AppearanceSettings() {
               type="radio"
               name="mode"
               value={m.value}
-              checked={mode === m.value}
+              checked={(imposed ?? mode) === m.value}
               onChange={() => {
                 setAppearance({ mode: m.value });
               }}
@@ -153,30 +141,107 @@ function AppearanceSettings() {
           </label>
         ))}
       </fieldset>
+      {imposed && chosen && (
+        <p role="note" className="appearance__impose">
+          Le style <strong>{chosen.label}</strong> de {chosenName} est {imposed} : choisis une autre
+          ambiance pour revenir au {other}.
+        </p>
+      )}
       <fieldset className="appearance__group">
         <legend>Ambiance</legend>
-        {AMBIANCE_CHOICES.map((a) => (
-          <label key={a.value} className={`appearance__option appearance__option--${a.value}`}>
+        <label className="appearance__option appearance__option--extension">
+          <input
+            type="radio"
+            name="ambiance"
+            value="extension"
+            checked={ambiance === 'extension'}
+            onChange={() => {
+              setAppearance({ ambiance: 'extension' });
+            }}
+          />
+          <span className="appearance__swatch" aria-hidden="true" />
+          <span>
+            <strong>Celle de l’extension ouverte</strong>{' '}
+            <small>
+              dans une extension, ses couleurs, sa police et ses formes ; ailleurs, la classique
+            </small>
+          </span>
+        </label>
+        <label className="appearance__option appearance__option--classique">
+          <input
+            type="radio"
+            name="ambiance"
+            value="classique"
+            checked={ambiance === 'classique'}
+            onChange={() => {
+              setAppearance({ ambiance: 'classique' });
+            }}
+          />
+          <span className="appearance__swatch" aria-hidden="true" />
+          <span>
+            <strong>Classique partout</strong>{' '}
+            <small>Nuit arcane en sombre, Parchemin en clair, sur tous les écrans</small>
+          </span>
+        </label>
+        <div className="appearance__option appearance__option--fiche">
+          <label className="appearance__fiche">
             <input
               type="radio"
               name="ambiance"
-              value={a.value}
-              checked={ambiance === a.value}
+              value="fiche"
+              checked={ambiance === 'fiche'}
+              disabled={choices.length === 0}
               onChange={() => {
-                setAppearance({ ambiance: a.value });
+                // Sans style choisi, la fenêtre s'ouvre ; sinon le dernier choisi revient.
+                if (fiche) setAppearance({ ambiance: 'fiche' });
+                else setChoosing(true);
               }}
             />
-            <span className="appearance__swatch" aria-hidden="true" />
+            <span
+              className="appearance__swatch"
+              aria-hidden="true"
+              style={
+                chosen
+                  ? {
+                      background: `linear-gradient(135deg, rgb(${chosen.gradient.join(' ')}) 0 55%, ${chosen.accent} 55%)`,
+                    }
+                  : undefined
+              }
+            />
             <span>
-              <strong>{a.label}</strong> <small>{a.hint}</small>
+              <strong>Celle d’une extension, partout</strong>{' '}
+              <small>
+                {chosen
+                  ? `choisie : ${chosenName} · ${chosen.label} (${chosen.tone})`
+                  : 'à choisir parmi les styles des extensions'}
+              </small>
             </span>
           </label>
-        ))}
-        <p className="settings__meta">
-          Chaque ambiance a son mode sombre et son mode clair. Elles sont dessinées pour l’appli :
-          aucun logo ni élément officiel.
-        </p>
+          <button
+            type="button"
+            className="button-secondary appearance__choisir"
+            disabled={choices.length === 0}
+            onClick={() => {
+              setChoosing(true);
+            }}
+          >
+            {chosen ? 'Changer' : 'Choisir'}
+          </button>
+        </div>
       </fieldset>
+      {choosing && (
+        <FicheDialog
+          choices={choices}
+          current={fiche}
+          onApply={(key) => {
+            setAppearance({ ambiance: 'fiche', fiche: key });
+            setChoosing(false);
+          }}
+          onClose={() => {
+            setChoosing(false);
+          }}
+        />
+      )}
       <fieldset className="appearance__group">
         <legend>Animations</legend>
         {MOTIONS.map((m) => (

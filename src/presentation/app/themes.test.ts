@@ -36,28 +36,9 @@ describe('thèmes', () => {
     const [defaut, ...autres] = blocs;
     expect(defaut?.[1]?.trim()).toBe(':root');
     const connus = noms(defaut?.[2] ?? '');
-    expect(autres.map((b) => b[1]?.trim())).toEqual([
-      ":root[data-mode='clair']",
-      ":root[data-ambiance='toile']:not([data-mode='clair'])",
-      ":root[data-ambiance='toile'][data-mode='clair']",
-      ":root[data-ambiance='cosmos']:not([data-mode='clair'])",
-      ":root[data-ambiance='cosmos'][data-mode='clair']",
-    ]);
+    expect(autres.map((b) => b[1]?.trim())).toEqual([":root[data-mode='clair']"]);
     for (const bloc of autres) {
       expect([...noms(bloc[2] ?? '')].filter((nom) => !connus.has(nom))).toEqual([]);
-    }
-  });
-
-  it('chaque ambiance garde ses polices et ses formes en sombre comme en clair', () => {
-    const css = sansCommentaires(themes);
-    for (const ambiance of ['toile', 'cosmos']) {
-      const blocs = [
-        ...css.matchAll(new RegExp(`data-ambiance='${ambiance}'[^{]*\\{([^}]*)\\}`, 'g')),
-      ];
-      expect(blocs).toHaveLength(2);
-      for (const variable of ['--police-titres', '--titres-casse', '--rayon', '--fond-decor']) {
-        for (const bloc of blocs) expect(bloc[1]).toContain(`${variable}:`);
-      }
     }
   });
 });

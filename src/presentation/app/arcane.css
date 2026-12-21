@@ -368,14 +368,6 @@ button:disabled {
   background: var(--apercu-parchemin);
 }
 
-.appearance__option--toile .appearance__swatch {
-  background: var(--apercu-toile);
-}
-
-.appearance__option--cosmos .appearance__swatch {
-  background: var(--apercu-cosmos);
-}
-
 .appearance__option--extension .appearance__swatch {
   background: var(--apercu-extension);
 }

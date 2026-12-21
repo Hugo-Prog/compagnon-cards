@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { motionAllowed } from './appearance';
-import { useExtensionAmbiance } from './use-extension-ambiance';
+import { useSetName } from './use-set-name';
+import { useAmbianceFiche } from '../banner/use-fiche-theme';
 import { useServices, useSetsStore } from './services';
 import { ALL_DECKS_PATH, COLLECTION_PATH } from './paths';
 
@@ -120,8 +121,10 @@ function CurrentSetName({ pathname }: { pathname: string }) {
 export function Layout() {
   const { symbolsStore, offlineStore, collectionStore, decksStore } = useServices();
   const { pathname, search } = useLocation();
-  // Ambiance de l'extension ouverte (Spider-Man, Star Trek…), si le réglage le veut.
-  useExtensionAmbiance(setCodeOf(pathname));
+  // Le nom de l'extension ouverte, pour l'en-tête (la liste se charge au besoin).
+  useSetName(setCodeOf(pathname));
+  // Le style d'une extension sur toute l'appli, si le réglage « Ambiance » le veut.
+  useAmbianceFiche();
 
   // Icônes de mana, extensions gardées hors ligne, lots de cartes et decks gardés servent sur
   // plusieurs écrans : on les charge une fois.

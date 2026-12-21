@@ -10,6 +10,7 @@ import { artistsOf, bannerCards, type BannerSource } from '../../domain/sets/ban
 import type { SetInfo } from '../../domain/sets/set-info';
 import { defaultStyle, styleOf } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
+import { useAppearance } from '../app/appearance';
 import { loadFavorites } from '../backdrop/backdrop-favorites';
 import { CropDialog } from '../backdrop/CropDialog';
 import type { Size } from '../backdrop/crop-geometry';
@@ -112,7 +113,10 @@ export function SetBanner({
   }, [style.font]);
   // Les couleurs et la forme de la fiche sur tout l'écran (une extension sans fiche garde la
   // charte de l'appli).
-  useFicheTheme(sheet ? style : undefined, true);
+  // Seulement avec l'ambiance « Celle de l'extension ouverte » : « classique » n'en veut pas, et
+  // « une extension partout » garde le style choisi (posé par la mise en page).
+  const { ambiance } = useAppearance();
+  useFicheTheme(sheet ? style : undefined, ambiance === 'extension');
 
   const universesBeyond = cards
     ? isUniversesBeyondSet(cards, { code: setCode, name: setInfo?.name ?? title })

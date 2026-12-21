@@ -31,7 +31,7 @@ import type { SetInfo } from '../../domain/sets/set-info';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
 import { useCardsStore, useCollectionStore, useSetsStore } from '../app/services';
 import { CardSheet } from '../cards/CardSheet';
-import { useExtensionAmbiance } from '../app/use-extension-ambiance';
+import { useSetName } from '../app/use-set-name';
 import { COLOR_LABELS, ofPlayer } from '../labels';
 import { AmbianceIllustration } from './AmbianceIllustration';
 import { BackdropGallery } from '../backdrop/BackdropGallery';
@@ -705,7 +705,7 @@ export function LifeCounterPage() {
   useWakeLock();
   // Lancée depuis un deck (?extension=spm), la partie prend l'ambiance de son extension.
   const [params] = useSearchParams();
-  const extensionName = useExtensionAmbiance(params.get('extension')?.toLowerCase() ?? undefined);
+  const extensionName = useSetName(params.get('extension')?.toLowerCase() ?? undefined);
   // Lancée depuis un deck, la partie donne au joueur du bas l'extension de ce deck. Une fois par
   // extension : le menu reste libre. Même extension qu'avant : sa carte reste.
   const [appliedFor, setAppliedFor] = useState<string | undefined>(undefined);
