@@ -17,6 +17,18 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await page.getByRole('button', { name: 'Créer le lot' }).click();
   await expect(page.getByRole('heading', { name: 'Avant-première' })).toBeVisible();
 
+  // Sans message de saisie, l'écart sous la recherche (jusqu'à « Choisir dans la galerie ») est
+  // le même que celui entre la recherche et le bouton appareil photo.
+  const champVide = await page.locator('.pool__saisie .entry__champ').boundingBox();
+  const photo = await page.locator('.pool__saisie .scan__photo').boundingBox();
+  const galerieVide = await page
+    .getByRole('link', { name: 'Choisir dans la galerie' })
+    .boundingBox();
+  if (!champVide || !photo || !galerieVide) throw new Error('saisie, photo ou galerie absente');
+  const ecartCote = photo.x - (champVide.x + champVide.width);
+  const ecartDessous = galerieVide.y - (champVide.y + champVide.height);
+  expect(Math.abs(ecartDessous - ecartCote)).toBeLessThan(2);
+
   // Saisie par numéro : on tape, on vérifie la miniature, Entrée ajoute et vide le champ.
   const numero = page.getByLabel(/son numéro ou son nom/);
   for (const n of ['1', '2', '2', '5']) {

@@ -5539,6 +5539,18 @@ button.collection__toggle {
   flex: none;
 }
 
+/* Le message « Ajoutée… Annuler » de la saisie ne prend de place que lorsqu'il a quelque chose à
+   dire : vide, il sort du flux (il reste dans la page pour les lecteurs d'écran, qui l'annoncent
+   dès qu'il se remplit). Sans cela, il creusait un vide sous la recherche. */
+.pool__saisie .entry__feedback:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* Le rapport du scan s'ouvre sous la ligne de saisie, après le bouton de la galerie. */
 .pool__saisie .scan--ouvert {
   flex-basis: 100%;
