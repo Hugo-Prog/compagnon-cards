@@ -13,6 +13,11 @@ export interface BoosterProfile {
   version: 1;
   /** Adresse de la source des taux (fiche officielle de composition, article…). */
   source: string;
+  /**
+   * Ce que le profil approche, dit honnêtement : taux non publiés estimés, regroupements,
+   * variantes que les attributs ne distinguent pas.
+   */
+  notes?: string;
   slots: BoosterSlot[];
 }
 
@@ -26,7 +31,9 @@ export interface BoosterSlot {
 
 /**
  * Une possibilité d'un emplacement : une carte tirée au hasard parmi celles qui remplissent
- * toutes les conditions données.
+ * toutes les conditions données. Les variantes d'impression se décrivent par leurs attributs
+ * (`border`, `fullArt`) : l'appli fait elle-même le lien avec les cartes chargées, sans
+ * qu'il faille connaître leurs numéros de collection.
  */
 export interface SlotOption {
   /** Poids relatif, strictement positif. */
@@ -44,6 +51,18 @@ export interface SlotOption {
    */
   set?: string;
   /**
+   * Bordure de la carte : `borderless` pour les cartes sans bordure (variantes « scene »,
+   * « panel »…), `bordered` pour toutes les autres, cartes dont la bordure n'est pas connue
+   * comprises. Les deux si absent.
+   */
+  border?: SlotBorder;
+  /**
+   * Illustration intégrale (terrains de base « full art »…) : `true` pour ces cartes seules,
+   * `false` pour les autres (une carte dont l'attribut n'est pas connu compte comme `false`).
+   * Les deux si absent.
+   */
+  fullArt?: boolean;
+  /**
    * Plage de numéros de collection admis (bornes comprises). Elle écarte les variantes
    * d'impression (sans bordure, vitrine…) numérotées après les cartes de base, ou retient la
    * part d'une feuille partagée entre plusieurs extensions.
@@ -60,6 +79,11 @@ export const SLOT_FILTERS: readonly SlotFilter[] = [
   'land',
   'nonland',
 ];
+
+/** Bordures qu'une possibilité peut viser. */
+export type SlotBorder = 'borderless' | 'bordered';
+
+export const SLOT_BORDERS: readonly SlotBorder[] = ['borderless', 'bordered'];
 
 /** Nombre de cartes d'un booster ouvert selon ce profil, si chaque emplacement est rempli. */
 export function boosterSize(profile: Pick<BoosterProfile, 'slots'>): number {

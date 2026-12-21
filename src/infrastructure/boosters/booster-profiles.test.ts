@@ -6,6 +6,7 @@ const PROFIL = {
   set: 'tst',
   version: 1,
   source: 'https://exemple.test/fiche',
+  notes: 'Taux des variantes estimés au prorata du nombre de cartes.',
   slots: [
     {
       label: 'Communes',
@@ -18,6 +19,15 @@ const PROFIL = {
       options: [
         { weight: 7, rarity: ['rare'] },
         { weight: 1, rarity: ['mythic'], foil: false, collectorNumbers: { from: 1, to: 271 } },
+        { weight: 0.3, rarity: ['rare', 'mythic'], border: 'borderless' },
+      ],
+    },
+    {
+      label: 'Terrain',
+      count: 1,
+      options: [
+        { weight: 3, filter: 'basic-land', fullArt: false, border: 'bordered' },
+        { weight: 1, filter: 'basic-land', fullArt: true, foil: true },
       ],
     },
     { label: 'Bonus', count: 1, options: [{ weight: 1, set: 'bon' }] },
@@ -28,7 +38,16 @@ describe('profils de boosters', () => {
   it('lit un profil valide', () => {
     const profil = parseBoosterProfile(PROFIL);
     expect(profil.set).toBe('tst');
-    expect(boosterSize(profil)).toBe(8);
+    expect(boosterSize(profil)).toBe(9);
+    expect(profil.notes).toMatch(/prorata/);
+    expect(profil.slots[2]?.options[1]).toEqual({
+      weight: 1,
+      filter: 'basic-land',
+      fullArt: true,
+      foil: true,
+    });
+    // Les champs facultatifs peuvent manquer.
+    expect(parseBoosterProfile({ ...PROFIL, notes: undefined }).notes).toBeUndefined();
   });
 
   it('refuse un profil mal saisi', () => {
@@ -59,6 +78,31 @@ describe('profils de boosters', () => {
           { label: 'x', count: 1, options: [{ weight: 1, collectorNumbers: { from: 9, to: 2 } }] },
         ],
       },
+    ];
+    for (const faute of fautes) expect(() => parseBoosterProfile(faute)).toThrow();
+  });
+
+  it('refuse une bordure, une illustration ou des notes mal saisies', () => {
+    const option = (extra: Record<string, unknown>) => ({
+      ...PROFIL,
+      slots: [{ label: 'x', count: 1, options: [{ weight: 1, ...extra }] }],
+    });
+    const fautes = [
+      // Valeurs refusées.
+      option({ border: 'sans-bordure' }),
+      option({ border: 'black' }),
+      option({ border: true }),
+      option({ fullArt: 'oui' }),
+      option({ fullArt: 1 }),
+      { ...PROFIL, notes: 12 },
+      { ...PROFIL, notes: '   ' },
+      { ...PROFIL, notes: ['une', 'liste'] },
+      // Clés mal orthographiées : refusées, pas ignorées.
+      option({ borders: 'borderless' }),
+      option({ bordure: 'borderless' }),
+      option({ fullart: true }),
+      option({ full_art: true }),
+      { ...PROFIL, note: 'au singulier' },
     ];
     for (const faute of fautes) expect(() => parseBoosterProfile(faute)).toThrow();
   });

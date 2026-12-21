@@ -1,6 +1,6 @@
 import { isToken, type Card } from '../cards/card';
 import { seededRandom, type Random } from '../recommendation/random';
-import type { BoosterProfile, SlotFilter, SlotOption } from './booster-profile';
+import type { BoosterProfile, SlotBorder, SlotFilter, SlotOption } from './booster-profile';
 
 /** Carte sortie d'un booster. */
 export interface OpenedCard {
@@ -30,6 +30,15 @@ export function matchesFilter(card: Pick<Card, 'typeLine' | 'faces'>, filter: Sl
   }
 }
 
+/**
+ * Vrai si la bordure de la carte est celle demandée : « sans bordure » seulement pour
+ * `borderless` ; toute autre bordure, ou une bordure inconnue (carte gardée avant la v0.4),
+ * compte comme `bordered`.
+ */
+export function matchesBorder(card: Pick<Card, 'borderColor'>, border: SlotBorder): boolean {
+  return (card.borderColor === 'borderless') === (border === 'borderless');
+}
+
 /** Partie numérique d'un numéro de collection (« 12★ » → 12), ou NaN. */
 function collectorValue(collectorNumber: string): number {
   return Number.parseInt(collectorNumber, 10);
@@ -42,7 +51,8 @@ function byId(a: Card, b: Card): number {
 
 /**
  * Cartes qui peuvent sortir pour une possibilité d'emplacement : celles de la bonne extension
- * que Scryfall marque « dans les boosters », de la rareté, de la sorte et des numéros demandés.
+ * que Scryfall marque « dans les boosters », de la rareté, de la sorte, de la bordure, de
+ * l'illustration (intégrale ou non) et des numéros demandés.
  * Les jetons et cartes d'illustration ne comptent jamais. Elles sont rangées dans un ordre
  * fixe : la même graine tire les mêmes cartes, que l'extension vienne du réseau ou du cache.
  */
@@ -58,6 +68,8 @@ export function optionCandidates(
       if (!card.booster || card.set.toLowerCase() !== set || isToken(card)) return false;
       if (option.rarity !== undefined && !option.rarity.includes(card.rarity)) return false;
       if (option.filter !== undefined && !matchesFilter(card, option.filter)) return false;
+      if (option.border !== undefined && !matchesBorder(card, option.border)) return false;
+      if (option.fullArt !== undefined && (card.fullArt === true) !== option.fullArt) return false;
       if (range === undefined) return true;
       const value = collectorValue(card.collectorNumber);
       return value >= range.from && value <= range.to;

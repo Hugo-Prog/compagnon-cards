@@ -5,6 +5,7 @@ import { seededRandom } from '../recommendation/random';
 import { boosterSize, type BoosterProfile } from './booster-profile';
 import {
   emptyOptions,
+  matchesBorder,
   matchesFilter,
   openBooster,
   openBoosters,
@@ -202,6 +203,34 @@ describe('ouverture d’un booster', () => {
     expect(optionCandidates(option, 'tst', cartes).map((c) => c.id)).toEqual(['base', 'etoile']);
   });
 
+  it('distingue les variantes par leur bordure et leur illustration', () => {
+    const cartes = [
+      carte('noire', 'rare', { borderColor: 'black' }),
+      carte('blanche', 'rare', { borderColor: 'white' }),
+      carte('ancienne', 'rare'), // gardée avant la v0.4 : ni bordure ni illustration connues
+      carte('sans-bordure', 'rare', { borderColor: 'borderless', fullArt: false }),
+      carte('plaine', 'common', { typeLine: 'Basic Land — Plains', fullArt: false }),
+      carte('plaine-integrale', 'common', { typeLine: 'Basic Land — Plains', fullArt: true }),
+      carte('plaine-ancienne', 'common', { typeLine: 'Basic Land — Plains' }),
+    ];
+    const ids = (option: Parameters<typeof optionCandidates>[0]) =>
+      optionCandidates(option, 'tst', cartes).map((c) => c.id);
+    expect(ids({ weight: 1, rarity: ['rare'], border: 'borderless' })).toEqual(['sans-bordure']);
+    expect(ids({ weight: 1, rarity: ['rare'], border: 'bordered' })).toEqual([
+      'ancienne',
+      'blanche',
+      'noire',
+    ]);
+    expect(ids({ weight: 1, filter: 'basic-land', fullArt: true })).toEqual(['plaine-integrale']);
+    expect(ids({ weight: 1, filter: 'basic-land', fullArt: false })).toEqual([
+      'plaine',
+      'plaine-ancienne',
+    ]);
+    // Sans attribut demandé, toutes les impressions comptent.
+    expect(ids({ weight: 1, rarity: ['rare'] })).toHaveLength(4);
+    expect(ids({ weight: 1, border: 'borderless', fullArt: true })).toEqual([]);
+  });
+
   it('prend les cartes d’une feuille bonus dans leur extension', () => {
     const option = { weight: 1, set: 'BON' };
     expect(optionCandidates(option, 'tst', CARTES).map((c) => c.id)).toEqual([
@@ -249,6 +278,28 @@ describe('sortes de cartes', () => {
     expect(matchesFilter(modale, 'land')).toBe(false);
     expect(matchesFilter(transformable, 'nonbasic-land')).toBe(false);
     expect(matchesFilter(doubleTerrain, 'nonbasic-land')).toBe(true);
+  });
+});
+
+describe('bordures', () => {
+  it('ne range parmi les cartes sans bordure que celles qui le sont', () => {
+    const bordures = ['borderless', 'black', 'white', 'silver', 'gold', undefined];
+    expect(bordures.map((b) => matchesBorder({ borderColor: b }, 'borderless'))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(bordures.map((b) => matchesBorder({ borderColor: b }, 'bordered'))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 });
 
