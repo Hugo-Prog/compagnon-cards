@@ -5344,7 +5344,8 @@ button.collection__toggle {
   order: 1;
 }
 
-/* « Choisir dans la galerie » (ordinateur) ou « Galerie » (téléphone) : icône et libellé. */
+/* « Choisir dans la galerie » : icône et libellé, dans la ligne de saisie (ordinateur) ou en
+   pleine largeur sous la recherche (téléphone). */
 .pool__galerie {
   display: inline-flex;
   flex: none;
@@ -5363,12 +5364,15 @@ button.collection__toggle {
   border-color: var(--accent);
 }
 
-.pool__galerie--court {
-  min-height: 2.75rem;
-  padding-inline: 0.75rem;
+.pool__galerie--bloc {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 0.5rem;
 }
 
-/* Le titre « Contenu du lot » et, sur téléphone, le bouton « Galerie » sur la même ligne. */
+/* Le titre « Contenu du lot » et, sur téléphone, le bouton « Decks proposés » sur la même
+   ligne. */
 .pool__contenu-tete {
   display: flex;
   gap: 0.75rem;
@@ -5379,6 +5383,12 @@ button.collection__toggle {
 
 .pool__contenu-tete .pool__contenu-titre {
   margin: 0;
+}
+
+.pool__decks {
+  flex: none;
+  gap: 0.4rem;
+  padding-inline: 0.9rem;
 }
 
 .entry__champ {
@@ -5425,25 +5435,6 @@ button.collection__toggle {
   border-color: var(--accent);
 }
 
-.pool__decks-ligne {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 2.9rem;
-  padding: 0.6rem 0.9rem;
-  margin: 0.25rem 0 1rem;
-  color: var(--texte);
-  text-decoration: none;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: var(--rayon);
-}
-
-.pool__decks-ligne strong {
-  color: var(--accent);
-}
-
 .pool__contenu-titre {
   margin: 0.5rem 0;
 }
@@ -5459,10 +5450,6 @@ button.collection__toggle {
    du lot (extensions, decks, couleurs, export et suppression) se range à côté des cartes : il
    n'y a plus de menu « ⋯ » pour y accéder. Elle s'élargit un peu à 80rem. */
 @media (min-width: 64rem) {
-  .pool__decks-ligne {
-    display: none;
-  }
-
   .pool__layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 18rem;
@@ -5492,20 +5479,19 @@ button.collection__toggle {
   margin: 0;
 }
 
-/* Panneau « Le lot » de la colonne de droite : trois boutons sur une même ligne. */
-.pool__buttons--ligne {
+/* « Exporter » : « Copier la liste » et « Exporter en fichier » sur une même ligne, même dans
+   la colonne de droite (étroite) ; « Supprimer » a la sienne, en dessous. */
+.pool__buttons.pool__export {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.4rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.pool__buttons--ligne button {
-  padding: 0.4rem 0.5rem;
-  font-size: 0.85rem;
+.pool__export button {
+  padding-inline: 0.5rem;
   line-height: 1.15;
 }
 
-/* Supprimer : un bouton « danger » discret, la confirmation suit en dessous. */
+/* Supprimer : un bouton « danger » discret, seul sur sa ligne ; la confirmation le remplace. */
 .pool__actions .pool__supprimer {
   --bouton-fond: transparent;
   --bouton-reflet: var(--erreur);

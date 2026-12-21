@@ -33,17 +33,37 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await expect(page.locator('.pool__resume')).toHaveText(/^5 cartes/);
   if (captures) await page.screenshot({ path: `${captures}/lot.png`, fullPage: true });
 
-  // Sur téléphone, « Galerie » est à droite du titre « Contenu du lot », sur la même ligne.
+  // Sur téléphone, « Choisir dans la galerie » est sous la recherche, en pleine largeur.
   const galerie = page.getByRole('link', { name: 'Choisir dans la galerie' });
   await expect(galerie).toHaveCount(1);
-  await expect(galerie).toHaveText('Galerie');
+  await expect(galerie).toHaveText('Choisir dans la galerie');
+  const saisie = await page.locator('.pool__saisie').boundingBox();
+  const recherche = await page.locator('.pool__saisie .entry__champ').boundingBox();
+  const boiteGalerie = await galerie.boundingBox();
+  if (!saisie || !recherche || !boiteGalerie) throw new Error('saisie ou galerie absente');
+  expect(boiteGalerie.y).toBeGreaterThanOrEqual(recherche.y + recherche.height);
+  expect(Math.abs(boiteGalerie.x - saisie.x)).toBeLessThan(2);
+  expect(Math.abs(boiteGalerie.width - saisie.width)).toBeLessThan(2);
+  expect(boiteGalerie.height).toBeGreaterThanOrEqual(44);
+
+  // « Decks proposés » à droite du titre « Contenu du lot », sur la même ligne.
+  const decks = page.getByRole('link', { name: 'Decks proposés' });
+  await expect(decks).toHaveCount(1);
+  await expect(decks).toBeVisible();
   const titre = await page.getByRole('heading', { name: 'Contenu du lot' }).boundingBox();
-  const bouton = await galerie.boundingBox();
-  if (!titre || !bouton) throw new Error('titre du contenu ou bouton Galerie absent');
+  const bouton = await decks.boundingBox();
+  if (!titre || !bouton) throw new Error('titre du contenu ou bouton Decks proposés absent');
+  expect(bouton.y).toBeGreaterThan(boiteGalerie.y + boiteGalerie.height);
   expect(bouton.x).toBeGreaterThan(titre.x + titre.width);
   expect(bouton.y).toBeLessThan(titre.y + titre.height);
   expect(bouton.y + bouton.height).toBeGreaterThan(titre.y);
   expect(bouton.height).toBeGreaterThanOrEqual(44);
+  // Aucun identifiant en double dans la page.
+  const doublons = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
+    return ids.filter((id, i) => ids.indexOf(id) !== i);
+  });
+  expect(doublons).toEqual([]);
 
   // Saisie dans la galerie.
   await galerie.click();
@@ -86,6 +106,10 @@ test('lot sur téléphone : crayon à côté du titre, menu « ⋯ » réduit', 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Lot du mercredi' })).toBeVisible();
 
+  // Lot vide : pas encore de « Decks proposés », mais la galerie sous la recherche.
+  await expect(page.getByRole('link', { name: 'Decks proposés' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Choisir dans la galerie' })).toBeVisible();
+
   // Le menu « ⋯ » : extensions du lot, export et suppression ; ni renommage ni galerie.
   await page.getByRole('button', { name: 'Plus d’actions sur le lot' }).click();
   const menu = page.getByRole('dialog', { name: 'Lot du mercredi' });
@@ -95,6 +119,18 @@ test('lot sur téléphone : crayon à côté du titre, menu « ⋯ » réduit', 
     'Supprimer',
   ]);
   await expect(menu.getByRole('button', { name: 'Exporter en fichier' })).toBeVisible();
+  // « Copier la liste » et « Exporter en fichier » sur une ligne ; « Supprimer ce lot » sur
+  // une autre, en dessous. Lot vide : la copie est désactivée, mais à sa place.
+  const copier = await menu.getByRole('button', { name: 'Copier la liste' }).boundingBox();
+  const fichier = await menu.getByRole('button', { name: 'Exporter en fichier' }).boundingBox();
+  const supprimer = await menu.getByRole('button', { name: 'Supprimer ce lot' }).boundingBox();
+  if (!copier || !fichier || !supprimer) throw new Error('boutons du menu absents');
+  expect(Math.abs(copier.y - fichier.y)).toBeLessThan(2);
+  expect(fichier.x).toBeGreaterThan(copier.x);
+  expect(supprimer.y).toBeGreaterThanOrEqual(fichier.y + fichier.height);
+  for (const boite of [copier, fichier, supprimer]) {
+    expect(boite.height).toBeGreaterThanOrEqual(44);
+  }
   await expect(menu.getByRole('button', { name: /Renommer/ })).toHaveCount(0);
   await expect(menu.getByRole('link', { name: /galerie/i })).toHaveCount(0);
   if (captures) await page.screenshot({ path: `${captures}/lot-menu-telephone.png` });

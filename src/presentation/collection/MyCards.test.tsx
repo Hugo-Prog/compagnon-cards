@@ -94,6 +94,32 @@ function ecran(large: boolean) {
   }));
 }
 
+/**
+ * « Exporter » puis « Supprimer » : « Copier la liste » et « Exporter en fichier » sur une
+ * même ligne ; « Supprimer ce lot » seul sur la sienne, sous son intertitre.
+ */
+function exportPuisSuppression(zone: HTMLElement) {
+  const copier = within(zone).getByRole('button', { name: 'Copier la liste' });
+  const ligne = copier.parentElement;
+  if (!ligne) throw new Error('ligne d’export absente');
+  expect(ligne).toHaveClass('pool__export');
+  expect(
+    within(ligne)
+      .getAllByRole('button')
+      .map((b) => b.textContent),
+  ).toEqual(['Copier la liste', 'Exporter en fichier']);
+  expect(ligne.previousElementSibling).toHaveTextContent('Exporter');
+  const supprimer = within(zone).getByRole('button', { name: 'Supprimer ce lot' });
+  expect(ligne).not.toContainElement(supprimer);
+  expect(supprimer).toHaveTextContent('Supprimer ce lot');
+  expect(supprimer).toHaveClass('pool__supprimer');
+  expect(supprimer.previousElementSibling).toEqual(
+    within(zone).getByRole('heading', { level: 3, name: 'Supprimer' }),
+  );
+  // Export et suppression dans le même panneau.
+  expect(supprimer.parentElement).toBe(ligne.parentElement);
+}
+
 async function setup(
   path: string,
   prepare?: (pools: ReturnType<typeof createPoolUseCases>) => Promise<void>,
@@ -759,22 +785,15 @@ describe('Écran d’un lot', () => {
         within(colonne)
           .getAllByRole('heading', { level: 3 })
           .map((h) => h.textContent),
-      ).toEqual(['Extensions du lot', 'Prêt à construire', 'Couleurs du lot', 'Le lot']);
+      ).toEqual([
+        'Extensions du lot',
+        'Prêt à construire',
+        'Couleurs du lot',
+        'Exporter',
+        'Supprimer',
+      ]);
       expect(within(colonne).getByLabelText('Ajouter une extension au lot')).toBeInTheDocument();
-
-      // « Le lot » : trois boutons sur une même ligne.
-      const panneau = within(colonne).getByRole('heading', { name: 'Le lot' }).parentElement;
-      if (!panneau) throw new Error('panneau « Le lot » absent');
-      const ligne = within(panneau).getByRole('button', { name: 'Copier la liste' }).parentElement;
-      if (!ligne) throw new Error('ligne de boutons absente');
-      expect(
-        within(ligne)
-          .getAllByRole('button')
-          .map((b) => b.textContent),
-      ).toEqual(['Copier la liste', 'Exporter en fichier', 'Supprimer']);
-      expect(within(ligne).getByRole('button', { name: 'Supprimer ce lot' })).toHaveClass(
-        'pool__supprimer',
-      );
+      exportPuisSuppression(colonne);
       // Plus de « Renommer le lot » ailleurs que le crayon, ni d'ancien libellé du fichier.
       expect(screen.getAllByRole('button', { name: 'Renommer le lot' })).toHaveLength(1);
       expect(screen.queryByText('Télécharger le fichier du lot')).not.toBeInTheDocument();
@@ -797,7 +816,7 @@ describe('Écran d’un lot', () => {
       expect(within(tete).queryByRole('link')).not.toBeInTheDocument();
     });
 
-    it('demande confirmation avant de supprimer, depuis le panneau « Le lot »', async () => {
+    it('demande confirmation avant de supprimer, depuis la colonne de droite', async () => {
       const { user, router, memoire } = await avecCartes();
 
       await user.click(await screen.findByRole('button', { name: 'Supprimer ce lot' }));
@@ -822,18 +841,55 @@ describe('Écran d’un lot', () => {
       });
     };
 
-    it('pose « Galerie » à droite du titre « Contenu du lot »', async () => {
+    it('pose « Choisir dans la galerie » en pleine largeur, sous la recherche', async () => {
       await avecCartes();
 
       const galerie = await screen.findByRole('link', { name: 'Choisir dans la galerie' });
-      expect(galerie).toHaveTextContent('Galerie');
+      expect(galerie).toHaveTextContent('Choisir dans la galerie');
       expect(galerie).toHaveAttribute('href', '/extensions/tst?ajouter=lot-1');
-      expect(galerie.previousElementSibling).toBe(
-        screen.getByRole('heading', { name: 'Contenu du lot' }),
-      );
-      // Pas de second lien dans la ligne de saisie, qui garde la recherche et l'appareil photo.
+      expect(galerie).toHaveClass('pool__galerie--bloc');
+      // Juste après la ligne de saisie (recherche et appareil photo), pas dedans.
+      const saisie = galerie.previousElementSibling;
+      expect(saisie).toHaveClass('pool__saisie');
+      expect(within(saisie as HTMLElement).queryByRole('link')).not.toBeInTheDocument();
+      expect(
+        within(saisie as HTMLElement).getByLabelText('Scanner des cartes (photo)'),
+      ).toBeInTheDocument();
       expect(screen.getAllByRole('link', { name: 'Choisir dans la galerie' })).toHaveLength(1);
-      expect(screen.getByLabelText('Scanner des cartes (photo)')).toBeInTheDocument();
+    });
+
+    it('pose « Decks proposés » à droite du titre « Contenu du lot »', async () => {
+      const { user, router } = await avecCartes();
+
+      const titre = await screen.findByRole('heading', { name: 'Contenu du lot' });
+      const decks = screen.getByRole('link', { name: 'Decks proposés' });
+      expect(titre.nextElementSibling).toBe(decks);
+      expect(decks).toHaveClass('button-like', 'button-primary');
+      expect(decks).toHaveAttribute('href', '/extensions/tst/decks/propositions');
+      // La galerie n'est plus à côté du titre, et l'ancienne ligne des decks a disparu.
+      const tete = titre.parentElement;
+      if (!tete) throw new Error('en-tête du contenu absent');
+      expect(within(tete).getAllByRole('link')).toEqual([decks]);
+      expect(document.querySelector('.pool__decks-ligne')).toBeNull();
+
+      await user.click(decks);
+      expect(router.state.location.pathname).toBe('/extensions/tst/decks/propositions');
+      // Retour au lot proposé par l'écran des decks.
+      expect(router.state.location.state).toEqual({
+        depuis: '/extensions/tst/mes-cartes/lot-1',
+        retour: 'Avant-première',
+      });
+    });
+
+    it('n’offre pas « Decks proposés » pour un lot vide', async () => {
+      ecran(false);
+      await setup('/extensions/tst/mes-cartes/lot-1', async (pools) => {
+        await pools.create({ set: 'tst', name: 'Lot vide' });
+      });
+
+      expect(await screen.findByRole('heading', { name: 'Contenu du lot' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Decks proposés/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Choisir dans la galerie' })).toBeInTheDocument();
     });
 
     it('garde dans le menu « ⋯ » les extensions, l’export et la suppression', async () => {
@@ -844,7 +900,8 @@ describe('Écran d’un lot', () => {
       expect(
         within(colonne).queryByRole('heading', { name: 'Extensions du lot' }),
       ).not.toBeInTheDocument();
-      expect(within(colonne).queryByRole('heading', { name: 'Le lot' })).not.toBeInTheDocument();
+      expect(within(colonne).queryByRole('heading', { name: 'Exporter' })).not.toBeInTheDocument();
+      expect(within(colonne).queryByRole('heading', { name: 'Supprimer' })).not.toBeInTheDocument();
 
       const plus = screen.getByRole('button', { name: 'Plus d’actions sur le lot' });
       expect(plus).toHaveAttribute('aria-expanded', 'false');
@@ -859,6 +916,7 @@ describe('Écran d’un lot', () => {
       expect(within(menu).getByRole('button', { name: 'Copier la liste' })).toBeInTheDocument();
       expect(within(menu).getByRole('button', { name: 'Exporter en fichier' })).toBeInTheDocument();
       expect(within(menu).getByRole('button', { name: 'Supprimer ce lot' })).toBeInTheDocument();
+      exportPuisSuppression(menu);
       // Ni renommage ni galerie dans le menu : ils sont à portée de main dans l'écran.
       expect(within(menu).queryByRole('button', { name: /Renommer/ })).not.toBeInTheDocument();
       expect(within(menu).queryByRole('link', { name: /galerie/i })).not.toBeInTheDocument();

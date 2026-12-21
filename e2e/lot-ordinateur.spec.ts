@@ -32,20 +32,41 @@ test('lot sur ordinateur : tout en vue, sans menu « ⋯ »', async ({ page, con
     'Extensions du lot',
     'Prêt à construire',
     'Couleurs du lot',
-    'Le lot',
+    'Exporter',
+    'Supprimer',
   ]);
   await expect(colonne.getByLabel('Ajouter une extension au lot')).toBeVisible();
 
-  // « Le lot » : trois boutons sur une même ligne.
-  const boutons = [
-    colonne.getByRole('button', { name: 'Copier la liste' }),
-    colonne.getByRole('button', { name: 'Exporter en fichier' }),
-    colonne.getByRole('button', { name: 'Supprimer ce lot' }),
-  ];
-  const boites = await Promise.all(boutons.map((b) => b.boundingBox()));
-  const hauts = boites.map((b) => b?.y ?? Number.NaN);
-  for (const haut of hauts) expect(Math.abs(haut - (hauts[0] ?? 0))).toBeLessThan(2);
-  for (const boite of boites) expect(boite?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // « Exporter » : deux boutons sur une même ligne ; « Supprimer ce lot » seul sur la sienne,
+  // en dessous, sous son intertitre.
+  const [copier, fichier, supprimer] = await Promise.all(
+    [
+      colonne.getByRole('button', { name: 'Copier la liste' }),
+      colonne.getByRole('button', { name: 'Exporter en fichier' }),
+      colonne.getByRole('button', { name: 'Supprimer ce lot' }),
+    ].map((b) => b.boundingBox()),
+  );
+  if (!copier || !fichier || !supprimer) throw new Error('boutons de la colonne absents');
+  expect(Math.abs(copier.y - fichier.y)).toBeLessThan(2);
+  expect(fichier.x).toBeGreaterThan(copier.x);
+  const intertitre = await colonne.getByRole('heading', { name: 'Supprimer' }).boundingBox();
+  if (!intertitre) throw new Error('intertitre « Supprimer » absent');
+  expect(intertitre.y).toBeGreaterThanOrEqual(fichier.y + fichier.height);
+  expect(supprimer.y).toBeGreaterThanOrEqual(intertitre.y + intertitre.height);
+  for (const boite of [copier, fichier, supprimer]) {
+    expect(boite.height).toBeGreaterThanOrEqual(44);
+  }
+  // Les libellés tiennent dans leurs boutons (rien ne déborde de la colonne étroite).
+  const debordent = await colonne
+    .locator('.pool__actions button')
+    .evaluateAll((boutons) =>
+      boutons.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent),
+    );
+  expect(debordent).toEqual([]);
+
+  // Sur ordinateur, ni bouton « Decks proposés » à côté du contenu ni galerie en pleine largeur.
+  await expect(page.locator('.pool__contenu-tete').getByRole('link')).toHaveCount(0);
+  await expect(page.locator('.pool__galerie--bloc')).toHaveCount(0);
 
   // La ligne de saisie : recherche (la plus large), appareil photo, puis la galerie.
   const galerie = page.getByRole('link', { name: 'Choisir dans la galerie' });

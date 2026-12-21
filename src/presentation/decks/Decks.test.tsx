@@ -196,10 +196,30 @@ describe('écrans des decks', () => {
     expect(services.decksStore.getState().decks).toHaveLength(1);
   });
 
-  it('offre un raccourci vers les decks en haut du contenu d’un lot', async () => {
+  it('offre sur téléphone un raccourci vers les decks à côté du contenu d’un lot', async () => {
+    // jsdom fait 1024 px de large (un ordinateur) : on simule un téléphone.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      const user = userEvent.setup();
+      await setup('/extensions/tst/mes-cartes/lot-1');
+      await user.click(await screen.findByRole('link', { name: /^Decks proposés/ }, attente));
+      expect(await screen.findByRole('heading', { name: 'Decks proposés' })).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('mène sur ordinateur aux decks depuis la colonne de droite d’un lot', async () => {
     const user = userEvent.setup();
     await setup('/extensions/tst/mes-cartes/lot-1');
-    await user.click(await screen.findByRole('link', { name: /^Decks proposés/ }, attente));
+    const colonne = await screen.findByRole('complementary', { name: 'Résumé du lot' });
+    await user.click(
+      await within(colonne).findByRole('link', { name: 'Voir les decks proposés' }, attente),
+    );
     expect(await screen.findByRole('heading', { name: 'Decks proposés' })).toBeVisible();
   });
 

@@ -126,25 +126,23 @@ export function PoolPage() {
                 {wide && <GalleryLink setCode={setCode} poolId={pool.id} />}
               </div>
 
-              {/* Sur téléphone : l'accès aux decks, sous la saisie (la colonne de droite est
-                  réservée aux grands écrans). */}
-              {contents.length > 0 && (
-                <Link
-                  to={proposalsPath(setCode)}
-                  {...backState(poolPath(setCode, pool.id), pool.name)}
-                  className="pool__decks-ligne"
-                >
-                  <span>
-                    <strong>Decks proposés</strong> · trois decks avec ce lot
-                  </span>
-                  <span aria-hidden="true">→</span>
-                </Link>
-              )}
+              {/* Sur téléphone, la galerie se choisit sous la recherche, en pleine largeur :
+                  avec les autres façons d'ajouter des cartes au lot. */}
+              {!wide && <GalleryLink setCode={setCode} poolId={pool.id} block />}
 
               <div className="pool__contenu-tete">
                 <h3 className="pool__contenu-titre">Contenu du lot</h3>
-                {/* Sur téléphone, la galerie se choisit à côté du titre du contenu. */}
-                {!wide && <GalleryLink setCode={setCode} poolId={pool.id} short />}
+                {/* Sur téléphone, les decks proposés à droite du contenu qu'ils utilisent (sur
+                    ordinateur, ils sont dans la colonne de droite). */}
+                {!wide && contents.length > 0 && (
+                  <Link
+                    to={proposalsPath(setCode)}
+                    {...backState(poolPath(setCode, pool.id), pool.name)}
+                    className="button-like button-primary pool__decks"
+                  >
+                    Decks proposés <span aria-hidden="true">→</span>
+                  </Link>
+                )}
               </div>
               <PoolContents contents={contents} poolId={pool.id} />
             </>
@@ -171,9 +169,7 @@ export function PoolPage() {
             </div>
           )}
           {contents.length > 0 && <ColorSummary contents={contents} />}
-          {wide && (
-            <PoolActions contents={contents} poolId={pool.id} setCode={setCode} layout="aside" />
-          )}
+          {wide && <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />}
         </aside>
       </div>
 
@@ -357,22 +353,21 @@ function PoolTitle({
 
 /**
  * Lien vers la galerie de l'extension, en mode ajout au lot : on y touche les cartes.
- * Libellé complet sur ordinateur, court (« Galerie ») sur téléphone.
+ * Dans la ligne de saisie sur ordinateur ; en pleine largeur sous la recherche sur téléphone.
  */
 function GalleryLink({
   setCode,
   poolId,
-  short = false,
+  block = false,
 }: {
   setCode: string;
   poolId: string;
-  short?: boolean;
+  block?: boolean;
 }) {
   return (
     <Link
       to={`/extensions/${setCode}?ajouter=${encodeURIComponent(poolId)}`}
-      className={`button-like button-secondary pool__galerie${short ? ' pool__galerie--court' : ''}`}
-      aria-label={short ? 'Choisir dans la galerie' : undefined}
+      className={`button-like button-secondary pool__galerie${block ? ' pool__galerie--bloc' : ''}`}
     >
       <svg
         aria-hidden="true"
@@ -390,7 +385,7 @@ function GalleryLink({
         <rect x="4" y="13.5" width="6.5" height="6.5" rx="1" />
         <path d="M16.75 13.5v6.5M13.5 16.75H20" />
       </svg>
-      {short ? 'Galerie' : 'Choisir dans la galerie'}
+      Choisir dans la galerie
     </Link>
   );
 }
@@ -454,7 +449,7 @@ function PoolMenu({
           </button>
         </div>
         <ExtraSetsPanel pool={pool} contents={contents} />
-        <PoolActions contents={contents} poolId={pool.id} setCode={setCode} layout="menu" />
+        <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
       </section>
     </div>
   );
@@ -838,20 +833,18 @@ function QuantityControls({
 }
 
 /**
- * Export (liste texte, fichier) et suppression du lot. Dans la colonne de droite (ordinateur) :
- * le panneau « Le lot », ses trois boutons sur une ligne. Dans le menu « ⋯ » (téléphone) :
- * « Exporter » puis « Supprimer », l'un sous l'autre.
+ * Export (liste texte, fichier) et suppression du lot, dans la colonne de droite (ordinateur)
+ * comme dans le menu « ⋯ » (téléphone) : « Exporter », ses deux boutons sur une ligne, puis
+ * « Supprimer », seul sur la sienne.
  */
 function PoolActions({
   contents,
   poolId,
   setCode,
-  layout,
 }: {
   contents: PoolCard[];
   poolId: string;
   setCode: string;
-  layout: 'aside' | 'menu';
 }) {
   const { collectionStore, poolFiles } = useServices();
   const pool = useCollectionStore((s) => s.pools.find((p) => p.id === poolId));
@@ -929,35 +922,16 @@ function PoolActions({
     </p>
   );
 
-  if (layout === 'aside') {
-    return (
-      <div className="panel pool__actions pool__actions--colonne">
-        <h3>Le lot</h3>
-        <div className="pool__buttons pool__buttons--ligne">
-          {exportButtons}
-          <button
-            type="button"
-            className="pool__supprimer"
-            aria-label="Supprimer ce lot"
-            onClick={askDelete}
-          >
-            Supprimer
-          </button>
-        </div>
-        {feedback}
-        {confirmation}
-      </div>
-    );
-  }
   return (
     <div className="panel pool__actions">
       <h3>Exporter</h3>
-      <div className="pool__buttons">{exportButtons}</div>
+      <div className="pool__buttons pool__export">{exportButtons}</div>
       {feedback}
 
+      {/* La suppression a sa propre ligne, à l'écart de l'export : pas de clic malheureux. */}
       <h3>Supprimer</h3>
       {confirmation || (
-        <button type="button" className="button-secondary" onClick={askDelete}>
+        <button type="button" className="pool__supprimer" onClick={askDelete}>
           Supprimer ce lot
         </button>
       )}
