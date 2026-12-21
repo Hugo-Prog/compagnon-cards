@@ -7,6 +7,7 @@ import { makeServices, renderRoute } from '../../test/render-app';
 import { createSetsStore } from '../sets/sets-store';
 import { createCardsStore } from './cards-store';
 import { reloadRepresentatives } from '../banner/representatives';
+import { reloadCardZoom } from './card-zoom';
 
 const cartes = [
   makeCard({
@@ -181,5 +182,20 @@ describe('GalleryPage', () => {
       'aria-current',
       'page',
     );
+  });
+
+  it('grossit les cartes au zoom, avec l’image normale pour rester nette', async () => {
+    localStorage.clear();
+    reloadCardZoom();
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    const ours = () => screen.getByRole('img', { name: 'Ours de test' });
+    expect(ours().getAttribute('src')).toMatch(/small/);
+    await user.click(screen.getByRole('button', { name: 'Cartes plus grandes' }));
+    expect(screen.getByRole('list')).toHaveAttribute('data-zoom', '2');
+    expect(ours().getAttribute('src')).toMatch(/normal/);
+    localStorage.clear();
+    reloadCardZoom();
   });
 });

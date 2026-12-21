@@ -4786,3 +4786,78 @@ button.collection__toggle {
   background: color-mix(in srgb, var(--texte) 6%, transparent);
   border: 1px solid color-mix(in srgb, var(--texte) 9%, transparent);
 }
+
+/* --- Zoom des cartes de la galerie : moins de cartes par ligne en grossissant --- */
+.gallery__barre-compte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.zoom-cartes {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.zoom-cartes input {
+  width: 7rem;
+  accent-color: var(--accent);
+}
+
+.zoom-cartes__bouton {
+  display: grid;
+  width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0;
+  place-items: center;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--texte);
+  background: var(--surface-douce);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 50%;
+}
+
+/* Téléphone : de quatre cartes par ligne à une seule. */
+.gallery__grid[data-zoom='0'] {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.gallery__grid[data-zoom='2'],
+.gallery__grid[data-zoom='3'] {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.gallery__grid[data-zoom='4'] {
+  grid-template-columns: 1fr;
+}
+
+/* Grand écran : une largeur de carte par cran, autant de cartes par ligne que la place le permet. */
+@media (min-width: 48rem) {
+  .gallery__grid[data-zoom] {
+    grid-template-columns: repeat(auto-fill, minmax(var(--taille-carte), 1fr));
+  }
+
+  .gallery__grid[data-zoom='0'] {
+    --taille-carte: 6.5rem;
+  }
+
+  .gallery__grid[data-zoom='1'] {
+    --taille-carte: 8.75rem;
+  }
+
+  .gallery__grid[data-zoom='2'] {
+    --taille-carte: 11.5rem;
+  }
+
+  .gallery__grid[data-zoom='3'] {
+    --taille-carte: 15rem;
+  }
+
+  .gallery__grid[data-zoom='4'] {
+    --taille-carte: 19rem;
+  }
+}

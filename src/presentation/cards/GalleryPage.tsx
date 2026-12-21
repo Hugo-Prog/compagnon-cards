@@ -11,6 +11,8 @@ import { useSetCards } from './use-set-cards';
 import { cardPath, poolPath } from '../app/paths';
 import { useExtensionContext } from './ExtensionLayout';
 import { toggleRepresentative, useRepresentatives } from '../banner/representatives';
+import { CardZoom } from './CardZoom';
+import { useCardZoom } from './card-zoom';
 
 /**
  * Onglet « Galerie » d'une extension : toutes ses cartes, filtrables. Deux modes changent ce que
@@ -22,6 +24,7 @@ export function GalleryPage() {
   const { entry, filters, visible } = useSetCards(setCode);
   const { searchOpen, picking, setPicking } = useExtensionContext();
   const representatives = useRepresentatives(setCode);
+  const zoom = useCardZoom();
   // Mode « ajouter à mon lot » : un toucher sur une carte l'ajoute au lot au lieu d'ouvrir sa fiche.
   const [searchParams] = useSearchParams();
   const addingTo = useCollectionStore((s) =>
@@ -106,13 +109,16 @@ export function GalleryPage() {
               }}
             />
           )}
-          <p className="gallery__count" aria-live="polite">
-            {visible.length} carte{visible.length > 1 ? 's' : ''} sur {entry.cards.length}
-          </p>
+          <div className="gallery__barre-compte">
+            <p className="gallery__count" aria-live="polite">
+              {visible.length} carte{visible.length > 1 ? 's' : ''} sur {entry.cards.length}
+            </p>
+            <CardZoom />
+          </div>
           {visible.length === 0 ? (
             <p>Aucune carte ne correspond à ces filtres.</p>
           ) : (
-            <ul className="gallery__grid">
+            <ul className="gallery__grid" data-zoom={zoom}>
               {visible.map((card) =>
                 picking ? (
                   <RepresentativeItem
@@ -135,9 +141,20 @@ export function GalleryPage() {
   );
 }
 
+/**
+ * L'image d'une tuile : la petite de Scryfall (146 pixels de large) pour les crans de zoom
+ * serrés, la normale dès que les cartes grandissent, pour rester nette. Une extension gardée
+ * hors ligne garde les deux.
+ */
+function useGalleryImage(images: ReturnType<typeof frontImages>): string | undefined {
+  const zoom = useCardZoom();
+  return zoom >= 2 ? images?.normal : images?.small;
+}
+
 /** Une tuile en mode « choisir les représentatives » : un toucher la choisit ou la retire. */
 function RepresentativeItem(props: { card: Card; chosen: boolean; onToggle: () => void }) {
   const images = frontImages(props.card);
+  const src = useGalleryImage(images);
   const name = displayName(props.card);
   return (
     <li className="gallery__item">
@@ -149,7 +166,7 @@ function RepresentativeItem(props: { card: Card; chosen: boolean; onToggle: () =
         onClick={props.onToggle}
       >
         {images ? (
-          <img src={images.small} alt="" width={146} height={204} loading="lazy" />
+          <img src={src} alt="" width={146} height={204} loading="lazy" />
         ) : (
           <span className="gallery__placeholder">{name}</span>
         )}
@@ -174,12 +191,13 @@ function GalleryItem({
 }) {
   const setCode = (useParams().code ?? card.set).toLowerCase();
   const images = frontImages(card);
+  const src = useGalleryImage(images);
   const name = displayName(card);
   const content = (
     <>
       {images ? (
         // Image de la carte servie par Scryfall, affichée sans retouche.
-        <img src={images.small} alt={name} width={146} height={204} loading="lazy" />
+        <img src={src} alt={name} width={146} height={204} loading="lazy" />
       ) : (
         <span className="gallery__placeholder">{name}</span>
       )}
