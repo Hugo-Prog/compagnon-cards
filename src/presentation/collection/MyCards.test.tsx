@@ -171,7 +171,7 @@ describe('Mes cartes', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Aucun prix ici/)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Nouveau lot'), 'Avant-première');
+    await user.type(screen.getByLabelText('Nom du lot'), 'Avant-première');
     await user.click(screen.getByRole('button', { name: 'Créer le lot' }));
 
     expect(await screen.findByRole('heading', { name: 'Avant-première' })).toBeInTheDocument();

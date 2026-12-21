@@ -98,7 +98,8 @@ describe('CompagnonDatabase', () => {
 
     expect(v5.verno).toBeGreaterThanOrEqual(5);
     expect(await v5.pools.get('lot-1')).toMatchObject({
-      schemaVersion: 2,
+      // Schéma 2 à la version 5, puis 3 à la version 9 : la base s'ouvre à la dernière.
+      schemaVersion: 3,
       extraSets: [],
       cards: [{ cardId: 'c1', qty: 2 }],
     });
@@ -235,5 +236,42 @@ describe('CompagnonDatabase', () => {
     expect(await v8.backgrounds.count()).toBe(0);
 
     await v8.delete();
+  });
+
+  it('migre une base de la version 8 vers la version 9 : lots au schéma 3, sans graine', async () => {
+    const nom = 'migration-v8-v9';
+    const v8 = new Dexie(nom);
+    v8.version(1).stores({ sets: 'code, releasedAt', meta: 'key' });
+    v8.version(2).stores({ cards: 'id, set', downloads: 'set', symbols: 'symbol' });
+    v8.version(3).stores({ pools: 'id, set' });
+    v8.version(4).stores({ decks: 'id, set' });
+    v8.version(5).stores({});
+    v8.version(6).stores({});
+    v8.version(7).stores({ backgrounds: 'key' });
+    v8.version(8).stores({});
+    const lot = {
+      schemaVersion: 2,
+      id: 'lot-1',
+      name: 'Avant-première',
+      set: 'spm',
+      extraSets: ['mar'],
+      origin: 'real',
+      createdAt: '2026-12-11T10:00:00.000Z',
+      updatedAt: '2026-12-11T10:00:00.000Z',
+      cards: [{ cardId: 'c1', qty: 2 }],
+    };
+    await v8.table('pools').put(lot);
+    v8.close();
+
+    const v9 = new CompagnonDatabase(nom);
+    await v9.open();
+
+    expect(v9.verno).toBeGreaterThanOrEqual(9);
+    const migre = await v9.pools.get('lot-1');
+    // Tout est gardé tel quel ; seul le numéro de schéma change, et aucune graine n'apparaît.
+    expect(migre).toEqual({ ...lot, schemaVersion: 3 });
+    expect(migre).not.toHaveProperty('seed');
+
+    await v9.delete();
   });
 });

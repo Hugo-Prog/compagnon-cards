@@ -29,12 +29,16 @@ const page = {
   turnGuide: lazyPage(() => import('../guides/TurnGuidePage').then((m) => m.TurnGuidePage)),
   lexicon: lazyPage(() => import('../guides/LexiconPage').then((m) => m.LexiconPage)),
   settings: lazyPage(() => import('../offline/SettingsPage').then((m) => m.SettingsPage)),
+  sealed: lazyPage(() => import('../boosters/SealedOpeningPage').then((m) => m.SealedOpeningPage)),
 };
 
 /** Écrans de l'appli et leurs adresses (après le « # » en ligne). */
 export const routes: RouteObject[] = [
   // Partie en cours : plein écran, sans menu, téléphone posé à plat entre les joueurs.
   { path: LIFE_COUNTER_PATH.slice(1), lazy: page.lifeCounter, errorElement: <RouteError /> },
+  // Ouverture d'un scellé simulé : plein écran, sans menu ni cadre de l'extension ; un bouton
+  // ramène au lot.
+  { path: 'extensions/:code/scelle/:poolId', lazy: page.sealed, errorElement: <RouteError /> },
   {
     element: <Layout />,
     children: [

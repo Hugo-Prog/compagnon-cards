@@ -4,8 +4,11 @@
  */
 import type { Card, CardImages } from '../cards/card';
 
-/** Formats d'image gardés hors ligne : la galerie (`small`) et la fiche (`normal`). */
-export type OfflineImageKind = 'small' | 'normal';
+/**
+ * Formats d'image gardés hors ligne : la galerie (`small`), la fiche (`normal`) et le dos des
+ * cartes (`back`, pour ouvrir des boosters en mode avion ; un ou deux par extension).
+ */
+export type OfflineImageKind = 'small' | 'normal' | 'back';
 
 export interface OfflineImage {
   url: string;
@@ -19,6 +22,7 @@ export interface OfflineImage {
 export const ESTIMATED_IMAGE_BYTES: Readonly<Record<OfflineImageKind, number>> = {
   small: 15_000,
   normal: 85_000,
+  back: 85_000,
 };
 
 /** Extension gardée hors ligne. */
@@ -47,8 +51,8 @@ function imagesOf(images: CardImages | undefined): OfflineImage[] {
 }
 
 /**
- * Images `small` et `normal` de toutes les cartes, faces comprises, sans doublon,
- * dans l'ordre des cartes.
+ * Images `small` et `normal` de toutes les cartes, faces comprises, et leurs dos, sans
+ * doublon (un même dos sert à presque toutes les cartes), dans l'ordre des cartes.
  */
 export function offlineImagesOf(cards: readonly Card[]): OfflineImage[] {
   const seen = new Set<string>();
@@ -57,6 +61,7 @@ export function offlineImagesOf(cards: readonly Card[]): OfflineImage[] {
     const all = [
       ...imagesOf(card.images),
       ...(card.faces ?? []).flatMap((f) => imagesOf(f.images)),
+      ...(card.backImage === undefined ? [] : [{ url: card.backImage, kind: 'back' as const }]),
     ];
     for (const image of all) {
       if (!seen.has(image.url)) {

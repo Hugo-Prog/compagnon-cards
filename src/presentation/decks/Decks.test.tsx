@@ -98,6 +98,51 @@ describe('écrans des decks', () => {
     expect(charger).toHaveBeenCalledWith('bon');
   });
 
+  it('propose les decks d’un scellé simulé à partir de ses seules cartes', async () => {
+    const user = userEvent.setup();
+    const pools = createPoolUseCases({
+      store: new MemoryPoolStore(),
+      clock: { now: () => new Date(2026, 11, 21, 10) },
+      ids: sequentialIds(),
+    });
+    const scelle = await pools.createSimulated({
+      set: 'tst',
+      name: 'Scellé simulé du 21/12',
+      cards: pool.map(({ card, qty }) => ({ cardId: card.id, qty })),
+      seed: 'graine',
+    });
+    const services = makeServices({
+      collectionStore: createCollectionStore(pools),
+      cardsStore: createCardsStore(() =>
+        Promise.resolve({ cards, fetchedAt: new Date(), source: 'cache' }),
+      ),
+      setsStore: createSetsStore(() =>
+        Promise.resolve({ sets: [makeSet()], fetchedAt: new Date(), source: 'cache' }),
+      ),
+    });
+    const { router } = renderRoute('/extensions/tst/decks/propositions', services);
+    // Les cartes simulées ne sont pas possédées : rien à proposer à partir des vraies cartes.
+    expect(await screen.findByText(/Aucune carte saisie pour cette extension/)).toBeVisible();
+
+    await act(() => router.navigate(`/extensions/tst/decks/propositions?lot=${scelle.id}`));
+    expect(
+      await screen.findByText(/de « Scellé simulé du 21\/12 » \(seulement ce lot simulé/),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: '← Scellé simulé du 21/12' })).toHaveAttribute(
+      'href',
+      `/extensions/tst/mes-cartes/${scelle.id}`,
+    );
+    const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
+    expect(liens).toHaveLength(3);
+    expect(premier(liens).getAttribute('href')).toMatch(/\?lot=lot-1$/);
+
+    // Le deck gardé depuis ces propositions retient le lot du scellé.
+    await user.click(premier(liens));
+    await user.click(await screen.findByRole('button', { name: 'Garder ce deck' }, attente));
+    const [garde] = services.decksStore.getState().decks;
+    expect(garde?.poolIds).toEqual([scelle.id]);
+  });
+
   it('mène de « Mes cartes » aux trois decks proposés', async () => {
     const user = userEvent.setup();
     await setup('/extensions/tst/mes-cartes');

@@ -14,5 +14,7 @@
       "shape": "comics"
     }
   ],
-  "representatives": []
+  "representatives": [],
+  "ouverture": "bd",
+  "motsCles": ["Spider-Man", "Peter Parker", "Miles Morales", "Gwen", "Spider"]
 }

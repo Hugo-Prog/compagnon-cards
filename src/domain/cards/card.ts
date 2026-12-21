@@ -90,6 +90,12 @@ export interface Card {
   /** Images de la carte ; absentes pour une carte recto verso (images par face). */
   images?: CardImages | undefined;
   faces?: CardFace[] | undefined;
+  /**
+   * Adresse de l'image du dos de la carte (le dos imprimé de son extension), tirée de son
+   * `card_back_id` Scryfall. Absente d'une carte à deux faces (son dos est sa seconde face) et
+   * des cartes gardées avant son ajout : l'ouverture prend alors le dos d'une autre carte.
+   */
+  backImage?: string | undefined;
 }
 
 /**

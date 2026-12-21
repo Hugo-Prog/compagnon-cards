@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fakeFrenchCard, fakeList, fakeScryfallCard } from '../../test/scryfall-fakes';
 import type { ScryfallClient } from './scryfall-client';
 import { ScryfallCardCatalog } from './scryfall-card-catalog';
+import { cardBackImage } from './mappers';
 import { ScryfallError } from './scryfall-error';
 
 const introuvable = new ScryfallError('http', 'Aucune carte', 404);
@@ -107,6 +108,23 @@ describe('ScryfallCardCatalog', () => {
       fullArt: true,
       illustrationId: 'illu-1',
     });
+  });
+
+  it('donne l’adresse de l’image du dos, rangée par les deux premiers caractères', async () => {
+    // Identifiant fictif, écrit à la main.
+    const carte = fakeScryfallCard({ card_back_id: 'ABCDEF01-2345-4678-9abc-def012345678' });
+    const sansDos = fakeScryfallCard({ id: 'sans-dos', collector_number: '2' });
+    const { catalog } = fakeClient(fakeList([carte, sansDos]), introuvable);
+    const cards = await catalog.fetchSetCards('tst');
+    expect(cards.find((c) => c.id !== 'sans-dos')?.backImage).toBe(
+      'https://backs.scryfall.io/large/a/b/abcdef01-2345-4678-9abc-def012345678.jpg',
+    );
+    expect(cards.find((c) => c.id === 'sans-dos')?.backImage).toBeUndefined();
+  });
+
+  it('n’écrit aucune adresse de dos à partir d’un identifiant inattendu', () => {
+    expect(cardBackImage('../../ailleurs')).toBeUndefined();
+    expect(cardBackImage(undefined)).toBeUndefined();
   });
 
   it('convertit une carte recto verso, images et couleurs par face', async () => {

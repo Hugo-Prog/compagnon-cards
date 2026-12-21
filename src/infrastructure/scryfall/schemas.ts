@@ -106,6 +106,8 @@ export const scryfallCardSchema = z.object({
   image_status: z.string().optional(),
   image_uris: imageUrisSchema.optional(),
   card_faces: z.array(scryfallCardFaceSchema).optional(),
+  /** Identifiant du dos imprimé de la carte ; absent d'une carte à deux faces. */
+  card_back_id: z.string().optional(),
 });
 
 export type ScryfallCard = z.infer<typeof scryfallCardSchema>;

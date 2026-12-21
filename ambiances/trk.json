@@ -15,5 +15,18 @@
       "shape": "pilule"
     }
   ],
-  "representatives": []
+  "representatives": [],
+  "ouverture": "dematerialisation",
+  "motsCles": [
+    "Kirk",
+    "Spock",
+    "Picard",
+    "Enterprise",
+    "Uhura",
+    "Data",
+    "Worf",
+    "Janeway",
+    "Sisko",
+    "Riker"
+  ]
 }

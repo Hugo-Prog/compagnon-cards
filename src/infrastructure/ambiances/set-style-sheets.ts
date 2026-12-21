@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { STYLE_FONTS, STYLE_SHAPES, type SetStyleSheet } from '../../domain/sets/set-style';
+import {
+  SIGNATURE_OPENINGS,
+  STYLE_FONTS,
+  STYLE_SHAPES,
+  type SetStyleSheet,
+} from '../../domain/sets/set-style';
 
 const channel = z.number().int().min(0).max(255);
 const cssColor = z
@@ -27,6 +32,20 @@ export const setStyleSheetSchema = z.strictObject({
     )
     .min(1),
   representatives: z.array(z.string().regex(/^[a-z0-9]+\/[^\s/]+$/, 'clé « code/numéro »')),
+  /** L'ouverture signature de l'extension. */
+  ouverture: z.enum(SIGNATURE_OPENINGS).optional(),
+  /** Noms de personnages, lieux, vaisseaux qui évoquent l'extension. */
+  motsCles: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(2)
+        .max(40)
+        .regex(/[\p{L}\p{N}]/u, 'au moins une lettre ou un chiffre'),
+    )
+    .max(40)
+    .optional(),
 });
 
 /** Lit et vérifie une fiche ; une faute de saisie lève une erreur claire. */

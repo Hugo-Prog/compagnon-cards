@@ -1,11 +1,12 @@
 import { useMemo, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { poolSize } from '../../domain/collection/pool';
+import { ownedPools, poolSize } from '../../domain/collection/pool';
 import { useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { useSetCards } from '../cards/use-set-cards';
 import { collectionOfSet, poolsOfSet } from './collection-store';
 import { poolPath, proposalsPath } from '../app/paths';
+import { SealedTile } from '../boosters/SealedTile';
 
 /** Écran « Mes cartes » d'une extension : ses lots et le total possédé. */
 export function MyCardsPage() {
@@ -17,7 +18,10 @@ export function MyCardsPage() {
   // renverrait un nouveau tableau à chaque lecture ferait boucler l'affichage.
   const allPools = useCollectionStore((s) => s.pools);
   const pools = useMemo(() => poolsOfSet({ pools: allPools }, setCode), [allPools, setCode]);
+  // Le total ne compte que les cartes possédées : les lots simulés (scellés) sont à part.
   const total = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
+  const owned = ownedPools(pools).length;
+  const simulated = pools.length - owned;
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
@@ -82,7 +86,10 @@ export function MyCardsPage() {
       {status === 'ready' && (
         <p className="my-cards__total">
           <strong>{formatCardCount(total)}</strong> dans{' '}
-          {pools.length > 1 ? `${String(pools.length)} lots` : `${String(pools.length)} lot`}.
+          {owned > 1 ? `${String(owned)} lots` : `${String(owned)} lot`}
+          {simulated > 0 &&
+            ` · ${simulated > 1 ? `${String(simulated)} scellés simulés` : '1 scellé simulé'}, à part`}
+          .
         </p>
       )}
 
@@ -100,27 +107,56 @@ export function MyCardsPage() {
             <li key={pool.id} className="my-cards__item">
               <Link to={poolPath(setCode, pool.id)}>{pool.name}</Link>
               <span className="my-cards__meta">
-                {formatCardCount(poolSize(pool.cards))} · créé le {formatShortDate(pool.createdAt)}
+                {formatCardCount(poolSize(pool.cards))}
+                {pool.origin === 'virtual' &&
+                  (poolSize(pool.cards) > 1 ? ' simulées' : ' simulée')}{' '}
+                · créé le {formatShortDate(pool.createdAt)}
               </span>
             </li>
           ))}
         </ul>
       )}
 
-      <form className="my-cards__new" onSubmit={(e) => void create(e)}>
-        <label htmlFor="nom-lot">Nouveau lot</label>
-        <input
-          id="nom-lot"
-          type="text"
-          value={name}
-          maxLength={80}
-          placeholder="Avant-première, boosters du samedi…"
-          onChange={(e) => {
-            setName(e.target.value);
-          }}
-        />
-        <button type="submit">Créer le lot</button>
-      </form>
+      <section className="nouveau-lot" aria-labelledby="titre-nouveau-lot">
+        <h4 id="titre-nouveau-lot">Nouveau lot</h4>
+        <div className="nouveau-lot__tuiles">
+          {/* Des cartes réelles : un lot vide, nommé, qu'on remplit ensuite. */}
+          <form
+            className="nouveau-lot__tuile nouveau-lot__tuile--vraies my-cards__new"
+            onSubmit={(e) => void create(e)}
+          >
+            <span className="nouveau-lot__icone" aria-hidden="true">
+              <svg
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              >
+                <rect x="4" y="3" width="11" height="15" rx="1.5" />
+                <path d="M9 6h10v15H9" />
+              </svg>
+            </span>
+            <strong>Mes vraies cartes</strong>
+            <small>Une avant-première, des boosters ouverts entre amis…</small>
+            <label htmlFor="nom-lot">Nom du lot</label>
+            <input
+              id="nom-lot"
+              type="text"
+              value={name}
+              maxLength={80}
+              placeholder="Avant-première, boosters du samedi…"
+              onChange={(e) => {
+                setName(e.target.value);
+              }}
+            />
+            <button type="submit">Créer le lot</button>
+          </form>
+          <SealedTile setCode={setCode} />
+        </div>
+      </section>
 
       <p className="my-cards__import">
         <label>

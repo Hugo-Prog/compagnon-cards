@@ -7,8 +7,12 @@ import { RequestQueue } from '../scryfall/request-queue';
  */
 export const OFFLINE_IMAGE_CACHE = 'compagnon-images-hors-ligne';
 
-/** Seules les images de Scryfall (cartes et icônes) sont gardées. */
-const ALLOWED_ORIGINS = new Set(['https://cards.scryfall.io', 'https://svgs.scryfall.io']);
+/** Seules les images de Scryfall (cartes, dos des cartes et icônes) sont gardées. */
+const ALLOWED_ORIGINS = new Set([
+  'https://cards.scryfall.io',
+  'https://backs.scryfall.io',
+  'https://svgs.scryfall.io',
+]);
 
 export interface CacheStorageImageCacheOptions {
   caches?: CacheStorage;

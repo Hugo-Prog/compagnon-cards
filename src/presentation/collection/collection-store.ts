@@ -1,7 +1,13 @@
 import { createStore } from 'zustand/vanilla';
 import type { PoolUseCases } from '../../application/collection/pools';
 import type { ImportedPool } from '../../application/ports/pool-file-codec';
-import { mergeEntries, poolSize, type Pool, type PoolEntry } from '../../domain/collection/pool';
+import {
+  mergeEntries,
+  ownedPools,
+  poolSize,
+  type Pool,
+  type PoolEntry,
+} from '../../domain/collection/pool';
 
 export interface CollectionState {
   status: 'idle' | 'loading' | 'ready' | 'error';
@@ -16,25 +22,30 @@ export interface CollectionState {
   removeExtraSet: (id: string, setCode: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
   importPool: (file: ImportedPool) => Promise<Pool>;
+  /** Range dans la liste un lot créé ailleurs (le lot d'un scellé simulé), ou le remplace. */
+  track: (pool: Pool) => void;
 }
 
-/** Lots d'une extension, le plus récent d'abord. */
+/** Lots d'une extension, le plus récent d'abord, lots simulés compris. */
 export function poolsOfSet(state: Pick<CollectionState, 'pools'>, setCode: string): Pool[] {
   return state.pools.filter((p) => p.set === setCode);
 }
 
-/** « Mes cartes » d'une extension : la somme de ses lots. */
+/**
+ * Les cartes possédées d'une extension : la somme de ses lots réels. Les lots simulés (scellés)
+ * n'en font pas partie : ce ne sont pas des cartes qu'on a en main.
+ */
 export function collectionOfSet(
   state: Pick<CollectionState, 'pools'>,
   setCode: string,
 ): PoolEntry[] {
-  return mergeEntries(poolsOfSet(state, setCode).map((p) => p.cards));
+  return mergeEntries(ownedPools(poolsOfSet(state, setCode)).map((p) => p.cards));
 }
 
-/** Nombre de cartes possédées par extension. */
+/** Nombre de cartes possédées par extension (lots réels seulement). */
 export function cardCountBySet(pools: readonly Pool[]): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const pool of pools) {
+  for (const pool of ownedPools(pools)) {
     counts.set(pool.set, (counts.get(pool.set) ?? 0) + poolSize(pool.cards));
   }
   return counts;
@@ -95,6 +106,7 @@ export function createCollectionStore(pools: PoolUseCases) {
         put(pool);
         return pool;
       },
+      track: put,
     };
   });
 }

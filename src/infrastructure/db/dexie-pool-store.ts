@@ -10,6 +10,8 @@ const toPool = (r: PoolRecord): Pool => ({
   // Un lot de la version 1 (pas encore migré) n'a pas d'extension complémentaire.
   extraSets: [...(r.extraSets ?? [])],
   origin: r.origin,
+  // Un lot d'avant le schéma 3, ou un lot réel, n'a pas de graine.
+  ...(typeof r.seed === 'string' && r.seed !== '' ? { seed: r.seed } : {}),
   createdAt: new Date(r.createdAt),
   updatedAt: new Date(r.updatedAt),
   // Copie champ par champ : on ne range jamais rien d'autre qu'un identifiant et une quantité.
@@ -23,6 +25,7 @@ const toRecord = (p: Pool): PoolRecord => ({
   set: p.set,
   extraSets: [...p.extraSets],
   origin: p.origin,
+  ...(p.seed === undefined ? {} : { seed: p.seed }),
   createdAt: p.createdAt.toISOString(),
   updatedAt: p.updatedAt.toISOString(),
   cards: p.cards.map(({ cardId, qty }) => ({ cardId, qty })),

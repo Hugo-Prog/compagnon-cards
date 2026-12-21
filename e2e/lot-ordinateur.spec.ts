@@ -12,7 +12,7 @@ test('lot sur ordinateur : tout en vue, sans menu « ⋯ »', async ({ page, con
   await page.goto('./');
   await page.getByRole('link', { name: new RegExp(EXTENSION.nom) }).click();
   await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
-  await page.getByLabel('Nouveau lot').fill('Avant-première');
+  await page.getByLabel('Nom du lot').fill('Avant-première');
   await page.getByRole('button', { name: 'Créer le lot' }).click();
   await expect(page.getByRole('heading', { name: 'Avant-première' })).toBeVisible();
 
@@ -120,7 +120,7 @@ test.describe('petit ordinateur', () => {
     await page.goto('./');
     await page.getByRole('link', { name: new RegExp(EXTENSION.nom) }).click();
     await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
-    await page.getByLabel('Nouveau lot').fill('Portable');
+    await page.getByLabel('Nom du lot').fill('Portable');
     await page.getByRole('button', { name: 'Créer le lot' }).click();
     const numero = page.getByLabel(/son numéro ou son nom/);
     await numero.fill('1');

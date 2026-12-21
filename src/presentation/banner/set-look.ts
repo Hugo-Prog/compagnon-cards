@@ -6,6 +6,7 @@ import {
   isUniversesBeyondSet,
 } from '../../domain/game/card-backdrop';
 import { bannerCards } from '../../domain/sets/banner';
+import { setKeywords } from '../../domain/sets/set-keywords';
 import {
   defaultStyle,
   styleOf,
@@ -80,6 +81,7 @@ export function setLook(
       favorites: context.favorites[code],
       representatives: context.sheet?.representatives,
       chosen: prefs.card,
+      keywords: setKeywords(context.sheet, name),
     },
   );
   const card = result.cards[0];

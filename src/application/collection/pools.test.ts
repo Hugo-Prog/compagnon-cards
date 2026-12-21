@@ -18,7 +18,7 @@ describe('pools', () => {
     const { pools } = setup();
     const lot = await pools.create({ set: 'SPM', name: '  Avant-première  ' });
     expect(lot).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       id: 'lot-1',
       name: 'Avant-première',
       set: 'spm',
@@ -141,5 +141,39 @@ describe('pools', () => {
       cards: [],
     });
     expect(lot.extraSets).toEqual(['mar']);
+  });
+
+  it('relit un lot, et signale un lot disparu', async () => {
+    const { pools } = setup();
+    const lot = await pools.create({ set: 'spm', name: 'Lot' });
+    expect(await pools.get(lot.id)).toEqual(lot);
+    await expect(pools.get('absent')).rejects.toBeInstanceOf(PoolNotFoundError);
+  });
+
+  it('enregistre un lot simulé avec sa graine, sous un nom libre dans l’extension', async () => {
+    const { pools } = setup();
+    const entree = {
+      set: 'SPM',
+      extraSets: ['mar'],
+      name: 'Scellé simulé du 21/12',
+      cards: [
+        { cardId: 'ours', qty: 1 },
+        { cardId: 'ours', qty: 1 },
+      ],
+      seed: 'graine-1',
+    };
+    const lot = await pools.createSimulated(entree);
+    expect(lot).toMatchObject({
+      schemaVersion: 3,
+      set: 'spm',
+      extraSets: ['mar'],
+      origin: 'virtual',
+      seed: 'graine-1',
+      name: 'Scellé simulé du 21/12',
+      cards: [{ cardId: 'ours', qty: 2 }],
+    });
+    expect((await pools.createSimulated(entree)).name).toBe('Scellé simulé du 21/12 (2)');
+    // Un lot réel n'a pas de graine.
+    expect(await pools.create({ set: 'spm', name: 'Réel' })).not.toHaveProperty('seed');
   });
 });

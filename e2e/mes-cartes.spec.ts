@@ -13,7 +13,7 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await page.getByRole('link', { name: new RegExp(EXTENSION.nom) }).click();
   await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
 
-  await page.getByLabel('Nouveau lot').fill('Avant-première');
+  await page.getByLabel('Nom du lot').fill('Avant-première');
   await page.getByRole('button', { name: 'Créer le lot' }).click();
   await expect(page.getByRole('heading', { name: 'Avant-première' })).toBeVisible();
 
@@ -88,7 +88,7 @@ test('lot sur téléphone : crayon à côté du titre, menu « ⋯ » réduit', 
   await page.goto('./');
   await page.getByRole('link', { name: new RegExp(EXTENSION.nom) }).click();
   await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
-  await page.getByLabel('Nouveau lot').fill('Lot du mardi');
+  await page.getByLabel('Nom du lot').fill('Lot du mardi');
   await page.getByRole('button', { name: 'Créer le lot' }).click();
   await expect(page.getByRole('heading', { name: 'Lot du mardi' })).toBeVisible();
 

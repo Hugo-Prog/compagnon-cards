@@ -54,6 +54,24 @@ export interface SetStyle {
   shape?: StyleShape | undefined;
 }
 
+/**
+ * Ouvertures signatures : l'animation propre à un thème d'extension, que donnent le bouton
+ * « Ouvrir » et le toucher (voir `sealedPlan`) :
+ * - `bd` : cases de bande dessinée qui éclatent (super-héros) ;
+ * - `parchemin` : sceau brisé et parchemin déroulé (fantasy) ;
+ * - `cristal` : cristal qui se fend en éclats de lumière (Final Fantasy) ;
+ * - `cinq-couleurs` : les cinq couleurs du jeu en tourbillon (par défaut) ;
+ * - `dematerialisation` : téléportation en scintillement (science-fiction).
+ */
+export const SIGNATURE_OPENINGS = [
+  'bd',
+  'parchemin',
+  'cristal',
+  'cinq-couleurs',
+  'dematerialisation',
+] as const;
+export type SignatureOpening = (typeof SIGNATURE_OPENINGS)[number];
+
 export interface SetStyleSheet {
   set: string;
   version: 1;
@@ -63,6 +81,14 @@ export interface SetStyleSheet {
    * choisies à la main en regardant la galerie. Vide : les terrains de l'extension servent.
    */
   representatives: readonly string[];
+  /** L'ouverture signature de l'extension ; absente : `cinq-couleurs`. */
+  ouverture?: SignatureOpening | undefined;
+  /**
+   * Mots qui évoquent l'extension (personnages, lieux, vaisseaux : « Spider-Man », « Gandalf »,
+   * « Enterprise ») : une carte dont le nom en contient un illustre bien l'extension (sachets
+   * des boosters, cartes marquantes du bandeau). Absents : les mots du nom de l'extension.
+   */
+  motsCles?: readonly string[] | undefined;
 }
 
 /** Le style choisi d'une fiche : celui demandé s'il existe, sinon le premier. */

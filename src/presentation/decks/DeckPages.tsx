@@ -6,7 +6,7 @@ import { gatheringProgress } from '../../domain/deck/gathering';
 import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore, useServices } from '../app/services';
 import { DeckView, deckCardsOf, swapCard } from './DeckView';
-import { useProposals, useReserve } from './use-reserve';
+import { useDeckLot, useLotParam, useProposals, useReserve } from './use-reserve';
 import {
   LIFE_COUNTER_PATH,
   decksPath,
@@ -48,7 +48,9 @@ export function ProposalPage() {
   const params = useParams();
   const setCode = (params.code ?? '').toLowerCase();
   const proposalId = params.proposalId ?? '';
-  const { reserve, seed, analyzer, ready, poolIds } = useReserve(setCode);
+  // Les propositions d'un lot simulé (scellé) gardent ce lot dans l'adresse.
+  const lot = useLotParam();
+  const { reserve, seed, analyzer, ready, poolIds } = useReserve(setCode, lot);
   const proposals = useProposals(reserve, seed, ready && reserve.length > 0);
   const original = proposals?.find((p) => p.id === proposalId);
   const [edited, setEdited] = useState<PoolCard[] | null>(null);
@@ -81,7 +83,7 @@ export function ProposalPage() {
         <h2>Proposition introuvable</h2>
         <p>
           Tes cartes ont peut-être changé.{' '}
-          <Link to={proposalsPath(setCode)}>← Revoir les decks</Link>
+          <Link to={proposalsPath(setCode, lot)}>← Revoir les decks</Link>
         </p>
       </section>
     );
@@ -102,7 +104,7 @@ export function ProposalPage() {
   return (
     <section>
       <p>
-        <Link to={proposalsPath(setCode)}>← Decks proposés</Link>
+        <Link to={proposalsPath(setCode, lot)}>← Decks proposés</Link>
       </p>
       <DeckView
         title={proposal.name}
@@ -146,10 +148,11 @@ export function SavedDeckPage() {
   const params = useParams();
   const setCode = (params.code ?? '').toLowerCase();
   const deckId = params.deckId ?? '';
-  const { cards, analyzer, ready } = useReserve(setCode);
   const { decksStore } = useServices();
   const status = useDecksStore((s) => s.status);
   const deck = useDecksStore((s) => s.decks.find((d) => d.id === deckId));
+  // Un deck gardé depuis un scellé simulé s'ajuste avec les cartes de ce scellé seulement.
+  const { cards, analyzer, ready } = useReserve(setCode, useDeckLot(deck?.poolIds));
   const deckCards = useMemo(
     () => (deck && cards ? resolvePool(deck.cards, cards) : []),
     [deck, cards],

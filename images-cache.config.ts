@@ -16,8 +16,11 @@ type RuntimeCaching = NonNullable<NonNullable<VitePWAOptions['workbox']>['runtim
  */
 export const IMAGES_RUNTIME_CACHING: RuntimeCaching[] = [
   {
+    // Images des cartes, de leur dos (ouverture de boosters) et icônes.
     urlPattern: ({ url }) =>
-      url.origin === 'https://cards.scryfall.io' || url.origin === 'https://svgs.scryfall.io',
+      url.origin === 'https://cards.scryfall.io' ||
+      url.origin === 'https://backs.scryfall.io' ||
+      url.origin === 'https://svgs.scryfall.io',
     handler: 'CacheFirst',
     options: {
       cacheName: 'compagnon-images-consultees',

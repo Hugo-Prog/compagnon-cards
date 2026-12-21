@@ -9,9 +9,10 @@ import { normalizeText } from '../sets/select-sets';
 
 /**
  * Version du schéma d'un lot. 2 (14 décembre 2026) : extensions complémentaires
- * (`extraSets`) ; un lot de la version 1 en a zéro.
+ * (`extraSets`) ; un lot de la version 1 en a zéro. 3 (21 décembre 2026) : graine de
+ * l'ouverture d'un lot simulé (`seed`, facultative) ; un lot de la version 2 n'en a pas.
  */
-export const POOL_SCHEMA_VERSION = 2;
+export const POOL_SCHEMA_VERSION = 3;
 
 /** D'où viennent les cartes : ouvertes en vrai, ou simulées dans l'appli. */
 export type PoolOrigin = 'real' | 'virtual';
@@ -35,9 +36,23 @@ export interface Pool {
    */
   extraSets: string[];
   origin: PoolOrigin;
+  /**
+   * Graine de l'ouverture d'un lot simulé (scellé) : la même graine rouvre les mêmes boosters,
+   * pour rejouer l'ouverture. Absente des lots réels et des lots d'avant le schéma 3.
+   */
+  seed?: string | undefined;
   createdAt: Date;
   updatedAt: Date;
   cards: PoolEntry[];
+}
+
+/**
+ * Les lots de cartes possédées en vrai. Un lot simulé (scellé) reste visible dans « Mes
+ * cartes », mais ses cartes ne sont pas possédées : elles ne comptent ni dans le total d'une
+ * extension, ni dans les decks proposés à partir des cartes possédées.
+ */
+export function ownedPools<P extends Pick<Pool, 'origin'>>(pools: readonly P[]): P[] {
+  return pools.filter((p) => p.origin === 'real');
 }
 
 /** Une carte du lot, avec ses données et sa quantité. */
@@ -81,7 +96,7 @@ export interface SetCollection {
   set: string;
   /** Lots de l'extension, le plus récent d'abord. */
   pools: Pool[];
-  /** Cartes de tous ses lots, exemplaires compris. */
+  /** Cartes possédées de ses lots, exemplaires compris (sans les lots simulés). */
   total: number;
   /** Dernière modification d'un de ses lots. */
   updatedAt: Date;
@@ -98,10 +113,21 @@ export function groupPoolsBySet(pools: readonly Pool[]): SetCollection[] {
     .map(([set, list]) => ({
       set,
       pools: [...list].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
-      total: list.reduce((sum, p) => sum + poolSize(p.cards), 0),
+      total: ownedPools(list).reduce((sum, p) => sum + poolSize(p.cards), 0),
       updatedAt: new Date(Math.max(...list.map((p) => p.updatedAt.getTime()))),
     }))
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
+/**
+ * Vrai si les deux listes donnent exactement les mêmes cartes, en même quantité, quel que soit
+ * leur ordre (une carte peut y apparaître sur plusieurs lignes).
+ */
+export function sameContents(a: readonly PoolEntry[], b: readonly PoolEntry[]): boolean {
+  const counts = new Map<string, number>();
+  for (const { cardId, qty } of a) counts.set(cardId, (counts.get(cardId) ?? 0) + qty);
+  for (const { cardId, qty } of b) counts.set(cardId, (counts.get(cardId) ?? 0) - qty);
+  return [...counts.values()].every((n) => n === 0);
 }
 
 export function poolSize(entries: readonly PoolEntry[]): number {

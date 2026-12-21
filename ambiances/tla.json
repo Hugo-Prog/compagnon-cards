@@ -14,5 +14,6 @@
       "shape": "pilule"
     }
   ],
-  "representatives": []
+  "representatives": [],
+  "motsCles": ["Aang", "Katara", "Sokka", "Zuko", "Toph", "Appa"]
 }

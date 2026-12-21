@@ -25,6 +25,8 @@ export class PoolNotFoundError extends Error {
 export interface PoolUseCases {
   /** Lots d'une extension (ou tous), le plus récent d'abord. */
   list(setCode?: string): Promise<Pool[]>;
+  /** Un lot ; lève PoolNotFoundError s'il n'existe plus. */
+  get(id: string): Promise<Pool>;
   create(input: { set: string; name: string; origin?: PoolOrigin }): Promise<Pool>;
   rename(id: string, name: string): Promise<Pool>;
   /** Ajoute `count` exemplaires (1 par défaut ; négatif pour en retirer). */
@@ -42,6 +44,17 @@ export interface PoolUseCases {
     name: string;
     origin: PoolOrigin;
     cards: PoolEntry[];
+  }): Promise<Pool>;
+  /**
+   * Enregistre un lot simulé (scellé), avec la graine de son ouverture. Un nom déjà pris dans
+   * l'extension devient « Nom (2) », « Nom (3) »…
+   */
+  createSimulated(input: {
+    set: string;
+    extraSets?: string[];
+    name: string;
+    cards: PoolEntry[];
+    seed: string;
   }): Promise<Pool>;
 }
 
@@ -69,12 +82,21 @@ export function createPoolUseCases(deps: {
     return enqueue(id, run);
   };
   const cleanName = (name: string) => name.trim() || 'Lot sans nom';
+  /** Le nom, ou « Nom (2) », « Nom (3) »… s'il est déjà pris dans l'extension. */
+  const freeName = async (set: string, name: string) => {
+    const taken = (await deps.store.list(set.toLowerCase())).map((p) => p.name);
+    return uniquePoolName(cleanName(name), taken);
+  };
+  /** Les cartes rangées une fois chacune, quantités cumulées. */
+  const merged = (cards: readonly PoolEntry[]) =>
+    cards.reduce<PoolEntry[]>((acc, e) => withAdded(acc, e.cardId, e.qty), []);
   const newPool = (input: {
     set: string;
     extraSets?: string[];
     name: string;
     origin: PoolOrigin;
     cards: PoolEntry[];
+    seed?: string | undefined;
   }): Pool => {
     const now = deps.clock.now();
     return {
@@ -87,6 +109,7 @@ export function createPoolUseCases(deps: {
         [],
       ),
       origin: input.origin,
+      ...(input.seed === undefined ? {} : { seed: input.seed }),
       createdAt: now,
       updatedAt: now,
       cards: input.cards,
@@ -112,15 +135,17 @@ export function createPoolUseCases(deps: {
     removeExtraSet: (id, setCode) =>
       update(id, (p) => ({ extraSets: withoutExtraSet(p, setCode) })),
     remove: (id) => deps.store.remove(id),
+    get: load,
     async importPool(input) {
-      const cards = input.cards.reduce<PoolEntry[]>(
-        (acc, e) => withAdded(acc, e.cardId, e.qty),
-        [],
-      );
       // Un fichier importé deux fois : le second lot prend le nom « Nom (2) ».
-      const taken = (await deps.store.list(input.set.toLowerCase())).map((p) => p.name);
-      const name = uniquePoolName(cleanName(input.name), taken);
-      const pool = newPool({ ...input, name, cards });
+      const name = await freeName(input.set, input.name);
+      const pool = newPool({ ...input, name, cards: merged(input.cards) });
+      await deps.store.save(pool);
+      return pool;
+    },
+    async createSimulated(input) {
+      const name = await freeName(input.set, input.name);
+      const pool = newPool({ ...input, origin: 'virtual', name, cards: merged(input.cards) });
       await deps.store.save(pool);
       return pool;
     },

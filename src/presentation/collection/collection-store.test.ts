@@ -56,6 +56,41 @@ describe('collection-store', () => {
     expect(importe.cards).toEqual([{ cardId: 'x', qty: 1 }]);
   });
 
+  it('range un lot créé ailleurs (scellé simulé), sans doublon', async () => {
+    const memoire = new MemoryPoolStore();
+    const store = setup(memoire);
+    const pools = createPoolUseCases({
+      store: memoire,
+      clock: { now: () => new Date(2026, 11, 21, 12) },
+      ids: sequentialIds('simule'),
+    });
+    const lot = await pools.createSimulated({ set: 'spm', name: 'Scellé', cards: [], seed: 'g' });
+    store.getState().track(lot);
+    store.getState().track(lot);
+    expect(store.getState().pools).toEqual([lot]);
+  });
+
+  it('ne compte pas les cartes d’un lot simulé comme possédées', async () => {
+    const store = setup();
+    const reel = await store.getState().create('spm', 'Réel');
+    await store.getState().add(reel.id, 'ours', 2);
+    const simule = await createPoolUseCases({
+      store: new MemoryPoolStore(),
+      clock: { now: () => new Date(2026, 11, 21) },
+      ids: sequentialIds('simule'),
+    }).createSimulated({
+      set: 'spm',
+      name: 'Scellé',
+      cards: [{ cardId: 'eclair', qty: 84 }],
+      seed: 'g',
+    });
+    store.getState().track(simule);
+    const state = store.getState();
+    expect(poolsOfSet(state, 'spm')).toHaveLength(2);
+    expect(collectionOfSet(state, 'spm')).toEqual([{ cardId: 'ours', qty: 2 }]);
+    expect(cardCountBySet(state.pools)).toEqual(new Map([['spm', 2]]));
+  });
+
   it('charge les lots déjà enregistrés une seule fois, et signale une erreur', async () => {
     const memoire = new MemoryPoolStore();
     await setup(memoire).getState().create('spm', 'Ancien');

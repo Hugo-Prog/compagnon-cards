@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { rarityLegend } from '../../../domain/boosters/reveal-rarity';
+import { displayName, type Card } from '../../../domain/cards/card';
+import { CardSheet } from '../../cards/CardSheet';
+import { CardFace } from './CardFace';
+import { RarityFrame } from './RarityEffects';
+import { cardSides, legendLabel, rarityLabel, type RevealCard } from './reveal-card';
+
+/*
+ * Le résumé d'un booster : ses cartes en grille, qui arrivent en cascade, chacune avec l'effet
+ * de sa rareté autour d'elle (jamais sur elle). Toucher une carte ouvre sa fiche ; une carte
+ * recto verso se retourne avec son bouton. En bas : « Revoir une à une » et le booster suivant
+ * (ou le bilan, après le dernier).
+ */
+
+export function BoosterSummary({
+  cards,
+  nextLabel,
+  onReview,
+  onNext,
+}: {
+  cards: readonly RevealCard[];
+  /** « Booster suivant (2/6) », ou « Voir le bilan » après le dernier. */
+  nextLabel: string;
+  onReview: () => void;
+  onNext: () => void;
+}) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const legend = rarityLegend(cards.map((c) => c.rarity));
+
+  // On arrive sur le résumé : le focus va à son titre, pour le lire puis parcourir les cartes.
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+  }, []);
+
+  // Les cartes connues, pour passer de l'une à l'autre dans la fiche.
+  const known = cards.filter((c): c is RevealCard & { card: Card } => c.card !== undefined);
+  const openIndex = known.findIndex((c) => c.key === openKey);
+  const opened = known[openIndex];
+  const neighbour = (i: number) => {
+    const item = known[i];
+    return item
+      ? {
+          card: item.card,
+          open: () => {
+            setOpenKey(item.key);
+          },
+        }
+      : undefined;
+  };
+
+  return (
+    <section className="resume" aria-labelledby="resume-titre">
+      <h2 id="resume-titre" ref={title} tabIndex={-1} className="visually-hidden">
+        Les {cards.length} cartes du booster
+      </h2>
+      <ul className="resume__legende" aria-label="Raretés du booster">
+        {legend.map(({ group, count }) => (
+          <li key={group}>
+            <span className={`resume__pastille resume__pastille--${group}`} aria-hidden="true" />
+            {legendLabel(group, count)}
+          </li>
+        ))}
+      </ul>
+      <ul className="resume__grille">
+        {cards.map((item, i) => (
+          <SummaryTile
+            key={item.key}
+            item={item}
+            index={i}
+            onOpen={
+              item.card
+                ? () => {
+                    setOpenKey(item.key);
+                  }
+                : undefined
+            }
+          />
+        ))}
+      </ul>
+      <p className="resume__aide">
+        Touche une carte pour la voir en grand. Elles sont déjà rangées dans le lot du scellé.
+      </p>
+      <div className="resume__actions">
+        <button type="button" className="button-secondary" onClick={onReview}>
+          Revoir une à une
+        </button>
+        <button type="button" className="resume__suivant" onClick={onNext}>
+          {nextLabel} <span aria-hidden="true">→</span>
+        </button>
+      </div>
+      {opened && (
+        <CardSheet
+          card={opened.card}
+          onClose={() => {
+            setOpenKey(null);
+          }}
+          previous={neighbour(openIndex - 1)}
+          next={neighbour(openIndex + 1)}
+          position={`${String(openIndex + 1)} / ${String(known.length)}`}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Une carte du résumé : son image, l'effet de sa rareté autour, et l'autre face s'il y en a une. */
+function SummaryTile({
+  item,
+  index,
+  onOpen,
+}: {
+  item: RevealCard;
+  index: number;
+  onOpen: (() => void) | undefined;
+}) {
+  const [side, setSide] = useState(0);
+  const sides = cardSides(item.card).length;
+  const name = item.card ? displayName(item.card) : 'Carte inconnue';
+  const label = rarityLabel(item.card?.rarity, item.rarity);
+  return (
+    <li
+      className="resume__carte"
+      data-palier={item.rarity.tier}
+      style={{ '--i': index } as CSSProperties}
+    >
+      <span className="resume__cadre">
+        <RarityFrame rarity={item.rarity} small />
+        <button
+          type="button"
+          className="resume__image"
+          aria-label={`${name}, ${label}`}
+          disabled={!onOpen}
+          onClick={onOpen}
+        >
+          <span key={side} className="carte3d__face">
+            <CardFace item={item} side={side} />
+          </span>
+        </button>
+      </span>
+      {sides > 1 && (
+        <button
+          type="button"
+          className="button-secondary resume__autre-face"
+          aria-label={`Voir l’autre face de ${name} (face ${String(side + 1)} sur ${String(sides)})`}
+          onClick={() => {
+            setSide((side + 1) % sides);
+          }}
+        >
+          <span aria-hidden="true">↻</span>
+        </button>
+      )}
+    </li>
+  );
+}

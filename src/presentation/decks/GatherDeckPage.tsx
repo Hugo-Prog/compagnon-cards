@@ -13,7 +13,7 @@ import {
 } from '../../domain/deck/gathering';
 import { useDecksStore, useServices } from '../app/services';
 import { Thumbnail } from '../cards/Thumbnail';
-import { useReserve } from './use-reserve';
+import { useDeckLot, useReserve } from './use-reserve';
 import { decksPath, savedDeckPath } from '../app/paths';
 
 /** Cartes du deck réparties en piles de couleur, dans l'ordre d'un lot trié à la main. */
@@ -43,10 +43,10 @@ export function GatherDeckPage() {
   const params = useParams();
   const setCode = (params.code ?? '').toLowerCase();
   const deckId = params.deckId ?? '';
-  const { cards, analyzer, ready } = useReserve(setCode);
   const { decksStore } = useServices();
   const status = useDecksStore((s) => s.status);
   const deck = useDecksStore((s) => s.decks.find((d) => d.id === deckId));
+  const { cards, analyzer, ready } = useReserve(setCode, useDeckLot(deck?.poolIds));
   const deckCards = useMemo(
     () => (deck && cards ? resolvePool(deck.cards, cards) : []),
     [deck, cards],

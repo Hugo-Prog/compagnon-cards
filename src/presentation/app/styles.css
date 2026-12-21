@@ -5895,3 +5895,3738 @@ html:has(.fond-ecran) {
     linear-gradient(180deg, transparent, black 12%, black 88%, transparent);
   mask-composite: intersect;
 }
+
+/* --- Scellé simulé : « Nouveau lot » dans Mes cartes d'une extension --- */
+.nouveau-lot {
+  margin: 1.25rem 0;
+}
+
+.nouveau-lot h4 {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+  color: var(--texte-doux);
+}
+
+.nouveau-lot__tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+
+.nouveau-lot__tuile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.9rem 0.85rem;
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+.nouveau-lot__tuile small {
+  line-height: 1.35;
+  color: var(--texte-doux);
+}
+
+.nouveau-lot__icone {
+  color: var(--accent);
+}
+
+.nouveau-lot__tuile--scelle {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: var(--accent);
+}
+
+.nouveau-lot__tuile--indisponible {
+  background: var(--surface);
+  border-color: var(--bordure);
+}
+
+/* Toute la tuile est le bouton : une grande cible, au doigt comme au clavier. */
+.nouveau-lot__bouton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  align-items: flex-start;
+  min-height: 2.75rem;
+  padding: 0;
+  font-weight: 400;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border-radius: var(--rayon-bouton);
+}
+
+.nouveau-lot__bouton strong {
+  font-size: 1.05rem;
+}
+
+.nouveau-lot__bouton[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.nouveau-lot__tuile--indisponible .nouveau-lot__bouton {
+  color: var(--texte-doux);
+}
+
+.nouveau-lot__indisponible {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+.nouveau-lot__simulation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.7rem;
+  align-items: center;
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+}
+
+.nouveau-lot__simulation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+}
+
+/* Le badge « Simulation approximative », partout où un booster est simulé. */
+.badge-simulation {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  color: var(--or);
+  background: color-mix(in srgb, var(--or) 14%, transparent);
+  border: 1px solid var(--or);
+  border-radius: 999px;
+}
+
+/* --- Scellé simulé : écran d'ouverture, plein écran --- */
+.scelle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+  color: var(--texte);
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      color-mix(in srgb, var(--texte) 9%, transparent),
+      transparent 55%
+    ),
+    var(--fond);
+}
+
+.scelle__entete {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.75rem 1rem 0.4rem;
+}
+
+.scelle__retour {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.7rem;
+  line-height: 1;
+  color: var(--texte);
+  text-decoration: none;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 50%;
+}
+
+.scelle__progression {
+  flex: 1;
+  min-width: 0;
+}
+
+.scelle__titre {
+  margin: 0;
+  font-family: var(--police-titres);
+  font-size: 1.35rem;
+  letter-spacing: 0.03em;
+}
+
+.scelle__barres {
+  display: flex;
+  gap: 4px;
+  padding: 0;
+  margin: 0.35rem 0 0;
+  list-style: none;
+}
+
+.scelle__barre {
+  width: 1.6rem;
+  height: 6px;
+  background: color-mix(in srgb, var(--texte) 20%, transparent);
+  border-radius: 3px;
+}
+
+.scelle__barre--faite {
+  background: var(--accent);
+}
+
+.scelle__message {
+  margin: 2rem 1rem;
+  text-align: center;
+}
+
+.scelle__bulle {
+  position: absolute;
+  top: 5.25rem;
+  left: 50%;
+  z-index: 5;
+  padding: 0.55rem 0.95rem;
+  margin: 0;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--sur-accent);
+  background: var(--accent);
+  border-radius: 999px;
+  box-shadow: var(--ombre);
+  transform: translateX(-50%);
+  animation: scelle-bulle 0.3s ease-out;
+}
+
+@keyframes scelle-bulle {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.scelle__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.5rem 1rem 0.9rem;
+}
+
+.scelle__ouvrir {
+  min-width: 12rem;
+  min-height: 3rem;
+  padding: 0.75rem 1.75rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--bouton-texte);
+  text-align: center;
+  text-decoration: none;
+  background: var(--bouton-fond);
+  border: none;
+  border-radius: 999px;
+  box-shadow: var(--bouton-ombre);
+}
+
+/* « Passer » pendant ses premiers instants : il n'agit pas encore (double-clic sur Ouvrir). */
+.scelle__ouvrir[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.scelle__inclinaison {
+  border-radius: 999px;
+}
+
+.scelle__mention {
+  display: block;
+  padding: 0 1rem 0.6rem;
+  font-size: 0.65rem;
+  color: var(--texte-doux);
+  text-align: center;
+}
+
+/* --- Le carrousel des boosters (3D, reflet au sol) --- */
+.carrousel {
+  /* Largeur d'un sachet : assez petite pour tenir en hauteur sur un téléphone. */
+  --sachet-l: clamp(8.5rem, min(46vw, 30vh), 15rem);
+  --rayon: calc(var(--sachet-l) * 1.2);
+
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.carrousel__cadre {
+  position: relative;
+}
+
+.carrousel__scene {
+  position: relative;
+  height: calc(var(--sachet-l) * 2.05);
+  margin-top: 0.5rem;
+  cursor: grab;
+  perspective: 1100px;
+  touch-action: pan-y;
+  outline-offset: -3px;
+}
+
+.carrousel--glisse .carrousel__scene {
+  cursor: grabbing;
+}
+
+.carrousel__anneau {
+  position: absolute;
+  inset: 0;
+}
+
+.carrousel--3d .carrousel__anneau {
+  transform: translateZ(calc(var(--rayon) * -1)) rotateY(var(--rotation));
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Pendant un glissement, le cercle suit le doigt sans retard. */
+.carrousel--glisse .carrousel__anneau {
+  transition: none;
+}
+
+.carrousel__diapo {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--sachet-l);
+  margin-left: calc(var(--sachet-l) / -2);
+}
+
+.carrousel--3d .carrousel__diapo {
+  transform: rotateY(calc(var(--i) * var(--pas))) translateZ(var(--rayon));
+  backface-visibility: hidden;
+}
+
+/* Animations réduites : pas de 3D, le booster du milieu seul, qui change en fondu. */
+.carrousel--fondu .carrousel__diapo {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.carrousel--fondu .carrousel__diapo--active {
+  opacity: 1;
+}
+
+.carrousel__sachet {
+  perspective: 900px;
+}
+
+/* Le sachet du milieu penche vers la souris ou avec le téléphone (variables posées en JS). */
+.carrousel--3d .carrousel__diapo--active .sachet {
+  transform: rotateX(var(--incl-x, 0deg)) rotateY(var(--incl-y, 0deg));
+  transition: transform 0.2s ease-out;
+}
+
+.carrousel--tangue .carrousel__diapo--active .carrousel__sachet {
+  animation: sachet-tangue 0.45s ease-in-out 3;
+}
+
+@keyframes sachet-tangue {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  25% {
+    transform: rotate(-4deg);
+  }
+
+  75% {
+    transform: rotate(4deg);
+  }
+}
+
+/* Le reflet au sol : la silhouette du sachet (soudure et fond), sans son illustration. */
+.carrousel__reflet {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  left: 0;
+  height: 26%;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--texte) 14%, transparent),
+    transparent 85%
+  );
+  border-radius: 0 0 30% 30% / 0 0 40% 40%;
+  mask-image: linear-gradient(180deg, black, transparent);
+}
+
+.carrousel__reflet-soudure {
+  display: block;
+  height: 14%;
+  background: linear-gradient(
+    90deg,
+    rgb(109 115 131 / 45%),
+    rgb(223 228 238 / 45%) 25%,
+    rgb(141 147 163 / 45%) 50%,
+    rgb(244 246 251 / 45%) 70%,
+    rgb(122 128 145 / 45%)
+  );
+}
+
+/* Un booster déjà ouvert : sa bande du haut est partie, une pastille le dit. */
+.carrousel__ouvert {
+  position: absolute;
+  top: 0.4rem;
+  left: 50%;
+  z-index: 4;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--sur-accent);
+  background: var(--accent);
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+
+.carrousel__fleche {
+  position: absolute;
+  /* À mi-hauteur du sachet du milieu. */
+  top: calc(0.5rem + var(--sachet-l) * 0.81 - 1.375rem);
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--texte);
+  background: color-mix(in srgb, var(--fond) 70%, transparent);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 50%;
+}
+
+.carrousel__fleche--avant {
+  left: max(0.5rem, calc(50% - var(--sachet-l) * 0.5 - 3.5rem));
+}
+
+.carrousel__fleche--apres {
+  right: max(0.5rem, calc(50% - var(--sachet-l) * 0.5 - 3.5rem));
+}
+
+.carrousel__points {
+  display: flex;
+  justify-content: center;
+}
+
+.carrousel__point {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  background: none;
+}
+
+.carrousel__point span {
+  width: 9px;
+  height: 9px;
+  background: color-mix(in srgb, var(--texte) 28%, transparent);
+  border-radius: 50%;
+}
+
+.carrousel__point--ouvert span {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.carrousel__point[aria-current='true'] span {
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+}
+
+/* --- Le sachet d'un booster simulé : un dessin de l'appli, aucun emballage officiel --- */
+.sachet {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 210 / 340;
+  container-type: inline-size;
+  user-select: none;
+}
+
+.sachet__ombre {
+  position: absolute;
+  right: 8%;
+  bottom: -4%;
+  left: 8%;
+  height: 8%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 55%), transparent);
+  border-radius: 50%;
+}
+
+.sachet__haut {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  height: 13%;
+}
+
+/* Soudure en métal brossé ; le reflet (`--reflet`) glisse dessus avec la souris ou le
+   téléphone. Seules les soudures brillent : jamais l'illustration. */
+.sachet__soudure {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+/* Le métal : une bande deux fois plus longue que le motif, que l'animation fait glisser par un
+   `transform` (composé par la carte graphique, sans repeindre le carrousel à chaque image). */
+.sachet__soudure::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 440%;
+  content: '';
+  background: linear-gradient(
+    90deg,
+    rgb(109 115 131) 0%,
+    rgb(223 228 238) 22%,
+    rgb(141 147 163) 40%,
+    rgb(244 246 251) 55%,
+    rgb(122 128 145) 75%,
+    rgb(207 213 225) 100%
+  );
+  background-size: 50% 100%;
+}
+
+/* Le reflet de la souris ou du téléphone, par-dessus le métal. */
+.sachet__soudure::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: radial-gradient(
+    circle at var(--reflet, 50%) 50%,
+    rgb(255 255 255 / 70%),
+    transparent 22%
+  );
+}
+
+/* Seul le sachet du milieu brille : les autres, souvent de dos, restent immobiles. */
+.carrousel__diapo--active .sachet--anime .sachet__soudure::before {
+  animation: sachet-brille 3.2s linear infinite;
+}
+
+@keyframes sachet-brille {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.sachet__haut .sachet__soudure {
+  flex: 1;
+}
+
+.sachet__soudure--bas {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  height: 6.5%;
+}
+
+.sachet__bande {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  font-size: 4.3cqi;
+  letter-spacing: 0.2em;
+  color: rgb(255 255 255 / 72%);
+  background: color-mix(in srgb, rgb(var(--bandeau-rgb)) 55%, black);
+  border-inline: 1.5cqi solid rgb(201 207 219);
+}
+
+.sachet__corps {
+  position: absolute;
+  top: 13%;
+  right: 0;
+  bottom: 6.5%;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--bandeau-rgb)),
+    color-mix(in srgb, rgb(var(--bandeau-rgb)) 45%, black)
+  );
+  border-inline: 1.5cqi solid rgb(201 207 219);
+}
+
+.sachet--ouvert .sachet__corps {
+  top: 5%;
+}
+
+.sachet__pointilles {
+  display: block;
+  height: 0;
+  border-top: 1.5px dashed rgb(255 255 255 / 35%);
+}
+
+.sachet__fenetre {
+  position: relative;
+  height: 52%;
+  margin: 4cqi 5cqi 0;
+  overflow: hidden;
+  background: rgb(0 0 0 / 30%);
+  border-radius: 2cqi;
+}
+
+/* L'illustration seule, telle quelle : ni filtre ni effet, seulement le dégradé posé dessus. */
+.sachet__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  pointer-events: none;
+}
+
+.sachet__degrade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 45%, rgb(var(--bandeau-rgb) / 92%) 100%);
+}
+
+.sachet__credit {
+  position: absolute;
+  right: 3cqi;
+  bottom: 2cqi;
+  left: 3cqi;
+  margin: 0;
+  font-size: max(0.5rem, 3.4cqi);
+  line-height: 1.3;
+  color: var(--bandeau-titre);
+}
+
+.sachet__titres {
+  display: flex;
+  flex-direction: column;
+  gap: 2cqi;
+  align-items: center;
+  padding: 4cqi 5cqi 0;
+  text-align: center;
+}
+
+.sachet__symbole {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 10cqi;
+  height: 10cqi;
+  background: var(--icone-extension-fond);
+  border-radius: 50%;
+}
+
+.sachet__symbole img {
+  width: 65%;
+  height: 65%;
+}
+
+.sachet__titre {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--bandeau-police);
+  font-size: 10cqi;
+  line-height: 1.05;
+  color: var(--bandeau-titre);
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.sachet__titre--capitales {
+  text-transform: uppercase;
+}
+
+.sachet__mention {
+  font-size: 4.6cqi;
+  letter-spacing: 0.16em;
+  color: var(--bandeau-accent);
+  text-transform: uppercase;
+}
+
+/* Le sceau de cire d'un booster scellé : un dessin de l'appli, posé sur le haut du sachet. */
+.sachet__sceau {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 4;
+  width: 22cqi;
+  /* Posé sur la bande du haut : il ne couvre jamais la fenêtre de l'illustration. */
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.sachet__sceau-dessin {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 1.5cqi 1.5cqi rgb(0 0 0 / 45%));
+}
+
+.sachet__sceau-clair {
+  stop-color: rgb(255 154 144);
+}
+
+.sachet__sceau-moyen {
+  stop-color: rgb(214 54 58);
+}
+
+.sachet__sceau-sombre {
+  stop-color: rgb(125 18 25);
+}
+
+.sachet__sceau-anneau {
+  fill: none;
+  stroke: rgb(142 24 32);
+  stroke-width: 2;
+}
+
+.sachet__sceau-coeur {
+  fill: rgb(194 42 49);
+  stroke: rgb(255 190 180 / 45%);
+  stroke-width: 1;
+}
+
+.sachet__sceau-fissure path {
+  fill: none;
+  stroke: rgb(255 246 207);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px rgb(255 210 122));
+}
+
+.sachet--anime .sachet__sceau-fissure {
+  animation: sceau-fissure 0.35s ease-out;
+}
+
+@keyframes sceau-fissure {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.sachet__sceau-points {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 2cqi);
+  display: flex;
+  gap: 1.5cqi;
+  transform: translateY(-50%);
+}
+
+.sachet__sceau-points span {
+  width: 3cqi;
+  height: 3cqi;
+  background: rgb(255 255 255 / 25%);
+  border-radius: 50%;
+}
+
+.sachet__sceau-points .sachet__sceau-point--allume {
+  background: rgb(255 233 168);
+  box-shadow: 0 0 1.5cqi 0.5cqi rgb(255 210 120 / 80%);
+}
+
+/* L'aide sous un booster scellé. */
+.scelle__aide {
+  margin: 0 1rem;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+  text-align: center;
+}
+
+/* --- Les gestes sur le sachet du milieu --- */
+.geste {
+  position: relative;
+  container-type: inline-size;
+  /* Le doigt dessine les gestes : la page ne défile pas, le navigateur ne zoome pas. */
+  touch-action: none;
+  cursor: pointer;
+  /* L'appui long charge l'ouverture : ni menu de l'image (iPhone), ni sélection du texte. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Les images du sachet ne captent pas le doigt : c'est la zone des gestes qui le reçoit, et
+   le navigateur n'ouvre pas le menu de l'image pendant un appui long. */
+.geste img {
+  -webkit-touch-callout: none;
+  pointer-events: none;
+}
+
+.geste--inactif {
+  cursor: default;
+}
+
+/* L'anneau de l'appui long : invisible, il se remplit tant qu'on appuie, et se vide si on
+   lâche trop tôt. */
+.geste__anneau {
+  position: absolute;
+  inset: -2.5%;
+  z-index: 5;
+  width: 105%;
+  height: 105%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.geste__anneau rect {
+  fill: none;
+  stroke: rgb(220 245 255);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 4px rgb(159 224 255)) drop-shadow(0 0 12px rgb(159 224 255 / 70%));
+  transition: stroke-dashoffset 0.4s ease-out;
+}
+
+.geste--charge .geste__anneau rect {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--charge) linear;
+}
+
+.geste--anime.geste--charge .sachet {
+  animation: geste-vibre 0.12s linear infinite;
+}
+
+@keyframes geste-vibre {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  25% {
+    transform: translate(-0.6px, 0.3px) rotate(-0.3deg);
+  }
+
+  75% {
+    transform: translate(0.6px, -0.3px) rotate(0.3deg);
+  }
+}
+
+/* Animations réduites : l'anneau, déjà tracé, apparaît en fondu. */
+.geste--fondu .geste__anneau rect {
+  stroke-dashoffset: 0;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.geste--fondu.geste--charge .geste__anneau rect {
+  opacity: 1;
+  transition: opacity var(--charge) linear;
+}
+
+/* Les tracés lumineux du guide des gestes (premier scellé). */
+.geste__guide {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.geste__traces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.geste__trace path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 8 6;
+  vector-effect: non-scaling-stroke;
+}
+
+.geste__trace text {
+  font:
+    700 12px system-ui,
+    sans-serif;
+}
+
+.geste__trace--haut path {
+  stroke: rgb(159 224 255);
+  filter: drop-shadow(0 0 4px rgb(159 224 255));
+}
+
+.geste__trace--haut text {
+  fill: rgb(159 224 255);
+}
+
+.geste__trace--travers path {
+  stroke: rgb(255 180 138);
+  filter: drop-shadow(0 0 4px rgb(255 180 138));
+}
+
+.geste__trace--travers text {
+  fill: rgb(255 180 138);
+}
+
+.geste--anime .geste__trace path {
+  animation: geste-trait 1s linear infinite;
+}
+
+.geste--anime .geste__trace--haut {
+  animation: geste-actif 6s linear infinite;
+}
+
+.geste--anime .geste__trace--travers {
+  animation: geste-actif 6s linear -3s infinite;
+}
+
+@keyframes geste-trait {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+@keyframes geste-actif {
+  0%,
+  46% {
+    opacity: 1;
+  }
+
+  50%,
+  96% {
+    opacity: 0.25;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+.geste__doigt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11cqi;
+  height: 11cqi;
+  margin: -5.5cqi 0 0 -5.5cqi;
+  background: rgb(255 255 255 / 85%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5cqi rgb(255 255 255 / 22%);
+  opacity: 0;
+}
+
+.geste--anime .geste__doigt--haut {
+  animation: geste-doigt-haut 6s ease-in-out infinite;
+}
+
+.geste--anime .geste__doigt--travers {
+  animation: geste-doigt-travers 6s ease-in-out infinite;
+}
+
+@keyframes geste-doigt-haut {
+  0% {
+    opacity: 0;
+    transform: translate(11.4cqi, 10.5cqi);
+  }
+
+  4% {
+    opacity: 1;
+  }
+
+  40% {
+    opacity: 1;
+    transform: translate(88.6cqi, 10.5cqi);
+  }
+
+  46%,
+  100% {
+    opacity: 0;
+    transform: translate(88.6cqi, 10.5cqi);
+  }
+}
+
+@keyframes geste-doigt-travers {
+  0%,
+  50% {
+    opacity: 0;
+    transform: translate(11.4cqi, 120cqi);
+  }
+
+  54% {
+    opacity: 1;
+  }
+
+  90% {
+    opacity: 1;
+    transform: translate(88.6cqi, 139cqi);
+  }
+
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate(88.6cqi, 139cqi);
+  }
+}
+
+/* Le guide des gestes, sous le carrousel. */
+.guide-gestes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.8rem;
+  margin: 0 1rem;
+  font-size: 0.85rem;
+  background: color-mix(in srgb, var(--texte) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--texte) 14%, transparent);
+  border-radius: 12px;
+}
+
+.guide-gestes__ligne {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin: 0;
+}
+
+.guide-gestes__numero {
+  flex: none;
+  width: 1.1rem;
+}
+
+.guide-gestes__numero--haut {
+  color: rgb(159 224 255);
+}
+
+.guide-gestes__numero--travers {
+  color: rgb(255 180 138);
+}
+
+/* Pendant une ouverture : le carrousel ne tourne plus, les autres sachets s'effacent. */
+.carrousel__diapo,
+.carrousel__fleche,
+.carrousel__points {
+  transition: opacity 0.35s ease;
+}
+
+.carrousel--verrouille .carrousel__diapo:not(.carrousel__diapo--active),
+.carrousel--verrouille .carrousel__reflet,
+.carrousel--verrouille .carrousel__fleche,
+.carrousel--verrouille .carrousel__points {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.carrousel--verrouille .carrousel__scene {
+  cursor: default;
+}
+
+/* --- Les cartes face cachée, en paquet --- */
+.paquet {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.paquet__carte {
+  position: relative;
+  grid-area: 1 / 1;
+  width: 74%;
+  aspect-ratio: 63 / 88;
+  overflow: hidden;
+  border-radius: 4.5% / 3.2%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+  /* Un paquet net : chaque carte un peu décalée de celle du dessous. */
+  transform: translate(calc(var(--n) * 0.3cqi), calc(var(--n) * -0.4cqi))
+    rotate(calc((var(--n) - var(--total) / 2) * 0.35deg));
+}
+
+.dos__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Le dos dessiné « CC » de l'appli (jamais le dos officiel redessiné). */
+.dos__dessin {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 50% 45%, rgb(44 53 102) 0 18%, transparent 19%),
+    repeating-linear-gradient(45deg, rgb(27 33 72) 0 6px, rgb(22 27 60) 6px 12px);
+  border: 2px solid rgb(13 17 48);
+}
+
+.dos__dessin span {
+  font-family: var(--police-titres);
+  font-size: 9cqi;
+  font-weight: 700;
+  color: rgb(226 183 92);
+}
+
+/* --- Ouverture animée d'un booster : la scène et les effets --- */
+.ouverture {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 210 / 340;
+  container-type: inline-size;
+}
+
+.ouverture__cartes,
+.ouverture__sachet,
+.ouverture__fx {
+  position: absolute;
+  inset: 0;
+}
+
+.ouverture__cartes {
+  z-index: 1;
+}
+
+.ouverture__sachet {
+  z-index: 2;
+}
+
+.ouverture__fx {
+  z-index: 3;
+  pointer-events: none;
+}
+
+.ouverture__fx > * {
+  position: absolute;
+}
+
+/* Les animations de base, que chaque effet place dans sa durée (`--duree`). */
+@keyframes ouv-descend {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(115%);
+  }
+}
+
+@keyframes ouv-monte {
+  0% {
+    transform: translateY(18%) scale(0.92);
+  }
+
+  55% {
+    transform: translateY(-36%) scale(1);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes ouv-apparait {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ouv-faisceau {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+
+  30% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scaleY(0.9);
+  }
+}
+
+@keyframes ouv-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes ouv-efface {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ouv-montre {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ouv-trace {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ouv-doigt {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(var(--course, 100cqi));
+  }
+}
+
+@keyframes ouv-rabat {
+  from {
+    transform: perspective(300px) rotateX(0);
+  }
+
+  to {
+    transform: perspective(300px) rotateX(72deg);
+  }
+}
+
+@keyframes ouv-envol {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  85% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(var(--vx), var(--vy)) rotate(var(--vr));
+  }
+}
+
+@keyframes ouv-eclat {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+
+  2% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--dr, 0deg)) scale(0.7);
+  }
+}
+
+@keyframes ouv-dessine {
+  from {
+    stroke-dashoffset: 100;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ouv-tremble {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  15% {
+    transform: translate(-2px, 1px) rotate(-0.8deg);
+  }
+
+  30% {
+    transform: translate(3px, -1px) rotate(1deg);
+  }
+
+  45% {
+    transform: translate(-3px, 0) rotate(-1.2deg);
+  }
+
+  60% {
+    transform: translate(4px, 1px) rotate(1.4deg);
+  }
+
+  75% {
+    transform: translate(-4px, -1px) rotate(-1.6deg);
+  }
+
+  90% {
+    transform: translate(3px, 0) rotate(1deg);
+  }
+}
+
+/* Une secousse de plus en plus forte. */
+@keyframes ouv-secoue {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  10% {
+    transform: translateX(-1px) rotate(-0.5deg);
+  }
+
+  20% {
+    transform: translateX(1.5px) rotate(0.7deg);
+  }
+
+  30% {
+    transform: translateX(-2.5px) rotate(-1.2deg);
+  }
+
+  40% {
+    transform: translateX(3.5px) rotate(1.6deg);
+  }
+
+  50% {
+    transform: translateX(-4.5px) rotate(-2.2deg);
+  }
+
+  60% {
+    transform: translateX(6px) rotate(2.8deg);
+  }
+
+  70% {
+    transform: translateX(-7px) rotate(-3.4deg);
+  }
+
+  80% {
+    transform: translateX(8px) rotate(4deg);
+  }
+
+  90% {
+    transform: translateX(-9px) rotate(-4.6deg);
+  }
+}
+
+@keyframes ouv-etincelle {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+
+  10% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.4), -8cqi);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), 60cqi) scale(0.4);
+  }
+}
+
+@keyframes ouv-eclate {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+/* Le faisceau de lumière qui sort du haut ouvert. */
+.fx-faisceau {
+  bottom: 88%;
+  left: 18%;
+  width: 64%;
+  height: 90cqi;
+  background: linear-gradient(
+    0deg,
+    rgb(255 250 230 / 90%),
+    rgb(255 220 150 / 30%) 45%,
+    transparent
+  );
+  filter: blur(6px);
+  transform-origin: 50% 100%;
+  animation: ouv-faisceau calc(var(--duree) * 0.4) ease-out calc(var(--duree) * 0.44) both;
+}
+
+/* Un éclair de lumière. */
+.fx-flash {
+  top: 30%;
+  left: 10%;
+  width: 80%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255 / 95%),
+    rgb(255 240 200 / 50%) 35%,
+    transparent 68%
+  );
+  border-radius: 50%;
+  animation: ouv-flash calc(var(--duree) * 0.15) ease-out calc(var(--duree) * 0.58) both;
+}
+
+.fx-flash--haut {
+  top: -30cqi;
+  animation-delay: calc(var(--duree) * 0.42);
+}
+
+.fx-flash--centre {
+  animation-delay: calc(var(--duree) * 0.47);
+}
+
+/* Un halo doux autour des cartes. */
+.fx-halo {
+  inset: -10%;
+  background: radial-gradient(closest-side, rgb(255 236 190 / 50%), transparent);
+  animation: ouv-faisceau calc(var(--duree) * 0.6) ease-out calc(var(--duree) * 0.35) both;
+}
+
+.fx-halo--or {
+  background: radial-gradient(closest-side, rgb(255 210 120 / 50%), transparent);
+}
+
+.fx-halo--bleu {
+  background: radial-gradient(closest-side, rgb(120 190 255 / 55%), transparent);
+  animation-delay: calc(var(--duree) * 0.5);
+}
+
+/* Le doigt qui glisse (tirer, cristal). */
+.fx-doigt {
+  top: 3.2%;
+  left: -6cqi;
+  width: 12cqi;
+  height: 12cqi;
+  background: rgb(255 255 255 / 88%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3cqi rgb(255 255 255 / 25%);
+  animation:
+    ouv-doigt calc(var(--duree) * 0.3) ease-in-out calc(var(--duree) * 0.08) both,
+    ouv-efface calc(var(--duree) * 0.05) linear calc(var(--duree) * 0.38) both;
+}
+
+/* --- Tirer : fermeture éclair le long du haut, le haut se rabat --- */
+.fx-sillage,
+.fx-lame {
+  top: 5.6%;
+  left: 0;
+  width: 100%;
+  height: 2.6cqi;
+  background: linear-gradient(90deg, rgb(255 251 232), rgb(255 243 196) 70%, rgb(255 255 255));
+  box-shadow: 0 0 3cqi 1cqi rgb(255 230 170 / 60%);
+  clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%);
+  transform-origin: 0 50%;
+  animation:
+    ouv-trace calc(var(--duree) * 0.3) ease-in-out calc(var(--duree) * 0.08) both,
+    ouv-efface calc(var(--duree) * 0.08) linear calc(var(--duree) * 0.42) both;
+}
+
+.fx-fente {
+  top: 5.6%;
+  left: 2%;
+  width: 96%;
+  height: 2cqi;
+  background: rgb(255 251 232);
+  border-radius: 1cqi;
+  box-shadow:
+    0 0 3cqi 1cqi rgb(255 240 200 / 90%),
+    0 -3cqi 8cqi 3cqi rgb(255 230 170 / 50%);
+  animation: ouv-flash calc(var(--duree) * 0.12) ease-out calc(var(--duree) * 0.38) both;
+}
+
+.ouverture--tirer .sachet__haut {
+  transform-origin: 50% 100%;
+  animation: ouv-rabat calc(var(--duree) * 0.15) ease-in-out calc(var(--duree) * 0.42) both;
+}
+
+.ouverture--tirer .ouverture__sachet,
+.ouverture--couper .ouverture__sachet,
+.ouverture--secouer .ouverture__sachet,
+.ouverture--sceau .ouverture__sachet {
+  animation: ouv-descend calc(var(--duree) * 0.22) ease-in calc(var(--duree) * 0.66) both;
+}
+
+.ouverture--tirer .ouverture__cartes,
+.ouverture--couper .ouverture__cartes,
+.ouverture--secouer .ouverture__cartes {
+  animation: ouv-monte calc(var(--duree) * 0.5) cubic-bezier(0.3, 0.7, 0.4, 1)
+    calc(var(--duree) * 0.48) both;
+}
+
+/* --- Couper : un trait net, un éclair, le haut s'envole --- */
+.fx-lame {
+  height: 1.6cqi;
+  background: linear-gradient(90deg, rgb(255 255 255 / 60%), rgb(255 255 255));
+  animation:
+    ouv-trace calc(var(--duree) * 0.28) cubic-bezier(0.5, 0, 0.7, 1) calc(var(--duree) * 0.1) both,
+    ouv-efface calc(var(--duree) * 0.08) linear calc(var(--duree) * 0.41) both;
+}
+
+.fx-pointe {
+  top: calc(5.6% - 2.5cqi);
+  left: -3cqi;
+  width: 6cqi;
+  height: 6cqi;
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255),
+    rgb(200 230 255 / 60%) 45%,
+    transparent 70%
+  );
+  border-radius: 50%;
+  animation:
+    ouv-doigt calc(var(--duree) * 0.28) cubic-bezier(0.5, 0, 0.7, 1) calc(var(--duree) * 0.1) both,
+    ouv-efface calc(var(--duree) * 0.03) linear calc(var(--duree) * 0.38) both;
+}
+
+.fx-eclair {
+  top: -10cqi;
+  right: -14cqi;
+  width: 34cqi;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255),
+    rgb(255 240 200 / 50%) 35%,
+    transparent 70%
+  );
+  clip-path: polygon(50% 0, 60% 38%, 100% 50%, 60% 62%, 50% 100%, 40% 62%, 0 50%, 40% 38%);
+  animation: ouv-flash calc(var(--duree) * 0.14) ease-out calc(var(--duree) * 0.38) both;
+}
+
+.ouverture--couper .sachet__haut {
+  --vx: 50cqi;
+  --vy: -160cqi;
+  --vr: -400deg;
+
+  animation: ouv-envol calc(var(--duree) * 0.3) cubic-bezier(0.3, 0.6, 0.6, 1)
+    calc(var(--duree) * 0.41) both;
+}
+
+/* --- Arracher : une déchirure en travers, le sachet éclate en morceaux --- */
+.ouverture--arracher .sachet__fenetre,
+.ouverture--dematerialisation .sachet__fenetre,
+.ouverture--cristal .sachet__fenetre,
+.ouverture--charge .sachet__fenetre,
+.ouverture--cinq-couleurs .sachet__fenetre {
+  /* L'effet passe sur le corps du sachet : l'illustration et son crédit s'effacent d'abord,
+     d'un bloc, pour qu'aucun effet ne soit posé sur elle. */
+  animation: ouv-efface calc(var(--duree) * 0.08) ease calc(var(--duree) * 0.02) both;
+}
+
+.fx-dechirure {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fx-dechirure path {
+  fill: none;
+  stroke: rgb(255 246 220);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  filter: drop-shadow(0 0 3px rgb(255 255 255)) drop-shadow(0 0 8px rgb(255 190 120));
+  vector-effect: non-scaling-stroke;
+  animation:
+    ouv-dessine calc(var(--duree) * 0.25) ease-in-out calc(var(--duree) * 0.09) both,
+    ouv-efface calc(var(--duree) * 0.04) linear calc(var(--duree) * 0.42) both;
+}
+
+.ouverture--arracher .ouverture__sachet {
+  animation:
+    ouv-tremble calc(var(--duree) * 0.1) linear calc(var(--duree) * 0.34) both,
+    ouv-efface 1ms linear calc(var(--duree) * 0.44) both;
+}
+
+/* Les morceaux : des éclats dessinés aux couleurs du sachet (pas des copies de l'image). */
+.fx-morceau {
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(207 213 225) 0 13%, transparent 13%),
+    linear-gradient(
+      180deg,
+      rgb(var(--bandeau-rgb)),
+      color-mix(in srgb, rgb(var(--bandeau-rgb)) 45%, black)
+    );
+  animation: ouv-eclat calc(var(--duree) * 0.3) cubic-bezier(0.2, 0.6, 0.4, 1)
+    calc(var(--duree) * 0.44) both;
+}
+
+.fx-souffle {
+  inset: -20%;
+  background: radial-gradient(closest-side, rgb(255 240 210 / 70%), transparent);
+  animation: ouv-flash calc(var(--duree) * 0.5) ease-out calc(var(--duree) * 0.42) both;
+}
+
+.ouverture--arracher .ouverture__cartes,
+.ouverture--cristal .ouverture__cartes {
+  animation: ouv-apparait calc(var(--duree) * 0.16) ease-out calc(var(--duree) * 0.45) both;
+}
+
+/* --- Dématérialisation : une ligne de lumière monte, le sachet se dissout --- */
+@keyframes ouv-ligne-monte {
+  0% {
+    opacity: 1;
+    transform: translateY(162cqi);
+  }
+
+  92% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-2cqi);
+  }
+}
+
+@keyframes ouv-dissout {
+  from {
+    clip-path: inset(-20% -20% 0 -20%);
+  }
+
+  to {
+    clip-path: inset(-20% -20% 100% -20%);
+  }
+}
+
+@keyframes ouv-materialise {
+  0% {
+    opacity: 0;
+  }
+
+  5%,
+  75% {
+    opacity: 0.38;
+  }
+
+  80% {
+    opacity: 1;
+  }
+
+  83% {
+    opacity: 0.25;
+  }
+
+  87% {
+    opacity: 0.95;
+  }
+
+  90% {
+    opacity: 0.4;
+  }
+
+  94% {
+    opacity: 1;
+  }
+
+  96% {
+    opacity: 0.7;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ouv-scintille {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.fx-ligne {
+  top: -0.8cqi;
+  left: -6%;
+  width: 112%;
+  height: 1.6cqi;
+  background: rgb(220 245 255);
+  border-radius: 1cqi;
+  box-shadow:
+    0 0 3cqi 1cqi rgb(159 224 255 / 90%),
+    0 0 10cqi 4cqi rgb(120 200 255 / 40%);
+  animation: ouv-ligne-monte calc(var(--duree) * 0.32) linear calc(var(--duree) * 0.08) both;
+}
+
+.fx-point {
+  position: absolute;
+  top: -3cqi;
+  width: 2.4cqi;
+  height: 2.4cqi;
+  background: rgb(255 255 255);
+  border-radius: 50%;
+  box-shadow: 0 0 2cqi rgb(159 224 255);
+  animation: ouv-scintille 0.5s ease-in-out calc(var(--t) * 0.09s) infinite;
+}
+
+.fx-contour {
+  inset: 16% 12%;
+  border: 0.8cqi solid rgb(159 224 255 / 80%);
+  border-radius: 4cqi;
+  box-shadow: 0 0 5cqi rgb(159 224 255 / 60%);
+  animation:
+    ouv-montre calc(var(--duree) * 0.04) linear calc(var(--duree) * 0.08) both,
+    ouv-efface calc(var(--duree) * 0.12) linear calc(var(--duree) * 0.42) both;
+}
+
+.ouverture--dematerialisation .ouverture__sachet {
+  animation: ouv-dissout calc(var(--duree) * 0.32) linear calc(var(--duree) * 0.08) both;
+}
+
+.ouverture--dematerialisation .ouverture__cartes {
+  animation: ouv-materialise calc(var(--duree) * 0.45) linear calc(var(--duree) * 0.08) both;
+}
+
+/* --- La fronde : tiré vers le bas, le sachet file vers le haut ; les cartes retombent --- */
+@keyframes ouv-fronde {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+
+  28% {
+    transform: translateY(12%);
+  }
+
+  33% {
+    transform: translateY(14%);
+  }
+
+  44% {
+    opacity: 1;
+    transform: translateY(-170%);
+  }
+
+  45%,
+  100% {
+    opacity: 0;
+    transform: translateY(-170%);
+  }
+}
+
+@keyframes ouv-chute {
+  0%,
+  50% {
+    transform: translateY(-200%) rotate(-12deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6);
+  }
+
+  66% {
+    transform: translateY(0) rotate(-2deg);
+    animation-timing-function: ease-out;
+  }
+
+  72% {
+    transform: translateY(-8%) rotate(-3deg);
+    animation-timing-function: ease-in;
+  }
+
+  78% {
+    transform: translateY(0) rotate(-1deg);
+    animation-timing-function: ease-out;
+  }
+
+  83% {
+    transform: translateY(-2%);
+    animation-timing-function: ease-in;
+  }
+
+  88%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes ouv-fleches {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(-4cqi);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(4cqi);
+  }
+}
+
+@keyframes ouv-ombre {
+  0% {
+    transform: scaleX(1);
+  }
+
+  30% {
+    opacity: 1;
+    transform: scaleX(1.15);
+  }
+
+  45%,
+  100% {
+    opacity: 0;
+    transform: scaleX(0.3);
+  }
+}
+
+.ouverture--fronde .ouverture__sachet {
+  animation: ouv-fronde var(--duree) ease-in-out both;
+}
+
+.ouverture--fronde .ouverture__cartes {
+  animation: ouv-chute var(--duree) both;
+}
+
+.fx-fleches {
+  top: 100%;
+  left: 38%;
+  width: 24%;
+  height: 16cqi;
+  background:
+    linear-gradient(135deg, transparent 45%, rgb(255 255 255 / 80%) 45% 55%, transparent 55%) 0 0 /
+      50% 50% no-repeat,
+    linear-gradient(225deg, transparent 45%, rgb(255 255 255 / 80%) 45% 55%, transparent 55%) 100%
+      0 / 50% 50% no-repeat;
+  animation: ouv-fleches calc(var(--duree) * 0.15) ease-in-out 2 both;
+}
+
+.ouverture--fronde::before {
+  position: absolute;
+  inset: -60% 10% 20%;
+  z-index: 0;
+  content: '';
+  background: repeating-linear-gradient(90deg, transparent 0 9%, rgb(255 255 255 / 45%) 9% 10%);
+  mask-image: linear-gradient(180deg, transparent, black 30%, black 70%, transparent);
+  animation: ouv-faisceau calc(var(--duree) * 0.18) ease-out calc(var(--duree) * 0.34) both;
+}
+
+.fx-ombre {
+  top: 103%;
+  left: 10%;
+  width: 80%;
+  height: 6cqi;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 50%), transparent);
+  animation: ouv-ombre var(--duree) ease-in-out both;
+}
+
+/* --- Charge : l'anneau se remplit, le sachet vibre, puis tout éclate en lumière --- */
+@keyframes ouv-vibre {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  10% {
+    transform: translate(-0.3px, 0.1px);
+  }
+
+  20% {
+    transform: translate(0.5px, -0.2px) rotate(0.2deg);
+  }
+
+  30% {
+    transform: translate(-0.8px, 0.2px) rotate(-0.3deg);
+  }
+
+  40% {
+    transform: translate(1.1px, -0.3px) rotate(0.4deg);
+  }
+
+  50% {
+    transform: translate(-1.4px, 0.3px) rotate(-0.6deg);
+  }
+
+  60% {
+    transform: translate(1.8px, -0.4px) rotate(0.7deg);
+  }
+
+  70% {
+    transform: translate(-2.2px, 0.4px) rotate(-0.9deg);
+  }
+
+  80% {
+    transform: translate(2.6px, -0.5px) rotate(1deg);
+  }
+
+  90% {
+    transform: translate(-3px, 0.5px) rotate(-1.2deg);
+  }
+}
+
+@keyframes ouv-lueur {
+  from {
+    box-shadow: 0 0 0 transparent;
+  }
+
+  to {
+    box-shadow: 0 0 6cqi 2cqi rgb(159 224 255 / 90%);
+  }
+}
+
+.fx-anneau {
+  inset: -2.5%;
+  width: 105%;
+  height: 105%;
+  overflow: visible;
+}
+
+.fx-anneau rect {
+  fill: none;
+  stroke: rgb(220 245 255);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  filter: drop-shadow(0 0 4px rgb(159 224 255)) drop-shadow(0 0 12px rgb(159 224 255 / 70%));
+  vector-effect: non-scaling-stroke;
+  animation:
+    ouv-dessine calc(var(--duree) * 0.55) linear calc(var(--duree) * 0.03) both,
+    ouv-efface calc(var(--duree) * 0.05) linear calc(var(--duree) * 0.6) both;
+}
+
+.ouverture--charge .sachet {
+  animation: ouv-vibre 0.14s linear infinite;
+}
+
+.ouverture--charge .sachet__soudure {
+  animation: ouv-lueur calc(var(--duree) * 0.57) ease-in both;
+}
+
+.ouverture--charge .sachet__fenetre {
+  animation-delay: calc(var(--duree) * 0.5);
+}
+
+.ouverture--chargee .sachet__fenetre {
+  animation-delay: 0ms;
+}
+
+.ouverture--charge .ouverture__sachet {
+  animation: ouv-eclate calc(var(--duree) * 0.04) ease-out calc(var(--duree) * 0.58) both;
+}
+
+.ouverture--charge .ouverture__cartes {
+  animation: ouv-apparait calc(var(--duree) * 0.15) ease-out calc(var(--duree) * 0.6) both;
+}
+
+.fx-rayons {
+  inset: -30%;
+  background: repeating-conic-gradient(rgb(200 235 255 / 45%) 0 6deg, transparent 6deg 16deg);
+  border-radius: 50%;
+  mask-image: radial-gradient(circle, black 18%, transparent 62%);
+  animation: ouv-faisceau calc(var(--duree) * 0.4) ease-out calc(var(--duree) * 0.6) both;
+}
+
+/* Après un appui long : l'anneau est déjà plein, tout éclate aussitôt. */
+.ouverture--chargee .fx-anneau rect {
+  animation: ouv-efface calc(var(--duree) * 0.12) linear calc(var(--duree) * 0.05) both;
+}
+
+.ouverture--chargee .sachet__soudure {
+  animation: ouv-lueur calc(var(--duree) * 0.1) ease-in both;
+}
+
+.ouverture--chargee .ouverture__sachet {
+  animation-delay: calc(var(--duree) * 0.1);
+}
+
+.ouverture--chargee .fx-flash {
+  animation-delay: calc(var(--duree) * 0.1);
+}
+
+.ouverture--chargee .fx-rayons {
+  animation-delay: calc(var(--duree) * 0.12);
+}
+
+.ouverture--chargee .ouverture__cartes {
+  animation-duration: calc(var(--duree) * 0.3);
+  animation-delay: calc(var(--duree) * 0.12);
+}
+
+/* --- Secouer : le sachet tremble, lâche des étincelles, le haut saute --- */
+.ouverture--secouer .sachet {
+  animation: ouv-secoue calc(var(--duree) * 0.42) linear both;
+}
+
+.fx-etincelle {
+  top: 40%;
+  width: 2.6cqi;
+  height: 2.6cqi;
+  background: rgb(255 244 194);
+  border-radius: 50%;
+  box-shadow: 0 0 2cqi 0.6cqi rgb(255 200 90);
+  animation: ouv-etincelle calc(var(--duree) * 0.14) ease-in calc(var(--duree) * var(--t)) both;
+}
+
+.ouverture--secouer .sachet__haut {
+  --vx: -150cqi;
+  --vy: -80cqi;
+  --vr: -30deg;
+
+  animation: ouv-envol calc(var(--duree) * 0.17) ease-out calc(var(--duree) * 0.42) both;
+}
+
+/* --- Sceau : le sceau fissuré éclate, le haut s'ouvre --- */
+@keyframes ouv-sceau-gonfle {
+  from {
+    transform: translateX(-50%);
+  }
+
+  to {
+    transform: translateX(-50%) scale(1.15);
+  }
+}
+
+.ouverture--sceau .sachet__sceau {
+  animation:
+    ouv-sceau-gonfle calc(var(--duree) * 0.12) ease-in both,
+    ouv-efface 1ms linear calc(var(--duree) * 0.12) both;
+}
+
+.fx-cire {
+  top: 0;
+  left: 39%;
+  width: 22cqi;
+  aspect-ratio: 1;
+}
+
+.fx-cire__morceau {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 34% 28%,
+    rgb(255 154 144),
+    rgb(214 54 58) 40%,
+    rgb(125 18 25)
+  );
+  animation: ouv-eclat calc(var(--duree) * 0.3) cubic-bezier(0.2, 0.6, 0.4, 1)
+    calc(var(--duree) * 0.12) both;
+}
+
+.fx-flash--sceau {
+  top: -36cqi;
+  left: 20%;
+  width: 60%;
+  animation-delay: calc(var(--duree) * 0.11);
+}
+
+.ouverture--sceau .sachet__haut {
+  --vx: 40cqi;
+  --vy: -140cqi;
+  --vr: -38deg;
+
+  animation: ouv-envol calc(var(--duree) * 0.25) ease-out calc(var(--duree) * 0.16) both;
+}
+
+.ouverture--sceau .fx-faisceau {
+  animation-delay: calc(var(--duree) * 0.2);
+}
+
+.ouverture--sceau .ouverture__sachet {
+  animation-delay: calc(var(--duree) * 0.58);
+}
+
+.ouverture--sceau .ouverture__cartes {
+  animation: ouv-monte calc(var(--duree) * 0.55) cubic-bezier(0.3, 0.7, 0.4, 1)
+    calc(var(--duree) * 0.3) both;
+}
+
+/* --- Super-héros : une case de bande dessinée, « CRAC ! » --- */
+@keyframes ouv-case {
+  0% {
+    opacity: 0;
+    transform: scale(1.12) rotate(0);
+  }
+
+  8% {
+    opacity: 1;
+    transform: scale(0.98) rotate(-1.2deg);
+  }
+
+  12%,
+  88% {
+    opacity: 1;
+    transform: rotate(-1.2deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.04) rotate(-1.2deg);
+  }
+}
+
+@keyframes ouv-bd-sachet {
+  0%,
+  14% {
+    opacity: 1;
+    transform: none;
+  }
+
+  16% {
+    transform: translate(-4cqi, 2cqi) rotate(-5deg);
+  }
+
+  18% {
+    transform: translate(4cqi, -1.5cqi) rotate(4deg);
+  }
+
+  20% {
+    transform: translate(-3cqi, 1cqi) rotate(-3deg);
+  }
+
+  22% {
+    transform: translate(2cqi, 0) rotate(2deg);
+  }
+
+  25%,
+  44% {
+    opacity: 1;
+    transform: none;
+  }
+
+  55%,
+  100% {
+    opacity: 0;
+    transform: translateY(90%) rotate(5deg);
+  }
+}
+
+@keyframes ouv-bulle {
+  0%,
+  15% {
+    opacity: 0;
+    transform: rotate(-12deg) scale(0);
+  }
+
+  18% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1.14);
+  }
+
+  21%,
+  32% {
+    opacity: 1;
+    transform: rotate(-10deg) scale(1);
+  }
+
+  38%,
+  100% {
+    opacity: 0;
+    transform: rotate(-10deg) scale(1.1);
+  }
+}
+
+@keyframes ouv-choc {
+  0%,
+  13% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  15% {
+    opacity: 1;
+    transform: scale(1.08) rotate(8deg);
+  }
+
+  30% {
+    opacity: 0.9;
+    transform: scale(1) rotate(4deg);
+  }
+
+  42%,
+  100% {
+    opacity: 0;
+    transform: scale(1.1) rotate(6deg);
+  }
+}
+
+/* La case : trame de points aux couleurs de l'extension, bord noir épais. */
+.ouverture--bd::before {
+  position: absolute;
+  inset: -14% -24%;
+  z-index: 0;
+  content: '';
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 18%) 0.9px, transparent 1.4px) 0 0 / 6px 6px,
+    rgb(var(--bandeau-rgb));
+  border: 4px solid rgb(12 12 16);
+  animation: ouv-case var(--duree) ease-out both;
+}
+
+.ouverture--bd .ouverture__sachet {
+  animation: ouv-bd-sachet var(--duree) ease-in-out both;
+}
+
+.ouverture--bd .sachet__haut {
+  --vx: 76cqi;
+  --vy: -140cqi;
+  --vr: 46deg;
+
+  animation: ouv-envol calc(var(--duree) * 0.16) ease-out calc(var(--duree) * 0.28) both;
+}
+
+.ouverture--bd .fx-flash--haut {
+  animation-delay: calc(var(--duree) * 0.27);
+}
+
+.ouverture--bd .ouverture__cartes {
+  animation: ouv-monte calc(var(--duree) * 0.28) cubic-bezier(0.3, 0.7, 0.4, 1)
+    calc(var(--duree) * 0.31) both;
+}
+
+/* Les traits de vitesse de la case, derrière le sachet : jamais sur l'illustration. */
+.ouverture--bd::after {
+  position: absolute;
+  inset: -40%;
+  z-index: 0;
+  content: '';
+  background: repeating-conic-gradient(rgb(255 255 255 / 55%) 0 2deg, transparent 2deg 12deg);
+  mask-image: radial-gradient(circle, transparent 30%, black 45%, transparent 70%);
+  animation: ouv-faisceau calc(var(--duree) * 0.55) ease-out calc(var(--duree) * 0.1) both;
+}
+
+.fx-choc {
+  /* À côté du sachet, jamais sur l'illustration. */
+  top: 15%;
+  left: -58%;
+  width: 60cqi;
+  aspect-ratio: 1;
+  background: rgb(255 214 60);
+  clip-path: polygon(
+    50% 0,
+    61% 30%,
+    95% 20%,
+    72% 47%,
+    100% 70%,
+    65% 68%,
+    58% 100%,
+    45% 72%,
+    12% 92%,
+    28% 60%,
+    0 40%,
+    33% 34%
+  );
+  animation: ouv-choc var(--duree) ease-out both;
+}
+
+.fx-bulle {
+  top: -24%;
+  right: -22%;
+  display: grid;
+  place-items: center;
+  padding: 3cqi 5cqi;
+  font-family: var(--bandeau-police);
+  font-size: 13cqi;
+  font-weight: 800;
+  line-height: 1;
+  color: rgb(20 20 24);
+  white-space: nowrap;
+  background: rgb(255 255 255);
+  border: 1.2cqi solid rgb(20 20 24);
+  border-radius: 50%;
+  animation: ouv-bulle var(--duree) ease-out both;
+}
+
+/* --- Fantasy héroïque : sceau doré, le sachet s'enroule comme un parchemin --- */
+@keyframes ouv-sceau-or {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  6% {
+    opacity: 1;
+    transform: none;
+  }
+
+  12% {
+    transform: scale(0.9);
+  }
+
+  14% {
+    transform: scale(1.03);
+  }
+
+  24.9% {
+    opacity: 1;
+    transform: none;
+  }
+
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ouv-moitie {
+  0%,
+  24.9% {
+    opacity: 0;
+    transform: none;
+  }
+
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+
+  38%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--mx), 4cqi) rotate(var(--mr));
+  }
+}
+
+@keyframes ouv-enroule {
+  from {
+    clip-path: inset(0 -20% -20% -20%);
+  }
+
+  to {
+    clip-path: inset(100% -20% -20% -20%);
+  }
+}
+
+@keyframes ouv-rouleau {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  4% {
+    opacity: 1;
+  }
+
+  90% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(162cqi);
+  }
+}
+
+@keyframes ouv-poussiere {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(3cqi, -30cqi) scale(0.3);
+  }
+}
+
+.ouverture--parchemin .sachet__sceau {
+  opacity: 0;
+}
+
+.ouverture--parchemin .sachet__fenetre {
+  animation: ouv-efface calc(var(--duree) * 0.06) ease calc(var(--duree) * 0.24) both;
+}
+
+.ouverture--parchemin .ouverture__sachet {
+  animation: ouv-enroule calc(var(--duree) * 0.32) ease-in-out calc(var(--duree) * 0.31) both;
+}
+
+.fx-lueur-or {
+  top: -26%;
+  left: 20%;
+  width: 60%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, rgb(255 210 120 / 85%), transparent);
+  animation: ouv-flash calc(var(--duree) * 0.25) ease-out calc(var(--duree) * 0.12) both;
+}
+
+.fx-sceau-or,
+.fx-moitie {
+  top: 0;
+  left: 39%;
+  width: 22cqi;
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle, transparent 30%, rgb(120 22 22 / 70%) 31% 34%, transparent 35%),
+    radial-gradient(circle at 34% 28%, rgb(255 154 144), rgb(190 40 44) 45%, rgb(110 16 22));
+  border-radius: 50%;
+  box-shadow: 0 0 4cqi rgb(255 200 110 / 70%);
+}
+
+.fx-sceau-or {
+  animation: ouv-sceau-or var(--duree) ease-out both;
+}
+
+.fx-sceau-or__fissure {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fx-sceau-or__fissure path {
+  fill: none;
+  stroke: rgb(255 240 190);
+  stroke-width: 2.4;
+  stroke-dasharray: 100;
+  filter: drop-shadow(0 0 3px rgb(255 210 120));
+  animation: ouv-dessine calc(var(--duree) * 0.09) linear calc(var(--duree) * 0.14) both;
+}
+
+.fx-moitie--g {
+  --mx: -40cqi;
+  --mr: -80deg;
+
+  clip-path: inset(0 50% 0 0);
+  animation: ouv-moitie var(--duree) ease-out both;
+}
+
+.fx-moitie--d {
+  --mx: 40cqi;
+  --mr: 80deg;
+
+  clip-path: inset(0 0 0 50%);
+  animation: ouv-moitie var(--duree) ease-out both;
+}
+
+.fx-rouleau {
+  top: -3cqi;
+  left: -3%;
+  width: 106%;
+  height: 7cqi;
+  background: linear-gradient(
+    180deg,
+    rgb(150 112 58),
+    rgb(238 214 160) 35%,
+    rgb(255 240 200) 50%,
+    rgb(200 164 104) 75%,
+    rgb(120 86 40)
+  );
+  border-radius: 3.5cqi;
+  box-shadow: 0 1.5cqi 3cqi rgb(0 0 0 / 40%);
+  animation: ouv-rouleau calc(var(--duree) * 0.34) ease-in-out calc(var(--duree) * 0.31) both;
+}
+
+.fx-or {
+  top: 60%;
+  width: 2cqi;
+  height: 2cqi;
+  background: rgb(255 226 140);
+  border-radius: 50%;
+  box-shadow: 0 0 2cqi rgb(255 200 90);
+  animation: ouv-poussiere calc(var(--duree) * 0.14) ease-out calc(var(--duree) * var(--t)) both;
+}
+
+/* --- Fantasy japonaise : une gaine de cristal, fissurée, vole en éclats --- */
+@keyframes ouv-facette {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fx-cristal {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Avant l'éclat, chaque groupe reste visible (pas de remplissage avant) : ses facettes
+   apparaissent une à une. */
+.fx-cristal__eclat {
+  animation: ouv-eclat calc(var(--duree) * 0.22) cubic-bezier(0.2, 0.6, 0.4, 1)
+    calc(var(--duree) * 0.53) forwards;
+}
+
+.fx-cristal__facette {
+  fill: rgb(170 215 255 / 50%);
+  stroke: rgb(240 250 255 / 85%);
+  stroke-width: 0.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ouv-facette calc(var(--duree) * 0.06) ease-out calc(var(--duree) * var(--t)) both;
+}
+
+.fx-cristal__fissures {
+  fill: none;
+  stroke: rgb(255 255 255);
+  stroke-width: 1.6;
+  stroke-dasharray: 100;
+  filter: drop-shadow(0 0 2px rgb(200 235 255));
+  animation:
+    ouv-dessine calc(var(--duree) * 0.12) linear calc(var(--duree) * 0.4) both,
+    ouv-efface 1ms linear calc(var(--duree) * 0.53) both;
+}
+
+.ouverture--cristal .ouverture__sachet {
+  animation: ouv-efface 1ms linear calc(var(--duree) * 0.53) both;
+}
+
+/* --- Extensions classiques : les cinq couleurs tournent et se rejoignent --- */
+@keyframes ouv-tourne {
+  from {
+    transform: rotate(0);
+  }
+
+  to {
+    transform: rotate(1150deg);
+  }
+}
+
+@keyframes ouv-orbe {
+  0% {
+    opacity: 0;
+    transform: translateY(-100cqi) scale(0.2);
+  }
+
+  8% {
+    opacity: 1;
+    transform: translateY(-100cqi) scale(1.25);
+  }
+
+  14% {
+    transform: translateY(-100cqi) scale(1);
+  }
+
+  80% {
+    opacity: 1;
+    transform: translateY(-86cqi);
+  }
+
+  98% {
+    opacity: 1;
+    transform: translateY(0) scale(0.6);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+}
+
+@keyframes ouv-arc {
+  0% {
+    opacity: 0;
+    transform: rotate(0);
+  }
+
+  80% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(540deg);
+  }
+}
+
+@keyframes ouv-onde {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.fx-orbites {
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  animation: ouv-tourne calc(var(--duree) * 0.45) cubic-bezier(0.5, 0, 0.9, 0.6)
+    calc(var(--duree) * 0.04) both;
+}
+
+.fx-orbite {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: rotate(calc(var(--i) * 72deg));
+}
+
+.fx-orbe {
+  position: absolute;
+  top: -4.5cqi;
+  left: -4.5cqi;
+  width: 9cqi;
+  height: 9cqi;
+  background: var(--orbe);
+  border-radius: 50%;
+  box-shadow:
+    0 0 3cqi 1cqi var(--orbe),
+    0 0 8cqi 2cqi var(--orbe-lueur);
+  animation: ouv-orbe calc(var(--duree) * 0.46) ease-in calc(var(--duree) * 0.03) both;
+}
+
+.fx-orbe--blanc {
+  --orbe: rgb(255 248 220);
+  --orbe-lueur: rgb(255 240 190 / 60%);
+}
+
+.fx-orbe--bleu {
+  --orbe: rgb(80 160 255);
+  --orbe-lueur: rgb(80 160 255 / 60%);
+}
+
+.fx-orbe--noir {
+  --orbe: rgb(120 90 150);
+  --orbe-lueur: rgb(170 130 210 / 60%);
+}
+
+.fx-orbe--rouge {
+  --orbe: rgb(255 90 60);
+  --orbe-lueur: rgb(255 110 70 / 60%);
+}
+
+.fx-orbe--vert {
+  --orbe: rgb(70 200 110);
+  --orbe-lueur: rgb(80 210 120 / 60%);
+}
+
+.fx-arc {
+  inset: -18% -40%;
+  background: conic-gradient(
+    from 0deg,
+    rgb(255 248 220 / 0%),
+    rgb(255 248 220 / 35%),
+    rgb(80 160 255 / 35%),
+    rgb(170 130 210 / 35%),
+    rgb(255 90 60 / 35%),
+    rgb(70 200 110 / 35%),
+    rgb(255 248 220 / 0%)
+  );
+  border-radius: 50%;
+  mask-image: radial-gradient(closest-side, transparent 70%, black 76%, transparent 84%);
+  animation: ouv-arc calc(var(--duree) * 0.4) ease-in calc(var(--duree) * 0.06) both;
+}
+
+.fx-onde {
+  top: 50%;
+  left: 50%;
+  width: 180cqi;
+  height: 180cqi;
+  margin: -90cqi 0 0 -90cqi;
+  border: 1.5cqi solid rgb(255 255 255 / 80%);
+  border-radius: 50%;
+  animation: ouv-onde calc(var(--duree) * 0.14) ease-out calc(var(--duree) * 0.48) both;
+}
+
+.ouverture--cinq-couleurs .sachet__fenetre {
+  animation-delay: calc(var(--duree) * 0.38);
+}
+
+.ouverture--cinq-couleurs .ouverture__sachet {
+  animation: ouv-eclate calc(var(--duree) * 0.03) ease-out calc(var(--duree) * 0.49) both;
+}
+
+.ouverture--cinq-couleurs .ouverture__cartes {
+  animation: ouv-apparait calc(var(--duree) * 0.1) ease-out calc(var(--duree) * 0.5) both;
+}
+
+/* --- Animations réduites : un simple fondu, sans mouvement ni décor --- */
+.ouverture--fondu .ouverture__sachet {
+  animation: ouv-efface calc(var(--duree) * 0.5) ease both;
+}
+
+.ouverture--fondu .ouverture__cartes {
+  animation: ouv-montre calc(var(--duree) * 0.6) ease calc(var(--duree) * 0.4) both;
+}
+
+/* Dans l'en-tête de l'écran d'ouverture, le titre tient sur une ligne : le badge passe sur deux
+   lignes s'il le faut. */
+.scelle__titre {
+  white-space: nowrap;
+}
+
+/* Pendant la révélation, le badge « Simulation approximative » sous l'en-tête. */
+.scelle__simulation {
+  margin: 0 0 0.25rem;
+  text-align: center;
+}
+
+@media (max-width: 30rem) {
+  .scelle__titre {
+    font-size: 1.2rem;
+  }
+
+  .scelle__entete .badge-simulation {
+    flex: 0 1 auto;
+    max-width: 8.5rem;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* --- Révélation des cartes : une à la fois, effets de rareté autour ou derrière --- */
+.scelle__passer {
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+  background: none;
+  border: none;
+}
+
+.revelation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+
+.revelation__tete {
+  position: relative;
+  z-index: 3;
+  padding: 0.5rem 1rem 0;
+  text-align: center;
+}
+
+.revelation__rarete {
+  margin: 0;
+  font-family: var(--police-titres);
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: var(--texte-doux);
+}
+
+.revelation__rarete[data-palier] {
+  animation: rev-apparait 0.4s ease 0.25s both;
+}
+
+.revelation__rarete[data-palier='peu-commune'] {
+  color: rgb(223 231 247);
+}
+
+.revelation__rarete[data-palier='rare'] {
+  color: rgb(242 193 78);
+}
+
+.revelation__rarete[data-palier='mythique'] {
+  color: rgb(255 154 92);
+}
+
+.revelation__position {
+  margin: 0.1rem 0 0;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+.revelation__scene {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  padding: 1.5rem 0;
+  overflow: hidden;
+}
+
+/* La place de la carte : une carte entière, à l'échelle de l'écran. */
+.revelation__place {
+  position: relative;
+  z-index: 1;
+  width: max(8.5rem, min(15rem, 62vw, calc((100dvh - 21rem) * 63 / 88)));
+  aspect-ratio: 63 / 88;
+}
+
+.revelation__carte {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: 4.5% / 3.2%;
+  box-shadow: none;
+  perspective: 60rem;
+}
+
+.revelation__carte:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.revelation__entree {
+  position: absolute;
+  inset: 0;
+  animation: rev-entre 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+/* La carte en 3D : le dos devant, la face derrière ; retournée, la face vient devant. */
+.carte3d {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.carte3d--retournee {
+  transform: rotateY(180deg);
+}
+
+.carte3d__dos,
+.carte3d__recto {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4.5% / 3.2%;
+  box-shadow: 0 0.6rem 1.6rem rgb(0 0 0 / 45%);
+  backface-visibility: hidden;
+}
+
+.carte3d__dos {
+  container-type: inline-size;
+}
+
+.carte3d__recto {
+  transform: rotateY(180deg);
+}
+
+.carte3d__face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: rev-autre-face 0.4s ease both;
+}
+
+/* L'image d'une carte, entière et telle quelle (ni filtre ni effet). */
+.carte-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Une carte sans image : un cadre de l'appli et son nom. */
+.carte-vide {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0.5rem;
+  box-sizing: border-box;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--texte);
+  text-align: center;
+  background: var(--surface);
+  border: 2px solid var(--bordure-forte);
+  border-radius: inherit;
+}
+
+.revelation__pied {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0 1rem 0.5rem;
+}
+
+.revelation__faces {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+.revelation__autre-face {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 999px;
+}
+
+.revelation__points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+  padding: 0;
+  margin: 0.3rem 0 0;
+  list-style: none;
+}
+
+.revelation__point {
+  width: 8px;
+  height: 8px;
+  background: color-mix(in srgb, var(--texte) 25%, transparent);
+  border-radius: 50%;
+  transition: background 0.3s ease;
+}
+
+.revelation__point--vu {
+  background: var(--accent);
+}
+
+.revelation__aide {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+  text-align: center;
+}
+
+@keyframes rev-entre {
+  from {
+    opacity: 0;
+    transform: translateX(3rem) scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rev-autre-face {
+  from {
+    transform: rotateY(90deg);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes rev-apparait {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rev-tourne {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rev-eclair {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  20% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@keyframes rev-onde {
+  0% {
+    opacity: 0;
+    transform: scale(1);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.28);
+  }
+}
+
+@keyframes rev-scintille {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rev-braise {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(1);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-11rem) scale(0.3);
+  }
+}
+
+@keyframes rev-halo-argent {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1.5px rgb(201 211 230);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 2px rgb(238 243 255),
+      0 0 14px 2px rgb(220 230 255 / 50%);
+  }
+}
+
+@keyframes rev-halo-or {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgb(242 193 78),
+      0 0 14px 2px rgb(242 193 78 / 45%);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 2px rgb(255 217 120),
+      0 0 30px 8px rgb(242 193 78 / 75%);
+  }
+}
+
+@keyframes rev-halo-mythique {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgb(255 122 60),
+      0 0 18px 4px rgb(255 90 40 / 55%);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 3px rgb(255 176 112),
+      0 0 40px 12px rgb(255 90 40 / 85%);
+  }
+}
+
+/* Les effets autour de la carte : jamais sur elle (le bouton de la carte est au-dessus). */
+.fx-rev {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.fx-rev > * {
+  position: absolute;
+}
+
+.fx-rev-halo {
+  inset: 0;
+  z-index: 1;
+  border-radius: 4.5% / 3.2%;
+  animation:
+    rev-apparait 0.4s ease 0.3s both,
+    rev-halo-argent 2.4s ease-in-out 0.3s infinite;
+}
+
+.fx-rev--rare .fx-rev-halo {
+  animation:
+    rev-apparait 0.4s ease 0.3s both,
+    rev-halo-or 2.4s ease-in-out 0.3s infinite;
+}
+
+.fx-rev--mythique .fx-rev-halo {
+  animation:
+    rev-apparait 0.4s ease 0.3s both,
+    rev-halo-mythique 2s ease-in-out 0.3s infinite;
+}
+
+.fx-rev-onde {
+  inset: -10px;
+  border: 2px solid rgb(223 231 247);
+  border-radius: 1rem;
+  animation: rev-onde 0.9s ease-out 0.3s both;
+}
+
+/* Les rayons, derrière la carte : un cône de lumière qui tourne, fondu vers l'extérieur. */
+.fx-rev-rayons {
+  inset: -30% -55%;
+  z-index: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(242 193 78 / 55%) 0 7deg, transparent 7deg 18deg);
+  mask-image: radial-gradient(circle, rgb(0 0 0) 18%, transparent 62%);
+  animation:
+    rev-apparait 0.5s ease 0.3s both,
+    rev-tourne 9s linear infinite;
+}
+
+.fx-rev--mythique .fx-rev-rayons {
+  background: repeating-conic-gradient(
+    rgb(255 110 50 / 70%) 0 6deg,
+    rgb(255 200 90 / 25%) 6deg 9deg,
+    transparent 9deg 16deg
+  );
+  animation-duration: 0.5s, 6s;
+}
+
+/* Le liseré arc-en-ciel d'une brillante : un dégradé qui tourne, derrière la carte. */
+.fx-rev-arc {
+  inset: -4px;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 5.5% / 4%;
+  animation: rev-apparait 0.4s ease 0.3s both;
+}
+
+.fx-rev-arc > span {
+  position: absolute;
+  inset: -50%;
+  background: conic-gradient(
+    rgb(255 77 109),
+    rgb(255 179 71),
+    rgb(255 242 117),
+    rgb(92 255 157),
+    rgb(77 216 255),
+    rgb(138 125 255),
+    rgb(255 107 214),
+    rgb(255 77 109)
+  );
+  animation: rev-tourne 3s linear infinite;
+}
+
+.fx-rev-eclat {
+  z-index: 3;
+  font-size: 0.9rem;
+  line-height: 1;
+  color: rgb(255 244 194);
+  text-shadow: 0 0 6px rgb(255 227 138);
+  animation: rev-scintille 1.8s ease-in-out infinite;
+}
+
+/* Les effets de la scène, derrière la carte : voile, éclair, braises. */
+.fx-rev-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.fx-rev-scene > * {
+  position: absolute;
+}
+
+.fx-rev-voile {
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgb(120 30 10 / 55%), rgb(0 0 0 / 75%) 70%);
+  animation: rev-apparait 0.5s ease 0.25s both;
+}
+
+.fx-rev-eclair {
+  top: 50%;
+  left: 50%;
+  width: 28rem;
+  height: 28rem;
+  margin: -14rem 0 0 -14rem;
+  background: radial-gradient(
+    circle,
+    rgb(255 245 210 / 95%),
+    rgb(242 193 78 / 35%) 35%,
+    transparent 65%
+  );
+  border-radius: 50%;
+  animation: rev-eclair 0.9s ease-out 0.25s both;
+}
+
+.fx-rev-scene--mythique .fx-rev-eclair {
+  width: 32rem;
+  height: 32rem;
+  margin: -16rem 0 0 -16rem;
+  background: radial-gradient(
+    circle,
+    rgb(255 230 200 / 95%),
+    rgb(255 120 60 / 40%) 35%,
+    transparent 65%
+  );
+}
+
+.fx-rev-braise {
+  bottom: 8%;
+  width: 5px;
+  height: 5px;
+  background: rgb(255 176 112);
+  border-radius: 50%;
+  box-shadow: 0 0 8px 2px rgb(255 106 42);
+  animation: rev-braise 2.2s ease-out infinite;
+}
+
+/* --- Résumé d'un booster : la grille des cartes, en cascade --- */
+.resume {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 44rem;
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.resume__legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  padding: 0.15rem 1rem 0.5rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+  list-style: none;
+}
+
+.resume__legende li {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.resume__pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.resume__pastille--mythique {
+  background: rgb(255 122 60);
+}
+
+.resume__pastille--rare {
+  background: rgb(242 193 78);
+}
+
+.resume__pastille--brillante {
+  background: conic-gradient(
+    rgb(255 77 109),
+    rgb(255 242 117),
+    rgb(77 216 255),
+    rgb(255 107 214),
+    rgb(255 77 109)
+  );
+}
+
+.resume__pastille--peu-commune {
+  background: rgb(201 211 230);
+}
+
+.resume__pastille--commune {
+  background: rgb(107 114 128);
+}
+
+.resume__grille {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem 0.6rem;
+  align-content: start;
+  padding: 0.6rem 1rem;
+  margin: 0;
+  overflow: auto;
+  list-style: none;
+  isolation: isolate;
+}
+
+@media (min-width: 40rem) {
+  .resume__grille {
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  }
+}
+
+.resume__carte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.resume__cadre {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+}
+
+/* La cascade : chaque morceau de la carte arrive avec son rang (`--i`), sans que la carte
+   crée sa propre pile d'affichage (les effets restent sous toutes les cartes). */
+.resume__cadre > *,
+.resume__autre-face {
+  animation: rev-cascade 0.5s cubic-bezier(0.2, 0.7, 0.3, 1.2) calc(var(--i) * 0.1s) backwards;
+}
+
+.resume__image {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: none;
+  border: none;
+  border-radius: 4.5% / 3.2%;
+  box-shadow: 0 0.2rem 0.5rem rgb(0 0 0 / 40%);
+}
+
+.resume__image:disabled {
+  cursor: default;
+}
+
+.resume__image:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.fx-rev--petit .fx-rev-rayons {
+  inset: -30%;
+}
+
+.fx-rev--petit .fx-rev-arc {
+  inset: -3px;
+}
+
+.fx-rev--petit .fx-rev-eclat {
+  font-size: 0.8rem;
+}
+
+.resume__autre-face {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  font-size: 1.1rem;
+  border-radius: 50%;
+}
+
+.resume__aide {
+  margin: 0;
+  padding: 0 1rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+.resume__actions {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem 0.9rem;
+  border-top: 1px solid var(--bordure);
+}
+
+.resume__actions > button {
+  min-height: 2.75rem;
+  border-radius: 0.6rem;
+}
+
+.resume__suivant {
+  font-weight: 800;
+  color: var(--bouton-texte);
+  background: var(--bouton-fond);
+  border: none;
+  box-shadow: var(--bouton-ombre);
+}
+
+@keyframes rev-cascade {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.4);
+  }
+
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- Bilan du scellé --- */
+.bilan {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.bilan__bandeau {
+  position: relative;
+  flex: none;
+  height: 7rem;
+  overflow: hidden;
+  background: rgb(var(--bandeau-rgb));
+}
+
+@media (min-width: 40rem) {
+  .bilan__bandeau {
+    margin: 0 1rem;
+    border-radius: 0.75rem;
+  }
+}
+
+/* L'illustration seule, telle quelle ; le dégradé est un calque posé dessus. */
+.bilan__image {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 70%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+}
+
+.bilan__degrade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--bandeau-rgb)) 0%,
+      rgb(var(--bandeau-rgb) / 80%) 34%,
+      rgb(var(--bandeau-rgb) / 0%) 72%
+    ),
+    linear-gradient(180deg, transparent 50%, rgb(0 0 0 / 50%) 100%);
+}
+
+.bilan__titres {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  justify-content: flex-end;
+  padding: 0.6rem 0.75rem;
+}
+
+.bilan__surtitre {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: rgb(255 255 255 / 85%);
+  text-transform: uppercase;
+}
+
+.bilan__symbole {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  background: rgb(244 241 234);
+  border-radius: 50%;
+}
+
+.bilan__extension {
+  font-family: var(--bandeau-police, var(--police-titres));
+  font-size: 1.4rem;
+  line-height: 1.05;
+  color: var(--bandeau-titre, rgb(255 255 255));
+  text-shadow: 0 2px 5px rgb(0 0 0 / 70%);
+}
+
+.bilan__credit {
+  margin: 0;
+  font-size: 0.6rem;
+  color: rgb(255 255 255 / 85%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+.bilan__corps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.bilan__resume {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}
+
+.bilan__resume:focus {
+  outline: none;
+}
+
+.bilan__simulation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.bilan__simulation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.bilan__intertitre {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--texte-doux);
+  text-transform: uppercase;
+}
+
+.bilan__rares {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.6rem 0.4rem 0.8rem;
+  margin: -0.4rem -0.4rem 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.bilan__rare {
+  flex: none;
+  width: 4.5rem;
+}
+
+.bilan__rare-carte {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 63 / 88;
+  padding: 0;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: none;
+  border: none;
+  border-radius: 4.5% / 3.2%;
+  box-shadow:
+    0 0 0 2px rgb(242 193 78),
+    0 0 14px 3px rgb(242 193 78 / 50%);
+}
+
+.bilan__rare[data-palier='mythique'] .bilan__rare-carte {
+  box-shadow:
+    0 0 0 2px rgb(255 122 60),
+    0 0 14px 3px rgb(255 90 40 / 55%);
+}
+
+.bilan__rare-carte:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.bilan__couleurs.color-summary {
+  display: block;
+  margin: 0;
+}
+
+.bilan__decks {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding: 0.8rem 1rem;
+  color: var(--sur-accent);
+  text-decoration: none;
+  background: var(--accent);
+  border-radius: 0.6rem;
+  box-shadow: var(--ombre);
+}
+
+.bilan__decks small {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.bilan__lot {
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.bilan__rejouer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.bilan__lien {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  font-size: 0.9rem;
+  color: var(--accent);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+/* --- Révélation, résumé et bilan en animations réduites : de simples fondus --- */
+.scelle--fondu .revelation__entree,
+.scelle--fondu .carte3d__face,
+.scelle--fondu .resume__cadre > *,
+.scelle--fondu .resume__autre-face {
+  animation-name: rev-apparait;
+}
+
+.scelle--fondu .carte3d,
+.scelle--fondu .carte3d--retournee,
+.scelle--fondu .carte3d__recto {
+  transform: none;
+  transition: none;
+}
+
+.scelle--fondu .carte3d__dos,
+.scelle--fondu .carte3d__recto {
+  transition: opacity 0.4s ease;
+}
+
+.scelle--fondu .carte3d__recto,
+.scelle--fondu .carte3d--retournee .carte3d__dos {
+  opacity: 0;
+}
+
+.scelle--fondu .carte3d--retournee .carte3d__recto {
+  opacity: 1;
+}
+
+/* Les effets apparaissent en fondu et restent immobiles. */
+.scelle--fondu .fx-rev > *,
+.scelle--fondu .fx-rev-arc > span,
+.scelle--fondu .fx-rev-scene > * {
+  animation: rev-apparait 0.5s ease both;
+}
+
+.scelle--fondu .fx-rev-halo {
+  box-shadow:
+    0 0 0 2px rgb(223 231 247),
+    0 0 14px 2px rgb(220 230 255 / 50%);
+}
+
+.scelle--fondu .fx-rev--rare .fx-rev-halo {
+  box-shadow:
+    0 0 0 2px rgb(242 193 78),
+    0 0 22px 5px rgb(242 193 78 / 60%);
+}
+
+.scelle--fondu .fx-rev--mythique .fx-rev-halo {
+  box-shadow:
+    0 0 0 2px rgb(255 122 60),
+    0 0 28px 8px rgb(255 90 40 / 70%);
+}
+
+.scelle--fondu .fx-rev-eclair,
+.scelle--fondu .fx-rev-onde,
+.scelle--fondu .fx-rev-braise {
+  display: none;
+}

@@ -10,6 +10,7 @@ import {
 import { artistsOf, bannerCards, MAX_SCROLLING, type BannerSource } from '../../domain/sets/banner';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { defaultStyle, styleOf } from '../../domain/sets/set-style';
+import { setKeywords } from '../../domain/sets/set-keywords';
 import { useServices } from '../app/services';
 import { useAppearance } from '../app/appearance';
 import { useSetFavorites } from '../backdrop/backdrop-favorites';
@@ -159,6 +160,12 @@ export function SetBanner({
   const universesBeyond = cards
     ? isUniversesBeyondSet(cards, { code: setCode, name: setInfo?.name ?? title })
     : false;
+  // Les mots-clés de la fiche (sinon ceux du nom) : les marquantes qui en portent un sortent
+  // plus souvent.
+  const keywords = useMemo(
+    () => setKeywords(sheet, setInfo?.name ?? title),
+    [sheet, setInfo?.name, title],
+  );
   const result = useMemo(
     () =>
       cards
@@ -166,9 +173,10 @@ export function SetBanner({
             favorites,
             representatives,
             chosen: prefs.card,
+            keywords,
           })
         : undefined,
-    [cards, setCode, prefs, representatives, favorites],
+    [cards, setCode, prefs, representatives, favorites, keywords],
   );
 
   // Ce que montre le bandeau : ton image, les terrains qui défilent, ou une illustration.

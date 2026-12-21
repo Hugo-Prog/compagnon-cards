@@ -11,7 +11,7 @@ afterEach(async () => {
 });
 
 const lot = (id: string, set: string): Pool => ({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id,
   name: `Lot ${id}`,
   set,
@@ -67,5 +67,17 @@ describe('DexiePoolStore', () => {
       cards: [],
     });
     expect((await store.get('ancien'))?.extraSets).toEqual([]);
+  });
+
+  it('garde la graine d’un lot simulé, et n’en invente pas pour un lot réel', async () => {
+    db = new CompagnonDatabase('test-pools-graine');
+    const store = new DexiePoolStore(db);
+    await store.save({ ...lot('s', 'spm'), origin: 'virtual', seed: 'graine-1' });
+    await store.save(lot('r', 'spm'));
+
+    expect(await store.get('s')).toMatchObject({ origin: 'virtual', seed: 'graine-1' });
+    expect((await db.pools.get('s'))?.seed).toBe('graine-1');
+    expect(await store.get('r')).not.toHaveProperty('seed');
+    expect(await db.pools.get('r')).not.toHaveProperty('seed');
   });
 });

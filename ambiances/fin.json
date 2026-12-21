@@ -26,5 +26,7 @@
       "shape": "menu"
     }
   ],
-  "representatives": []
+  "representatives": [],
+  "ouverture": "cristal",
+  "motsCles": ["Cloud", "Tifa", "Sephiroth", "Squall", "Terra", "Lightning", "Chocobo", "Moogle"]
 }

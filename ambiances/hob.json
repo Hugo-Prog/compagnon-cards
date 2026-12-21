@@ -14,5 +14,7 @@
       "shape": "cadre"
     }
   ],
-  "representatives": []
+  "representatives": [],
+  "ouverture": "parchemin",
+  "motsCles": ["Bilbo", "Gandalf", "Thorin", "Smaug", "Bard", "Thranduil", "Gollum"]
 }

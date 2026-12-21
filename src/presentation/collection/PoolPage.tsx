@@ -28,13 +28,10 @@ import { ScanPanel } from './ScanPanel';
 import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
 import { backState } from '../app/use-back-to';
 import { useWideScreen } from '../app/use-wide-screen';
+import { ColorSummary, GROUP_ORDER } from './ColorSummary';
 
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];
-
-const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'colorless', 'token'];
-/** Les groupes de couleur proprement dits, sans les jetons. */
-const COLOR_GROUPS = GROUP_ORDER.filter((g) => g !== 'token');
 
 /**
  * Écran d'un lot : saisie des cartes, contenu, export. Sur ordinateur, les extensions du lot,
@@ -79,6 +76,8 @@ export function PoolPage() {
   }
 
   const add = (cardId: string, count = 1) => collectionStore.getState().add(pool.id, cardId, count);
+  // Un lot simulé (scellé) a ses propres decks proposés : ses cartes ne sont pas possédées.
+  const simulated = pool.origin === 'virtual';
 
   return (
     <section className="pool" aria-labelledby="titre-lot">
@@ -136,7 +135,7 @@ export function PoolPage() {
                     ordinateur, ils sont dans la colonne de droite). */}
                 {!wide && contents.length > 0 && (
                   <Link
-                    to={proposalsPath(setCode)}
+                    to={proposalsPath(setCode, simulated ? pool.id : undefined)}
                     {...backState(poolPath(setCode, pool.id), pool.name)}
                     className="button-like button-primary pool__decks"
                   >
@@ -160,7 +159,7 @@ export function PoolPage() {
                 {tokens > 0 && ' Les jetons ne comptent pas : ce sont des cartes annexes.'}
               </p>
               <Link
-                to={proposalsPath(setCode)}
+                to={proposalsPath(setCode, simulated ? pool.id : undefined)}
                 {...backState(poolPath(setCode, pool.id), pool.name)}
                 className="button-like button-primary"
               >
@@ -765,32 +764,6 @@ function PoolContents({ contents, poolId }: { contents: PoolCard[]; poolId: stri
         </CardSheet>
       )}
     </>
-  );
-}
-
-/** Répartition des couleurs du lot, en barres (sur grand écran, à côté des cartes). */
-function ColorSummary({ contents }: { contents: PoolCard[] }) {
-  const counts = countByColorGroup(contents);
-  const max = Math.max(1, ...COLOR_GROUPS.map((g) => counts[g] ?? 0));
-  return (
-    <div className="panel color-summary">
-      <h3>Couleurs du lot</h3>
-      <ul className="color-summary__list">
-        {COLOR_GROUPS.filter((g) => counts[g]).map((g) => (
-          <li key={g} className="color-summary__row">
-            <span className={`color-dot color-dot--${g}`} aria-hidden="true" />
-            <span className="color-summary__label">{POOL_GROUP_LABELS[g]}</span>
-            <span className="color-summary__track" aria-hidden="true">
-              <span
-                className={`color-summary__bar tile__frame--${g}`}
-                style={{ width: `${String(((counts[g] ?? 0) / max) * 100)}%` }}
-              />
-            </span>
-            <span className="color-summary__count">{counts[g]}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 

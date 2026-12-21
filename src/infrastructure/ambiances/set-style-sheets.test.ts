@@ -37,8 +37,23 @@ describe('fiches de style des extensions', () => {
       { ...FICHE, styles: [{ ...style, accent: 'rouge' }] },
       { ...FICHE, styles: [{ ...style, image: 'https://exemple.test/x.png' }] },
       { ...FICHE, representatives: ['12'] },
+      { ...FICHE, ouverture: 'confettis' },
+      { ...FICHE, motsCles: 'Spider-Man' },
+      { ...FICHE, motsCles: ['x'] },
+      { ...FICHE, motsCles: ['—'] },
     ];
     for (const faute of fautes) expect(() => parseSetStyleSheet(faute)).toThrow();
+  });
+
+  it('lit l’ouverture signature et les mots-clés, facultatifs', () => {
+    const fiche = parseSetStyleSheet({
+      ...FICHE,
+      ouverture: 'parchemin',
+      motsCles: [' Bilbo ', 'Smaug'],
+    });
+    expect(fiche.ouverture).toBe('parchemin');
+    expect(fiche.motsCles).toEqual(['Bilbo', 'Smaug']);
+    expect(parseSetStyleSheet(FICHE).ouverture).toBeUndefined();
   });
 
   it('exige que le fichier porte le nom de son extension', () => {
@@ -50,5 +65,15 @@ describe('fiches de style des extensions', () => {
     const fiches = bundledSetStyleSheets();
     expect(Object.keys(fiches)).toEqual(expect.arrayContaining(['fin', 'hob', 'trk']));
     expect(fiches.fin?.styles.map((s) => s.id)).toEqual(['clair', 'menu']);
+    // Ouvertures signatures et mots-clés décidés avec Hugo (21 décembre 2026).
+    expect(fiches.spm).toMatchObject({ ouverture: 'bd' });
+    expect(fiches.spm?.motsCles).toContain('Miles Morales');
+    expect(fiches.trk).toMatchObject({ ouverture: 'dematerialisation' });
+    expect(fiches.hob).toMatchObject({ ouverture: 'parchemin' });
+    expect(fiches.ltr).toMatchObject({ ouverture: 'parchemin' });
+    expect(fiches.fin).toMatchObject({ ouverture: 'cristal' });
+    expect(fiches.msh).toMatchObject({ ouverture: 'bd' });
+    expect(fiches.tla?.ouverture).toBeUndefined();
+    expect(fiches.tla?.motsCles).toEqual(['Aang', 'Katara', 'Sokka', 'Zuko', 'Toph', 'Appa']);
   });
 });

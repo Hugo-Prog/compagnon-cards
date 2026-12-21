@@ -85,6 +85,19 @@ describe('CacheStorageImageCache', () => {
     });
   });
 
+  it('accepte les dos de cartes de backs.scryfall.io', async () => {
+    const fetch = () => Promise.resolve(new Response('dos'));
+    const cache = new CacheStorageImageCache({
+      caches: memoryCaches().caches,
+      fetch,
+      queue: instantQueue(),
+    });
+
+    await expect(
+      cache.save('https://backs.scryfall.io/large/a/b/abcdef01-2345-4678-9abc-def012345678.jpg'),
+    ).resolves.toEqual({ bytes: 3 });
+  });
+
   it('passe par la file d’attente : 100 ms au moins entre deux téléchargements', async () => {
     let now = 0;
     const sleeps: number[] = [];

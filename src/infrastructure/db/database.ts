@@ -37,6 +37,8 @@ export interface PoolRecord {
   /** Extensions complémentaires ; absent avant la version 5 de la base. */
   extraSets?: string[];
   origin: 'real' | 'virtual';
+  /** Graine de l'ouverture d'un lot simulé (schéma 3, version 9 de la base) ; facultative. */
+  seed?: string;
   createdAt: string;
   updatedAt: string;
   cards: { cardId: string; qty: number }[];
@@ -161,5 +163,19 @@ export class CompagnonDatabase extends Dexie {
           await backgrounds.delete(legacy);
         }
       });
+    // Version 9 (v0.5) : scellé simulé. Les lots passent au schéma 3, qui permet de garder la
+    // graine de l'ouverture d'un lot simulé ; un lot existant n'en a pas (il n'a pas été ouvert
+    // dans l'appli). Ses cartes et ses extensions ne changent pas.
+    this.version(9)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table<PoolRecord>('pools')
+          .toCollection()
+          .modify((pool) => {
+            pool.extraSets ??= [];
+            pool.schemaVersion = 3;
+          }),
+      );
   }
 }

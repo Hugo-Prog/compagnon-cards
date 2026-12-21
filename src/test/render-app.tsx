@@ -66,6 +66,12 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
     scanCards: () => Promise.resolve({ findings: [], unknown: [] }),
     backgroundImages: createBackgroundImages(memoryBackgrounds()),
     setStyles: {},
+    sealed: {
+      hasProfile: () => false,
+      sourceOf: () => undefined,
+      start: () => Promise.resolve({ kind: 'no-profile' }),
+      replay: never,
+    },
     ...overrides,
   };
 }

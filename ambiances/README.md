@@ -38,4 +38,15 @@ de cartes. Les illustrations viennent de Scryfall au moment de l'affichage, avec
   « code/numéro », choisies à la main en regardant la galerie (les favorites qu'on y met avec
   l'étoile donnent une bonne liste). Vide : les terrains de l'extension servent.
 
-Une extension sans fiche prend un dégradé de sa couleur dominante, et ses terrains.
+- `ouverture` (facultatif) : l'ouverture signature des boosters de l'extension, celle que donnent
+  le bouton « Ouvrir » et le toucher : `bd` (cases de bande dessinée, super-héros), `parchemin`
+  (sceau brisé, fantasy), `cristal` (Final Fantasy), `dematerialisation` (téléportation,
+  science-fiction) ou `cinq-couleurs` (par défaut).
+- `motsCles` (facultatif) : noms de personnages, de lieux ou de vaisseaux qui évoquent
+  l'extension (`["Bilbo", "Gandalf", "Smaug"]`). Une carte dont le nom en contient un (mot
+  entier, sans tenir compte des majuscules ni des accents) illustre en priorité les sachets
+  des boosters, et sort trois fois plus souvent parmi les cartes marquantes du bandeau. Sans
+  mots, ceux du nom de l'extension servent (sans « the », « of », « Marvel's »…).
+
+Une extension sans fiche prend un dégradé de sa couleur dominante, et ses terrains ; ses
+boosters s'ouvrent en `cinq-couleurs`.

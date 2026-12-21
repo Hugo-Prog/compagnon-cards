@@ -14,5 +14,7 @@
       "shape": "net"
     }
   ],
-  "representatives": []
+  "representatives": [],
+  "ouverture": "bd",
+  "motsCles": ["Spider-Man", "Iron Man", "Captain America", "Thor", "Hulk", "Wolverine"]
 }

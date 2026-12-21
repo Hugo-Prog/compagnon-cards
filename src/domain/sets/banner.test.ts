@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../cards/card';
 import { makeCard } from '../../test/fixtures';
-import { artistsOf, bannerCards, landCards, MAX_SCROLLING, representativeCards } from './banner';
+import {
+  artistsOf,
+  bannerCards,
+  KEYWORD_WEIGHT,
+  landCards,
+  MAX_SCROLLING,
+  pickWeightedBySeed,
+  representativeCards,
+} from './banner';
 import { defaultStyle, styleOf, type SetStyleSheet } from './set-style';
 
 const carte = (n: number, overrides: Partial<Card> = {}): Card =>
@@ -213,5 +221,57 @@ describe('fiche de style', () => {
   it('teinte le dégradé de la couleur dominante d’une extension sans fiche', () => {
     expect(defaultStyle([['G'], ['G', 'U'], ['R']]).gradient).toEqual([24, 70, 36]);
     expect(defaultStyle([[], []]).gradient).toEqual([44, 48, 64]);
+  });
+});
+
+describe('bandeau : les marquantes qui portent un mot-clé', () => {
+  // Six mythiques marquantes, dont une seule porte un mot-clé de l'extension.
+  const marquantes = [
+    carte(1, { rarity: 'mythic', name: 'Spider-Man, Héros du quartier' }),
+    ...[2, 3, 4, 5, 6].map((n) => carte(n, { rarity: 'mythic' })),
+  ];
+  const tirages = Array.from({ length: 700 }, (_, i) => (i + 0.5) / 700);
+  const frequence = (keywords: readonly string[] | undefined) =>
+    tirages.filter(
+      (seed) =>
+        bannerCards(marquantes, 'tst', { source: 'emblematic', display: 'one', seed }, { keywords })
+          .cards[0]?.id === 'c1',
+    ).length / tirages.length;
+
+  it('sort trois fois plus souvent qu’une autre marquante', () => {
+    // Sans mot-clé : 1 chance sur 6. Avec : 3 parts sur 3 + 5 = 8.
+    expect(frequence(undefined)).toBeCloseTo(1 / 6, 2);
+    expect(frequence(['Spider-Man'])).toBeCloseTo(KEYWORD_WEIGHT / (KEYWORD_WEIGHT + 5), 2);
+    // Un mot-clé qu'aucune carte ne porte ne change rien.
+    expect(frequence(['Kirk'])).toBeCloseTo(1 / 6, 2);
+  });
+
+  it('ne change rien au défilement, ni aux autres sources', () => {
+    const defile = bannerCards(
+      marquantes,
+      'tst',
+      { source: 'emblematic', display: 'scroll', seed: 0.5 },
+      { keywords: ['Spider-Man'] },
+    );
+    expect(defile.cards).toHaveLength(6);
+    const toutes = bannerCards(
+      marquantes,
+      'tst',
+      { source: 'all', display: 'one', seed: 0.1 },
+      { keywords: ['Spider-Man'] },
+    );
+    expect(toutes.cards[0]?.id).toBe('c1');
+    expect(
+      bannerCards(marquantes, 'tst', { source: 'all', display: 'one', seed: 0.2 }, {}).cards[0]?.id,
+    ).toBe('c2');
+  });
+
+  it('tire au prorata des poids, et comme sans poids si tous sont nuls', () => {
+    const [a, b] = [carte(1), carte(2)];
+    const poids = (c: Card) => (c.id === 'c1' ? 3 : 1);
+    expect(pickWeightedBySeed([a, b], 0.7, poids)?.id).toBe('c1');
+    expect(pickWeightedBySeed([a, b], 0.8, poids)?.id).toBe('c2');
+    expect(pickWeightedBySeed([a, b], 0.99, () => 0)?.id).toBe('c2');
+    expect(pickWeightedBySeed([], 0.5, poids)).toBeUndefined();
   });
 });

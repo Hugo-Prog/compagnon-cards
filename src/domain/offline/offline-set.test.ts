@@ -51,6 +51,17 @@ describe('offlineImagesOf', () => {
     ];
     expect(offlineImagesOf(cards)).toHaveLength(2);
   });
+
+  it('garde aussi le dos des cartes, une seule fois pour toute l’extension', () => {
+    const dos = 'https://backs.test/large/d/o/dos.jpg';
+    const cards = [
+      makeCard({ id: 'a', images: images('a'), backImage: dos }),
+      makeCard({ id: 'b', images: images('b'), backImage: dos }),
+    ];
+    const gardees = offlineImagesOf(cards);
+    expect(gardees.filter((i) => i.kind === 'back')).toEqual([{ url: dos, kind: 'back' }]);
+    expect(gardees).toHaveLength(5);
+  });
 });
 
 describe('estimateOfflineBytes', () => {

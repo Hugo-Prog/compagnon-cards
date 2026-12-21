@@ -34,14 +34,32 @@ export const myCardsPath = (setCode: string) => `/extensions/${setCode}/mes-cart
 export const poolPath = (setCode: string, poolId: string) =>
   `${myCardsPath(setCode)}/${encodeURIComponent(poolId)}`;
 
+/**
+ * Écran d'ouverture d'un scellé simulé (plein écran, sans le cadre de l'extension) : les
+ * boosters du lot simulé `poolId`.
+ */
+export const sealedPath = (setCode: string, poolId: string) =>
+  `/extensions/${setCode}/scelle/${encodeURIComponent(poolId)}`;
+
 /** Adresses des decks d'une extension. */
 export const decksPath = (setCode: string) => `/extensions/${setCode}/decks`;
-/** Les decks proposés à partir des cartes possédées d'une extension (onglet Mes cartes). */
-export const proposalsPath = (setCode: string) => `/extensions/${setCode}/decks/propositions`;
+/**
+ * Le lot dont viennent les decks proposés, en paramètre d'adresse : seulement pour un lot
+ * simulé, qui a ses propres propositions (sans lui, ce sont les cartes possédées).
+ */
+export const LOT_PARAM = 'lot';
+const lotQuery = (poolId?: string) =>
+  poolId === undefined ? '' : `?${LOT_PARAM}=${encodeURIComponent(poolId)}`;
+/**
+ * Les decks proposés à partir des cartes possédées d'une extension (onglet Mes cartes), ou à
+ * partir d'un seul lot simulé (`poolId`) : les 6 boosters d'un scellé.
+ */
+export const proposalsPath = (setCode: string, poolId?: string) =>
+  `/extensions/${setCode}/decks/propositions${lotQuery(poolId)}`;
 /** Tous les decks gardés, toutes extensions confondues. */
 export const ALL_DECKS_PATH = '/decks';
-export const proposalPath = (setCode: string, proposalId: string) =>
-  `${decksPath(setCode)}/proposition/${encodeURIComponent(proposalId)}`;
+export const proposalPath = (setCode: string, proposalId: string, poolId?: string) =>
+  `${decksPath(setCode)}/proposition/${encodeURIComponent(proposalId)}${lotQuery(poolId)}`;
 export const savedDeckPath = (setCode: string, deckId: string) =>
   `${decksPath(setCode)}/${encodeURIComponent(deckId)}`;
 /** Écran pour constituer un deck gardé avec ses vraies cartes. */

@@ -3,7 +3,7 @@ import type { Pool } from '../../domain/collection/pool';
 import { InvalidPoolFileError, readPoolFile, writePoolFile } from './pool-file';
 
 const lot: Pool = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: 'lot-1',
   name: 'Avant-première',
   set: 'spm',

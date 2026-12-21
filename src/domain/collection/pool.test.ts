@@ -11,6 +11,8 @@ import {
   mergeEntries,
   normalizeCollectorNumber,
   poolSize,
+  sameContents,
+  ownedPools,
   quantityOf,
   resolvePool,
   searchByName,
@@ -87,6 +89,25 @@ describe('quantités', () => {
       { cardId: 'ours', qty: 3 },
       { cardId: 'eclair', qty: 1 },
     ]);
+  });
+});
+
+describe('même contenu', () => {
+  it('compare les cartes et leurs quantités, quel que soit l’ordre ou le découpage', () => {
+    const a = [
+      { cardId: 'x', qty: 2 },
+      { cardId: 'y', qty: 1 },
+    ];
+    expect(
+      sameContents(a, [
+        { cardId: 'y', qty: 1 },
+        { cardId: 'x', qty: 1 },
+        { cardId: 'x', qty: 1 },
+      ]),
+    ).toBe(true);
+    expect(sameContents(a, [{ cardId: 'x', qty: 2 }])).toBe(false);
+    expect(sameContents(a, [...a, { cardId: 'z', qty: 1 }])).toBe(false);
+    expect(sameContents([], [])).toBe(true);
   });
 });
 
@@ -236,5 +257,13 @@ describe('groupPoolsBySet', () => {
     expect(groupes[0]?.pools.map((p) => p.id)).toEqual(['b2', 'b1']);
     expect(groupes[1]?.pools.map((p) => p.id)).toEqual(['a2', 'a1']);
     expect(groupPoolsBySet([])).toEqual([]);
+  });
+
+  it('garde les lots simulés dans la liste, sans compter leurs cartes comme possédées', () => {
+    const simule: Pool = { ...lot('s1', 'aaa', 9, 84), origin: 'virtual', seed: 'g' };
+    const groupes = groupPoolsBySet([lot('a1', 'aaa', 2, 10), simule]);
+    expect(groupes[0]?.pools.map((p) => p.id)).toEqual(['s1', 'a1']);
+    expect(groupes[0]?.total).toBe(10);
+    expect(ownedPools([simule, lot('a1', 'aaa', 2, 10)]).map((p) => p.id)).toEqual(['a1']);
   });
 });

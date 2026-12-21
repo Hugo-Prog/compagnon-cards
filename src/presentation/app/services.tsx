@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
+import type { SealedUseCases } from '../../application/boosters/sealed';
 import type { BackgroundImages } from '../../application/game/background-images';
 import type { PoolFileCodec } from '../../application/ports/pool-file-codec';
 import type { ScanCards } from '../../application/scan/scan-cards';
@@ -35,6 +36,11 @@ export interface AppServices {
   backgroundImages: BackgroundImages;
   /** Fiches de style des extensions (`ambiances/<code>.json`), par code d'extension. */
   setStyles: Readonly<Record<string, SetStyleSheet>>;
+  /**
+   * Scellé simulé : savoir si une extension a un profil de booster, commencer un scellé (lot
+   * simulé créé aussitôt) et le rejouer avec sa graine.
+   */
+  sealed: SealedUseCases;
 }
 
 const ServicesContext = createContext<AppServices | null>(null);

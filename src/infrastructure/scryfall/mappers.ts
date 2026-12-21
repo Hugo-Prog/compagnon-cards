@@ -51,6 +51,22 @@ function cardColors(card: ScryfallCard): Color[] {
   return COLORS.filter((color) => all.has(color));
 }
 
+/** Un identifiant de dos tel que Scryfall les écrit (UUID) : rien d'autre n'entre dans l'adresse. */
+const CARD_BACK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Adresse de l'image d'un dos de carte, à partir de son `card_back_id` :
+ * `https://backs.scryfall.io/large/<1er caractère>/<2e caractère>/<id>.jpg`.
+ * À confirmer en conditions réelles : Scryfall n'est pas joignable depuis les sessions de
+ * développement, ce format vient de la documentation et des adresses observées ailleurs. Une
+ * image qui ne se charge pas laisse place au dos dessiné de l'appli.
+ */
+export function cardBackImage(cardBackId: string | undefined): string | undefined {
+  if (cardBackId === undefined || !CARD_BACK_ID.test(cardBackId)) return undefined;
+  const id = cardBackId.toLowerCase();
+  return `https://backs.scryfall.io/large/${id.charAt(0)}/${id.charAt(1)}/${id}.jpg`;
+}
+
 /** Convertit une carte Scryfall en entité du domaine, en ne gardant que l'utile. */
 export function toCard(card: ScryfallCard): Card {
   const faces = card.card_faces;
@@ -87,6 +103,7 @@ export function toCard(card: ScryfallCard): Card {
     layout: card.layout,
     images: toImages(card.image_uris),
     faces: faces?.map(toFace),
+    backImage: cardBackImage(card.card_back_id),
   };
 }
 

@@ -8,8 +8,8 @@ import { formatCardCount, formatShortDate } from '../format';
 import { CardsLoadError } from '../cards/CardsLoadError';
 import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
-import { useProposals, useReserve } from './use-reserve';
-import { myCardsPath, proposalPath, proposalsPath, savedDeckPath } from '../app/paths';
+import { useLotParam, useProposals, useReserve } from './use-reserve';
+import { myCardsPath, poolPath, proposalPath, proposalsPath, savedDeckPath } from '../app/paths';
 import { useBackTo } from '../app/use-back-to';
 
 /** Cartes d'une proposition (sorts et terrains spéciaux), comme les range un deck gardé. */
@@ -62,16 +62,23 @@ export function KeptDecksPage() {
 }
 
 /**
- * Les trois decks proposés à partir des cartes possédées d'une extension (tous ses lots). On
- * les ouvre depuis l'onglet « Mes cartes ».
+ * Les trois decks proposés à partir des cartes possédées d'une extension (tous ses lots réels).
+ * On les ouvre depuis l'onglet « Mes cartes ». Avec `?lot=`, ceux d'un seul lot simulé : les
+ * 6 boosters d'un scellé, comme on construirait avec eux autour d'une table.
  */
 export function ProposalsPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
-  const { entry, reserve, seed, ready } = useReserve(setCode);
+  const lot = useLotParam();
+  const { entry, reserve, pools, seed, ready } = useReserve(setCode, lot);
   const total = poolSize(reserve.map(({ card, qty }) => ({ cardId: card.id, qty })));
   const proposals = useProposals(reserve, seed, ready && total > 0);
   const saved = useKeptDecks(setCode);
-  const back = useBackTo({ depuis: myCardsPath(setCode), retour: 'Mes cartes' });
+  const lotName = lot === undefined ? undefined : pools[0]?.name;
+  const back = useBackTo(
+    lot !== undefined && lotName !== undefined
+      ? { depuis: poolPath(setCode, lot), retour: lotName }
+      : { depuis: myCardsPath(setCode), retour: 'Mes cartes' },
+  );
 
   return (
     <section className="decks" aria-labelledby="titre-decks">
@@ -85,7 +92,13 @@ export function ProposalsPage() {
       )}
       {!ready && entry?.status !== 'error' && <p role="status">Chargement…</p>}
 
-      {ready && total === 0 && (
+      {ready && total === 0 && lot !== undefined && (
+        <p>
+          {lotName === undefined ? 'Ce lot n’existe plus' : 'Ce lot n’a aucune carte'} : rien à
+          proposer. <Link to={myCardsPath(setCode)}>Revenir à Mes cartes</Link>
+        </p>
+      )}
+      {ready && total === 0 && lot === undefined && (
         <p>
           Aucune carte saisie pour cette extension.{' '}
           <Link to={myCardsPath(setCode)}>Saisis tes cartes</Link> : l'appli te proposera ensuite
@@ -96,8 +109,19 @@ export function ProposalsPage() {
       {ready && total > 0 && (
         <>
           <p>
-            Construits à partir de {total > 1 ? `tes ${formatCardCount(total)}` : 'ta seule carte'}{' '}
-            (tous tes lots de cette extension). Suggestions indicatives, à adapter à ton jeu.
+            {lotName !== undefined ? (
+              <>
+                Construits à partir des {formatCardCount(total)} de « {lotName} » (seulement ce lot
+                simulé, sans tes vraies cartes).
+              </>
+            ) : (
+              <>
+                Construits à partir de{' '}
+                {total > 1 ? `tes ${formatCardCount(total)}` : 'ta seule carte'} (tous tes lots de
+                vraies cartes de cette extension).
+              </>
+            )}{' '}
+            Suggestions indicatives, à adapter à ton jeu.
           </p>
           {total < MIN_RESERVE && (
             <p className="notice">
@@ -127,7 +151,7 @@ export function ProposalsPage() {
                   >
                     <h3>
                       <span className="decks__rank">{i + 1}.</span>{' '}
-                      <Link to={proposalPath(setCode, p.id)}>{p.name}</Link>
+                      <Link to={proposalPath(setCode, p.id, lot)}>{p.name}</Link>
                       {findSameDeck(saved, setCode, entriesOf(p)) && (
                         <span className="decks__kept"> Déjà gardé</span>
                       )}
@@ -139,7 +163,7 @@ export function ProposalsPage() {
                       ))}
                     </ul>
                     <p>
-                      <Link to={proposalPath(setCode, p.id)} className="button-like">
+                      <Link to={proposalPath(setCode, p.id, lot)} className="button-like">
                         Voir le deck
                       </Link>
                     </p>

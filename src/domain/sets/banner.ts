@@ -6,6 +6,7 @@ import {
   illustrationKey,
   pickBySeed,
 } from '../game/card-backdrop';
+import { keywordMatcher } from './set-keywords';
 
 /*
  * Le bandeau en tête d'une extension : quelles illustrations y mettre. Fonctions pures ; le
@@ -110,9 +111,20 @@ export function bannerCards(
     representatives?: readonly string[] | undefined;
     /** La carte choisie dans la galerie (source « Une carte choisie »). */
     chosen?: string | null | undefined;
+    /**
+     * Les mots-clés de l'extension (voir `setKeywords`) : parmi les cartes marquantes, une
+     * carte dont le nom en contient un sort `KEYWORD_WEIGHT` fois plus souvent.
+     */
+    keywords?: readonly string[] | undefined;
   } = {},
 ): BannerResult {
-  const present = (pool: Card[], source: BannerSource): BannerResult => {
+  const hasKeyword = keywordMatcher(options.keywords ?? []);
+  const keywordWeight = (card: Card) => (hasKeyword(card) ? KEYWORD_WEIGHT : 1);
+  const present = (
+    pool: Card[],
+    source: BannerSource,
+    weightOf?: (card: Card) => number,
+  ): BannerResult => {
     if (choice.display === 'scroll' && pool.length > 1) {
       const start = pool.length > MAX_SCROLLING ? Math.floor(choice.seed * pool.length) : 0;
       const rotated = [...pool.slice(start), ...pool.slice(0, start)];
@@ -123,14 +135,20 @@ export function bannerCards(
         available: pool.length,
       };
     }
-    const card = pickBySeed(pool, choice.seed);
+    // Une seule illustration : tirée au prorata des poids (les marquantes avec un mot-clé
+    // sortent plus souvent). En défilement, toutes passent : rien à pondérer.
+    const card = weightOf
+      ? pickWeightedBySeed(pool, choice.seed, weightOf)
+      : pickBySeed(pool, choice.seed);
     return { source, cards: card ? [card] : [], scrolling: false, available: pool.length };
   };
+  const emblematic = (): BannerResult =>
+    present(backdropPool(cards, setCode, [], 'emblematic').cards, 'emblematic', keywordWeight);
   const lands = (): BannerResult => {
     const pool = landCards(cards, setCode);
     return pool.length > 0
       ? present(pool, 'lands')
-      : present(backdropPool(cards, setCode).cards, 'emblematic');
+      : present(backdropPool(cards, setCode).cards, 'emblematic', keywordWeight);
   };
   const favoritesOrSheet = (): BannerResult => {
     const starred = representativeCards(cards, options.favorites ?? []);
@@ -150,13 +168,40 @@ export function bannerCards(
     case 'favorites':
       return favoritesOrSheet();
     case 'emblematic':
-      return present(backdropPool(cards, setCode, [], 'emblematic').cards, 'emblematic');
+      return emblematic();
     case 'all':
       return present(uniqueArtworks(backdropCandidates(cards, setCode)), 'all');
     case 'lands':
     case 'image':
       return lands();
   }
+}
+
+/**
+ * Poids, parmi les cartes marquantes, d'une carte dont le nom contient un mot-clé de
+ * l'extension (« Spider-Man », « Gandalf ») : elle sort autant de fois plus souvent.
+ */
+export const KEYWORD_WEIGHT = 3;
+
+/**
+ * La carte que donne une graine (entre 0 et 1) parmi des cartes pondérées : chaque carte
+ * occupe une part de [0, 1[ proportionnelle à son poids. Tous les poids valant 1, c'est
+ * `pickBySeed`.
+ */
+export function pickWeightedBySeed(
+  pool: readonly Card[],
+  seed: number,
+  weightOf: (card: Card) => number,
+): Card | undefined {
+  const weights = pool.map((c) => Math.max(0, weightOf(c)));
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  if (total <= 0) return pickBySeed(pool, seed);
+  let roll = Math.min(Math.max(seed, 0), 1 - Number.EPSILON) * total;
+  for (const [i, card] of pool.entries()) {
+    roll -= weights[i] ?? 0;
+    if (roll < 0) return card;
+  }
+  return pool[pool.length - 1];
 }
 
 /** Les artistes de cartes, chacun une fois, dans l'ordre (pour le crédit d'une bande). */

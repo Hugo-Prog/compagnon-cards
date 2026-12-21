@@ -6,6 +6,7 @@ import {
   extraSetsOf,
   groupPoolsBySet,
   mergeEntries,
+  ownedPools,
   poolSize,
   resolvePool,
   searchByName,
@@ -404,7 +405,8 @@ function AllCards({
 }) {
   // Quantité totale de chaque carte, et les lots où elle se trouve.
   const { owned, lotsOf } = useMemo(() => {
-    const allPools = groups.flatMap((g) => g.pools);
+    // Les cartes possédées seulement : un lot simulé (scellé) n'en fait pas partie.
+    const allPools = ownedPools(groups.flatMap((g) => g.pools));
     const entries = mergeEntries(allPools.map((p) => p.cards));
     const lots = new Map<string, string[]>();
     for (const pool of allPools) {

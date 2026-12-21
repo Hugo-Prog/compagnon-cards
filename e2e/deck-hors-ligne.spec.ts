@@ -38,7 +38,7 @@ test('parcours complet : lot, trois decks, guide, deck gardé puis consulté en 
 
   // Saisie du lot : 46 numéros, quelques doublons, et une carte bonus par son code.
   await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
-  await page.getByLabel('Nouveau lot').fill('Scellé du vendredi');
+  await page.getByLabel('Nom du lot').fill('Scellé du vendredi');
   await page.getByRole('button', { name: 'Créer le lot' }).click();
   const numero = page.getByLabel(/son numéro ou son nom/);
   const numeros = [...Array.from({ length: 46 }, (_, i) => String(i + 1)), '2', '3', '5', '7'];

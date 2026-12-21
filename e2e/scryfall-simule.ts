@@ -3,7 +3,11 @@
  * - « Aube des Cendres » (aaa), 8 cartes écrites à la main ;
  * - « Brumes de Test » (bbb), 60 cartes fabriquées, assez pour proposer des decks,
  *   et son extension bonus « Bonus des Brumes » (bbx), 2 cartes ;
- * - « Invités des Brumes » (inv), 3 cartes, rattachée à aucune extension.
+ * - « Invités des Brumes » (inv), 3 cartes, rattachée à aucune extension ;
+ * - « Contrée Scellée », 40 cartes fabriquées, sous le code d'une extension dont l'appli décrit
+ *   les boosters (hob) : de quoi simuler un scellé avec des cartes fictives. Ses cartes ont un
+ *   dos (fausse image servie à la place de backs.scryfall.io), et cinq de ses communes sont
+ *   recto verso.
  * Aucune donnée réelle de Scryfall.
  */
 import type { BrowserContext } from '@playwright/test';
@@ -77,6 +81,15 @@ export const EXTENSION_BONUS = { code: 'bbx', nom: 'Bonus des Brumes', cartes: 2
 /** Extension d'invités partagée, rattachée à aucune autre : à ajouter au lot à la main. */
 export const EXTENSION_INVITES = { code: 'inv', nom: 'Invités des Brumes', cartes: 3 };
 
+/**
+ * Extension fictive rangée sous le code « hob », qui a un profil de booster livré avec l'appli
+ * (`booster-profiles/hob.json`) : le scellé simulé s'y ouvre. Noms et cartes inventés.
+ */
+export const EXTENSION_SCELLEE = { code: 'hob', nom: 'Contrée Scellée', cartes: 40 };
+
+/** Identifiant du dos (fictif) des cartes de « Contrée Scellée ». */
+export const DOS_SIMULE = 'd05d05d0-0000-4000-8000-00000000d05e';
+
 const NOMS_GRANDE = [
   'Braise Vive',
   'Loup des Brumes',
@@ -98,7 +111,7 @@ function carteFabriquee(set: string, n: number) {
   const creature = n % 4 !== 0;
   const nom = `${NOMS_GRANDE[n % NOMS_GRANDE.length] ?? ''} ${set.toUpperCase()}-${String(n)}`;
   const image = (format: string) => `https://cards.scryfall.io/${format}/${set}-${String(n)}.svg`;
-  return {
+  const carte = {
     object: 'card',
     id: `${set}-0000-0000-0000-${String(n).padStart(12, '0')}`,
     lang: 'en',
@@ -120,6 +133,32 @@ function carteFabriquee(set: string, n: number) {
     image_status: 'highres_scan',
     image_uris: { small: image('small'), normal: image('normal'), art_crop: image('art_crop') },
   };
+  if (set !== EXTENSION_SCELLEE.code) return carte;
+  if (n % 8 !== 1) return { ...carte, card_back_id: DOS_SIMULE };
+  // Une commune recto verso de « Contrée Scellée » : une image par face, pas de dos à elle.
+  const { mana_cost, oracle_text, power, toughness, ...reste } = carte;
+  const face = (f: number, nomFace: string) => {
+    const imageFace = (format: string) =>
+      `https://cards.scryfall.io/${format}/${set}-${String(n * 100 + f)}.svg`;
+    return {
+      name: nomFace,
+      ...(f === 1 ? { mana_cost, oracle_text, power, toughness } : { mana_cost: '' }),
+      type_line: carte.type_line,
+      image_uris: {
+        small: imageFace('small'),
+        normal: imageFace('normal'),
+        art_crop: imageFace('art_crop'),
+      },
+    };
+  };
+  return {
+    ...reste,
+    image_uris: undefined,
+    name: `${carte.name} // Revers ${String(n)}`,
+    type_line: `${carte.type_line} // ${carte.type_line}`,
+    layout: 'transform',
+    card_faces: [face(1, carte.name), face(2, `Revers ${String(n)}`)],
+  };
 }
 
 const fabriquer = (set: string, nombre: number) =>
@@ -131,6 +170,7 @@ const CARTES_PAR_EXTENSION: Record<string, unknown[]> = {
   [GRANDE_EXTENSION.code]: fabriquer(GRANDE_EXTENSION.code, GRANDE_EXTENSION.cartes),
   [EXTENSION_BONUS.code]: fabriquer(EXTENSION_BONUS.code, EXTENSION_BONUS.cartes),
   [EXTENSION_INVITES.code]: fabriquer(EXTENSION_INVITES.code, EXTENSION_INVITES.cartes),
+  [EXTENSION_SCELLEE.code]: fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.cartes),
 };
 
 /** Recherche « (set:bbb or set:bbx) lang:en » : les cartes des extensions demandées. */
@@ -173,6 +213,7 @@ function reponseApi(url: URL): unknown {
         extension(EXTENSION_INVITES.code, EXTENSION_INVITES.nom, EXTENSION_INVITES.cartes, {
           set_type: 'masterpiece',
         }),
+        extension(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.nom, EXTENSION_SCELLEE.cartes),
       ]);
     case '/symbology':
       return liste(
@@ -192,6 +233,9 @@ function reponseApi(url: URL): unknown {
 const fausseIcone = (texte: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#ccc"/><text x="5" y="7" font-size="5" text-anchor="middle">${texte}</text></svg>`;
 
+/** Un faux dos de carte, dessiné pour les tests (jamais le dos officiel). */
+const fauxDos = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#3a2a1a"/><ellipse cx="244" cy="340" rx="170" ry="240" fill="#6b4a2a"/><text x="244" y="350" font-size="40" text-anchor="middle" fill="#e8d8b8">DOS DE TEST</text></svg>`;
+
 const fausseImage = (n: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><rect x="24" y="24" width="440" height="632" rx="12" fill="hsl(${String(n * 45)},45%,60%)"/><text x="244" y="640" font-size="18" text-anchor="middle">Fausse image de test n° ${String(n)}</text></svg>`;
 
@@ -208,6 +252,9 @@ export async function simulerScryfall(context: BrowserContext): Promise<string[]
     const nom = route.request().url().split('/').pop()?.replace('.svg', '') ?? '';
     return route.fulfill({ body: fausseIcone(nom), contentType: 'image/svg+xml', headers: CORS });
   });
+  await context.route('https://backs.scryfall.io/**', (route) =>
+    route.fulfill({ body: fauxDos, contentType: 'image/svg+xml', headers: CORS }),
+  );
   await context.route('https://cards.scryfall.io/**', (route) => {
     imagesServies.push(route.request().url());
     const n = Number(/(\d+)\.svg$/.exec(route.request().url())?.[1] ?? 0);

@@ -49,7 +49,7 @@ test('scanne une photo de six cartes et les ajoute au lot après le rapport', as
   await page.goto('./');
   await page.getByRole('link', { name: new RegExp(GRANDE_EXTENSION.nom) }).click();
   await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
-  await page.getByLabel('Nouveau lot').fill('Scan du samedi');
+  await page.getByLabel('Nom du lot').fill('Scan du samedi');
   await page.getByRole('button', { name: 'Créer le lot' }).click();
 
   await page

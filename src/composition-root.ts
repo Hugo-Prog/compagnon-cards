@@ -3,6 +3,8 @@
  * (infrastructure) sur les cas d'usage (application) et les stores (présentation).
  */
 import { createLoadSetCards } from './application/cards/load-set-cards';
+import { createOpenSealed } from './application/boosters/open-sealed';
+import { createSealedUseCases } from './application/boosters/sealed';
 import { createPoolUseCases } from './application/collection/pools';
 import { createDeckUseCases } from './application/decks/decks';
 import { randomIds } from './application/ports/id-generator';
@@ -41,6 +43,7 @@ import { createBackgroundImages } from './application/game/background-images';
 import { DexieBackgroundImageStore } from './infrastructure/db/dexie-background-image-store';
 import { createTesseractReader } from './infrastructure/ocr/tesseract-reader';
 import { bundledSetStyleSheets } from './infrastructure/ambiances/set-style-sheets';
+import { bundledBoosterProfiles } from './infrastructure/boosters/booster-profiles';
 
 export function createAppServices(): AppServices {
   const db = new CompagnonDatabase();
@@ -74,6 +77,22 @@ export function createAppServices(): AppServices {
   const offlineSets = new DexieOfflineSetStore(db);
   const storage = createBrowserDeviceStorage(navigator.storage);
 
+  const pools = createPoolUseCases({ store: new DexiePoolStore(db), clock, ids: randomIds });
+  // Scellé simulé : profils de boosters livrés avec l'appli (`booster-profiles/<code>.json`).
+  const boosterProfiles = bundledBoosterProfiles();
+  const sealed = createSealedUseCases({
+    openSealed: createOpenSealed({
+      profileOf: (code) => boosterProfiles.get(code),
+      // Les cartes de l'extension et celles que cite son profil, par la politique de cache.
+      loadCards: async (code) => (await loadSetCards(code)).cards,
+      newSeed: () => randomIds.next(),
+    }),
+    hasProfile: (code) => boosterProfiles.has(code),
+    sourceOf: (code) => boosterProfiles.get(code)?.source,
+    pools,
+    clock,
+  });
+
   return {
     setsStore: createSetsStore(loadSets),
     cardsStore: createCardsStore(loadSetCards),
@@ -90,9 +109,7 @@ export function createAppServices(): AppServices {
       removeOfflineSet: createRemoveOfflineSet({ cardStore, images, offlineSets }),
       getOfflineOverview: createGetOfflineOverview({ offlineSets, storage }),
     }),
-    collectionStore: createCollectionStore(
-      createPoolUseCases({ store: new DexiePoolStore(db), clock, ids: randomIds }),
-    ),
+    collectionStore: createCollectionStore(pools),
     decksStore: createDecksStore(
       createDeckUseCases({ store: new DexieDeckStore(db), clock, ids: randomIds }),
     ),
@@ -102,5 +119,6 @@ export function createAppServices(): AppServices {
     scanCards: createScanCards(createTesseractReader(`${import.meta.env.BASE_URL}ocr/`)),
     backgroundImages: createBackgroundImages(new DexieBackgroundImageStore(db)),
     setStyles: bundledSetStyleSheets(),
+    sealed,
   };
 }

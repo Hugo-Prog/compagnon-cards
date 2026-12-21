@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { isToken } from '../../domain/cards/card';
 import {
   extraSetsOf,
   mergeEntries,
+  ownedPools,
   resolvePool,
   type PoolCard,
 } from '../../domain/collection/pool';
@@ -12,18 +14,44 @@ import {
   type DeckAnalyzer,
   type DeckProposal,
 } from '../../domain/recommendation/deck-proposals';
+import { LOT_PARAM } from '../app/paths';
 import { useCollectionStore } from '../app/services';
 import { useCardsOfSets } from '../cards/use-set-cards';
 import { poolsOfSet } from '../collection/collection-store';
 
 /**
- * La réserve d'une extension : toutes les cartes de ses lots, avec leur carte complète.
+ * Le lot simulé dont viennent les decks proposés (paramètre `?lot=` de l'adresse), s'il y en a
+ * un ; sinon, les decks viennent des cartes possédées.
+ */
+export function useLotParam(): string | undefined {
+  const [params] = useSearchParams();
+  return params.get(LOT_PARAM) ?? undefined;
+}
+
+/**
+ * Le lot simulé d'un deck gardé : celui d'où il vient, s'il a été gardé depuis les decks
+ * proposés d'un scellé (un seul lot, simulé). Sinon `undefined` : les cartes possédées.
+ */
+export function useDeckLot(poolIds: readonly string[] | undefined): string | undefined {
+  const allPools = useCollectionStore((s) => s.pools);
+  if (poolIds?.length !== 1) return undefined;
+  const pool = allPools.find((p) => p.id === poolIds[0]);
+  return pool?.origin === 'virtual' ? pool.id : undefined;
+}
+
+/**
+ * La réserve d'une extension : les cartes possédées (ses lots réels), avec leur carte
+ * complète ; ou, avec `lotId`, les cartes de ce seul lot (un scellé simulé, qu'on construit à
+ * partir de ses 6 boosters, sans y mêler ses vraies cartes ni d'autres scellés).
  * La graine ne dépend que de l'extension et des lots, pour que les propositions se rejouent.
  */
-export function useReserve(setCode: string) {
+export function useReserve(setCode: string, lotId?: string) {
   const collectionStatus = useCollectionStore((s) => s.status);
   const allPools = useCollectionStore((s) => s.pools);
-  const pools = useMemo(() => poolsOfSet({ pools: allPools }, setCode), [allPools, setCode]);
+  const pools = useMemo(() => {
+    const ofSet = poolsOfSet({ pools: allPools }, setCode);
+    return lotId === undefined ? ownedPools(ofSet) : ofSet.filter((p) => p.id === lotId);
+  }, [allPools, setCode, lotId]);
   // Les cartes des extensions complémentaires des lots font partie de la réserve.
   const extraSets = useMemo(() => extraSetsOf(pools), [pools]);
   const loaded = useCardsOfSets(setCode, extraSets);
@@ -49,7 +77,7 @@ export function useReserve(setCode: string) {
     [reserve, seed],
   );
   const ready = cards !== undefined && collectionStatus === 'ready';
-  return { entry, setInfo, cards, reserve, poolIds, seed, analyzer, ready };
+  return { entry, setInfo, cards, reserve, pools, poolIds, seed, analyzer, ready };
 }
 
 /** Un analyseur construit seulement au premier appel d'une de ses méthodes. */
