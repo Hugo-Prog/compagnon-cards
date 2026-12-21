@@ -1,0 +1,197 @@
+{
+  "set": "trk",
+  "version": 1,
+  "source": "https://magic.wizards.com/en/news/feature/collecting-star-trek",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. Communes : « 6–7 communes, dans 1 booster sur 25 une carte Stardates remplace une commune » devient 6 communes et un emplacement « Commune ou Stardates » de poids 24 et 1 ; les cartes Stardates (30 mythiques, non brillantes dans les Play Boosters) sont prises dans l'extension SDS. Les variantes à cadre particulier (LCARS, Classic Enterprise, Klingon, terrains choc LCARS) ne se distinguent pas des cartes de base par la bordure ni l'illustration : elles sont réunies avec elles et tirées au même taux qu'elles dans le groupe. Conséquences : la commune au cadre Klingon (2,9 % publiés) sort comme une commune parmi 82 ; parmi les peu communes, le groupe à bordure reçoit 92,3 % (78,1 % de base, déduit, plus 4,6 + 4,6 + 5 % publiés), les cartes « scene » sans bordure 7,7 % ; dans les emplacements rare, joker et brillant, ces variantes (et les terrains choc LCARS, qui ne sont pas des cartes de l'extension principale) sortent plus souvent que publié. On suppose ces cadres imprimés avec bordure ; une carte que Scryfall marque sans bordure rejoint le groupe sans bordure. Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,3 %, rare ou mythique 0,8 %, brillante 3,1 %), puis additionné dans le groupe d'attributs correspondant. Terrain : taux publiés, brillant compris ; terrains de base holodeck et away team (illustration intégrale) réunis (6,7 + 6,7 % et 1,7 + 1,7 %). L'article se contredit sur l'away team brillant (présent dans l'emplacement terrain, réservé aux Collector Boosters et Bundles ailleurs) : le taux de l'emplacement terrain est gardé. Les cartes à bordure réservées aux Collector Boosters (version en écriture klingonne…) comptent comme une impression de plus si Scryfall les marque « booster ».",
+  "slots": [
+    {
+      "label": "Communes",
+      "count": 6,
+      "options": [
+        {
+          "weight": 1,
+          "rarity": ["common"],
+          "filter": "nonland",
+          "border": "bordered"
+        }
+      ]
+    },
+    {
+      "label": "Commune ou Stardates",
+      "count": 1,
+      "options": [
+        {
+          "weight": 24,
+          "rarity": ["common"],
+          "filter": "nonland",
+          "border": "bordered"
+        },
+        {
+          "weight": 1,
+          "set": "sds"
+        }
+      ]
+    },
+    {
+      "label": "Peu communes",
+      "count": 3,
+      "options": [
+        {
+          "weight": 92.3,
+          "rarity": ["uncommon"],
+          "border": "bordered"
+        },
+        {
+          "weight": 7.7,
+          "rarity": ["uncommon"],
+          "border": "borderless"
+        }
+      ]
+    },
+    {
+      "label": "Joker",
+      "count": 1,
+      "options": [
+        {
+          "weight": 20.83,
+          "rarity": ["common"],
+          "filter": "nonland",
+          "border": "bordered"
+        },
+        {
+          "weight": 56.1,
+          "rarity": ["uncommon"],
+          "border": "bordered"
+        },
+        {
+          "weight": 17.91,
+          "rarity": ["rare"],
+          "border": "bordered"
+        },
+        {
+          "weight": 3.02,
+          "rarity": ["mythic"],
+          "border": "bordered"
+        },
+        {
+          "weight": 1.5,
+          "rarity": ["uncommon"],
+          "border": "borderless"
+        },
+        {
+          "weight": 0.64,
+          "rarity": ["rare", "mythic"],
+          "border": "borderless"
+        }
+      ]
+    },
+    {
+      "label": "Rare ou mythique",
+      "count": 1,
+      "options": [
+        {
+          "weight": 84.9,
+          "rarity": ["rare"],
+          "border": "bordered"
+        },
+        {
+          "weight": 12.85,
+          "rarity": ["mythic"],
+          "border": "bordered"
+        },
+        {
+          "weight": 2,
+          "rarity": ["rare"],
+          "border": "borderless"
+        },
+        {
+          "weight": 0.26,
+          "rarity": ["mythic"],
+          "border": "borderless"
+        }
+      ]
+    },
+    {
+      "label": "Carte brillante",
+      "count": 1,
+      "options": [
+        {
+          "weight": 51.24,
+          "rarity": ["common"],
+          "filter": "nonland",
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 36.8,
+          "rarity": ["uncommon"],
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 7.93,
+          "rarity": ["rare"],
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 1.57,
+          "rarity": ["mythic"],
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 1.6,
+          "rarity": ["uncommon"],
+          "border": "borderless",
+          "foil": true
+        },
+        {
+          "weight": 0.86,
+          "rarity": ["rare", "mythic"],
+          "border": "borderless",
+          "foil": true
+        }
+      ]
+    },
+    {
+      "label": "Terrain",
+      "count": 1,
+      "options": [
+        {
+          "weight": 40,
+          "rarity": ["common"],
+          "filter": "nonbasic-land"
+        },
+        {
+          "weight": 10,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "foil": true
+        },
+        {
+          "weight": 26.7,
+          "filter": "basic-land",
+          "fullArt": false
+        },
+        {
+          "weight": 6.7,
+          "filter": "basic-land",
+          "fullArt": false,
+          "foil": true
+        },
+        {
+          "weight": 13.4,
+          "filter": "basic-land",
+          "fullArt": true
+        },
+        {
+          "weight": 3.4,
+          "filter": "basic-land",
+          "fullArt": true,
+          "foil": true
+        }
+      ]
+    }
+  ]
+}

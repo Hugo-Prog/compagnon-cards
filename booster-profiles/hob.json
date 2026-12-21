@@ -1,0 +1,170 @@
+{
+  "set": "hob",
+  "version": 1,
+  "source": "https://magic.wizards.com/en/news/feature/collecting-the-hobbit",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté ; le Box Topper de la boîte n'est pas dans le booster. Les Play Boosters ne contiennent que des cartes HOB. Communes : 7 emplacements ; les 2 communes « scene » (sans bordure) ont 7,8 % (publié), les communes de base le reste, 92,2 %. Peu communes : « scene » sans bordure 5,5 % (publié) ; les cartes au cadre Dragon hoard (10,9 % publiés) ne se distinguent pas des cartes de base par la bordure ni l'illustration : elles sont réunies avec elles (83,6 % déduit + 10,9 % = 94,5 %) et tirées au même taux qu'elles dans le groupe. Même regroupement ailleurs pour les cadres Dragon hoard et book cover, supposés imprimés avec bordure (une carte que Scryfall marque sans bordure rejoint le groupe sans bordure) : dans les emplacements rare, joker et brillant, ils sortent un peu plus souvent que publié. Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,33 %, rare ou mythique 1,9 %, brillante 2,8 %), puis additionné dans le groupe d'attributs correspondant. Le taux de commune du joker, 74,17 %, est repris tel que publié. Terrain : taux publiés, brillant compris ; terrains de base Middle-earth journey = illustration intégrale. Limites des attributs : les cartes à illustration étendue (Collector Boosters) comptent comme une impression de plus de leur carte si Scryfall les marque « booster » ; les terrains de base saisonniers à illustration intégrale (Bundles) rejoindraient les terrains journey dans ce cas.",
+  "slots": [
+    {
+      "label": "Communes",
+      "count": 7,
+      "options": [
+        {
+          "weight": 92.2,
+          "rarity": ["common"],
+          "filter": "nonland",
+          "border": "bordered"
+        },
+        {
+          "weight": 7.8,
+          "rarity": ["common"],
+          "border": "borderless"
+        }
+      ]
+    },
+    {
+      "label": "Peu communes",
+      "count": 3,
+      "options": [
+        {
+          "weight": 94.5,
+          "rarity": ["uncommon"],
+          "border": "bordered"
+        },
+        {
+          "weight": 5.5,
+          "rarity": ["uncommon"],
+          "border": "borderless"
+        }
+      ]
+    },
+    {
+      "label": "Joker",
+      "count": 1,
+      "options": [
+        {
+          "weight": 74.17,
+          "rarity": ["common"],
+          "filter": "nonland",
+          "border": "bordered"
+        },
+        {
+          "weight": 4.18,
+          "rarity": ["uncommon"],
+          "border": "bordered"
+        },
+        {
+          "weight": 18,
+          "rarity": ["rare"],
+          "border": "bordered"
+        },
+        {
+          "weight": 2.95,
+          "rarity": ["mythic"],
+          "border": "bordered"
+        },
+        {
+          "weight": 0.7,
+          "rarity": ["common", "uncommon", "rare"],
+          "border": "borderless"
+        }
+      ]
+    },
+    {
+      "label": "Rare ou mythique",
+      "count": 1,
+      "options": [
+        {
+          "weight": 85.62,
+          "rarity": ["rare"],
+          "border": "bordered"
+        },
+        {
+          "weight": 12.58,
+          "rarity": ["mythic"],
+          "border": "bordered"
+        },
+        {
+          "weight": 1.8,
+          "rarity": ["rare"],
+          "border": "borderless"
+        }
+      ]
+    },
+    {
+      "label": "Carte brillante",
+      "count": 1,
+      "options": [
+        {
+          "weight": 59.8,
+          "rarity": ["common"],
+          "filter": "nonland",
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 29.64,
+          "rarity": ["uncommon"],
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 7.94,
+          "rarity": ["rare"],
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 1.78,
+          "rarity": ["mythic"],
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 0.84,
+          "rarity": ["common", "uncommon", "rare"],
+          "border": "borderless",
+          "foil": true
+        }
+      ]
+    },
+    {
+      "label": "Terrain",
+      "count": 1,
+      "options": [
+        {
+          "weight": 40,
+          "rarity": ["common"],
+          "filter": "nonbasic-land"
+        },
+        {
+          "weight": 10,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "foil": true
+        },
+        {
+          "weight": 26.7,
+          "filter": "basic-land",
+          "fullArt": false
+        },
+        {
+          "weight": 6.7,
+          "filter": "basic-land",
+          "fullArt": false,
+          "foil": true
+        },
+        {
+          "weight": 13.3,
+          "filter": "basic-land",
+          "fullArt": true
+        },
+        {
+          "weight": 3.3,
+          "filter": "basic-land",
+          "fullArt": true,
+          "foil": true
+        }
+      ]
+    }
+  ]
+}
