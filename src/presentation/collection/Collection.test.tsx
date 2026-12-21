@@ -100,7 +100,8 @@ describe('Mes cartes : toute la collection', () => {
       'aria-expanded',
       'true',
     );
-    expect(within(brumes).getByText('5 cartes · 2 lots')).toBeVisible();
+    // Le petit bandeau de l'extension : son code, ses cartes et ses lots.
+    expect(within(brumes).getByText(/BBB · 5 cartes · 2 lots/)).toBeVisible();
     const avp = within(brumes).getByRole('link', { name: /Avant-première/ });
     expect(avp).toHaveAttribute('href', '/extensions/bbb/mes-cartes/lot-2');
     // Le jeton est compté à part.
@@ -122,8 +123,10 @@ describe('Mes cartes : toute la collection', () => {
 
   it('cherche une carte, un lot ou une extension dans toute la collection', async () => {
     const { user } = await setup();
-    const champ = await screen.findByLabelText('Chercher dans ma collection');
     await screen.findByRole('region', { name: 'Brumes de Test' });
+    // La loupe du bandeau déplie la recherche.
+    await user.click(screen.getByRole('button', { name: 'Recherche' }));
+    const champ = screen.getByLabelText('Chercher dans ma collection');
 
     await user.type(champ, 'golem');
     expect(await screen.findByRole('region', { name: 'Aube des Cendres' })).toBeVisible();
@@ -161,6 +164,7 @@ describe('Mes cartes : toute la collection', () => {
     expect(screen.getByRole('dialog', { name: 'Druide Sauvage' })).toBeVisible();
     await user.keyboard('{Escape}');
 
+    await user.click(screen.getByRole('button', { name: 'Recherche' }));
     await user.type(screen.getByLabelText('Chercher dans ma collection'), 'zzz');
     expect(screen.getByText('Aucune carte ne correspond.')).toBeVisible();
   });

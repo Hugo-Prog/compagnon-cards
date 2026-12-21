@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import { checkDeck } from './deck-checks';
-import { basicLandLabel, deckToText, findSameDeck, sameCards, type Deck } from './deck';
+import {
+  basicLandLabel,
+  deckSummary,
+  deckToText,
+  findSameDeck,
+  sameCards,
+  type Deck,
+} from './deck';
 import { NO_COLORS } from './mana-base';
 
 describe('deck', () => {
@@ -95,5 +102,25 @@ describe('checkDeck', () => {
     expect(checks[0]?.message).toBe('Le deck a 38 cartes : il en faut au moins 40.');
     expect(checks[2]?.message).toBe('Courbe haute : 7 cartes à 5 manas ou plus, coût moyen 3,6.');
     expect(checks[3]?.message).toBe('11 créatures : le repère est de 15 à 17.');
+  });
+});
+
+describe('deckSummary', () => {
+  it('donne les couleurs des sorts, leur courbe et le total, terrains à part', () => {
+    const cards = [
+      makeCard({ id: 'a', cmc: 2, colors: ['R'] }),
+      makeCard({ id: 'b', cmc: 7, colors: ['W', 'R'] }),
+      makeCard({ id: 'c', cmc: 0, colors: [], typeLine: 'Land — Gate' }),
+    ];
+    const summary = deckSummary(
+      [
+        { cardId: 'a', qty: 2 },
+        { cardId: 'b', qty: 1 },
+        { cardId: 'c', qty: 1 },
+        { cardId: 'inconnue', qty: 3 },
+      ],
+      cards,
+    );
+    expect(summary).toEqual({ colors: ['W', 'R'], curve: [0, 0, 2, 0, 0, 0, 1], total: 7 });
   });
 });

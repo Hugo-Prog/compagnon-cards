@@ -77,3 +77,30 @@ export function deckToText(
   }
   return lines.join('\n');
 }
+
+/** Couleurs et courbe de mana d'un deck gardé, pour le résumer en une ligne. */
+export interface DeckSummary {
+  /** Couleurs de ses sorts, dans l'ordre WUBRG. */
+  colors: Color[];
+  /** Sorts par coût : indices 0 à 6, le dernier regroupe 6 et plus. */
+  curve: number[];
+  /** Exemplaires de sorts et de terrains spéciaux. */
+  total: number;
+}
+
+/** Résume un deck à partir de ses cartes connues (les inconnues comptent dans le total seul). */
+export function deckSummary(entries: readonly PoolEntry[], cards: readonly Card[]): DeckSummary {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const curve = [0, 0, 0, 0, 0, 0, 0];
+  const seen = new Set<Color>();
+  let total = 0;
+  for (const { cardId, qty } of entries) {
+    total += qty;
+    const card = byId.get(cardId);
+    if (!card || /\bLand\b/.test(card.typeLine)) continue;
+    const i = Math.min(6, Math.max(0, Math.round(card.cmc)));
+    curve[i] = (curve[i] ?? 0) + qty;
+    for (const c of card.colors) seen.add(c);
+  }
+  return { colors: COLORS.filter((c) => seen.has(c)), curve, total };
+}

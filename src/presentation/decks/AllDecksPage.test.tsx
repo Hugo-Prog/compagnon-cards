@@ -54,13 +54,13 @@ describe('tous les decks gardés', () => {
     await s.decksStore.getState().create({ set: 'tst', name: 'Braise', poolIds: [], cards: [] });
     await s.decksStore.getState().create({ set: 'bbb', name: 'Brume', poolIds: [], cards: [] });
     renderRoute('/decks', s);
-    expect(await screen.findByText(/Tes 2 decks gardés/)).toBeVisible();
+    expect(await screen.findByText('2 decks gardés · 2 extensions')).toBeVisible();
     const tst = screen.getByRole('region', { name: 'Terres de Test' });
-    expect(within(tst).getByRole('link', { name: 'Terres de Test' })).toHaveAttribute(
+    expect(within(tst).getByRole('link', { name: /Terres de Test/ })).toHaveAttribute(
       'href',
       '/extensions/tst/decks',
     );
-    expect(within(tst).getByRole('link', { name: 'Braise' })).toHaveAttribute(
+    expect(within(tst).getByRole('link', { name: /^Braise/ })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/extensions\/tst\/decks\/./),
     );

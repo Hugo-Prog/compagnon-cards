@@ -85,12 +85,14 @@ test('parcours complet : lot, trois decks, guide, deck gardé puis consulté en 
   await page.goto('./#/');
   await page.reload();
 
-  // L'onglet « Decks » vise l'extension du dernier lot modifié, même après rechargement.
+  // Le menu « Decks » montre tous les decks gardés, même hors ligne après rechargement.
   await page
     .getByRole('navigation', { name: 'Menu principal' })
     .getByRole('link', { name: 'Decks' })
     .click();
-  await page.getByRole('link', { name: nomDuDeck, exact: true }).click();
+  // Le lien porte aussi les couleurs et la taille du deck : on le reconnaît à son début.
+  const debut = new RegExp(`^${nomDuDeck.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  await page.getByRole('link', { name: debut }).click();
   await expect(page.getByRole('heading', { name: 'Ce deck', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Les \d+ cartes$/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Terrains à ajouter' })).toBeVisible();

@@ -81,3 +81,14 @@ export function useRepresentatives(code: string): readonly string[] {
     () => current[code] ?? NONE,
   );
 }
+
+/** Les représentatives choisies de toutes les extensions (écrans qui en montrent plusieurs). */
+export function useAllRepresentatives(): RepresentativeChoices {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => current,
+  );
+}

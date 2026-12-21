@@ -143,7 +143,8 @@ export function Layout() {
 
   // La galerie d'une extension a son propre bandeau (titre, symbole) : sur téléphone, l'en-tête
   // de l'appli y serait redondant.
-  const ownHeader = EXTENSION_TABS.test(pathname);
+  const ownHeader =
+    EXTENSION_TABS.test(pathname) || pathname === COLLECTION_PATH || pathname === ALL_DECKS_PATH;
 
   return (
     <div className={`layout${ownHeader ? ' layout--bandeau' : ''}`}>

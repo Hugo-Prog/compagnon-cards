@@ -25,6 +25,10 @@ import { CardSheet } from '../cards/CardSheet';
 import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount, formatShortDate } from '../format';
+import { MosaicBanner } from '../banner/MosaicBanner';
+import { SetStrip } from '../banner/SetStrip';
+import { ficheVariables } from '../banner/use-fiche-theme';
+import { useSetLooks, type SetLook } from '../banner/set-look';
 import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
 
 const WIDE = '(min-width: 64rem)';
@@ -78,6 +82,7 @@ export function CollectionPage() {
   // et l'écran revient alors sur « Toutes mes cartes », la seule vue qui ouvre des fiches.
   const [openCardId, setOpenCardId] = useOpenCard();
   const [view, setView] = useState<'ext' | 'all'>(() => (openCardId === null ? 'ext' : 'all'));
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const groups = useMemo(() => groupPoolsBySet(pools), [pools]);
   // Les cartes des extensions des lots, principales et complémentaires.
@@ -105,6 +110,20 @@ export function CollectionPage() {
   }, [codes, bySet]);
 
   const nameOf = (code: string) => sets.find((s) => s.code === code)?.name ?? code.toUpperCase();
+  // L'allure de chaque extension : couleurs et police de sa fiche, illustration de son bandeau.
+  const lookInputs = useMemo(
+    () =>
+      groups.map((g) => {
+        const entry = bySet[g.set];
+        return {
+          code: g.set,
+          name: sets.find((s) => s.code === g.set)?.name ?? g.set.toUpperCase(),
+          cards: entry?.status === 'ready' ? entry.cards : undefined,
+        };
+      }),
+    [groups, bySet, sets],
+  );
+  const looks = useSetLooks(lookInputs);
   const iconOf = (code: string) => sets.find((s) => s.code === code)?.iconSvgUri;
   const wanted = normalizeText(query.trim());
   const matchingCards = useMemo(
@@ -153,51 +172,77 @@ export function CollectionPage() {
 
   return (
     <section className="collection" aria-labelledby="titre-collection">
-      <div className="collection__head">
-        <div>
-          <h2 id="titre-collection">Mes cartes</h2>
-          <p className="collection__summary">
-            {formatCardCount(totalCards)} · {plural(pools.length, 'lot')} ·{' '}
-            {plural(groups.length, 'extension')}
-          </p>
-        </div>
-        <div className="collection__tools">
-          <div className="collection__search">
-            <label htmlFor={searchId}>Chercher dans ma collection</label>
-            <input
-              id={searchId}
-              type="search"
-              value={query}
-              placeholder="Nom d'une carte, d'un lot ou d'une extension"
-              onChange={(e) => {
-                setQuery(e.target.value);
-              }}
-            />
-          </div>
-          <div className="collection__views" role="group" aria-label="Affichage">
-            <button
-              type="button"
-              className="filter-chip"
-              aria-pressed={view === 'ext'}
-              onClick={() => {
-                setView('ext');
-              }}
+      <MosaicBanner
+        looks={groups.map((g) => looks[g.set]).filter((l): l is SetLook => l !== undefined)}
+        surtitle={`Ma collection · ${plural(groups.length, 'extension')} · ${plural(pools.length, 'lot')}`}
+        title="Mes cartes"
+        titleId="titre-collection"
+        actions={
+          <button
+            type="button"
+            className="bandeau__menu"
+            aria-label="Recherche"
+            aria-expanded={searchOpen || query !== ''}
+            onClick={() => {
+              setSearchOpen((v) => !v);
+            }}
+          >
+            <svg
+              aria-hidden="true"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
             >
-              Par extension
-            </button>
-            <button
-              type="button"
-              className="filter-chip"
-              aria-pressed={view === 'all'}
-              onClick={() => {
-                setView('all');
-              }}
-            >
-              Toutes mes cartes
-            </button>
-          </div>
-        </div>
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+          </button>
+        }
+      />
+      <div className="extension-onglets" role="group" aria-label="Affichage">
+        <button
+          type="button"
+          aria-pressed={view === 'ext'}
+          onClick={() => {
+            setView('ext');
+          }}
+        >
+          Par extension
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === 'all'}
+          onClick={() => {
+            setView('all');
+          }}
+        >
+          Toutes mes cartes
+        </button>
       </div>
+      {(searchOpen || query !== '') && (
+        <div className="collection__search">
+          <label htmlFor={searchId}>Chercher dans ma collection</label>
+          <input
+            id={searchId}
+            type="search"
+            value={query}
+            // La loupe déplie la recherche : on peut taper tout de suite.
+            autoFocus={query === ''}
+            placeholder="Nom d'une carte, d'un lot ou d'une extension"
+            onChange={(e) => {
+              setQuery(e.target.value);
+            }}
+          />
+        </div>
+      )}
+      <p className="collection__summary">
+        {formatCardCount(totalCards)} · {plural(pools.length, 'lot')} ·{' '}
+        {plural(groups.length, 'extension')}
+      </p>
 
       {view === 'ext' ? (
         <div className="collection__sets">
@@ -207,6 +252,7 @@ export function CollectionPage() {
               group={g}
               name={nameOf(g.set)}
               icon={iconOf(g.set)}
+              look={looks[g.set]}
               cards={cards}
               keptDecks={decks.filter((d) => d.set === g.set).length}
               extraName={nameOf}
@@ -244,6 +290,7 @@ function SetSection({
   group,
   name,
   icon,
+  look,
   cards,
   keptDecks,
   extraName,
@@ -254,6 +301,7 @@ function SetSection({
   group: SetCollection;
   name: string;
   icon: string | undefined;
+  look: SetLook | undefined;
   cards: readonly Card[];
   keptDecks: number;
   extraName: (code: string) => string;
@@ -262,26 +310,40 @@ function SetSection({
   onToggle: () => void;
 }) {
   const bodyId = useId();
-  const header = (
-    <>
-      {icon ? (
-        // Symbole de l'extension fourni par Scryfall, affiché tel quel.
-        <img className="set-item__icon" src={icon} alt="" width={32} height={32} loading="lazy" />
-      ) : (
-        <span className="collection__code" aria-hidden="true">
-          {group.set.toUpperCase()}
-        </span>
-      )}
-      <span className="collection__title">
-        <span className="collection__name">{name}</span>
-        <span className="collection__meta">
-          {formatCardCount(group.total)} · {plural(group.pools.length, 'lot')}
-        </span>
-      </span>
-    </>
+  const meta = `${formatCardCount(group.total)} · ${plural(group.pools.length, 'lot')}`;
+  const chevron = collapsible ? (
+    <svg
+      className="collection__chevron"
+      viewBox="0 0 20 20"
+      width="20"
+      height="20"
+      aria-hidden="true"
+    >
+      <path
+        d="M6 8l4 4 4-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  ) : null;
+  const header = look ? (
+    <SetStrip look={look} name={name} icon={icon} meta={meta} trailing={chevron} />
+  ) : (
+    <span className="collection__title">
+      <span className="collection__name">{name}</span>
+      <span className="collection__meta">{meta}</span>
+    </span>
   );
   return (
-    <section className="collection__set" aria-label={name}>
+    // La carte d'une extension prend les couleurs de sa fiche, comme son écran.
+    <section
+      className="collection__set ext-carte"
+      aria-label={name}
+      style={look?.themed ? ficheVariables(look.style) : undefined}
+      data-forme={look?.themed ? look.style.shape : undefined}
+    >
       {collapsible ? (
         <button
           type="button"
@@ -291,21 +353,6 @@ function SetSection({
           onClick={onToggle}
         >
           {header}
-          <svg
-            className="collection__chevron"
-            viewBox="0 0 20 20"
-            width="20"
-            height="20"
-            aria-hidden="true"
-          >
-            <path
-              d="M6 8l4 4 4-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
         </button>
       ) : (
         <div className="collection__toggle">{header}</div>
