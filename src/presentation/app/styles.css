@@ -5246,3 +5246,165 @@ button.collection__toggle {
   aspect-ratio: 626 / 457;
   object-fit: cover;
 }
+
+/* --- Le lot, allégé : un champ de saisie, le menu « ⋯ », le contenu --- */
+.bandeau--compact {
+  min-height: 10rem;
+}
+
+.bandeau--compact .bandeau__titre {
+  font-size: clamp(1.6rem, 5.5vw, 2.4rem);
+}
+
+@media (min-width: 48rem) {
+  .bandeau--compact {
+    min-height: 12rem;
+  }
+}
+
+.pool__title h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.pool__plus {
+  display: grid;
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+  place-items: center;
+  color: var(--texte);
+  background: var(--surface-douce);
+  border: 1px solid var(--bordure-forte);
+  border-radius: 50%;
+}
+
+.pool__resume {
+  margin: 0.2rem 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}
+
+.pool__saisie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.pool__saisie .pool__entree {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.pool__saisie .scan--compact {
+  flex: none;
+}
+
+.pool__saisie .scan--ouvert {
+  flex-basis: 100%;
+}
+
+.entry__champ {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.9rem;
+  padding: 0 0.75rem;
+  color: var(--texte-doux);
+  background: var(--champ);
+  border: 1px solid var(--accent);
+  border-radius: var(--rayon-bouton);
+}
+
+.entry .entry__champ input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0;
+  font-size: 1.05rem;
+  background: none;
+  border: none;
+}
+
+.entry .entry__champ input:focus-visible {
+  outline: none;
+}
+
+.entry__champ:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.entry__preview button {
+  margin-left: auto;
+}
+
+.scan__photo--icone {
+  justify-content: center;
+  width: 2.9rem;
+  min-height: 2.9rem;
+  padding: 0;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.pool__decks-ligne {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.9rem;
+  padding: 0.6rem 0.9rem;
+  margin: 0.25rem 0 1rem;
+  color: var(--texte);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--rayon);
+}
+
+.pool__decks-ligne strong {
+  color: var(--accent);
+}
+
+.pool__contenu-titre {
+  margin: 0.5rem 0;
+}
+
+/* Sur téléphone, pas de colonne de droite : les pastilles du contenu donnent les couleurs. */
+@media (max-width: 63.99rem) {
+  .pool__aside {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  .pool__decks-ligne {
+    display: none;
+  }
+}
+
+.pool__menu {
+  width: min(100%, 34rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.pool__menu-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pool__menu .panel {
+  margin: 0;
+}
+
+/* Le bouton appareil photo, aligné sur le champ de saisie. */
+.scan--compact:not(.scan--ouvert) {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}

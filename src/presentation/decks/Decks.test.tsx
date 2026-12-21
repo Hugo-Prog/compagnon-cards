@@ -199,7 +199,7 @@ describe('écrans des decks', () => {
   it('offre un raccourci vers les decks en haut du contenu d’un lot', async () => {
     const user = userEvent.setup();
     await setup('/extensions/tst/mes-cartes/lot-1');
-    await user.click(await screen.findByRole('link', { name: 'Decks proposés →' }, attente));
+    await user.click(await screen.findByRole('link', { name: /^Decks proposés/ }, attente));
     expect(await screen.findByRole('heading', { name: 'Decks proposés' })).toBeVisible();
   });
 

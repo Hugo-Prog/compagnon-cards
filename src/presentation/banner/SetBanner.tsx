@@ -45,6 +45,10 @@ interface SetBannerProps {
   onPickRepresentatives?: (() => void) | undefined;
   /** Ouvre la galerie pour y choisir la carte du bandeau. */
   onPickCard?: (() => void) | undefined;
+  /** Le retour en haut à gauche (« ← Extensions » par défaut). */
+  back?: { to: string; label: string } | undefined;
+  /** Bandeau plus bas, pour un écran de travail (un lot). */
+  compact?: boolean | undefined;
 }
 
 /** Une illustration montrée : l'image, et le crédit qui doit l'accompagner (CLAUDE.md). */
@@ -78,6 +82,8 @@ export function SetBanner({
   actions,
   onPickRepresentatives,
   onPickCard,
+  back,
+  compact = false,
 }: SetBannerProps) {
   const { setStyles } = useServices();
   const sheet = setStyles[setCode];
@@ -227,6 +233,7 @@ export function SetBanner({
   };
 
   const classes = ['bandeau', `bandeau--${style.tone}`];
+  if (compact) classes.push('bandeau--compact');
   if (showImage || single || strip.length > 0) classes.push('bandeau--illustre');
 
   return (
@@ -282,7 +289,7 @@ export function SetBanner({
         <div className="bandeau__voile" aria-hidden="true" />
         <div className="bandeau__contenu">
           <div className="bandeau__haut">
-            <Link to="/">← Extensions</Link>
+            <Link to={back?.to ?? '/'}>← {back?.label ?? 'Extensions'}</Link>
             {actions}
             <button
               ref={menuButton}

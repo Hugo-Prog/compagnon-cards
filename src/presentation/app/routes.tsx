@@ -51,12 +51,13 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, lazy: page.gallery },
               { path: 'mes-cartes', lazy: page.myCards },
+              // Un lot s'ouvre dans le cadre de son extension (bandeau compact, onglets).
+              { path: 'mes-cartes/:poolId', lazy: page.pool },
               { path: 'decks', lazy: page.decks },
               { path: 'decks/propositions', lazy: page.proposals },
             ],
           },
           { path: 'extensions/:code/cartes/:number', lazy: page.card },
-          { path: 'extensions/:code/mes-cartes/:poolId', lazy: page.pool },
           { path: 'decks', lazy: page.allDecks },
           { path: 'extensions/:code/decks/proposition/:proposalId', lazy: page.proposal },
           { path: 'extensions/:code/decks/:deckId', lazy: page.savedDeck },

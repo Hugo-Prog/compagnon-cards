@@ -27,10 +27,13 @@ export function ScanPanel({
   cards,
   setCode,
   onAdd,
+  compact = false,
 }: {
   cards: readonly Card[];
   setCode: string;
   onAdd: (cardId: string, count?: number) => Promise<void>;
+  /** Un simple bouton appareil photo, à côté du champ de saisie (le rapport s'ouvre dessous). */
+  compact?: boolean;
 }) {
   const { scanCards } = useServices();
   const inputId = useId();
@@ -81,8 +84,31 @@ export function ScanPanel({
   };
 
   const photoButton = (label: string) => (
-    <label htmlFor={inputId} className="button-like button-secondary scan__photo">
-      {label}
+    <label
+      htmlFor={inputId}
+      className={`button-like button-secondary scan__photo${compact && state.step === 'idle' ? ' scan__photo--icone' : ''}`}
+      title={compact ? label : undefined}
+    >
+      {compact && state.step === 'idle' ? (
+        <>
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          >
+            <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+            <circle cx="12" cy="13" r="3.5" />
+          </svg>
+          <span className="visually-hidden">{label}</span>
+        </>
+      ) : (
+        label
+      )}
       <input
         id={inputId}
         className="visually-hidden"
@@ -95,13 +121,18 @@ export function ScanPanel({
   );
 
   return (
-    <section className="scan" aria-label="Scanner des cartes">
+    <section
+      className={`scan${compact ? ' scan--compact' : ''}${compact && state.step !== 'idle' ? ' scan--ouvert' : ''}`}
+      aria-label="Scanner des cartes"
+    >
       {state.step === 'idle' && (
         <>
-          <p className="scan__aide">
-            Pose jusqu'à une vingtaine de cartes à plat, bien éclairées et sans reflet, le bas de
-            chaque carte visible, puis prends-les en photo.
-          </p>
+          {!compact && (
+            <p className="scan__aide">
+              Pose jusqu'à une vingtaine de cartes à plat, bien éclairées et sans reflet, le bas de
+              chaque carte visible, puis prends-les en photo.
+            </p>
+          )}
           {photoButton('Scanner des cartes (photo)')}
           {state.added !== undefined && (
             <p role="status" className="entry__feedback">

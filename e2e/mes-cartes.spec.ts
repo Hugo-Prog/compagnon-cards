@@ -18,7 +18,7 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await expect(page.getByRole('heading', { name: 'Avant-première' })).toBeVisible();
 
   // Saisie par numéro : on tape, on vérifie la miniature, Entrée ajoute et vide le champ.
-  const numero = page.getByLabel(/Numéro de collection/);
+  const numero = page.getByLabel(/son numéro ou son nom/);
   for (const n of ['1', '2', '2', '5']) {
     await numero.fill(n);
     await expect(page.locator('.entry__preview strong')).toBeVisible();
@@ -28,12 +28,13 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await expect(numero).toBeFocused();
 
   // Saisie par nom.
-  await page.getByLabel('Ou cherche par nom').fill('loup');
+  await page.getByLabel(/son numéro ou son nom/).fill('loup');
   await page.getByRole('button', { name: 'Ajouter Loup Gris (n° 5)' }).click();
-  await expect(page.getByRole('heading', { name: 'Contenu du lot : 5 cartes' })).toBeVisible();
+  await expect(page.locator('.pool__resume')).toHaveText(/^5 cartes/);
   if (captures) await page.screenshot({ path: `${captures}/lot.png`, fullPage: true });
 
   // Saisie dans la galerie.
+  await page.getByRole('button', { name: 'Plus d’actions sur le lot' }).click();
   await page.getByRole('link', { name: /en touchant les cartes dans la galerie/ }).click();
   await page.getByRole('button', { name: /Ajouter Sphinx de Test au lot/ }).click();
   await expect(
@@ -41,11 +42,11 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   ).toBeVisible();
   if (captures) await page.screenshot({ path: `${captures}/galerie-ajout.png` });
   await page.getByRole('link', { name: 'Terminer' }).click();
-  await expect(page.getByRole('heading', { name: 'Contenu du lot : 6 cartes' })).toBeVisible();
+  await expect(page.locator('.pool__resume')).toHaveText(/^6 cartes/);
 
   // Tout est enregistré sur l'appareil : un rechargement ne perd rien.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Contenu du lot : 6 cartes' })).toBeVisible();
+  await expect(page.locator('.pool__resume')).toHaveText(/^6 cartes/);
   await page.getByRole('link', { name: '← Mes cartes' }).click();
   await expect(page.getByText('6 cartes', { exact: true })).toBeVisible();
   if (captures) await page.screenshot({ path: `${captures}/mes-cartes.png`, fullPage: true });

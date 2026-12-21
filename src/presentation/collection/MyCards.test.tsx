@@ -1,3 +1,4 @@
+import { looksLikeNumber } from './PoolPage';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -203,11 +204,12 @@ describe('Écran d’un lot', () => {
 
   it('ajoute une carte par son numéro, montre la miniature et permet d’annuler', async () => {
     const { user, memoire } = await avecLot();
-    const champ = await screen.findByLabelText(/Numéro de collection/);
+    const champ = await screen.findByLabelText(/son numéro ou son nom/);
 
     await user.type(champ, '99');
     expect(screen.getByText('Aucune carte n° 99 dans cette extension.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
+    // Pas de carte : pas de bouton « Ajouter » (il vient avec la miniature).
+    expect(screen.queryByRole('button', { name: 'Ajouter' })).not.toBeInTheDocument();
 
     await user.clear(champ);
     await user.type(champ, '012');
@@ -227,7 +229,7 @@ describe('Écran d’un lot', () => {
 
   it('ne perd aucune carte quand on enchaîne les numéros sans attendre', async () => {
     const { memoire } = await avecLot();
-    const champ = await screen.findByLabelText(/Numéro de collection/);
+    const champ = await screen.findByLabelText(/son numéro ou son nom/);
     // Saisie très rapide : chaque numéro est validé avant la fin de l'enregistrement précédent.
     for (const n of ['12', '7', '12', '3', '7', '12']) {
       fireEvent.change(champ, { target: { value: n } });
@@ -244,7 +246,7 @@ describe('Écran d’un lot', () => {
 
   it('garde le numéro tapé pendant l’enregistrement du précédent', async () => {
     const { memoire } = await avecLot();
-    const champ = await screen.findByLabelText(/Numéro de collection/);
+    const champ = await screen.findByLabelText(/son numéro ou son nom/);
     fireEvent.change(champ, { target: { value: '12' } });
     fireEvent.submit(champ);
     // Le joueur tape déjà le suivant, avant la fin de l'enregistrement.
@@ -257,7 +259,7 @@ describe('Écran d’un lot', () => {
 
   it('annule un ajout fait par le nom', async () => {
     const { user, memoire } = await avecLot();
-    await user.type(await screen.findByLabelText('Ou cherche par nom'), 'pieuvre');
+    await user.type(await screen.findByLabelText(/son numéro ou son nom/), 'pieuvre');
     await user.click(screen.getByRole('button', { name: 'Ajouter Pieuvre bonus (n° BON 12)' }));
     expect(await screen.findByText(/Ajoutée : Pieuvre bonus\./)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Annuler' }));
@@ -269,18 +271,20 @@ describe('Écran d’un lot', () => {
 
   it('dit quand la recherche par nom ne trouve rien', async () => {
     const { user } = await avecLot();
-    await user.type(await screen.findByLabelText('Ou cherche par nom'), 'zzzz');
+    await user.type(await screen.findByLabelText(/son numéro ou son nom/), 'zzzz');
     expect(screen.getByText('Aucune carte ne contient « zzzz » dans son nom.')).toBeInTheDocument();
   });
 
   it('ajoute une carte bonus par son nom ou par le code de son extension', async () => {
     const { user, memoire } = await avecLot();
 
-    await user.type(await screen.findByLabelText('Ou cherche par nom'), 'pieuvre');
+    await user.type(await screen.findByLabelText(/son numéro ou son nom/), 'pieuvre');
     await user.click(screen.getByRole('button', { name: 'Ajouter Pieuvre bonus (n° BON 12)' }));
     expect(await screen.findByText('Ajoutée : Pieuvre bonus.')).toBeInTheDocument();
 
-    const champ = screen.getByLabelText(/Numéro de collection/);
+    // Un seul champ : on l'efface, puis le numéro préfixé.
+    const champ = screen.getByLabelText(/son numéro ou son nom/);
+    await user.clear(champ);
     await user.type(champ, 'bon 12');
     expect(screen.getByText(/N° BON 12/)).toBeInTheDocument();
     await user.keyboard('{Enter}');
@@ -292,6 +296,7 @@ describe('Écran d’un lot', () => {
   it('ajoute une extension complémentaire au lot et y saisit ses cartes', async () => {
     const { user, memoire } = await avecLot();
 
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
     await user.type(await screen.findByLabelText('Ajouter une extension au lot'), 'invit');
     await user.click(screen.getByRole('button', { name: /Invités de Test/ }));
     await vi.waitFor(() => {
@@ -300,7 +305,7 @@ describe('Écran d’un lot', () => {
     const retirer = await screen.findByRole('button', { name: 'Retirer Invités de Test du lot' });
     expect(retirer).toBeEnabled();
 
-    await user.type(screen.getByLabelText('Ou cherche par nom'), 'invitee');
+    await user.type(screen.getByLabelText(/son numéro ou son nom/), 'invitee');
     await user.click(
       await screen.findByRole('button', { name: 'Ajouter Invitée de test (n° INV 5)' }),
     );
@@ -316,7 +321,7 @@ describe('Écran d’un lot', () => {
   it('propose d’ajouter l’extension d’un numéro préfixé qui n’est pas dans le lot', async () => {
     const { user, memoire } = await avecLot();
 
-    const champ = await screen.findByLabelText(/Numéro de collection/);
+    const champ = await screen.findByLabelText(/son numéro ou son nom/);
     await user.type(champ, 'INV 5');
     expect(screen.getByText(/Aucune carte n° INV 5 dans cette extension/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ajouter Invités de Test au lot' }));
@@ -341,6 +346,7 @@ describe('Écran d’un lot', () => {
     });
 
     expect(await screen.findByText(/Cartes indisponibles pour ERR/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
     await user.click(screen.getByRole('button', { name: 'Retirer Invités de Test du lot' }));
     await vi.waitFor(() => {
       expect(memoire.pools.get('lot-1')?.extraSets).toEqual(['err']);
@@ -350,7 +356,7 @@ describe('Écran d’un lot', () => {
   it('ajoute une carte par son nom', async () => {
     const { user, memoire } = await avecLot();
 
-    await user.type(await screen.findByLabelText('Ou cherche par nom'), 'eclair');
+    await user.type(await screen.findByLabelText(/son numéro ou son nom/), 'eclair');
     await user.click(screen.getByRole('button', { name: /Éclair/ }));
 
     expect(await screen.findByText('Ajoutée : Éclair.')).toBeInTheDocument();
@@ -365,9 +371,7 @@ describe('Écran d’un lot', () => {
       await pools.add(lot.id, 'ange');
     });
 
-    expect(
-      await screen.findByRole('heading', { name: 'Contenu du lot : 4 cartes' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('4 cartes', { selector: '.pool__resume' })).toBeInTheDocument();
     // Filtres par couleur : toutes les cartes, puis une seule couleur.
     const filtres = screen.getByRole('group', { name: 'Filtrer par couleur' });
     expect(
@@ -399,18 +403,14 @@ describe('Écran d’un lot', () => {
     // L'Ours en avait déjà 2 ; l'Éclair passe à 2 à son tour.
     expect(await screen.findAllByLabelText('2 exemplaires', { selector: 'span' })).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Retirer un exemplaire de Angel' }));
-    expect(
-      await screen.findByRole('heading', { name: 'Contenu du lot : 4 cartes' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('4 cartes', { selector: '.pool__resume' })).toBeInTheDocument();
     expect(screen.queryByText('Angel')).not.toBeInTheDocument();
     // Le retrait est annoncé ; le focus va sur « Annuler », qui remet la carte.
     expect(screen.getByText(/Retirée du lot : Angel\./)).toBeInTheDocument();
     const annuler = screen.getByRole('button', { name: 'Annuler' });
     expect(annuler).toHaveFocus();
     await user.click(annuler);
-    expect(
-      await screen.findByRole('heading', { name: 'Contenu du lot : 5 cartes' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('5 cartes', { selector: '.pool__resume' })).toBeInTheDocument();
     expect(screen.queryByText(/Retirée du lot/)).not.toBeInTheDocument();
   });
 
@@ -418,7 +418,10 @@ describe('Écran d’un lot', () => {
     const { user, memoire } = await avecLot();
 
     await user.click(
-      await screen.findByRole('link', { name: /en touchant les cartes dans la galerie/ }),
+      await (async () => {
+        await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
+        return screen.getByRole('link', { name: /en touchant les cartes dans la galerie/ });
+      })(),
     );
     expect(await screen.findByText(/Ajout au lot « Avant-première »/)).toBeInTheDocument();
 
@@ -448,7 +451,8 @@ describe('Écran d’un lot', () => {
   it('renomme le lot', async () => {
     const { user } = await avecLot();
 
-    await user.click(await screen.findByRole('button', { name: 'Renommer' }));
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
+    await user.click(screen.getByRole('button', { name: 'Renommer le lot' }));
     const champ = screen.getByLabelText('Nom du lot');
     await user.clear(champ);
     await user.type(champ, 'Avant-première Spider-Man');
@@ -466,7 +470,7 @@ describe('Écran d’un lot', () => {
       await pools.add(lot.id, 'jeton', 1);
     });
     expect(
-      await screen.findByRole('heading', { name: 'Contenu du lot : 2 cartes + 1 jeton' }),
+      await screen.findByText('2 cartes + 1 jeton', { selector: '.pool__resume' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Jetons 1' })).toBeInTheDocument();
     expect(screen.getByText(/Avec 2 cartes, l'appli te propose/)).toBeInTheDocument();
@@ -551,15 +555,17 @@ describe('Écran d’un lot', () => {
   it('annule le renommage avec Échap ou « Annuler »', async () => {
     const { user } = await avecLot();
 
-    await user.click(await screen.findByRole('button', { name: 'Renommer' }));
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
+    await user.click(screen.getByRole('button', { name: 'Renommer le lot' }));
     await user.type(screen.getByLabelText('Nom du lot'), ' bis{Escape}');
     expect(screen.queryByLabelText('Nom du lot')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Renommer' }));
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
+    await user.click(screen.getByRole('button', { name: 'Renommer le lot' }));
     await user.type(screen.getByLabelText('Nom du lot'), ' bis');
     await user.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(screen.queryByText(/bis$/)).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2 })).not.toHaveTextContent('bis');
+    expect(document.getElementById('titre-lot')).not.toHaveTextContent('bis');
   });
 
   it('copie la liste, ou l’affiche si la copie est impossible', async () => {
@@ -569,7 +575,8 @@ describe('Écran d’un lot', () => {
     });
     const ecrire = vi.spyOn(navigator.clipboard, 'writeText');
 
-    await user.click(await screen.findByRole('button', { name: 'Copier la liste' }));
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
+    await user.click(screen.getByRole('button', { name: 'Copier la liste' }));
     expect(await screen.findByText('Liste copiée.')).toBeInTheDocument();
     expect(ecrire).toHaveBeenCalledWith('2 Ours de test');
 
@@ -585,7 +592,8 @@ describe('Écran d’un lot', () => {
     URL.revokeObjectURL = vi.fn();
     const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
-    await user.click(await screen.findByRole('button', { name: 'Télécharger le fichier du lot' }));
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
+    await user.click(screen.getByRole('button', { name: 'Télécharger le fichier du lot' }));
 
     expect(creer).toHaveBeenCalled();
     expect(clic).toHaveBeenCalled();
@@ -594,7 +602,8 @@ describe('Écran d’un lot', () => {
   it('supprime le lot après confirmation', async () => {
     const { user, router, memoire } = await avecLot();
 
-    await user.click(await screen.findByRole('button', { name: 'Supprimer ce lot' }));
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer ce lot' }));
     await user.click(screen.getByRole('button', { name: 'Non' }));
     await user.click(screen.getByRole('button', { name: 'Supprimer ce lot' }));
     await user.click(screen.getByRole('button', { name: 'Oui, supprimer' }));
@@ -608,14 +617,26 @@ describe('Écran d’un lot', () => {
   it('indique un lot introuvable', async () => {
     await setup('/extensions/tst/mes-cartes/absent');
     expect(await screen.findByRole('heading', { name: 'Lot introuvable' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← Mes cartes' })).toHaveAttribute(
-      'href',
-      '/extensions/tst/mes-cartes',
-    );
+    // Le retour du bandeau et celui du message mènent tous deux à Mes cartes de l'extension.
+    for (const lien of screen.getAllByRole('link', { name: '← Mes cartes' })) {
+      expect(lien).toHaveAttribute('href', '/extensions/tst/mes-cartes');
+    }
   });
 
   it('affiche un lot vide', async () => {
     await avecLot();
     expect(await screen.findByText(/Le lot est vide/)).toBeInTheDocument();
+  });
+});
+
+describe('saisie d’un lot en un seul champ', () => {
+  it('reconnaît un numéro (même préfixé ou avec son total) plutôt qu’un nom', () => {
+    expect(looksLikeNumber('12')).toBe(true);
+    expect(looksLikeNumber('012/250')).toBe(true);
+    expect(looksLikeNumber('MAR 12')).toBe(true);
+    expect(looksLikeNumber('bon-12')).toBe(true);
+    expect(looksLikeNumber('Venom')).toBe(false);
+    expect(looksLikeNumber('mar')).toBe(false);
+    expect(looksLikeNumber('')).toBe(false);
   });
 });

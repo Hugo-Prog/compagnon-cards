@@ -36,34 +36,39 @@ test('parcours complet : lot, trois decks, guide, deck gardé puis consulté en 
   await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press('Escape');
 
-  // Saisie du lot : 46 numéros, quelques doublons, et une carte bonus par son nom.
+  // Saisie du lot : 46 numéros, quelques doublons, et une carte bonus par son code.
   await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
   await page.getByLabel('Nouveau lot').fill('Scellé du vendredi');
   await page.getByRole('button', { name: 'Créer le lot' }).click();
-  const numero = page.getByLabel(/Numéro de collection/);
+  const numero = page.getByLabel(/son numéro ou son nom/);
   const numeros = [...Array.from({ length: 46 }, (_, i) => String(i + 1)), '2', '3', '5', '7'];
   for (const n of numeros) {
     await numero.fill(n);
     await numero.press('Enter');
     await expect(numero).toHaveValue('');
   }
-  await page.getByLabel('Ou cherche par nom').fill('bbx-1');
-  await page.getByRole('button', { name: /\(n° BBX 1\)$/ }).click();
-  await expect(page.getByRole('heading', { name: /Contenu du lot : 51 cartes/ })).toBeVisible();
+  // Une carte bonus par le code de son extension : « BBX 1 », puis Entrée.
+  await numero.fill('BBX 1');
+  await expect(page.locator('.entry__preview strong')).toBeVisible();
+  await numero.press('Enter');
+  await expect(page.locator('.pool__resume')).toHaveText(/^51 cartes/);
 
   // Extension complémentaire, rattachée à aucune autre : on l'ajoute au lot, puis sa carte.
+  // Les extensions du lot sont dans son menu « ⋯ ».
+  await page.getByRole('button', { name: 'Plus d’actions sur le lot' }).click();
   await page.getByLabel('Ajouter une extension au lot').fill('invités');
   await page.getByRole('button', { name: new RegExp(EXTENSION_INVITES.nom) }).click();
   await expect(
     page.getByRole('button', { name: `Retirer ${EXTENSION_INVITES.nom} du lot` }),
   ).toBeVisible();
+  await page.keyboard.press('Escape');
   await numero.fill('INV 2');
   await expect(page.locator('.entry__preview strong')).toBeVisible();
   await numero.press('Enter');
-  await expect(page.getByRole('heading', { name: /Contenu du lot : 52 cartes/ })).toBeVisible();
+  await expect(page.locator('.pool__resume')).toHaveText(/^52 cartes/);
 
   // Trois propositions, puis la première et son guide de jeu.
-  await page.getByRole('link', { name: 'Voir les decks proposés' }).click();
+  await page.getByRole('link', { name: /^Decks proposés/ }).click();
   const voir = page.getByRole('link', { name: 'Voir le deck' });
   await expect(voir).toHaveCount(3, { timeout: 30_000 });
   await voir.first().click();

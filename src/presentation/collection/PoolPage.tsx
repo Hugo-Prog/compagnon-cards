@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { collectorLabel, displayName, isToken, type Card } from '../../domain/cards/card';
 import {
@@ -26,7 +26,7 @@ import { POOL_GROUP_LABELS } from '../labels';
 import { CardsLoadError } from '../cards/CardsLoadError';
 import { ScanPanel } from './ScanPanel';
 import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
-import { backState, useBackTo } from '../app/use-back-to';
+import { backState } from '../app/use-back-to';
 
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];
@@ -53,8 +53,10 @@ export function PoolPage() {
   // parmi les cartes qui construisent un deck.
   const tokens = contents.reduce((sum, { card, qty }) => sum + (isToken(card) ? qty : 0), 0);
   const playable = poolSize(pool?.cards ?? []) - tokens;
-  // Retour vers toute la collection quand on en vient, vers l'onglet de l'extension sinon.
-  const back = useBackTo({ depuis: myCardsPath(setCode), retour: 'Mes cartes' });
+  const setNames = useSetsStore((s) => s.sets);
+  // Le menu « ⋯ » du lot, et le renommage qu'il ouvre.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
 
   if (!pool) {
     return status === 'ready' ? (
@@ -73,10 +75,22 @@ export function PoolPage() {
 
   return (
     <section className="pool" aria-labelledby="titre-lot">
-      <p>
-        <Link to={back.depuis}>← {back.retour}</Link>
+      <PoolTitle
+        id={pool.id}
+        name={pool.name}
+        editing={renaming}
+        onEditingChange={setRenaming}
+        menuOpen={menuOpen}
+        onMenu={() => {
+          setMenuOpen(true);
+        }}
+      />
+      <p className="pool__resume">
+        {formatCardCount(playable)}
+        {tokens > 0 && ` + ${String(tokens)} jeton${tokens > 1 ? 's' : ''}`}
+        {pool.extraSets.length > 0 &&
+          ` · avec ${pool.extraSets.map((code) => setNames.find((x) => x.code === code)?.name ?? code.toUpperCase()).join(' et ')}`}
       </p>
-      <PoolTitle id={pool.id} name={pool.name} />
 
       {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
       {entry?.status === 'error' && (
@@ -93,41 +107,31 @@ export function PoolPage() {
       {cards && (
         <div className="pool__layout">
           <div className="pool__main">
-            <div className="panel pool__entry">
-              <h3>Ajouter des cartes</h3>
-              <NumberEntry cards={cards} setCode={setCode} pool={pool} onAdd={add} />
-              <NameEntry cards={cards} setCode={setCode} onAdd={add} />
-              <ScanPanel cards={cards} setCode={setCode} onAdd={add} />
-              <p>
-                <Link to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}>
-                  Ajouter en touchant les cartes dans la galerie
-                </Link>
-              </p>
+            <div className="pool__saisie">
+              <CardEntry cards={cards} setCode={setCode} pool={pool} onAdd={add} />
+              <ScanPanel cards={cards} setCode={setCode} onAdd={add} compact />
             </div>
 
-            <ExtraSetsPanel pool={pool} contents={contents} />
+            {/* Sur téléphone : l'accès aux decks, sous la saisie (la colonne de droite est
+                réservée aux grands écrans). */}
+            {contents.length > 0 && (
+              <Link
+                to={proposalsPath(setCode)}
+                {...backState(poolPath(setCode, pool.id), pool.name)}
+                className="pool__decks-ligne"
+              >
+                <span>
+                  <strong>Decks proposés</strong> · trois decks avec ce lot
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
 
-            <div className="pool__contents-head">
-              <h3>
-                Contenu du lot : {formatCardCount(playable)}
-                {tokens > 0 && ` + ${String(tokens)} jeton${tokens > 1 ? 's' : ''}`}
-              </h3>
-              {/* Raccourci pour téléphone : le résumé, avec son bouton, est sous toutes les cartes. */}
-              {contents.length > 0 && (
-                <Link
-                  to={proposalsPath(setCode)}
-                  {...backState(poolPath(setCode, pool.id), pool.name)}
-                  className="pool__decks-shortcut"
-                >
-                  Decks proposés →
-                </Link>
-              )}
-            </div>
+            <h3 className="pool__contenu-titre">Contenu du lot</h3>
             <PoolContents contents={contents} poolId={pool.id} />
           </div>
 
           <aside className="pool__aside" aria-label="Résumé du lot">
-            {contents.length > 0 && <ColorSummary contents={contents} />}
             {contents.length > 0 && (
               <div className="panel panel--dark">
                 <h3>Prêt à construire</h3>
@@ -145,18 +149,52 @@ export function PoolPage() {
                 </Link>
               </div>
             )}
-            <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
+            {contents.length > 0 && <ColorSummary contents={contents} />}
           </aside>
         </div>
+      )}
+
+      {menuOpen && (
+        <PoolMenu
+          pool={pool}
+          contents={contents}
+          setCode={setCode}
+          onRename={() => {
+            setMenuOpen(false);
+            setRenaming(true);
+          }}
+          onClose={() => {
+            setMenuOpen(false);
+          }}
+        />
       )}
     </section>
   );
 }
 
-function PoolTitle({ id, name }: { id: string; name: string }) {
+function PoolTitle({
+  id,
+  name,
+  editing,
+  onEditingChange,
+  menuOpen,
+  onMenu,
+}: {
+  id: string;
+  name: string;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+  menuOpen: boolean;
+  onMenu: () => void;
+}) {
   const { collectionStore } = useServices();
-  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
+  const [wasEditing, setWasEditing] = useState(editing);
+  // Le renommage s'ouvre depuis le menu : le champ part du nom actuel.
+  if (editing !== wasEditing) {
+    setWasEditing(editing);
+    if (editing) setDraft(name);
+  }
 
   if (!editing) {
     return (
@@ -164,13 +202,17 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
         <h2 id="titre-lot">{name}</h2>
         <button
           type="button"
-          className="button-secondary"
-          onClick={() => {
-            setDraft(name);
-            setEditing(true);
-          }}
+          className="pool__plus"
+          aria-label="Plus d’actions sur le lot"
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          onClick={onMenu}
         >
-          Renommer
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
         </button>
       </div>
     );
@@ -181,7 +223,7 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
       onSubmit={(e) => {
         e.preventDefault();
         void collectionStore.getState().rename(id, draft);
-        setEditing(false);
+        onEditingChange(false);
       }}
     >
       <h2 id="titre-lot" className="visually-hidden">
@@ -193,11 +235,13 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
           type="text"
           value={draft}
           maxLength={80}
+          // Ouvert depuis le menu : on tape tout de suite.
+          autoFocus
           onChange={(e) => {
             setDraft(e.target.value);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setEditing(false);
+            if (e.key === 'Escape') onEditingChange(false);
           }}
         />
       </label>
@@ -206,7 +250,7 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
         type="button"
         className="button-secondary"
         onClick={() => {
-          setEditing(false);
+          onEditingChange(false);
         }}
       >
         Annuler
@@ -215,8 +259,95 @@ function PoolTitle({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** Saisie par numéro de collection : on tape, on vérifie la miniature, on valide. */
-function NumberEntry({
+/**
+ * Le menu « ⋯ » du lot : tout ce qui n'est pas la saisie des cartes. Renommer, ses extensions,
+ * l'ajout dans la galerie, l'export et la suppression.
+ */
+function PoolMenu({
+  pool,
+  contents,
+  setCode,
+  onRename,
+  onClose,
+}: {
+  pool: Pool;
+  contents: PoolCard[];
+  setCode: string;
+  onRename: () => void;
+  onClose: () => void;
+}) {
+  const titleId = useId();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeButton.current?.focus();
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+  return (
+    <div className="fenetre">
+      <button
+        type="button"
+        className="fenetre__voile voile-plein"
+        aria-label="Fermer la fenêtre"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <section
+        className="fenetre__panneau pool__menu"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <div className="fenetre__tete">
+          <h2 id={titleId}>{pool.name}</h2>
+          <button
+            ref={closeButton}
+            type="button"
+            className="fenetre__fermer"
+            aria-label="Fermer"
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+        <div className="pool__menu-actions">
+          <button type="button" className="button-secondary" onClick={onRename}>
+            Renommer le lot
+          </button>
+          <Link
+            to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}
+            className="button-like button-secondary"
+          >
+            Ajouter en touchant les cartes dans la galerie
+          </Link>
+        </div>
+        <ExtraSetsPanel pool={pool} contents={contents} />
+        <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
+      </section>
+    </div>
+  );
+}
+
+/** Un numéro (« 12 », « 012/250 », « MAR 12 ») plutôt qu'un nom : il commence par un chiffre. */
+export function looksLikeNumber(input: string): boolean {
+  return /^\d/.test(parseCollectorInput(input).number);
+}
+
+/**
+ * La saisie d'un lot, en un seul champ : un numéro de collection (« 12 », ou « MAR 12 » pour une
+ * extension complémentaire) ajoute la carte d'Entrée, après vérification de la miniature ; des
+ * lettres cherchent la carte par son nom, en français ou en anglais.
+ */
+function CardEntry({
   cards,
   setCode,
   pool,
@@ -229,58 +360,80 @@ function NumberEntry({
 }) {
   const { collectionStore } = useServices();
   const sets = useSetsStore((s) => s.sets);
-  const [number, setNumber] = useState('');
+  const [text, setText] = useState('');
   const [last, setLast] = useState<Card | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const found = findByCollectorNumber(cards, number, setCode);
+  const byNumber = looksLikeNumber(text);
+  const found = byNumber ? findByCollectorNumber(cards, text, setCode) : undefined;
+  const results = !byNumber && text.trim() !== '' ? searchByName(cards, text) : [];
   // « MAR 12 » tapé alors que Marvel Universe n'est pas encore dans le lot : on propose de
   // l'ajouter, plutôt que de dire seulement que la carte n'existe pas.
-  const prefix = parseCollectorInput(number).set;
+  const prefix = parseCollectorInput(text).set;
   const missingSet =
-    !found && prefix !== undefined && prefix !== setCode && !pool.extraSets.includes(prefix)
+    byNumber &&
+    !found &&
+    prefix !== undefined &&
+    prefix !== setCode &&
+    !pool.extraSets.includes(prefix)
       ? sets.find((s) => s.code === prefix)
       : undefined;
 
-  const submit = async (event: SubmitEvent) => {
+  const added = (card: Card) => {
+    setLast(card);
+    void onAdd(card.id);
+  };
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (!found) return;
     // On vide le champ tout de suite, avant l'enregistrement : sinon un numéro tapé entre-temps
     // (saisie rapide) serait effacé à la fin de l'enregistrement précédent, et jamais ajouté.
-    setLast(found);
-    setNumber('');
+    setText('');
     input.current?.focus();
-    await onAdd(found.id);
+    added(found);
   };
 
   return (
-    <form className="entry" onSubmit={(e) => void submit(e)}>
-      <label htmlFor="numero-carte">Numéro de collection (en bas de la carte)</label>
-      <div className="entry__row">
+    <form className="entry pool__entree" onSubmit={submit}>
+      <label htmlFor="saisie-carte" className="visually-hidden">
+        Ajouter une carte : son numéro ou son nom
+      </label>
+      <div className="entry__champ">
+        <svg
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-4-4" />
+        </svg>
         <input
-          id="numero-carte"
+          id="saisie-carte"
           ref={input}
-          type="text"
-          inputMode="numeric"
+          type="search"
           autoComplete="off"
           enterKeyHint="done"
-          value={number}
+          placeholder="Numéro ou nom : 123, MAR 12, Venom…"
+          value={text}
           onChange={(e) => {
-            setNumber(e.target.value);
+            setText(e.target.value);
           }}
         />
-        <button type="submit" disabled={!found}>
-          Ajouter
-        </button>
       </div>
       {found && (
         <p className="entry__preview">
           <Thumbnail card={found} /> N° {collectorLabel(found, setCode)} :{' '}
           <strong>{displayName(found)}</strong>
+          <button type="submit">Ajouter</button>
         </p>
       )}
-      {!found && number.trim() !== '' && (
+      {byNumber && !found && text.trim() !== '' && (
         <p className="entry__preview">
-          Aucune carte n° {number.trim()} dans cette extension.
+          Aucune carte n° {text.trim()} dans cette extension.
           {missingSet && (
             <>
               {' '}
@@ -298,53 +451,6 @@ function NumberEntry({
           )}
         </p>
       )}
-      <p aria-live="polite" className="entry__feedback">
-        {last && (
-          <>
-            Ajoutée : {displayName(last)}.{' '}
-            <button
-              type="button"
-              className="button-link"
-              onClick={() => {
-                void onAdd(last.id, -1);
-                setLast(null);
-              }}
-            >
-              Annuler
-            </button>
-          </>
-        )}
-      </p>
-    </form>
-  );
-}
-
-/** Saisie par nom, en français ou en anglais. */
-function NameEntry({
-  cards,
-  setCode,
-  onAdd,
-}: {
-  cards: readonly Card[];
-  setCode: string;
-  onAdd: (cardId: string, count?: number) => Promise<void>;
-}) {
-  const [query, setQuery] = useState('');
-  const [last, setLast] = useState<Card | null>(null);
-  const results = searchByName(cards, query);
-
-  return (
-    <div className="entry">
-      <label htmlFor="nom-carte">Ou cherche par nom</label>
-      <input
-        id="nom-carte"
-        type="search"
-        autoComplete="off"
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-        }}
-      />
       {results.length > 0 && (
         <ul className="entry__results">
           {results.map((card) => (
@@ -354,8 +460,7 @@ function NameEntry({
                 className="entry__result"
                 aria-label={`Ajouter ${displayName(card)} (n° ${collectorLabel(card, setCode)})`}
                 onClick={() => {
-                  void onAdd(card.id);
-                  setLast(card);
+                  added(card);
                 }}
               >
                 <Thumbnail card={card} />
@@ -371,8 +476,8 @@ function NameEntry({
         </ul>
       )}
       <p aria-live="polite" className="entry__feedback">
-        {query.trim() !== '' && results.length === 0
-          ? `Aucune carte ne contient « ${query.trim()} » dans son nom.`
+        {!byNumber && text.trim() !== '' && results.length === 0
+          ? `Aucune carte ne contient « ${text.trim()} » dans son nom.`
           : last && (
               <>
                 Ajoutée : {displayName(last)}.{' '}
@@ -389,7 +494,7 @@ function NameEntry({
               </>
             )}
       </p>
-    </div>
+    </form>
   );
 }
 

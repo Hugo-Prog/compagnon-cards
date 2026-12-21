@@ -11,6 +11,7 @@ import {
 import { poolSize } from '../../domain/collection/pool';
 import { decksPath, myCardsPath } from '../app/paths';
 import { useCollectionStore } from '../app/services';
+import { useBackTo } from '../app/use-back-to';
 import { SetBanner } from '../banner/SetBanner';
 import { collectionOfSet } from '../collection/collection-store';
 import { OfflineButton, OfflineDialog } from '../offline/OfflineDialog';
@@ -48,8 +49,12 @@ export function ExtensionLayout() {
   const title = setInfo?.name ?? setCode.toUpperCase();
   const owned = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
   const onGallery = /^\/extensions\/[^/]+\/?$/.test(pathname);
-  // « Mes cartes » reste l'onglet actif sur les decks proposés, qu'on ouvre depuis ses lots.
-  const onMyCards = /\/(mes-cartes|decks\/propositions)\/?$/.test(pathname);
+  // « Mes cartes » reste l'onglet actif dans un lot et sur les decks proposés, qu'on ouvre
+  // depuis ses lots.
+  const onMyCards = /\/(mes-cartes(\/[^/]+)?|decks\/propositions)\/?$/.test(pathname);
+  const onPool = /\/mes-cartes\/[^/]+\/?$/.test(pathname);
+  // Dans un lot, le retour en haut ramène à Mes cartes (toute la collection si l'on en vient).
+  const poolBack = useBackTo({ depuis: myCardsPath(setCode), retour: 'Mes cartes' });
 
   // La recherche (et ses filtres) reste ouverte tant qu'une recherche ou un filtre est en cours.
   const filtering =
@@ -78,6 +83,8 @@ export function ExtensionLayout() {
         cards={entry?.status === 'ready' ? entry.cards : undefined}
         title={title}
         titleId="titre-galerie"
+        compact={onPool}
+        back={onPool ? { to: poolBack.depuis, label: poolBack.retour } : undefined}
         onPickRepresentatives={() => {
           // On étoile dans la galerie : elle s'ouvre si l'on était sur un autre onglet.
           setPicking('favorites');

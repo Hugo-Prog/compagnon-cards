@@ -65,6 +65,6 @@ test('scanne une photo de six cartes et les ajoute au lot après le rapport', as
 
   await page.getByRole('button', { name: 'Ajouter 6 cartes au lot' }).click();
   await expect(page.getByText('Ajoutées au lot : 6 cartes.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Contenu du lot : 6 cartes/ })).toBeVisible();
+  await expect(page.locator('.pool__resume')).toHaveText(/^6 cartes/);
   expect(erreurs).toEqual([]);
 });
