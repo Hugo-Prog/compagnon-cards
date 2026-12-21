@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import type { Card } from '../cards/card';
 import {
+  addKeyword,
   DEFAULT_SIGNATURE,
+  effectiveKeywords,
+  keywordKey,
   keywordMatcher,
+  NO_KEYWORD_EDITS,
   recurringNames,
+  removedKeywords,
+  removeKeyword,
+  restoreKeyword,
   setKeywords,
   signatureOf,
 } from './set-keywords';
@@ -241,5 +248,106 @@ describe('noms qui reviennent dans une extension', () => {
     ]);
     // Sans cartes, rien ne change.
     expect(setKeywords(undefined, "Marvel's Spider-Man")).toEqual(['Spider-Man']);
+  });
+});
+
+describe('mots-clés effectifs : ce que la personne a ajouté et retiré', () => {
+  const auto = ['Spider-Man', 'Miles Morales', 'Éowyn'];
+
+  it('sans changement, rend les mots trouvés automatiquement', () => {
+    expect(effectiveKeywords(auto)).toEqual(auto);
+    expect(effectiveKeywords(auto, NO_KEYWORD_EDITS)).toEqual(auto);
+  });
+
+  it('retire les mots retirés et ajoute les mots ajoutés à la suite', () => {
+    expect(
+      effectiveKeywords(auto, { added: ['Spider-Ham', ' Mary Jane '], removed: ['Miles Morales'] }),
+    ).toEqual(['Spider-Man', 'Éowyn', 'Spider-Ham', 'Mary Jane']);
+  });
+
+  it('compare sans accents, majuscules ni ponctuation, et ne garde un mot qu’une fois', () => {
+    expect(keywordKey('  SPIDER man ')).toBe(keywordKey('Spider-Man'));
+    expect(
+      effectiveKeywords(auto, { added: ['spider man', 'eowyn', 'Venom', 'VENOM'], removed: [] }),
+    ).toEqual(['Spider-Man', 'Miles Morales', 'Éowyn', 'Venom']);
+    expect(effectiveKeywords(auto, { added: [], removed: ['EOWYN', 'spider man'] })).toEqual([
+      'Miles Morales',
+    ]);
+  });
+
+  it('ignore un mot ajouté vide, et un mot retiré qui n’est plus trouvé', () => {
+    expect(effectiveKeywords(auto, { added: ['', '  ', '—'], removed: ['Venom'] })).toEqual(auto);
+  });
+
+  it('garde un mot ajouté même si le même mot, trouvé plus tard, est aussi retiré', () => {
+    // Le mot retiré ne vise que les mots trouvés automatiquement.
+    expect(effectiveKeywords(['Venom'], { added: ['Venom'], removed: ['Venom'] })).toEqual([
+      'Venom',
+    ]);
+  });
+
+  it('liste les mots trouvés puis retirés, tels qu’ils ont été trouvés', () => {
+    expect(removedKeywords(auto, { added: [], removed: ['eowyn', 'Venom'] })).toEqual(['Éowyn']);
+    expect(removedKeywords(auto, NO_KEYWORD_EDITS)).toEqual([]);
+  });
+});
+
+describe('ajouter, retirer et remettre un mot-clé', () => {
+  const auto = ['Spider-Man', 'Marvel'];
+
+  it('ajoute un mot nouveau, sans les espaces autour', () => {
+    expect(addKeyword(auto, NO_KEYWORD_EDITS, '  Mary Jane ')).toEqual({
+      edits: { added: ['Mary Jane'], removed: [] },
+      outcome: 'added',
+    });
+  });
+
+  it('refuse un mot vide ou fait de seule ponctuation', () => {
+    for (const mot of ['', '   ', '—', '?!']) {
+      expect(addKeyword(auto, NO_KEYWORD_EDITS, mot)).toEqual({
+        edits: NO_KEYWORD_EDITS,
+        outcome: 'empty',
+      });
+    }
+  });
+
+  it('refuse un doublon, d’un mot trouvé comme d’un mot ajouté, accents et majuscules à part', () => {
+    const edits = { added: ['Éowyn'], removed: [] };
+    expect(addKeyword(auto, edits, 'spider man')).toEqual({ edits, outcome: 'duplicate' });
+    expect(addKeyword(auto, edits, 'EOWYN')).toEqual({ edits, outcome: 'duplicate' });
+  });
+
+  it('remet un mot trouvé puis retiré, au lieu de l’ajouter une seconde fois', () => {
+    expect(addKeyword(auto, { added: [], removed: ['Marvel'] }, 'marvel')).toEqual({
+      edits: { added: [], removed: [] },
+      outcome: 'restored',
+    });
+  });
+
+  it('retire un mot ajouté sans laisser de trace, et un mot trouvé en le gardant de côté', () => {
+    const edits = { added: ['Mary Jane'], removed: [] };
+    expect(removeKeyword(auto, edits, 'mary jane')).toEqual({ added: [], removed: [] });
+    expect(removeKeyword(auto, edits, 'Marvel')).toEqual({
+      added: ['Mary Jane'],
+      removed: ['Marvel'],
+    });
+  });
+
+  it('ne retire pas deux fois le même mot, et ignore un mot inconnu', () => {
+    const edits = { added: [], removed: ['Marvel'] };
+    expect(removeKeyword(auto, edits, 'MARVEL')).toEqual(edits);
+    expect(removeKeyword(auto, edits, 'Venom')).toEqual(edits);
+  });
+
+  it('remet un mot retiré', () => {
+    expect(
+      restoreKeyword({ added: ['Venom'], removed: ['Marvel', 'Spider-Man'] }, 'marvel'),
+    ).toEqual({ added: ['Venom'], removed: ['Spider-Man'] });
+  });
+
+  it('un mot retiré puis remis redonne les mots de départ', () => {
+    const retire = removeKeyword(auto, NO_KEYWORD_EDITS, 'Marvel');
+    expect(effectiveKeywords(auto, retire)).toEqual(['Spider-Man']);
+    expect(effectiveKeywords(auto, restoreKeyword(retire, 'Marvel'))).toEqual(auto);
   });
 });

@@ -11,7 +11,6 @@ import {
 import { artistsOf, bannerCards, type BannerSource } from '../../domain/sets/banner';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { defaultStyle, styleOf } from '../../domain/sets/set-style';
-import { setKeywords } from '../../domain/sets/set-keywords';
 import { useServices } from '../app/services';
 import { useAppearance, useMotionAllowed } from '../app/appearance';
 import { BannerConveyor } from './BannerConveyor';
@@ -19,6 +18,7 @@ import { useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CropDialog } from '../backdrop/CropDialog';
 import { shrinkImage } from '../backdrop/shrink-image';
 import { FrameDialog } from './FrameDialog';
+import { useSetKeywords } from './keyword-edits';
 import { ScreenBackdrop } from './ScreenBackdrop';
 import type { Size } from '../backdrop/crop-geometry';
 import { useSetImages } from '../backdrop/use-set-images';
@@ -167,12 +167,10 @@ export function SetBanner({
   const universesBeyond = cards
     ? isUniversesBeyondSet(cards, { code: setCode, name: setInfo?.name ?? title })
     : false;
-  // Les mots-clés de la fiche (sinon ceux du nom) et les noms qui reviennent dans les cartes :
-  // les marquantes qui en portent un sortent plus souvent.
-  const keywords = useMemo(
-    () => setKeywords(sheet, setInfo?.name ?? title, cards, setCode),
-    [sheet, setInfo?.name, title, cards, setCode],
-  );
+  // Les mots-clés de la fiche (sinon ceux du nom) et les noms qui reviennent dans les cartes,
+  // tels que la personne les a réglés (Réglages, « Cartes représentatives ») : les marquantes
+  // qui en portent un sortent plus souvent.
+  const keywords = useSetKeywords(sheet, setInfo?.name ?? title, cards, setCode);
   const result = useMemo(
     () =>
       cards

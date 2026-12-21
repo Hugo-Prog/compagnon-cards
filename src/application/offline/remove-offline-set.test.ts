@@ -18,6 +18,7 @@ describe('removeOfflineSet', () => {
     await offlineSets.save({ set: 'tst', downloadedAt: NOW, imageCount: 2, bytes: 2 });
     const cardStore: CardStore = {
       read: (code) => Promise.resolve(code === 'tst' ? { cards: [kept], fetchedAt: NOW } : null),
+      list: () => Promise.resolve([]),
       write: () => Promise.resolve(),
     };
 
@@ -32,6 +33,7 @@ describe('removeOfflineSet', () => {
     await offlineSets.save({ set: 'tst', downloadedAt: NOW, imageCount: 2, bytes: 2 });
     const cardStore: CardStore = {
       read: () => Promise.resolve(null),
+      list: () => Promise.resolve([]),
       write: () => Promise.resolve(),
     };
 

@@ -72,6 +72,7 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
       start: () => Promise.resolve({ kind: 'no-profile' }),
       replay: never,
     },
+    listDeviceSets: () => Promise.resolve([]),
     ...overrides,
   };
 }

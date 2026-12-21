@@ -2,6 +2,7 @@
  * Racine de composition : le seul endroit qui branche les adaptateurs
  * (infrastructure) sur les cas d'usage (application) et les stores (présentation).
  */
+import { createListDeviceSets } from './application/cards/list-device-sets';
 import { createLoadSetCards } from './application/cards/load-set-cards';
 import { createOpenSealed } from './application/boosters/open-sealed';
 import { createSealedUseCases } from './application/boosters/sealed';
@@ -120,5 +121,6 @@ export function createAppServices(): AppServices {
     backgroundImages: createBackgroundImages(new DexieBackgroundImageStore(db)),
     setStyles: bundledSetStyleSheets(),
     sealed,
+    listDeviceSets: createListDeviceSets({ store: cardStore }),
   };
 }

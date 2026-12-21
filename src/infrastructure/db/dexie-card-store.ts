@@ -1,4 +1,4 @@
-import type { CachedCards, CardStore } from '../../application/ports/card-store';
+import type { CachedCards, CachedSet, CardStore } from '../../application/ports/card-store';
 import type { CompagnonDatabase } from './database';
 
 /** Clé de la date du dernier téléchargement des cartes d'une extension, dans `meta`. */
@@ -38,6 +38,19 @@ export class DexieCardStore implements CardStore {
         .toArray();
       const format = Number((await this.db.meta.get(cardsFormatKey(setCode)))?.value);
       return { cards, fetchedAt, bonusSets, format: Number.isNaN(format) ? undefined : format };
+    });
+  }
+
+  async list(): Promise<CachedSet[]> {
+    // Une extension est gardée dès que la date de son téléchargement l'est (voir `write`) ; une
+    // date abîmée ne compte pas, comme dans `read`.
+    const dated = /^cards\.(.+)\.fetchedAt$/;
+    const records = await this.db.meta.where('key').startsWith('cards.').toArray();
+    const values = new Map(records.map((record) => [record.key, record.value]));
+    return records.flatMap(({ key, value }) => {
+      const setCode = dated.exec(key)?.[1];
+      if (setCode === undefined || Number.isNaN(new Date(value).getTime())) return [];
+      return [{ setCode, bonusSets: parseCodes(values.get(cardsBonusSetsKey(setCode))) ?? [] }];
     });
   }
 

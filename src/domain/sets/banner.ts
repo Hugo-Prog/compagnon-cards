@@ -4,6 +4,7 @@ import {
   backdropKey,
   backdropPool,
   illustrationKey,
+  isEmblematic,
   pickBySeed,
 } from '../game/card-backdrop';
 import { seededRandom, shuffled } from '../recommendation/random';
@@ -302,4 +303,22 @@ export function pickWeightedBySeed(
 /** Les artistes de cartes, chacun une fois, dans l'ordre (pour le crédit d'une bande). */
 export function artistsOf(cards: readonly Card[]): string[] {
   return [...new Set(cards.map((c) => c.artist).filter((a): a is string => a !== undefined))];
+}
+
+/**
+ * Les cartes qui évoquent une extension : celles dont le nom contient un de ses mots-clés
+ * (même test que le bandeau et les sachets, `keywordMatcher`), parmi les cartes qui peuvent
+ * orner un fond (ni jeton ni terrain de base, une impression par illustration). Ce sont elles
+ * qui sortent plus souvent dans « Marquantes » et que les sachets d'un scellé préfèrent. Les
+ * marquantes d'abord (rares, mythiques, légendaires…), puis les autres, chacune dans l'ordre du
+ * catalogue.
+ */
+export function keywordCards(
+  cards: readonly Card[],
+  setCode: string,
+  keywords: readonly string[],
+): Card[] {
+  const hasKeyword = keywordMatcher(keywords);
+  const found = backdropCandidates(cards, setCode).filter(hasKeyword);
+  return [...found.filter(isEmblematic), ...found.filter((c) => !isEmblematic(c))];
 }

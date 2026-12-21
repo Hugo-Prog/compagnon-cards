@@ -19,7 +19,7 @@ import { sachetIllustrations, type SachetArt } from '../../domain/boosters/sache
 import { resolvePool, type Pool } from '../../domain/collection/pool';
 import { isUniversesBeyondSet } from '../../domain/game/card-backdrop';
 import { seededRandom } from '../../domain/recommendation/random';
-import { setKeywords, signatureOf } from '../../domain/sets/set-keywords';
+import { signatureOf } from '../../domain/sets/set-keywords';
 import { defaultStyle, styleOf } from '../../domain/sets/set-style';
 import { useAppearance } from '../app/appearance';
 import { myCardsPath, poolPath } from '../app/paths';
@@ -27,6 +27,7 @@ import { useCollectionStore, useServices } from '../app/services';
 import { useSetFavorites } from '../backdrop/backdrop-favorites';
 import { useSetImages } from '../backdrop/use-set-images';
 import { loadBannerPrefs } from '../banner/banner-prefs';
+import { useSetKeywords } from '../banner/keyword-edits';
 import { bannerVariables } from '../banner/set-look';
 import { useChosenFiche, useFicheTheme } from '../banner/use-fiche-theme';
 import { useCardsOfSets } from '../cards/use-set-cards';
@@ -186,11 +187,9 @@ function OpeningScreen({
   const ownImage = images.imageOf({ code: setCode });
   // Les mots-clés de la fiche (sinon ceux du nom), et les noms qui reviennent dans les cartes de
   // l'extension seule : les feuilles bonus n'y comptent pas, pour que les sachets trouvent les
-  // mêmes mots-clés que le bandeau, avant comme après leur chargement.
-  const keywords = useMemo(
-    () => setKeywords(sheet, setName, cards, setCode),
-    [sheet, setName, cards, setCode],
-  );
+  // mêmes mots-clés que le bandeau, avant comme après leur chargement. Les mots ajoutés ou
+  // retirés dans les Réglages comptent, comme pour le bandeau.
+  const keywords = useSetKeywords(sheet, setName, cards, setCode);
   const arts = useMemo<SachetArt[]>(
     () =>
       cards

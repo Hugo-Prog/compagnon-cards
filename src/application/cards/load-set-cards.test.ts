@@ -15,6 +15,14 @@ function memoryStore(initial: Record<string, CachedCards> = {}): CardStore & {
     read(code) {
       return Promise.resolve(this.entries[code] ?? null);
     },
+    list() {
+      return Promise.resolve(
+        Object.entries(this.entries).map(([setCode, entry]) => ({
+          setCode,
+          bonusSets: entry.bonusSets ?? [],
+        })),
+      );
+    },
     write(code, entry) {
       this.entries[code] = entry;
       return Promise.resolve();

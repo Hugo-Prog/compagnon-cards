@@ -11,6 +11,7 @@ import { makeCard, makeSet } from '../../test/fixtures';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { setAppearance } from '../app/appearance';
+import { storeKeywordEdits } from '../banner/keyword-edits';
 import { createCardsStore } from '../cards/cards-store';
 import { createCollectionStore } from '../collection/collection-store';
 import { createSetsStore } from '../sets/sets-store';
@@ -181,6 +182,34 @@ describe('Nouveau lot dans Mes cartes', () => {
     expect(within(sachet).getByText('Terres de Test')).toBeVisible();
     expect(within(sachet).getByText('Booster simulé · 4 cartes')).toBeVisible();
     expect(within(sachet).getByText(/^Illustration : Artiste \d · ™ & © Wizards/)).toBeVisible();
+  });
+
+  it('orne les sachets des cartes dont le nom porte un mot-clé ajouté dans les Réglages', async () => {
+    /** Les numéros des cartes montrées sur les six sachets, d'après leurs crédits. */
+    const cartesDesSachets = () =>
+      [...document.querySelectorAll('.sachet')]
+        .map((sachet) => /Illustration : Artiste (\d)/.exec(sachet.textContent)?.[1])
+        .sort();
+    const user = userEvent.setup();
+
+    // Sans réglage : la mythique, les deux rares, puis trois communes au gré de la graine.
+    const sans = preparer({ seed: 'graine-mots' });
+    const premier = renderRoute('/extensions/tst/mes-cartes', sans.services);
+    await user.click(await screen.findByRole('button', { name: /Scellé simulé/ }));
+    await screen.findByRole('heading', { name: 'Booster 1 sur 6' });
+    const auHasard = cartesDesSachets();
+    expect(auHasard).toHaveLength(6);
+    expect(auHasard).not.toEqual(['1', '2', '3', '7', '8', '9']);
+    premier.unmount();
+
+    // Trois communes nommées dans les Réglages : ce sont elles, avec la mythique et les rares.
+    forgetSealedSessions();
+    storeKeywordEdits('tst', { added: ['Carte 7', 'Carte 8', 'Carte 9'], removed: [] });
+    const avec = preparer({ seed: 'graine-mots' });
+    renderRoute('/extensions/tst/mes-cartes', avec.services);
+    await user.click(await screen.findByRole('button', { name: /Scellé simulé/ }));
+    await screen.findByRole('heading', { name: 'Booster 1 sur 6' });
+    expect(cartesDesSachets()).toEqual(['1', '2', '3', '7', '8', '9']);
   });
 
   it('dit pourquoi les boosters ne s’ouvrent pas quand les cartes manquent', async () => {
