@@ -28,7 +28,7 @@ async function ouvrirJusquAuResume(page: Page) {
   await page.getByRole('button', { name: 'Passer', exact: true }).click();
   await page.getByRole('button', { name: 'Révéler les cartes' }).click();
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /^Ton booster \d$/ })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Raretés du booster' })).toBeVisible();
 }
 
 test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6 sachets', async ({
@@ -52,7 +52,7 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   await expect(page.locator('.sachet')).toHaveCount(6);
   await expect(page.getByText('Simulation approximative')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Menu principal' })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Booster 1 sur 6' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Sachet 1 sur 6' })).toBeVisible();
   if (captures) await page.screenshot({ path: `${captures}/scelle-carrousel.png` });
 
   // Au premier scellé, le guide des gestes.
@@ -61,10 +61,10 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   // Tourner le carrousel et revenir, puis ouvrir le booster du milieu : l'effet joue (la
   // signature de l'extension pour le premier booster du tout premier scellé), puis les cartes
   // attendent face cachée.
-  await page.getByRole('button', { name: 'Booster suivant' }).click();
-  await expect(page.getByRole('group', { name: 'Booster 2 sur 6' })).toBeVisible();
-  await page.getByRole('button', { name: 'Booster précédent' }).click();
-  await expect(page.getByRole('group', { name: 'Booster 1 sur 6' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sachet suivant' }).click();
+  await expect(page.getByRole('group', { name: 'Sachet 2 sur 6' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sachet précédent' }).click();
+  await expect(page.getByRole('group', { name: 'Sachet 1 sur 6' })).toBeVisible();
   await page.getByRole('button', { name: 'Ouvrir' }).click();
   await expect(page.locator('.ouverture')).toHaveAttribute('data-effet', 'parchemin');
   await expect(page.getByRole('region', { name: 'Comment ouvrir un booster' })).toHaveCount(0);
@@ -84,13 +84,13 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
 
   // « Résumé » : toutes les cartes du booster en grille, avec la légende des raretés.
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Ton booster 1' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
   const nombre = await page.locator('.resume__carte').count();
   expect(nombre).toBeGreaterThanOrEqual(12);
   await expect(page.getByRole('list', { name: 'Raretés du booster' })).toContainText('commune');
-  await page.getByRole('button', { name: /^Booster suivant \(2\/6\)/ }).click();
+  await page.getByRole('button', { name: 'Booster 2 sur 6', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Booster 2 sur 6' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Sachet 2 sur 6' })).toBeVisible();
 
   // Un trait en travers du sachet l'arrache.
   const sachet = page.locator('[data-actif] .sachet');
@@ -106,13 +106,15 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   await page.getByRole('button', { name: 'Passer', exact: true }).click();
   await page.getByRole('button', { name: 'Révéler les cartes' }).click();
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
-  await page.getByRole('button', { name: /^Booster suivant \(3\/6\)/ }).click();
+  await page.getByRole('button', { name: 'Booster 3 sur 6', exact: true }).click();
 
   // Les quatre derniers boosters, sans attendre les effets, jusqu'au bilan.
   for (let n = 3; n <= 6; n += 1) {
     await expect(page.getByRole('heading', { name: `Booster ${String(n)} sur 6` })).toBeVisible();
     await ouvrirJusquAuResume(page);
-    await page.getByRole('button', { name: n < 6 ? /^Booster suivant/ : 'Voir le bilan' }).click();
+    await page
+      .getByRole('button', { name: n < 6 ? `Booster ${String(n + 1)} sur 6` : 'Voir le bilan' })
+      .click();
   }
   await expect(page.getByRole('heading', { name: 'Ton scellé est prêt' })).toBeVisible();
   const bilan = page.getByRole('region', { name: 'Bilan du scellé' });
@@ -133,7 +135,7 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   // Rejouer la même ouverture : le carrousel reprend au début, aucun nouveau lot.
   await bilan.getByRole('button', { name: 'Rejouer la même ouverture' }).click();
   await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Booster 1 sur 6' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Sachet 1 sur 6' })).toBeVisible();
   await expect(page.locator('.sachet--ouvert')).toHaveCount(0);
 
   // Le lot simulé est déjà rempli, et il est seul.
@@ -161,6 +163,37 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   ).toBeVisible();
 });
 
+test('Scellé simulé : le titre suit l’ordre d’ouverture, avec le fil d’Ariane', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  await commencerScelle(page);
+  const fil = page.locator('.scelle__barres');
+  await expect(fil).toHaveAttribute('aria-label', 'Aucun booster ouvert sur 6, le 1er en cours');
+
+  // Le 4e sachet du carrousel, ouvert en premier : c'est le booster 1 sur 6.
+  await page
+    .getByRole('group', { name: 'Choisir un sachet' })
+    .getByRole('button', { name: 'Sachet 4 sur 6' })
+    .click();
+  await expect(page.getByRole('group', { name: 'Sachet 4 sur 6' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+  await ouvrirJusquAuResume(page);
+  await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+  const suivant = page.getByRole('button', { name: 'Booster 2 sur 6', exact: true });
+  await expect(suivant).toHaveText('Booster 2 sur 6 →');
+  await suivant.click();
+
+  // Le suivant (5e sachet) : booster 2 sur 6, un segment plein et un en cours.
+  await expect(page.getByRole('group', { name: 'Sachet 5 sur 6' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
+  await expect(fil).toHaveAttribute('aria-label', '1 booster ouvert sur 6, le 2e en cours');
+  await expect(fil.locator('.scelle__barre--ouvert')).toHaveCount(1);
+  await expect(fil.locator('.scelle__barre--en-cours')).toHaveCount(1);
+  await expect(fil.locator('li').nth(1)).toHaveAttribute('aria-current', 'step');
+});
+
 test('Scellé simulé : en animations réduites, des fondus, sans retournement en 3D', async ({
   page,
   context,
@@ -179,7 +212,7 @@ test('Scellé simulé : en animations réduites, des fondus, sans retournement e
   expect(await carte.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   await expect(page.locator('.carte3d__recto')).toHaveCSS('opacity', '1');
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Ton booster 1' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
 });
 
 test('Scellé simulé : le dos dessiné « CC » quand le dos des cartes ne se charge pas', async ({

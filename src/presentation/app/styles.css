@@ -6188,8 +6188,14 @@ html:has(.fond-ecran) {
   border-radius: 3px;
 }
 
-.scelle__barre--faite {
+/* Le fil d'Ariane : les boosters déjà ouverts pleins, celui en cours plus clair et cerclé. */
+.scelle__barre--ouvert {
   background: var(--accent);
+}
+
+.scelle__barre--en-cours {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .scelle__message {

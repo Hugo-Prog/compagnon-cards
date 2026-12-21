@@ -119,7 +119,7 @@ function telephone() {
 }
 
 /** Le sachet du milieu du carrousel (le seul que voient les lecteurs d'écran). */
-const boosterActif = () => screen.getByRole('group', { name: /^Booster \d sur 6/ });
+const boosterActif = () => screen.getByRole('group', { name: /^Sachet \d sur 6/ });
 
 describe('Nouveau lot dans Mes cartes', () => {
   it('propose ses vraies cartes et le scellé simulé, avec la source des taux', async () => {
@@ -216,25 +216,26 @@ describe('écran d’ouverture', () => {
   it('rouvre les boosters d’un lot simulé à partir de sa graine', async () => {
     await ouvrir();
     expect(screen.getByRole('region', { name: 'Les boosters du scellé' })).toBeVisible();
-    expect(boosterActif()).toHaveAccessibleName('Booster 1 sur 6');
-    expect(screen.getByRole('list', { name: 'Progression' }).children).toHaveLength(6);
+    expect(boosterActif()).toHaveAccessibleName('Sachet 1 sur 6');
+    const fil = screen.getByRole('list', { name: 'Aucun booster ouvert sur 6, le 1er en cours' });
+    expect(fil.children).toHaveLength(6);
     expect(screen.getByText('Contenu de fan non officiel')).toBeInTheDocument();
   });
 
   it('tourne avec les flèches, les points et le clavier', async () => {
     const { user } = await ouvrir();
-    await user.click(screen.getByRole('button', { name: 'Booster suivant' }));
-    expect(boosterActif()).toHaveAccessibleName('Booster 2 sur 6');
-    await user.click(screen.getByRole('button', { name: 'Booster précédent' }));
-    await user.click(screen.getByRole('button', { name: 'Booster précédent' }));
-    expect(boosterActif()).toHaveAccessibleName('Booster 6 sur 6');
+    await user.click(screen.getByRole('button', { name: 'Sachet suivant' }));
+    expect(boosterActif()).toHaveAccessibleName('Sachet 2 sur 6');
+    await user.click(screen.getByRole('button', { name: 'Sachet précédent' }));
+    await user.click(screen.getByRole('button', { name: 'Sachet précédent' }));
+    expect(boosterActif()).toHaveAccessibleName('Sachet 6 sur 6');
 
-    const points = screen.getByRole('group', { name: 'Choisir un booster' });
-    await user.click(within(points).getByRole('button', { name: 'Booster 4 sur 6' }));
-    expect(boosterActif()).toHaveAccessibleName('Booster 4 sur 6');
-    // Le titre donne le numéro du booster du milieu, comme son sachet et ses points.
-    expect(screen.getByRole('heading', { name: 'Booster 4 sur 6' })).toBeVisible();
-    expect(within(points).getByRole('button', { name: 'Booster 4 sur 6' })).toHaveAttribute(
+    const points = screen.getByRole('group', { name: 'Choisir un sachet' });
+    await user.click(within(points).getByRole('button', { name: 'Sachet 4 sur 6' }));
+    expect(boosterActif()).toHaveAccessibleName('Sachet 4 sur 6');
+    // Le titre donne le rang dans l'ordre d'ouverture, pas la place du sachet dans le carrousel.
+    expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    expect(within(points).getByRole('button', { name: 'Sachet 4 sur 6' })).toHaveAttribute(
       'aria-current',
       'true',
     );
@@ -242,13 +243,13 @@ describe('écran d’ouverture', () => {
     const scene = screen.getByRole('region', { name: 'Les boosters du scellé' });
     scene.focus();
     await user.keyboard('{ArrowRight}');
-    expect(boosterActif()).toHaveAccessibleName('Booster 5 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 5 sur 6');
     await user.keyboard('{Home}');
-    expect(boosterActif()).toHaveAccessibleName('Booster 1 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 1 sur 6');
     await user.keyboard('{End}');
-    expect(boosterActif()).toHaveAccessibleName('Booster 6 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 6 sur 6');
     await user.keyboard('{ArrowLeft}');
-    expect(boosterActif()).toHaveAccessibleName('Booster 5 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 5 sur 6');
   });
 
   it('tourne en glissant le doigt ; un toucher ne tourne pas', async () => {
@@ -258,11 +259,11 @@ describe('écran d’ouverture', () => {
     fireEvent.pointerDown(scene, { pointerId: 1, button: 0, clientX: 300 });
     fireEvent.pointerMove(scene, { pointerId: 1, clientX: 150 });
     fireEvent.pointerUp(scene, { pointerId: 1, clientX: 150 });
-    expect(boosterActif()).toHaveAccessibleName('Booster 2 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 2 sur 6');
     // Un toucher sur place.
     fireEvent.pointerDown(scene, { pointerId: 2, button: 0, clientX: 200 });
     fireEvent.pointerUp(scene, { pointerId: 2, clientX: 203 });
-    expect(boosterActif()).toHaveAccessibleName('Booster 2 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 2 sur 6');
   });
 
   /** La scène de l'ouverture en cours (ou celle des cartes face cachée). */
@@ -296,7 +297,7 @@ describe('écran d’ouverture', () => {
   function passerAuSuivant() {
     fireEvent.click(screen.getByRole('button', { name: 'Révéler les cartes' }));
     fireEvent.click(screen.getByRole('button', { name: 'Résumé' }));
-    fireEvent.click(screen.getByRole('button', { name: /^(Booster suivant \(|Voir le bilan)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Booster \d sur 6|Voir le bilan)$/ }));
   }
 
   it('« Ouvrir » joue l’effet prévu, puis les cartes attendent face cachée', async () => {
@@ -330,16 +331,74 @@ describe('écran d’ouverture', () => {
 
     passerAuSuivant();
     expect(screen.getByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
-    expect(boosterActif()).toHaveAccessibleName('Booster 2 sur 6');
-    const points = screen.getByRole('group', { name: 'Choisir un booster' });
+    expect(boosterActif()).toHaveAccessibleName('Sachet 2 sur 6');
+    const points = screen.getByRole('group', { name: 'Choisir un sachet' });
     expect(
-      within(points).getByRole('button', { name: 'Booster 1 sur 6, déjà ouvert' }),
+      within(points).getByRole('button', { name: 'Sachet 1 sur 6, déjà ouvert' }),
     ).toBeInTheDocument();
 
     // Revenir sur un booster ouvert : il est marqué, on ne le rouvre pas.
-    fireEvent.click(screen.getByRole('button', { name: 'Booster précédent' }));
-    expect(boosterActif()).toHaveAccessibleName('Booster 1 sur 6, déjà ouvert');
+    fireEvent.click(screen.getByRole('button', { name: 'Sachet précédent' }));
+    expect(boosterActif()).toHaveAccessibleName('Sachet 1 sur 6, déjà ouvert');
     expect(screen.getByRole('button', { name: 'Déjà ouvert' })).toBeDisabled();
+  });
+
+  it('numérote les boosters dans l’ordre d’ouverture, avec le fil d’Ariane', async () => {
+    await ouvrir();
+    vi.useFakeTimers();
+    const fil = () => document.querySelector<HTMLElement>('.scelle__barres');
+    const etats = () =>
+      [...(fil()?.children ?? [])].map((li) =>
+        li.classList.contains('scelle__barre--ouvert')
+          ? 'ouvert'
+          : li.classList.contains('scelle__barre--en-cours')
+            ? 'en cours'
+            : '—',
+      );
+
+    // Le 4e sachet du carrousel, ouvert en premier : c'est le booster 1 sur 6.
+    const points = screen.getByRole('group', { name: 'Choisir un sachet' });
+    fireEvent.click(within(points).getByRole('button', { name: 'Sachet 4 sur 6' }));
+    expect(boosterActif()).toHaveAccessibleName('Sachet 4 sur 6');
+    expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    expect(etats()).toEqual(['en cours', '—', '—', '—', '—', '—']);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    expect(screen.getByText(/^Ouverture du booster 1 : /)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    finirEffet();
+    expect(screen.getByText(/^Booster 1 ouvert : 4 cartes face cachée/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Révéler les cartes' }));
+    expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Résumé' }));
+
+    // Le résumé garde son rang ; le bouton mène au booster 2 sur 6, sans « suivant ».
+    expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    expect(etats()).toEqual(['en cours', '—', '—', '—', '—', '—']);
+    expect(screen.queryByRole('button', { name: /suivant \(/ })).not.toBeInTheDocument();
+    const suivant = screen.getByRole('button', { name: 'Booster 2 sur 6' });
+    expect(suivant).toHaveTextContent('Booster 2 sur 6 →');
+    fireEvent.click(suivant);
+
+    // Le carrousel passe au 5e sachet : le booster 2 sur 6, un ouvert et un en cours.
+    expect(boosterActif()).toHaveAccessibleName('Sachet 5 sur 6');
+    expect(screen.getByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
+    expect(screen.getByText('Booster 2 sur 6, prêt à être ouvert.')).toBeInTheDocument();
+    expect(etats()).toEqual(['ouvert', 'en cours', '—', '—', '—', '—']);
+    expect(fil()).toHaveAccessibleName('1 booster ouvert sur 6, le 2e en cours');
+    expect(fil()?.children[1]).toHaveAttribute('aria-current', 'step');
+    expect(fil()?.children[0]).toHaveTextContent('Booster 1 ouvert');
+    expect(fil()?.children[1]).toHaveTextContent('Booster 2 en cours');
+    expect(fil()?.children[2]).toHaveTextContent('Booster 3 à ouvrir');
+    // Les points gardent la place du sachet, sous un autre nom que le titre : aucun point ne
+    // s'appelle « Booster 2 sur 6 » alors qu'il désignerait un autre sachet.
+    const pointsApres = screen.getByRole('group', { name: 'Choisir un sachet' });
+    expect(within(pointsApres).queryByRole('button', { name: /^Booster/ })).not.toBeInTheDocument();
+    expect(within(pointsApres).getByRole('button', { name: 'Sachet 2 sur 6' })).toBeInTheDocument();
+    // Revenir sur le sachet déjà ouvert ne change ni le titre ni le fil.
+    fireEvent.click(screen.getByRole('button', { name: 'Sachet précédent' }));
+    expect(boosterActif()).toHaveAccessibleName('Sachet 4 sur 6, déjà ouvert');
+    expect(screen.getByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
   });
 
   it('ouvre les 6 boosters, jusqu’au dernier', async () => {
@@ -401,7 +460,7 @@ describe('écran d’ouverture', () => {
     fireEvent.click(carteRevelee());
 
     // Le résumé : 4 cartes, la légende, le booster suivant.
-    expect(screen.getByRole('heading', { name: 'Ton booster 1' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
     expect(document.querySelectorAll('.resume__carte')).toHaveLength(4);
     expect(screen.getByRole('list', { name: 'Raretés du booster' })).toHaveTextContent(
       /3 communes/,
@@ -411,9 +470,9 @@ describe('écran d’ouverture', () => {
     expect(screen.getByText('Carte 1 sur 4')).toBeVisible();
     expect(carteRevelee()).toHaveAccessibleName('Carte 1 sur 4, face cachée : la retourner');
     fireEvent.click(screen.getByRole('button', { name: 'Résumé' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Booster suivant (2/6)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Booster 2 sur 6' }));
     expect(screen.getByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
-    expect(boosterActif()).toHaveAccessibleName('Booster 2 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 2 sur 6');
     // Le focus du clavier revient sur « Ouvrir », pas sur la page.
     expect(screen.getByRole('button', { name: 'Ouvrir' })).toHaveFocus();
   });
@@ -471,7 +530,7 @@ describe('écran d’ouverture', () => {
     // même plan (la signature pour le premier booster).
     fireEvent.click(within(bilan).getByRole('button', { name: 'Rejouer la même ouverture' }));
     expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
-    expect(boosterActif()).toHaveAccessibleName('Booster 1 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 1 sur 6');
     expect(screen.getByRole('button', { name: 'Ouvrir' })).toHaveFocus();
     expect(await pools.list()).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
@@ -519,7 +578,7 @@ describe('écran d’ouverture', () => {
     vi.useRealTimers();
     renderRoute('/extensions/tst/scelle/lot-1', services);
     expect(await screen.findByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
-    expect(boosterActif()).toHaveAccessibleName('Booster 2 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 2 sur 6');
   });
 
   it('ouvre avec l’effet du geste tracé sur le sachet, sans tourner le carrousel', async () => {
@@ -533,7 +592,7 @@ describe('écran d’ouverture', () => {
       [190, 22],
     ]);
     expect(['tirer', 'couper']).toContain(scene()?.getAttribute('data-effet'));
-    expect(boosterActif()).toHaveAccessibleName('Booster 1 sur 6');
+    expect(boosterActif()).toHaveAccessibleName('Sachet 1 sur 6');
     finirEffet();
     passerAuSuivant();
 

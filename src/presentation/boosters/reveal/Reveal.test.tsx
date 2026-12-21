@@ -192,7 +192,7 @@ function resume() {
       <MemoryRouter>
         <BoosterSummary
           cards={booster}
-          nextLabel="Booster suivant (2/6)"
+          nextLabel="Booster 2 sur 6"
           onReview={onReview}
           onNext={onNext}
         />
@@ -246,7 +246,7 @@ describe('résumé d’un booster', () => {
     const { onReview, onNext } = resume();
     fireEvent.click(screen.getByRole('button', { name: 'Revoir une à une' }));
     expect(onReview).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Booster suivant (2/6)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Booster 2 sur 6' }));
     expect(onNext).toHaveBeenCalledOnce();
   });
 });

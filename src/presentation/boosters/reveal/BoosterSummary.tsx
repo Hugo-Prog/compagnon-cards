@@ -20,7 +20,7 @@ export function BoosterSummary({
   onNext,
 }: {
   cards: readonly RevealCard[];
-  /** « Booster suivant (2/6) », ou « Voir le bilan » après le dernier. */
+  /** « Booster 2 sur 6 » (le prochain à ouvrir), ou « Voir le bilan » après le dernier. */
   nextLabel: string;
   onReview: () => void;
   onNext: () => void;

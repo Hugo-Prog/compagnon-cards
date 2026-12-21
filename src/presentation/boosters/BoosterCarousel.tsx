@@ -51,9 +51,13 @@ export interface BoosterCarouselProps {
   locked?: boolean | undefined;
 }
 
-/** Le nom d'un booster pour les lecteurs d'écran : « Booster 2 sur 6 », « …, déjà ouvert ». */
+/**
+ * Le nom d'un sachet pour les lecteurs d'écran : « Sachet 2 sur 6 », « …, déjà ouvert ». C'est sa
+ * place dans le carrousel, à ne pas confondre avec le titre « Booster n sur 6 », qui donne le rang
+ * dans l'ordre d'ouverture : le 4e sachet ouvert en premier est le « Booster 1 sur 6 ».
+ */
 export function boosterLabel(index: number, count: number, opened: boolean): string {
-  return `Booster ${String(index + 1)} sur ${String(count)}${opened ? ', déjà ouvert' : ''}`;
+  return `Sachet ${String(index + 1)} sur ${String(count)}${opened ? ', déjà ouvert' : ''}`;
 }
 
 export function BoosterCarousel({
@@ -194,7 +198,7 @@ export function BoosterCarousel({
           type="button"
           inert={locked}
           className="carrousel__fleche carrousel__fleche--avant"
-          aria-label="Booster précédent"
+          aria-label="Sachet précédent"
           onClick={() => {
             turn(-1);
           }}
@@ -205,7 +209,7 @@ export function BoosterCarousel({
           type="button"
           inert={locked}
           className="carrousel__fleche carrousel__fleche--apres"
-          aria-label="Booster suivant"
+          aria-label="Sachet suivant"
           onClick={() => {
             turn(1);
           }}
@@ -213,12 +217,7 @@ export function BoosterCarousel({
           <span aria-hidden="true">›</span>
         </button>
       </div>
-      <div
-        className="carrousel__points"
-        role="group"
-        aria-label="Choisir un booster"
-        inert={locked}
-      >
+      <div className="carrousel__points" role="group" aria-label="Choisir un sachet" inert={locked}>
         {Array.from({ length: count }, (_, index) => (
           <button
             key={index}

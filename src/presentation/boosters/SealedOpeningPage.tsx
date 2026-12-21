@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import type { SealedOpening } from '../../application/boosters/open-sealed';
 import type { Card } from '../../domain/cards/card';
 import { openingBacks } from '../../domain/boosters/card-back';
-import { nextUnopened, wrapIndex } from '../../domain/boosters/carousel';
+import { boosterNumber, nextUnopened, wrapIndex } from '../../domain/boosters/carousel';
 import {
   gestureOutcome,
   sealedPlan,
@@ -44,6 +44,7 @@ import { RevealView } from './reveal/RevealView';
 import { SealedBilan } from './reveal/SealedBilan';
 import { SachetGestureZone } from './SachetGestureZone';
 import { forgetOpened, markOpened, openedBoosters } from './sealed-session';
+import { progressLabel, progressStep } from './sealed-progress';
 import { useCanHover, useMotionAllowed } from './use-media';
 import { useSachetTilt } from './use-sachet-tilt';
 import { useSealedOpening } from './use-sealed-opening';
@@ -79,6 +80,9 @@ const NO_PLAN: BoosterPlan = { effect: 'tirer', seal: false };
  * (ou d'un double toucher) tomberait sinon sur « Passer », et l'effet ne se verrait pas.
  */
 export const SKIP_DELAY_MS = 400;
+
+/** Ce que dit chaque segment du fil d'Ariane aux lecteurs d'écran. */
+const STEP_LABELS = { ouvert: 'ouvert', 'en-cours': 'en cours', 'a-ouvrir': 'à ouvrir' } as const;
 
 /** La mention courte de contenu de fan, comme sur l'écran de partie. */
 const FAN_NOTICE = 'Contenu de fan non officiel';
@@ -271,7 +275,7 @@ function OpeningScreen({
     };
   }, [phase]);
   // Le bouton principal reprend le focus du clavier quand on revient au carrousel depuis le
-  // résumé (« Booster suivant ») ou le bilan (« Rejouer ») : le bouton qui l'avait disparaît.
+  // résumé (« Booster n sur 6 ») ou le bilan (« Rejouer ») : le bouton qui l'avait disparaît.
   const mainButton = useRef<HTMLButtonElement>(null);
   const focusMain = useRef(false);
   useEffect(() => {
@@ -280,6 +284,12 @@ function OpeningScreen({
     mainButton.current?.focus();
   }, [phase]);
   const choosing = phase.kind === 'choix';
+  // Le rang du booster en cours dans l'ordre d'ouverture (pas sa place dans le carrousel) : le
+  // 1er ouvert est « Booster 1 sur 6 », même s'il est le 4e sachet. Le booster en cours compte
+  // parmi les ouverts dès la fin de son effet : on le retire pour garder son rang.
+  const inProgressOpened = 'index' in phase && opened.has(phase.index);
+  const openedBefore = opened.size - (inProgressOpened ? 1 : 0);
+  const number = boosterNumber(openedBefore, count);
   const currentPlan = plan[current] ?? NO_PLAN;
   const sealed = currentPlan.seal && !opened.has(current);
 
@@ -292,7 +302,7 @@ function OpeningScreen({
     }
     setSkipReady(false);
     setPhase({ kind: 'ouverture', index: current, effect, charged });
-    setAnnounce(`Ouverture du booster ${String(current + 1)} : ${OPENING_EFFECTS[effect].label}.`);
+    setAnnounce(`Ouverture du booster ${String(number)} : ${OPENING_EFFECTS[effect].label}.`);
   };
 
   /** Un geste sur le sachet du milieu, ou le bouton « Ouvrir ». */
@@ -329,7 +339,7 @@ function OpeningScreen({
     setPhase({ kind: 'pret', index });
     const total = boosterCards[index]?.length ?? 0;
     setAnnounce(
-      `Booster ${String(index + 1)} ouvert : ${String(total)} cartes face cachée, prêtes à être révélées.`,
+      `Booster ${String(number)} ouvert : ${String(total)} cartes face cachée, prêtes à être révélées.`,
     );
   };
 
@@ -359,7 +369,7 @@ function OpeningScreen({
   /** Le prochain booster fermé, après celui qu'on vient d'ouvrir. */
   const following = 'index' in phase ? nextUnopened(phase.index, opened, count) : undefined;
 
-  /** « Booster suivant » : le carrousel tourne jusqu'à lui ; après le dernier, le bilan. */
+  /** « Booster n+1 sur 6 » : le carrousel tourne jusqu'à lui ; après le dernier, le bilan. */
   const nextBooster = () => {
     if (phase.kind !== 'resume') return;
     if (following === undefined) {
@@ -371,7 +381,7 @@ function OpeningScreen({
     setPhase({ kind: 'choix' });
     // On tourne vers l'avant jusqu'au prochain booster fermé.
     setPosition(position + wrapIndex(following - phase.index, count));
-    setAnnounce(`Booster ${String(following + 1)} sur ${String(count)}, prêt à être ouvert.`);
+    setAnnounce(`Booster ${String(number + 1)} sur ${String(count)}, prêt à être ouvert.`);
   };
 
   /**
@@ -443,13 +453,11 @@ function OpeningScreen({
 
   const back = poolPath(setCode, poolId);
   const showBilan = phase.kind === 'bilan' || (choosing && done);
-  // Le numéro du booster est sa place dans le carrousel, comme le nom du sachet et ses points :
-  // celui du milieu quand on choisit, puis celui qu'on ouvre (même hors de l'ordre).
-  const number = 'index' in phase ? phase.index + 1 : current + 1;
-  let title: string;
-  if (showBilan) title = 'Ton scellé est prêt';
-  else if (phase.kind === 'resume') title = `Ton booster ${String(number)}`;
-  else title = `Booster ${String(number)} sur ${String(count)}`;
+  // Le titre donne le rang du booster en cours dans l'ordre d'ouverture (voir `number`), au
+  // carrousel, pendant l'ouverture, la révélation et le résumé.
+  const title = showBilan
+    ? 'Ton scellé est prêt'
+    : `Booster ${String(number)} sur ${String(count)}`;
 
   let body: ReactNode;
   if (showBilan) {
@@ -490,7 +498,7 @@ function OpeningScreen({
         nextLabel={
           following === undefined
             ? 'Voir le bilan'
-            : `Booster suivant (${String(following + 1)}/${String(count)})`
+            : `Booster ${String(number + 1)} sur ${String(count)}`
         }
         onReview={reviewOneByOne}
         onNext={nextBooster}
@@ -566,21 +574,21 @@ function OpeningScreen({
         <div className="scelle__progression">
           <h1 className="scelle__titre">{title}</h1>
           {!showBilan && (
-            <ol className="scelle__barres" aria-label="Progression">
-              {Array.from({ length: count }, (_, i) => (
-                <li
-                  key={i}
-                  className={
-                    i < opened.size ? 'scelle__barre scelle__barre--faite' : 'scelle__barre'
-                  }
-                >
-                  <span className="visually-hidden">
-                    {i < opened.size
-                      ? `Booster ${String(i + 1)} ouvert`
-                      : `Booster ${String(i + 1)} à ouvrir`}
-                  </span>
-                </li>
-              ))}
+            <ol className="scelle__barres" aria-label={progressLabel(openedBefore, count)}>
+              {Array.from({ length: count }, (_, i) => {
+                const step = progressStep(i, openedBefore, count);
+                return (
+                  <li
+                    key={i}
+                    className={`scelle__barre scelle__barre--${step}`}
+                    aria-current={step === 'en-cours' ? 'step' : undefined}
+                  >
+                    <span className="visually-hidden">
+                      {`Booster ${String(i + 1)} ${STEP_LABELS[step]}`}
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           )}
         </div>
