@@ -3,6 +3,7 @@ import { makeCard } from '../../test/fixtures';
 import type { SetStyleSheet } from '../../domain/sets/set-style';
 import { mosaicCopyright } from './MosaicBanner';
 import { bannerVariables, setLook } from './set-look';
+import { defaultBannerPrefs } from './banner-prefs';
 
 const fiche: SetStyleSheet = {
   set: 'spm',
@@ -28,10 +29,18 @@ const cartes = [
   makeCard({ id: 'b', set: 'spm', collectorNumber: '2', artist: 'Peintre Deux' }),
 ];
 const context = { sheet: fiche, prefs: {}, favorites: {} };
+/** Le bandeau réglé sur « Favorites » : les étoiles, sinon la fiche. */
+const favoritesContext = {
+  ...context,
+  prefs: { spm: { ...defaultBannerPrefs(0), source: 'favorites' as const } },
+};
 
 describe('allure d’une extension hors de son écran', () => {
   it('prend le style de la fiche et l’illustration de son bandeau, crédit compris', () => {
-    const look = setLook({ code: 'spm', name: 'Marvel’s Spider-Man', cards: cartes }, context);
+    const look = setLook(
+      { code: 'spm', name: 'Marvel’s Spider-Man', cards: cartes },
+      favoritesContext,
+    );
     expect(look.style.id).toBe('comics');
     expect(look.shown).toMatchObject({
       artist: 'Peintre Deux',
@@ -43,9 +52,31 @@ describe('allure d’une extension hors de son écran', () => {
   it('préfère les favorites étoilées (partagées avec la Partie) à la fiche', () => {
     const look = setLook(
       { code: 'spm', name: 'Marvel’s Spider-Man', cards: cartes },
-      { ...context, favorites: { spm: ['spm/1'] } },
+      { ...favoritesContext, favorites: { spm: ['spm/1'] } },
     );
     expect(look.shown?.card.id).toBe('a');
+  });
+
+  it('montre par défaut une carte marquante de l’extension, pas la fiche', () => {
+    // Six cartes rares (le minimum pour parler de « marquantes ») et une commune : sans réglage,
+    // la commune n'est jamais tirée, ni la carte de la fiche si elle n'est pas marquante.
+    const rares = Array.from({ length: 6 }, (_, i) =>
+      makeCard({
+        id: `r${String(i)}`,
+        set: 'spm',
+        collectorNumber: String(10 + i),
+        rarity: 'rare',
+        artist: `Peintre ${String(i)}`,
+        illustrationId: `art-r${String(i)}`,
+      }),
+    );
+    const commune = makeCard({ id: 'b', set: 'spm', collectorNumber: '2', artist: 'Peintre Deux' });
+    const look = setLook(
+      { code: 'spm', name: 'Marvel’s Spider-Man', cards: [commune, ...rares] },
+      context,
+    );
+    expect(look.shown?.card.rarity).toBe('rare');
+    expect(look.shown?.card.id).not.toBe('b');
   });
 
   it('garde sa couleur seule sans cartes, ou sans artiste connu', () => {

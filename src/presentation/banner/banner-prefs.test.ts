@@ -65,7 +65,7 @@ describe('réglages des bandeaux', () => {
     expect(parseBannerPrefs(JSON.stringify({ schemaVersion: 2, sets: {} }))).toEqual({});
   });
 
-  it('part des favorites, une illustration à la fois, le titre écrit', () => {
+  it('part des cartes marquantes, une illustration à la fois, le titre écrit', () => {
     // L'ancienne source « représentatives » est devenue « Mes favorites ».
     expect(
       parseBannerPrefs(
@@ -75,8 +75,9 @@ describe('réglages des bandeaux', () => {
         }),
       ).hob?.source,
     ).toBe('favorites');
+    // Un nouvel utilisateur voit d'abord les cartes marquantes de l'extension.
     expect(defaultBannerPrefs(0.3)).toEqual({
-      source: 'favorites',
+      source: 'emblematic',
       display: 'one',
       seed: 0.3,
       style: null,
@@ -85,6 +86,14 @@ describe('réglages des bandeaux', () => {
       card: null,
       image: DEFAULT_IMAGE_FRAME,
     });
+  });
+
+  it('garde les favorites déjà choisies malgré le nouveau défaut', () => {
+    const raw = JSON.stringify({
+      schemaVersion: 1,
+      sets: { spm: { source: 'favorites', seed: 0.4 } },
+    });
+    expect(parseBannerPrefs(raw).spm?.source).toBe('favorites');
   });
 
   it('relit la liste des logos, sans doublon ni identifiant abîmé', () => {

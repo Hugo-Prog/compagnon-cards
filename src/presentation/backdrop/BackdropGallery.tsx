@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
-import { backdropKey, galleryCards, searchCards } from '../../domain/game/card-backdrop';
+import { displayName, type Card } from '../../domain/cards/card';
+import {
+  backdropKey,
+  cardCopyright,
+  galleryCards,
+  isUniversesBeyondSet,
+  mergeCopyrights,
+  searchCards,
+} from '../../domain/game/card-backdrop';
 import { ofName, ofPlayer } from '../labels';
+import { IllustrationTile, IllustrationsFooter, illustrationOf } from './IllustrationTile';
 
 interface BackdropGalleryProps {
   /** L'extension du joueur. */
@@ -19,10 +27,11 @@ interface BackdropGalleryProps {
 }
 
 /**
- * Galerie des illustrations d'une extension, pour le fond d'un joueur. Toucher une carte la met
- * en fond tout de suite (la moitié du joueur reste visible : elle sert de cabine d'essayage) ;
- * l'étoile la met dans le tirage au hasard. Les cartes sont montrées entières, en petit format
- * (CLAUDE.md, « Images des cartes ») : leur artiste et leur copyright restent lisibles dessus.
+ * Galerie des illustrations d'une extension, pour le fond d'un joueur. Toucher une illustration
+ * la met en fond tout de suite (la moitié du joueur reste visible : elle sert de cabine
+ * d'essayage) ; l'étoile la met dans le tirage au hasard. Seules les illustrations sont
+ * montrées (`art_crop`, sans retouche), avec leur artiste dessous et le copyright dans le pied
+ * (CLAUDE.md, « Images des cartes ») ; une carte sans artiste connu est montrée entière.
  */
 export function BackdropGallery(props: BackdropGalleryProps) {
   // À l'ouverture, le focus va sur le titre de la galerie.
@@ -48,6 +57,17 @@ export function BackdropGallery(props: BackdropGalleryProps) {
     [onlyFavorites, favoriteCards, all, query],
   );
   const favoriteCount = favoriteCards.length;
+  // Le copyright des illustrations seules affichées (les cartes entières portent le leur).
+  const universesBeyond = useMemo(
+    () => isUniversesBeyondSet(props.cards, props.set),
+    [props.cards, props.set],
+  );
+  const copyright = useMemo(() => {
+    const illustrated = shown.filter((c) => illustrationOf(c) !== undefined);
+    return illustrated.length > 0
+      ? mergeCopyrights(illustrated.map((c) => cardCopyright(c, props.set, universesBeyond)))
+      : undefined;
+  }, [shown, props.set, universesBeyond]);
   // Retirer une favorite dans la vue « Favorites » fait disparaître sa tuile, et son étoile qui
   // avait le focus : le focus passe à l'étoile voisine, ou au filtre s'il n'en reste aucune.
   const grid = useRef<HTMLUListElement>(null);
@@ -133,7 +153,7 @@ export function BackdropGallery(props: BackdropGalleryProps) {
           </label>
         </div>
         <p className="galerie__aide">
-          Touche une carte : elle passe en fond. ★ : elle entre dans le tirage au hasard.
+          Touche une illustration : elle passe en fond. ★ : elle entre dans le tirage au hasard.
         </p>
 
         {shown.length === 0 ? (
@@ -145,38 +165,24 @@ export function BackdropGallery(props: BackdropGalleryProps) {
         ) : (
           <ul
             ref={grid}
-            className="galerie__grille"
+            className="illustrations illustrations--etroite"
             aria-label={`Illustrations ${ofName(props.set.name, 'l’extension')}`}
           >
             {shown.map((card, index) => {
               const key = backdropKey(card);
               const name = displayName(card);
               const favorite = favorites.has(key);
-              const image = frontImages(card)?.small;
               return (
-                <li key={key} className="galerie__tuile">
-                  <button
-                    type="button"
-                    className="galerie__choix"
-                    aria-current={props.current === key ? 'true' : undefined}
-                    aria-label={`Mettre en fond : ${name}${card.artist ? ` (illustration ${ofName(card.artist, '')})` : ''}`}
-                    onClick={() => {
-                      props.onChoose(key);
-                      setStatus(`Fond ${ofPlayer(props.sideName)} : ${name}.`);
-                    }}
-                  >
-                    {image && (
-                      <img
-                        src={image}
-                        alt=""
-                        width={146}
-                        height={204}
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                      />
-                    )}
-                  </button>
+                <IllustrationTile
+                  key={key}
+                  card={card}
+                  current={props.current === key}
+                  label={`Mettre en fond : ${name}${card.artist ? ` (illustration ${ofName(card.artist, '')})` : ''}`}
+                  onClick={() => {
+                    props.onChoose(key);
+                    setStatus(`Fond ${ofPlayer(props.sideName)} : ${name}.`);
+                  }}
+                >
                   <button
                     type="button"
                     className="galerie__favori"
@@ -196,10 +202,13 @@ export function BackdropGallery(props: BackdropGalleryProps) {
                   >
                     <span aria-hidden="true">{favorite ? '★' : '☆'}</span>
                   </button>
-                </li>
+                </IllustrationTile>
               );
             })}
           </ul>
+        )}
+        {shown.length > 0 && copyright !== undefined && (
+          <IllustrationsFooter copyright={copyright} />
         )}
         <p className="visually-hidden" role="status">
           {status}

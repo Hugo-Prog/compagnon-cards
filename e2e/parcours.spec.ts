@@ -35,6 +35,22 @@ test('parcours : liste, galerie, fiche puis définition d’un mot-clé', async 
   await page.getByRole('button', { name: 'Effacer les filtres' }).click();
   await expect(page.getByText('8 cartes sur 8')).toBeVisible();
 
+  // Étoiler ses favorites du bandeau : les illustrations seules, artiste et copyright compris.
+  await page.getByRole('button', { name: 'Bandeau de l’extension' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Favorites', exact: true }).click();
+  await page.getByRole('button', { name: 'Étoiler des cartes dans la galerie' }).click();
+  const illustrations = page.getByRole('list', { name: `Illustrations de ${EXTENSION.nom}` });
+  await expect(illustrations.locator('img').first()).toHaveAttribute('src', /art_crop\//);
+  await expect(illustrations.getByText('Illustration : Artiste Fictif').first()).toBeVisible();
+  // Le pied reste visible au-dessus de la barre d'onglets.
+  await expect(page.getByText(/^Illustrations seules, non modifiées · /)).toBeInViewport();
+  const etoile = illustrations.getByRole('button', { name: /^Favorite : / }).first();
+  await etoile.click();
+  await expect(etoile).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Terminé' }).click();
+  // Hors du choix d'un fond, les cartes entières reviennent.
+  await expect(illustrations).toBeHidden();
+
   await page.getByRole('img', { name: 'Bête des Cendres' }).click();
   await expect(page).toHaveURL(/#\/extensions\/aaa\/cartes\/1$/);
   await expect(page.getByRole('heading', { name: 'Bête des Cendres' })).toBeVisible();

@@ -8,6 +8,7 @@ import { makeServices, renderRoute } from '../../test/render-app';
 import { createCardsStore } from '../cards/cards-store';
 import { createSetsStore } from '../sets/sets-store';
 import { reloadFavorites } from '../backdrop/backdrop-favorites';
+import type { BannerSource } from '../../domain/sets/banner';
 import { defaultBannerPrefs, storeBannerPrefs } from './banner-prefs';
 
 /** Images fictives d'une carte, reconnaissables à son identifiant. */
@@ -98,6 +99,11 @@ function simulerAdressesImages(prefixe: string) {
   };
 }
 
+/** Règle d'avance la source du bandeau de l'extension de test, comme un réglage déjà gardé. */
+const choisirSource = (source: BannerSource) => {
+  storeBannerPrefs({ tst: { ...defaultBannerPrefs(0), source } });
+};
+
 const imageDuBandeau = async () => {
   const titre = await screen.findByRole('heading', { name: 'Extension de test' });
   await vi.waitFor(() => {
@@ -116,7 +122,31 @@ describe('bandeau en tête d’une extension', () => {
     vi.restoreAllMocks();
   });
 
+  it('montre au départ une carte marquante, et les six choix dans l’ordre de la maquette', async () => {
+    const user = userEvent.setup();
+    renderBanner({ tst: FICHE });
+    // Aucun réglage gardé : la seule carte mythique, pas la carte de la fiche ni un terrain.
+    expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/h1.jpg');
+    const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
+    expect(header).toHaveTextContent('Héros · Illustration : Artiste h1');
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    const menu = screen.getByRole('dialog', { name: 'Bandeau de Extension de test' });
+    const choix = within(menu).getByRole('group', { name: 'Choix d’illustration' });
+    // Les cartes tirées par l'appli d'abord, puis tes choix à toi (l'étoile est décorative).
+    expect(
+      within(choix)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Marquantes', 'Toutes', 'Terrains', '★ Favorites', 'Choisie', 'Mon image']);
+    expect(pastille(menu, 'Marquantes')).toHaveAttribute('aria-pressed', 'true');
+    for (const autre of ['Toutes', 'Terrains', 'Favorites', 'Choisie', 'Mon image']) {
+      expect(pastille(menu, autre)).toHaveAttribute('aria-pressed', 'false');
+    }
+    expect(menu).toHaveTextContent('Au hasard parmi les marquantes');
+  });
+
   it('montre un terrain de l’extension, son symbole et le crédit de l’illustration', async () => {
+    choisirSource('lands');
     renderBanner();
     expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/t1.jpg');
     const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
@@ -133,6 +163,8 @@ describe('bandeau en tête d’une extension', () => {
   });
 
   it('prend la carte représentative de la fiche, dans son style', async () => {
+    // Les favorites, sans étoile : la carte de la fiche.
+    choisirSource('favorites');
     renderBanner({ tst: FICHE });
     expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/h2.jpg');
     const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
@@ -159,10 +191,10 @@ describe('bandeau en tête d’une extension', () => {
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
     const menu = screen.getByRole('dialog', { name: 'Bandeau de Extension de test' });
     expect(within(menu).getByRole('button', { name: 'Fermer' })).toHaveFocus();
-    // Six pastilles à choix unique : Favorites au départ.
+    // Six pastilles à choix unique : Marquantes au départ.
     const choix = within(menu).getByRole('group', { name: 'Choix d’illustration' });
     expect(within(choix).getAllByRole('button')).toHaveLength(6);
-    expect(pastille(menu, 'Favorites')).toHaveAttribute('aria-pressed', 'true');
+    expect(pastille(menu, 'Marquantes')).toHaveAttribute('aria-pressed', 'true');
     expect(pastille(menu, 'Terrains')).toHaveAttribute('aria-pressed', 'false');
     expect(pastille(menu, 'Unique')).toHaveAttribute('aria-pressed', 'true');
     // La vitesse ne se règle que quand ça défile.
@@ -171,7 +203,7 @@ describe('bandeau en tête d’une extension', () => {
     // Les terrains, qui défilent : tous à la suite, deux fois, avec leurs artistes.
     await user.click(pastille(menu, 'Terrains'));
     expect(pastille(menu, 'Terrains')).toHaveAttribute('aria-pressed', 'true');
-    expect(pastille(menu, 'Favorites')).toHaveAttribute('aria-pressed', 'false');
+    expect(pastille(menu, 'Marquantes')).toHaveAttribute('aria-pressed', 'false');
     await user.click(pastille(menu, 'Défilement'));
     expect(pastille(menu, 'Défilement')).toHaveAttribute('aria-pressed', 'true');
     // L'aperçu montre la bande : trois illustrations au plus, leur nombre.
@@ -503,6 +535,8 @@ describe('bandeau en tête d’une extension', () => {
     const terrains = Array.from({ length: 30 }, (_, i) =>
       carte(`l${String(i)}`, 300 + i, { name: `Plaine ${String(i)}`, typeLine: 'Basic Land' }),
     );
+    // Rien que des terrains de base, qui ne sont jamais « marquants » : la source Terrains.
+    choisirSource('lands');
     const user = userEvent.setup();
     renderBanner({}, terrains);
     await imageDuBandeau();
@@ -559,6 +593,8 @@ describe('bandeau en tête d’une extension', () => {
     const terrains = Array.from({ length: 30 }, (_, i) =>
       carte(`l${String(i)}`, 300 + i, { name: `Plaine ${String(i)}`, typeLine: 'Basic Land' }),
     );
+    // Rien que des terrains de base, qui ne sont jamais « marquants » : la source Terrains.
+    choisirSource('lands');
     const user = userEvent.setup();
     renderBanner({}, terrains);
     await imageDuBandeau();
@@ -580,6 +616,8 @@ describe('bandeau en tête d’une extension', () => {
     const terrains = Array.from({ length: 5 }, (_, i) =>
       carte(`m${String(i)}`, 400 + i, { name: `Marais ${String(i)}`, typeLine: 'Basic Land' }),
     );
+    // Rien que des terrains de base, qui ne sont jamais « marquants » : la source Terrains.
+    choisirSource('lands');
     const user = userEvent.setup();
     renderBanner({}, terrains);
     await imageDuBandeau();

@@ -5,13 +5,16 @@ import type { BannerPrefs } from './banner-prefs';
 import { imagesFromPaste, readClipboardImages } from './clipboard-images';
 import type { SetLogo } from './use-set-logos';
 
-/** Les six choix d'illustration, trois par ligne, dans l'ordre de la maquette. */
+/**
+ * Les six choix d'illustration, trois par ligne, dans l'ordre voulu par Hugo : d'abord les cartes
+ * de l'extension tirées par l'appli, puis tes choix à toi.
+ */
 const SOURCES: readonly { id: BannerSource; label: string; star?: true }[] = [
-  { id: 'favorites', label: 'Favorites', star: true },
-  { id: 'chosen', label: 'Choisie' },
-  { id: 'lands', label: 'Terrains' },
   { id: 'emblematic', label: 'Marquantes' },
   { id: 'all', label: 'Toutes' },
+  { id: 'lands', label: 'Terrains' },
+  { id: 'favorites', label: 'Favorites', star: true },
+  { id: 'chosen', label: 'Choisie' },
   { id: 'image', label: 'Mon image' },
 ];
 
