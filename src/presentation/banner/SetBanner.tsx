@@ -14,6 +14,7 @@ import { defaultStyle, styleOf } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
 import { useAppearance, useMotionAllowed } from '../app/appearance';
 import { BannerConveyor } from './BannerConveyor';
+import { BannerFrame, StripCredit } from './BannerFrame';
 import { useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CropDialog } from '../backdrop/CropDialog';
 import { shrinkImage } from '../backdrop/shrink-image';
@@ -130,7 +131,6 @@ export function SetBanner({
       clearTimeout(timer);
     };
   }, [undo]);
-  const [artistsShown, setArtistsShown] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   // Les étoiles de l'extension, partagées avec la Partie ; sans étoile, la fiche.
@@ -242,25 +242,11 @@ export function SetBanner({
     const artists = artistsOf(strip.map((s) => s.card)).sort((x, y) => x.localeCompare(y, 'fr'));
     const set = { code: setCode, name: setInfo?.name ?? title };
     credit = (
-      <>
-        {STRIP_LABELS[result?.source ?? 'lands']} ·{' '}
-        {mergeCopyrights(strip.map((s) => cardCopyright(s.card, set, universesBeyond)))}{' '}
-        <button
-          type="button"
-          className="bandeau__artistes"
-          aria-expanded={artistsShown}
-          onClick={() => {
-            setArtistsShown((v) => !v);
-          }}
-        >
-          {artistsShown
-            ? 'Masquer les artistes'
-            : `+ ${String(artists.length)} artiste${artists.length > 1 ? 's' : ''}`}
-        </button>
-        {artistsShown && (
-          <span className="bandeau__liste-artistes">Illustrations : {artists.join(', ')}</span>
-        )}
-      </>
+      <StripCredit
+        label={STRIP_LABELS[result?.source ?? 'lands']}
+        copyright={mergeCopyrights(strip.map((s) => cardCopyright(s.card, set, universesBeyond)))}
+        artists={artists}
+      />
     );
   }
 
@@ -300,17 +286,17 @@ export function SetBanner({
     setCropping(null);
   };
 
-  const classes = ['bandeau', `bandeau--${style.tone}`];
-  if (compact) classes.push('bandeau--compact');
-  if (screenImage) classes.push('bandeau--ecran');
-  if (showImage || single || strip.length > 0) classes.push('bandeau--illustre');
+  const modifiers = [`bandeau--${style.tone}`];
+  if (compact) modifiers.push('bandeau--compact');
+  if (screenImage) modifiers.push('bandeau--ecran');
+  if (showImage || single || strip.length > 0) modifiers.push('bandeau--illustre');
 
   return (
     <>
       {screenImage && <ScreenBackdrop image={screenImage} frame={prefs.image} style={style} />}
-      <header
+      <BannerFrame
         ref={header}
-        className={classes.join(' ')}
+        modifiers={modifiers}
         style={
           {
             '--bandeau-rgb': style.gradient.join(' '),
@@ -320,31 +306,33 @@ export function SetBanner({
             '--bandeau-police': style.font ? FONT_FAMILIES[style.font] : 'var(--police-titres)',
           } as React.CSSProperties
         }
-      >
-        {showImage && !screenImage && <img className="bandeau__image" src={ownImage} alt="" />}
-        {single && (
-          <img
-            className={`bandeau__image${singleShape.tall ? ' bandeau__image--entiere' : ''}`}
-            src={single.image}
-            alt=""
-            onLoad={singleShape.onLoad}
-            onError={() => {
-              markBroken(single.image);
-            }}
-          />
-        )}
-        {strip.length > 0 && (
-          <BannerConveyor
-            items={conveyor}
-            broken={broken}
-            secondsPerCard={SECONDS_PER_CARD[prefs.speed]}
-            moving={moving}
-            onBroken={markBroken}
-          />
-        )}
-        <div className="bandeau__voile" aria-hidden="true" />
-        <div className="bandeau__contenu">
-          <div className="bandeau__haut">
+        media={
+          <>
+            {showImage && !screenImage && <img className="bandeau__image" src={ownImage} alt="" />}
+            {single && (
+              <img
+                className={`bandeau__image${singleShape.tall ? ' bandeau__image--entiere' : ''}`}
+                src={single.image}
+                alt=""
+                onLoad={singleShape.onLoad}
+                onError={() => {
+                  markBroken(single.image);
+                }}
+              />
+            )}
+            {strip.length > 0 && (
+              <BannerConveyor
+                items={conveyor}
+                broken={broken}
+                secondsPerCard={SECONDS_PER_CARD[prefs.speed]}
+                moving={moving}
+                onBroken={markBroken}
+              />
+            )}
+          </>
+        }
+        top={
+          <>
             <Link to={back?.to ?? '/'}>← {back?.label ?? 'Extensions'}</Link>
             {actions}
             <button
@@ -375,27 +363,20 @@ export function SetBanner({
                 <path d="M21 16l-5-5-9 9" />
               </svg>
             </button>
-          </div>
-          <div className="bandeau__bloc">
-            <p className="bandeau__surtitre">
-              {setInfo && (
-                // Symbole de l'extension fourni par Scryfall, affiché tel quel sur une pastille.
-                <span className="bandeau__symbole">
-                  <img src={setInfo.iconSvgUri} alt="" width={20} height={20} />
-                </span>
-              )}
-              <span>{surtitle}</span>
-            </p>
-            <h2
-              id={titleId}
-              className={`bandeau__titre${style.uppercase ? ' bandeau__titre--capitales' : ''}`}
-            >
-              {logo ? <img className="bandeau__logo" src={logo.url} alt={title} /> : title}
-            </h2>
-            {credit && <p className="bandeau__credit">{credit}</p>}
-          </div>
-        </div>
-      </header>
+          </>
+        }
+        badge={
+          setInfo && (
+            // Symbole de l'extension fourni par Scryfall, affiché tel quel sur une pastille.
+            <img src={setInfo.iconSvgUri} alt="" width={20} height={20} />
+          )
+        }
+        surtitle={surtitle}
+        title={logo ? <img className="bandeau__logo" src={logo.url} alt={title} /> : title}
+        titleId={titleId}
+        uppercase={style.uppercase === true}
+        credit={credit}
+      />
 
       {menuOpen && (
         <BannerMenu

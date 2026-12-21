@@ -25,12 +25,13 @@ import { CardSheet } from '../cards/CardSheet';
 import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount, formatShortDate } from '../format';
-import { MosaicBanner } from '../banner/MosaicBanner';
+import { CollectionIcon, MosaicBanner } from '../banner/MosaicBanner';
 import { SetStrip } from '../banner/SetStrip';
 import { ficheVariables } from '../banner/use-fiche-theme';
 import { useSetLooks, type SetLook } from '../banner/set-look';
 import { COLLECTION_PATH, myCardsPath, poolPath, proposalsPath } from '../app/paths';
 import { backState } from '../app/use-back-to';
+import { useFlatView } from '../app/use-flat-view';
 import { useWideScreen } from '../app/use-wide-screen';
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
@@ -63,10 +64,12 @@ export function CollectionPage() {
   const [query, setQuery] = useState('');
   // Téléphone : les extensions ouvertes (la première au départ) ; grand écran : toutes.
   const [opened, setOpened] = useState<ReadonlySet<string> | null>(null);
-  // Carte ouverte gardée dans l'adresse : « retour » depuis la fiche complète rouvre la fiche,
-  // et l'écran revient alors sur « Toutes mes cartes », la seule vue qui ouvre des fiches.
+  // Carte ouverte gardée dans l'adresse : « retour » depuis la fiche complète rouvre la fiche.
   const [openCardId, setOpenCardId] = useOpenCard();
-  const [view, setView] = useState<'ext' | 'all'>(() => (openCardId === null ? 'ext' : 'all'));
+  // La vue aussi est gardée dans l'adresse (« ?vue=toutes ») ; une carte ouverte montre
+  // « Toutes mes cartes », la seule vue qui ouvre des fiches.
+  const [flat, setFlat] = useFlatView('toutes');
+  const view = flat || openCardId !== null ? 'all' : 'ext';
   const [searchOpen, setSearchOpen] = useState(false);
 
   const groups = useMemo(() => groupPoolsBySet(pools), [pools]);
@@ -109,6 +112,11 @@ export function CollectionPage() {
     [groups, bySet, sets],
   );
   const looks = useSetLooks(lookInputs);
+  // La bande du grand bandeau : les illustrations des extensions de la collection.
+  const bannerLooks = useMemo(
+    () => groups.map((g) => looks[g.set]).filter((l): l is SetLook => l !== undefined),
+    [groups, looks],
+  );
   const iconOf = (code: string) => sets.find((s) => s.code === code)?.iconSvgUri;
   const wanted = normalizeText(query.trim());
   const matchingCards = useMemo(
@@ -158,10 +166,12 @@ export function CollectionPage() {
   return (
     <section className="collection" aria-labelledby="titre-collection">
       <MosaicBanner
-        looks={groups.map((g) => looks[g.set]).filter((l): l is SetLook => l !== undefined)}
+        looks={bannerLooks}
+        icon={<CollectionIcon />}
         surtitle={`Ma collection · ${plural(groups.length, 'extension')} · ${plural(pools.length, 'lot')}`}
         title="Mes cartes"
         titleId="titre-collection"
+        creditLabel="Illustrations de tes extensions"
         actions={
           <button
             type="button"
@@ -193,7 +203,7 @@ export function CollectionPage() {
           type="button"
           aria-pressed={view === 'ext'}
           onClick={() => {
-            setView('ext');
+            setFlat(false);
           }}
         >
           Par extension
@@ -202,7 +212,7 @@ export function CollectionPage() {
           type="button"
           aria-pressed={view === 'all'}
           onClick={() => {
-            setView('all');
+            setFlat(true);
           }}
         >
           Toutes mes cartes

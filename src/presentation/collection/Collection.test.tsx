@@ -37,7 +37,7 @@ function ecran(large: boolean) {
   }));
 }
 
-async function setup(avecLots = true) {
+async function setup(avecLots = true, adresse = '/mes-cartes') {
   let jour = 1;
   const pools = createPoolUseCases({
     store: new MemoryPoolStore(),
@@ -76,7 +76,7 @@ async function setup(avecLots = true) {
     poolIds: [],
     cards: [{ cardId: 'loup', qty: 1 }],
   });
-  return { ...renderRoute('/mes-cartes', services), user: userEvent.setup() };
+  return { ...renderRoute(adresse, services), user: userEvent.setup() };
 }
 
 describe('Mes cartes : toute la collection', () => {
@@ -196,6 +196,58 @@ describe('Mes cartes : toute la collection', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  it('garde la vue choisie dans l’adresse', async () => {
+    const { user, router } = await setup();
+    const groupe = await screen.findByRole('group', { name: 'Affichage' });
+    expect(groupe).toHaveClass('extension-onglets');
+    expect(within(groupe).getByRole('button', { name: 'Par extension' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(within(groupe).getByRole('button', { name: 'Toutes mes cartes' }));
+    expect(router.state.location.search).toBe('?vue=toutes');
+    // Ouvrir puis fermer une fiche ne change pas la vue gardée.
+    await user.click(await screen.findByRole('button', { name: /^Loup des Brumes/ }));
+    expect(router.state.location.search).toContain('vue=toutes');
+    expect(router.state.location.search).toContain('carte=loup');
+    await user.keyboard('{Escape}');
+    expect(router.state.location.search).toBe('?vue=toutes');
+
+    await user.click(within(groupe).getByRole('button', { name: 'Par extension' }));
+    expect(router.state.location.search).toBe('');
+    expect(await screen.findByRole('region', { name: 'Brumes de Test' })).toBeVisible();
+  });
+
+  it('rouvre « Toutes mes cartes » depuis une adresse qui la garde', async () => {
+    await setup(true, '/mes-cartes?vue=toutes');
+    expect(await screen.findByRole('button', { name: 'Toutes mes cartes' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await screen.findByRole('button', { name: /^Loup des Brumes/ })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Brumes de Test' })).not.toBeInTheDocument();
+  });
+
+  it('a le bandeau d’une extension : pictogramme, surtitre, titre, loupe en haut à droite', async () => {
+    await setup();
+    const titre = await screen.findByRole('heading', { name: 'Mes cartes' });
+    const bandeau = titre.closest('header');
+    if (!bandeau) throw new Error('bandeau absent');
+    expect(bandeau).toHaveClass('bandeau', 'bandeau--reunion');
+    expect(titre).toHaveClass('bandeau__titre');
+    const surtitre = within(bandeau).getByText('Ma collection · 2 extensions · 3 lots');
+    expect(
+      surtitre.closest('.bandeau__surtitre')?.querySelector('.bandeau__symbole svg'),
+    ).not.toBeNull();
+    // La loupe est dans la rangée du haut, comme les boutons d'une extension.
+    const loupe = within(bandeau).getByRole('button', { name: 'Recherche' });
+    expect(loupe).toHaveClass('bandeau__menu');
+    expect(loupe.parentElement).toHaveClass('bandeau__haut');
+    // Les cartes de test n'ont pas d'image : ni bande, ni crédit inventé.
+    expect(bandeau.querySelector('.bandeau__piste')).toBeNull();
+    expect(bandeau.querySelector('.bandeau__credit')).toBeNull();
   });
 
   it('ouvre toutes les extensions côte à côte sur grand écran', async () => {

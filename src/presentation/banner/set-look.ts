@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import type { Card } from '../../domain/cards/card';
 import {
   backdropForCard,
-  copyrightOf,
+  cardCopyright,
   isUniversesBeyondSet,
 } from '../../domain/game/card-backdrop';
 import { bannerCards } from '../../domain/sets/banner';
@@ -40,7 +40,20 @@ export interface SetLook {
    */
   themed: boolean;
   shown: ShownIllustration | undefined;
+  /**
+   * Ses illustrations pour la bande d'un écran qui réunit plusieurs extensions (Mes cartes,
+   * Decks) : celle de son bandeau d'abord (`shown`), puis les suivantes de la même source, au
+   * plus `STRIP_SIZE`. Vide sans illustration.
+   */
+  strip: readonly ShownIllustration[];
 }
+
+/**
+ * Combien d'illustrations une bande réunie montre au moins, quand ses extensions en ont assez :
+ * de quoi remplir un très grand écran sans y répéter une illustration. C'est aussi le plus
+ * qu'une seule extension y apporte.
+ */
+export const STRIP_SIZE = 8;
 
 /** Ce qu'il faut savoir d'une extension pour calculer son allure. */
 export interface SetLookInput {
@@ -71,38 +84,68 @@ export function setLook(
   const style =
     styleOf(context.sheet, prefs.style) ?? defaultStyle((cards ?? []).map((c) => c.colors));
   const themed = context.sheet !== undefined;
-  if (!cards || cards.length === 0) return { code, style, themed, shown: undefined };
-  const result = bannerCards(
-    cards,
-    code,
-    { ...prefs, display: 'one' },
-    {
-      favorites: context.favorites[code],
-      representatives: context.sheet?.representatives,
-      chosen: prefs.card,
-    },
-  );
-  const card = result.cards[0];
+  if (!cards || cards.length === 0) return { code, style, themed, shown: undefined, strip: [] };
+  const options = {
+    favorites: context.favorites[code],
+    representatives: context.sheet?.representatives,
+    chosen: prefs.card,
+  };
   const universesBeyond = isUniversesBeyondSet(cards, { code, name });
-  const backdrop = card && backdropForCard(card, name, universesBeyond, code);
-  // Une carte sans artiste connu n'a pas d'illustration seule : l'extension garde sa couleur.
-  if (backdrop?.kind !== 'illustration' || card?.artist === undefined) {
-    return { code, style, themed, shown: undefined };
-  }
-  return {
-    code,
-    style,
-    themed,
-    shown: {
+  /** L'illustration seule d'une carte et son crédit ; rien pour une carte sans artiste connu. */
+  const illustrated = (card: Card): ShownIllustration | undefined => {
+    const backdrop = backdropForCard(card, name, universesBeyond, code);
+    if (backdrop?.kind !== 'illustration' || card.artist === undefined) return undefined;
+    return {
       card,
       image: backdrop.image,
       artist: card.artist,
-      copyright: copyrightOf(universesBeyond || card.securityStamp === 'triangle', name, [
-        card.set,
-        code,
-      ]),
-    },
+      copyright: cardCopyright(card, { code, name }, universesBeyond),
+    };
   };
+  const first = bannerCards(cards, code, { ...prefs, display: 'one' }, options).cards[0];
+  // Une carte sans artiste connu n'a pas d'illustration seule : l'extension garde sa couleur.
+  const shown = first && illustrated(first);
+  if (!shown) return { code, style, themed, shown: undefined, strip: [] };
+  // Pour la bande : la suite de la même source, dans l'ordre de son tapis roulant ; une source
+  // trop courte (une carte choisie, peu d'étoiles) est complétée par les cartes marquantes.
+  const scroll = { ...prefs, display: 'scroll' as const };
+  const more = [
+    ...bannerCards(cards, code, scroll, options).cards,
+    ...bannerCards(cards, code, { ...scroll, source: 'emblematic' }).cards,
+  ];
+  const strip = [shown];
+  const seen = new Set([shown.image]);
+  for (const card of more) {
+    if (strip.length >= STRIP_SIZE) break;
+    const next = illustrated(card);
+    if (!next || seen.has(next.image)) continue;
+    seen.add(next.image);
+    strip.push(next);
+  }
+  return { code, style, themed, shown, strip };
+}
+
+/**
+ * La bande d'un écran qui réunit plusieurs extensions : leurs illustrations à tour de rôle (la
+ * première de chacune, puis la deuxième…), pour que chaque extension se voie vite. Chacune en
+ * apporte autant, juste assez pour en réunir au moins `STRIP_SIZE` : huit extensions ou plus,
+ * une seule chacune (celle de son bandeau) ; une seule extension, jusqu'à huit.
+ */
+export function gatheredStrip(looks: readonly SetLook[]): ShownIllustration[] {
+  const sets = looks.filter((l) => l.strip.length > 0);
+  if (sets.length === 0) return [];
+  const each = Math.ceil(STRIP_SIZE / sets.length);
+  const strip: ShownIllustration[] = [];
+  const seen = new Set<string>();
+  for (let turn = 0; turn < each; turn++) {
+    for (const look of sets) {
+      const next = look.strip[turn];
+      if (!next || seen.has(next.image)) continue;
+      seen.add(next.image);
+      strip.push(next);
+    }
+  }
+  return strip;
 }
 
 /** L'allure de plusieurs extensions ; les polices de leurs fiches sont chargées au besoin. */

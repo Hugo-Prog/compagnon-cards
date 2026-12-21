@@ -1,10 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
+import type { Card } from '../../domain/cards/card';
 import { deckSummary, type Deck } from '../../domain/deck/deck';
 import { useCardsStore, useDecksStore, useServices, useSetsStore } from '../app/services';
 import { formatShortDate } from '../format';
 import { COLLECTION_PATH, decksPath, savedDeckPath } from '../app/paths';
-import { MosaicBanner } from '../banner/MosaicBanner';
+import { useFlatView } from '../app/use-flat-view';
+import { DecksIcon, MosaicBanner } from '../banner/MosaicBanner';
 import { SetStrip } from '../banner/SetStrip';
 import { useSetLooks, type SetLook } from '../banner/set-look';
 import { ficheVariables } from '../banner/use-fiche-theme';
@@ -22,13 +24,19 @@ export function groupDecksBySet(decks: readonly Deck[]): { set: string; decks: D
   return [...groups].map(([set, list]) => ({ set, decks: list }));
 }
 
+/** Tous les decks gardés à plat, du plus récent au plus ancien. */
+export function decksByDate(decks: readonly Deck[]): Deck[] {
+  return [...decks].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
 const COLOR_NAMES = { W: 'blanc', U: 'bleu', B: 'noir', R: 'rouge', G: 'vert' } as const;
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
 
 /**
- * Menu « Decks » : tous les decks gardés, rangés par extension, chacune sous son petit bandeau
- * (ses couleurs, sa police, son illustration), comme Mes cartes. Les decks proposés, eux, se
- * calculent dans l'onglet « Mes cartes » de chaque extension.
+ * Menu « Decks » : tous les decks gardés, sous le même grand bandeau que Mes cartes. « Par
+ * extension » les range sous le petit bandeau de chacune (ses couleurs, sa police, son
+ * illustration) ; « Tous mes decks » les liste à plat, du plus récent au plus ancien. Les decks
+ * proposés, eux, se calculent dans l'onglet « Mes cartes » de chaque extension.
  */
 export function AllDecksPage() {
   const { cardsStore } = useServices();
@@ -39,6 +47,8 @@ export function AllDecksPage() {
   const loadSets = useSetsStore((s) => s.load);
   const bySet = useCardsStore((s) => s.bySet);
   const groups = useMemo(() => groupDecksBySet(decks), [decks]);
+  // La vue choisie est gardée dans l'adresse (« ?vue=tous »), comme celle de Mes cartes.
+  const [flat, setFlat] = useFlatView('tous');
 
   // Noms et symboles des extensions, et leurs cartes (couleurs des decks, illustrations).
   useEffect(() => {
@@ -70,6 +80,11 @@ export function AllDecksPage() {
     [groups, bySet, sets],
   );
   const looks = useSetLooks(lookInputs);
+  // La bande du grand bandeau : les illustrations des extensions qui ont un deck gardé.
+  const bannerLooks = useMemo(
+    () => groups.map((g) => looks[g.set]).filter((l): l is SetLook => l !== undefined),
+    [groups, looks],
+  );
 
   if (status === 'error') {
     return (
@@ -83,7 +98,8 @@ export function AllDecksPage() {
   return (
     <section className="all-decks" aria-labelledby="titre-decks">
       <MosaicBanner
-        looks={groups.map((g) => looks[g.set]).filter((l): l is SetLook => l !== undefined)}
+        looks={bannerLooks}
+        icon={<DecksIcon />}
         surtitle={
           groups.length === 0
             ? 'Mes decks'
@@ -91,6 +107,7 @@ export function AllDecksPage() {
         }
         title="Decks"
         titleId="titre-decks"
+        creditLabel="Illustrations de tes decks"
       />
       {groups.length === 0 ? (
         <>
@@ -105,74 +122,143 @@ export function AllDecksPage() {
           </p>
         </>
       ) : (
-        <div className="collection__sets">
-          {groups.map((group) => {
-            const look = looks[group.set];
-            const name = nameOf(group.set);
-            const cards = cardsOf(group.set) ?? [];
-            return (
-              <section
-                key={group.set}
-                className="collection__set ext-carte"
-                aria-label={name}
-                style={look?.themed ? ficheVariables(look.style) : undefined}
-                data-forme={look?.themed ? look.style.shape : undefined}
-              >
-                <Link to={decksPath(group.set)} className="collection__toggle ext-carte__lien">
-                  {look ? (
-                    <SetStrip
-                      look={look}
-                      name={name}
-                      icon={iconOf(group.set)}
-                      meta={plural(group.decks.length, 'deck')}
-                    />
-                  ) : (
-                    <span className="collection__name">{name}</span>
-                  )}
-                </Link>
-                <ul className="collection__body collection__lots">
-                  {group.decks.map((d) => {
-                    const summary = deckSummary(d.cards, cards);
-                    return (
-                      <li key={d.id}>
-                        <Link to={savedDeckPath(group.set, d.id)} className="collection__lot">
-                          <span className="collection__lot-text">
-                            <span className="collection__lot-name">{d.name}</span>
-                            {summary.colors.length > 0 && (
-                              <span className="all-decks__couleurs">
-                                {summary.colors.map((c) => (
-                                  <span
-                                    key={c}
-                                    className="all-decks__pastille"
-                                    style={{ background: `var(--mana-${c})` }}
-                                    aria-hidden="true"
-                                  />
-                                ))}
-                                <span className="visually-hidden">
-                                  {summary.colors.map((c) => COLOR_NAMES[c]).join(', ')}
-                                </span>
-                              </span>
-                            )}
-                            <span className="collection__meta">
-                              {plural(summary.total, 'carte')} hors terrains de base · gardé le{' '}
-                              {formatShortDate(d.createdAt)}
-                            </span>
-                          </span>
-                          {cards.length > 0 && (
-                            <span className="all-decks__courbe">
-                              <ManaCurve curve={summary.curve} />
-                            </span>
-                          )}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+        <>
+          <div className="extension-onglets" role="group" aria-label="Affichage">
+            <button
+              type="button"
+              aria-pressed={!flat}
+              onClick={() => {
+                setFlat(false);
+              }}
+            >
+              Par extension
+            </button>
+            <button
+              type="button"
+              aria-pressed={flat}
+              onClick={() => {
+                setFlat(true);
+              }}
+            >
+              Tous mes decks
+            </button>
+          </div>
+          <p className="collection__summary">
+            {plural(decks.length, 'deck')} · gardé{decks.length > 1 ? 's' : ''} depuis tes lots et
+            tes scellés
+          </p>
+          {flat ? (
+            <ul className="all-decks__liste">
+              {decksByDate(decks).map((d) => (
+                <li key={d.id}>
+                  <DeckRow
+                    deck={d}
+                    cards={cardsOf(d.set) ?? []}
+                    set={{ name: nameOf(d.set), icon: iconOf(d.set) }}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="collection__sets">
+              {groups.map((group) => {
+                const look = looks[group.set];
+                const name = nameOf(group.set);
+                const cards = cardsOf(group.set) ?? [];
+                return (
+                  <section
+                    key={group.set}
+                    className="collection__set ext-carte"
+                    aria-label={name}
+                    style={look?.themed ? ficheVariables(look.style) : undefined}
+                    data-forme={look?.themed ? look.style.shape : undefined}
+                  >
+                    <Link to={decksPath(group.set)} className="collection__toggle ext-carte__lien">
+                      {look ? (
+                        <SetStrip
+                          look={look}
+                          name={name}
+                          icon={iconOf(group.set)}
+                          meta={plural(group.decks.length, 'deck')}
+                        />
+                      ) : (
+                        <span className="collection__name">{name}</span>
+                      )}
+                    </Link>
+                    <ul className="collection__body collection__lots">
+                      {group.decks.map((d) => (
+                        <li key={d.id}>
+                          <DeckRow deck={d} cards={cards} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+/**
+ * Un deck gardé, qui mène à son écran : son nom, ses couleurs, son nombre de cartes, sa date et
+ * sa courbe de mana. Dans la liste à plat, son extension est rappelée (symbole et nom).
+ */
+function DeckRow({
+  deck,
+  cards,
+  set,
+}: {
+  deck: Deck;
+  /** Les cartes de son extension, une fois chargées (couleurs et courbe). */
+  cards: readonly Card[];
+  /** L'extension à rappeler, hors de sa section. */
+  set?: { name: string; icon: string | undefined };
+}) {
+  const summary = deckSummary(deck.cards, cards);
+  return (
+    <Link to={savedDeckPath(deck.set, deck.id)} className="collection__lot">
+      <span className="collection__lot-text">
+        <span className="collection__lot-name">{deck.name}</span>
+        {set && (
+          <span className="all-decks__extension">
+            {set.icon && (
+              <span className="bandeau__symbole ext-bandeau__symbole">
+                {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
+                <img src={set.icon} alt="" width={16} height={16} loading="lazy" />
+              </span>
+            )}
+            {set.name}
+          </span>
+        )}
+        {summary.colors.length > 0 && (
+          <span className="all-decks__couleurs">
+            {summary.colors.map((c) => (
+              <span
+                key={c}
+                className="all-decks__pastille"
+                style={{ background: `var(--mana-${c})` }}
+                aria-hidden="true"
+              />
+            ))}
+            <span className="visually-hidden">
+              {summary.colors.map((c) => COLOR_NAMES[c]).join(', ')}
+            </span>
+          </span>
+        )}
+        <span className="collection__meta">
+          {plural(summary.total, 'carte')} hors terrains de base · gardé le{' '}
+          {formatShortDate(deck.createdAt)}
+        </span>
+      </span>
+      {cards.length > 0 && (
+        <span className="all-decks__courbe">
+          <ManaCurve curve={summary.curve} />
+        </span>
+      )}
+    </Link>
   );
 }
