@@ -93,6 +93,42 @@ describe('ScryfallCardCatalog', () => {
     expect(card?.images?.normal).toContain('/en/');
   });
 
+  it('marque « dans les boosters » une carte dont l’une des deux impressions l’est', async () => {
+    // La marque appartient à l'emplacement de collection, pas à la langue : une impression
+    // française laissée à `false` prend celle de son impression anglaise.
+    const { catalog } = fakeClient(
+      fakeList([
+        fakeScryfallCard({ collector_number: '1', booster: true }),
+        fakeScryfallCard({ collector_number: '2', booster: false }),
+        fakeScryfallCard({ collector_number: '3', booster: false }),
+        fakeScryfallCard({ collector_number: '4', booster: true }),
+        fakeScryfallCard({ collector_number: '5', booster: false }),
+      ]),
+      fakeList([
+        fakeFrenchCard({ collector_number: '1', booster: false }),
+        fakeFrenchCard({ collector_number: '2', booster: true }),
+        fakeFrenchCard({ collector_number: '3', booster: false }),
+        // Sans image française : les images anglaises, et toujours la marque réunie.
+        fakeFrenchCard({ collector_number: '4', booster: false, image_status: 'placeholder' }),
+        // Sans impression anglaise : la marque de la française seule.
+        fakeFrenchCard({ collector_number: '6', booster: false }),
+        fakeFrenchCard({ collector_number: '7', booster: true }),
+      ]),
+    );
+    const cards = await catalog.fetchSetCards('tst');
+
+    expect(cards.map((c) => [c.collectorNumber, c.lang, c.booster])).toEqual([
+      ['1', 'fr', true],
+      ['2', 'fr', true],
+      ['3', 'fr', false],
+      ['4', 'fr', true],
+      ['5', 'en', false],
+      ['6', 'fr', false],
+      ['7', 'fr', true],
+    ]);
+    expect(cards[3]?.images?.normal).toContain('/en/');
+  });
+
   it('garde la marque de sécurité, la bordure et l’identifiant d’illustration', async () => {
     const carte = fakeScryfallCard({
       security_stamp: 'triangle',

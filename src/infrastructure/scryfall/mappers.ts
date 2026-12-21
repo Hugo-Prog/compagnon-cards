@@ -117,15 +117,21 @@ function lacksImage(card: ScryfallCard): boolean {
  * Choisit l'impression à afficher : la française si elle existe, sinon l'anglaise.
  * Une impression française sans image scannée garde ses textes français mais prend
  * les images de l'impression anglaise.
+ * La marque « dans les boosters » appartient à l'emplacement de collection (extension et
+ * numéro), pas à la langue : il suffit qu'une des deux impressions la porte. Scryfall semble
+ * la laisser à `false` sur les impressions françaises d'extensions récentes (cause la plus
+ * probable des boosters vides de Star Trek et de The Hobbit ; à confirmer en conditions
+ * réelles, Scryfall n'étant pas joignable depuis les sessions de développement).
  */
 export function pickLocalized(
   english: ScryfallCard | undefined,
   frenchPrint: ScryfallCard | undefined,
 ) {
-  // Nom de collection absent de l'impression française : celui de l'anglaise.
   const french = frenchPrint && {
     ...frenchPrint,
+    // Nom de collection absent de l'impression française : celui de l'anglaise.
     flavor_name: frenchPrint.flavor_name ?? english?.flavor_name,
+    booster: frenchPrint.booster || english?.booster === true,
   };
   if (!french) return english;
   if (!english || !lacksImage(french)) return french;

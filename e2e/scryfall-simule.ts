@@ -7,7 +7,8 @@
  * - « Contrée Scellée », 40 cartes fabriquées, sous le code d'une extension dont l'appli décrit
  *   les boosters (hob) : de quoi simuler un scellé avec des cartes fictives. Ses cartes ont un
  *   dos (fausse image servie à la place de backs.scryfall.io), et cinq de ses communes sont
- *   recto verso.
+ *   recto verso. Elle existe aussi en français, et ses impressions françaises ne sont pas
+ *   marquées « dans les boosters » : ses boosters doivent s'ouvrir pleins quand même.
  * Aucune donnée réelle de Scryfall.
  */
 import type { BrowserContext } from '@playwright/test';
@@ -173,9 +174,27 @@ const CARTES_PAR_EXTENSION: Record<string, unknown[]> = {
   [EXTENSION_SCELLEE.code]: fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.cartes),
 };
 
+/**
+ * Impressions françaises de « Contrée Scellée », une par carte. Elles ne sont pas marquées
+ * « dans les boosters », alors que les anglaises le sont (ce que Scryfall semble faire pour des
+ * extensions récentes) : l'appli doit quand même ouvrir des boosters pleins.
+ */
+const CARTES_FR_SCELLEE = fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.cartes).map(
+  (carte, i) => ({
+    ...carte,
+    id: `${EXTENSION_SCELLEE.code}-00fr-0000-0000-${String(i + 1).padStart(12, '0')}`,
+    lang: 'fr',
+    printed_name: `${carte.name} (VF)`,
+    booster: false,
+  }),
+);
+
 /** Recherche « (set:bbb or set:bbx) lang:en » : les cartes des extensions demandées. */
 function rechercher(q: string): unknown[] {
-  if (q.includes('lang:fr')) return q.includes(`set:${EXTENSION.code}`) ? CARTES_FR : [];
+  if (q.includes('lang:fr')) {
+    if (q.includes(`set:${EXTENSION.code}`)) return CARTES_FR;
+    return q.includes(`set:${EXTENSION_SCELLEE.code}`) ? CARTES_FR_SCELLEE : [];
+  }
   return [...q.matchAll(/set:(\w+)/g)].flatMap(
     ([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? [],
   );

@@ -79,6 +79,15 @@ Les variantes d'impression se décrivent par leurs **attributs** (`printing`, `b
 `fullArt`) plutôt que par leurs numéros : l'appli fait elle-même le lien avec les cartes
 chargées, et la fiche n'a besoin d'aucune donnée Scryfall ni d'aucun numéro vérifié à la main.
 
+Seules sortent les cartes que Scryfall marque « dans les boosters » (`booster`), jamais un
+jeton. Deux précautions, parce que cette marque peut manquer sur une extension récente :
+
+- une carte vue en français est marquée dès que l'une de ses deux impressions (anglaise ou
+  française) l'est : la marque tient au numéro de collection, pas à la langue ;
+- si **aucune** carte (hors jetons) d'une extension n'est marquée, toutes ses cartes comptent,
+  cartes réservées aux Collector Boosters comprises (elles rejoignent les groupes que décrivent
+  les `notes` de la fiche). La règle vaut extension par extension, feuille bonus comprise.
+
 Règle de `printing`, calculée par l'appli à chaque tirage (`src/domain/boosters/printing.ts`) :
 
 - dans une même extension, les impressions d'une même carte (même `oracleId`, à défaut même

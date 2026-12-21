@@ -10,6 +10,10 @@ import { rememberOpening } from './sealed-session';
  * à « Nouvelle ouverture » dans le bilan d'un scellé.
  */
 
+/** Les boosters sont sortis sans aucune carte : aucun lot vide n'est créé, et on le dit. */
+export const EMPTY_BOOSTERS_MESSAGE =
+  'Les boosters sont sortis vides : aucune carte de cette extension ne correspond à la composition de ses boosters. Aucun lot n’a été créé. Vérifie que ses cartes s’affichent dans la galerie, puis réessaie.';
+
 export interface StartSealed {
   start: () => Promise<void>;
   busy: boolean;
@@ -30,6 +34,10 @@ export function useStartSealed(setCode: string): StartSealed {
       const result = await sealed.start(setCode);
       if (result.kind === 'no-profile') {
         setError('La composition des boosters de cette extension n’est pas encore décrite.');
+        return;
+      }
+      if (result.kind === 'empty') {
+        setError(EMPTY_BOOSTERS_MESSAGE);
         return;
       }
       // Le lot est créé : « Mes cartes » le montre aussitôt, et l'écran d'ouverture reprend

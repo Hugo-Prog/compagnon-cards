@@ -20,6 +20,8 @@ export type SealedOpeningState =
   | { status: 'no-seed'; pool: Pool }
   /** L'extension du lot n'a plus de profil de booster. */
   | { status: 'no-profile'; pool: Pool }
+  /** Le lot n'a aucune carte (créé vide avant le garde-fou, ou vidé) : rien à rouvrir. */
+  | { status: 'empty'; pool: Pool }
   /** Les boosters rouverts ne redonnent plus les cartes du lot (voir `ReplaySealedResult`). */
   | { status: 'changed'; pool: Pool }
   /** Les cartes de l'extension n'ont pas pu être chargées (hors ligne, jamais ouverte). */

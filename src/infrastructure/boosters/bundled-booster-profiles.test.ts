@@ -131,6 +131,17 @@ describe('fiches de boosters livrées avec l’appli', () => {
         expect(terrain?.typeLine).toMatch(/\bLand\b/);
       }
     });
+
+    it('ouvre des boosters pleins même si aucune carte n’est marquée « dans les boosters »', () => {
+      // Extension récente vue en français : Scryfall laisse toutes ses impressions (et celles
+      // de sa feuille bonus) à `booster: false`. Les boosters ne s'ouvrent pas vides pour autant.
+      const sansMarque = cartes.map((c) => ({ ...c, lang: 'fr', booster: false }));
+      expect(emptyOptions(profil, sansMarque)).toEqual([]);
+      for (const booster of openBoosters(profil, sansMarque, `${profil.set}-vf`, 6)) {
+        expect(booster).toHaveLength(14);
+        for (const sortie of booster) expect(parId.get(sortie.cardId)?.layout).not.toBe('token');
+      }
+    });
   });
 
   it('sépare les terrains rares des sorts rares (Star Trek)', () => {

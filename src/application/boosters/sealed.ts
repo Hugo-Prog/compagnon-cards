@@ -1,4 +1,4 @@
-import { sameContents, type Pool } from '../../domain/collection/pool';
+import { poolSize, sameContents, type Pool } from '../../domain/collection/pool';
 import type { PoolUseCases } from '../collection/pools';
 import type { Clock } from '../ports/clock';
 import { SEALED_BOOSTERS, type OpenSealedResult, type SealedOpening } from './open-sealed';
@@ -18,7 +18,12 @@ export type OpenSealed = (
 export type StartSealedResult =
   | { kind: 'started'; poolId: string; pool: Pool; opening: SealedOpening }
   /** L'extension n'a pas de profil de booster : rien n'est ouvert, aucun lot n'est créé. */
-  | { kind: 'no-profile' };
+  | { kind: 'no-profile' }
+  /**
+   * Les boosters sortent sans aucune carte : rien, parmi les cartes chargées de l'extension,
+   * ne répond à son profil (liste de cartes vide ou inattendue). Aucun lot vide n'est créé.
+   */
+  | { kind: 'empty' };
 
 export type ReplaySealedResult =
   | { kind: 'replayed'; pool: Pool; opening: SealedOpening }
@@ -26,6 +31,12 @@ export type ReplaySealedResult =
   | { kind: 'no-seed'; pool: Pool }
   /** L'extension du lot n'a plus de profil de booster. */
   | { kind: 'no-profile'; pool: Pool }
+  /**
+   * Le lot n'a aucune carte (créé vide avant le garde-fou de l'ouverture, quand rien ne
+   * répondait au profil, ou vidé à la main) : on ne montre ni six sachets vides, ni des
+   * boosters qui ne seraient pas les siens.
+   */
+  | { kind: 'empty'; pool: Pool }
   /**
    * La graine ne redonne plus les cartes du lot : la liste des cartes de l'extension a changé
    * depuis l'ouverture (impressions françaises publiées, cartes ajoutées, profil corrigé), ou
@@ -41,11 +52,14 @@ export interface SealedUseCases {
    * approximative » ; `undefined` sans profil.
    */
   sourceOf(setCode: string): string | undefined;
-  /** Ouvre 6 boosters avec une graine neuve et crée aussitôt le lot simulé qui les garde. */
+  /**
+   * Ouvre 6 boosters avec une graine neuve et crée aussitôt le lot simulé qui les garde ; aucun
+   * lot si les boosters sortent sans aucune carte.
+   */
   start(setCode: string): Promise<StartSealedResult>;
   /**
    * Rouvre les boosters d'un lot simulé, à l'identique, grâce à sa graine ; seulement s'ils
-   * redonnent exactement les cartes du lot.
+   * redonnent exactement les cartes du lot, et jamais pour un lot sans carte.
    */
   replay(poolId: string): Promise<ReplaySealedResult>;
 }
@@ -54,6 +68,11 @@ export interface SealedUseCases {
 export function sealedPoolName(date: Date): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return `Scellé simulé du ${two(date.getDate())}/${two(date.getMonth() + 1)}`;
+}
+
+/** Vrai si aucun des boosters ouverts ne contient de carte. */
+export function isEmptyOpening(opening: Pick<SealedOpening, 'boosters'>): boolean {
+  return opening.boosters.every((booster) => booster.length === 0);
 }
 
 export function createSealedUseCases(deps: {
@@ -71,6 +90,7 @@ export function createSealedUseCases(deps: {
       const result = await deps.openSealed(setCode, { count: SEALED_BOOSTERS });
       if (result.kind !== 'opened') return { kind: 'no-profile' };
       const { opening } = result;
+      if (isEmptyOpening(opening)) return { kind: 'empty' };
       // Le lot est créé dès l'ouverture : quitter l'écran en cours de route ne perd rien.
       const pool = await deps.pools.createSimulated({
         set: opening.setCode,
@@ -89,6 +109,7 @@ export function createSealedUseCases(deps: {
         seed: pool.seed,
       });
       if (result.kind !== 'opened') return { kind: 'no-profile', pool };
+      if (poolSize(pool.cards) === 0) return { kind: 'empty', pool };
       // Les boosters dépendent de la liste des cartes chargée maintenant : si elle a changé,
       // la même graine donne d'autres cartes que celles du lot.
       return sameContents(result.opening.entries, pool.cards)
