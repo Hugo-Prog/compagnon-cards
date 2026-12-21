@@ -198,10 +198,10 @@ describe('lien de la galerie vers les cartes de l’histoire', () => {
     expect(await screen.findByText('2 cartes trouvées')).toBeVisible();
   });
 
-  it('se cache s’il n’y en a aucune', async () => {
+  it('reste visible avec « (0) » s’il n’y en a aucune, pour pouvoir vérifier', async () => {
     renderGallery([makeCard({ storySpotlight: false })]);
     await screen.findByText('1 carte sur 1');
-    expect(screen.queryByRole('link', { name: /Cartes de l’histoire/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cartes de l’histoire (0)' })).toBeVisible();
   });
 
   it('reste visible, sans nombre, pour des cartes gardées avant le marquage', async () => {

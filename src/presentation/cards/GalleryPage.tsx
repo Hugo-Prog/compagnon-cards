@@ -178,13 +178,13 @@ export function GalleryPage() {
 }
 
 /**
- * Lien discret vers les cartes qui racontent l'histoire de l'extension : affiché s'il y en a,
- * ou si l'on ne sait pas encore (cartes gardées avant ce marquage), sans nombre alors.
+ * Lien discret vers les cartes qui racontent l'histoire de l'extension. Toujours affiché (c'est
+ * un écran de contrôle) : avec leur nombre, même zéro, ou sans nombre si l'on ne sait pas encore
+ * (cartes gardées avant ce marquage).
  */
 function StoryLink({ cards, setCode }: { cards: readonly Card[]; setCode: string }) {
   const unknown = lacksStoryInfo(cards);
   const count = storyCards(cards).length;
-  if (!unknown && count === 0) return null;
   return (
     <Link to={storyPath(setCode)} className="gallery__histoire">
       Cartes de l’histoire{unknown ? '' : ` (${String(count)})`}
