@@ -10,6 +10,7 @@ import {
 } from '../../domain/game/card-backdrop';
 import { ofName, ofPlayer } from '../labels';
 import { IllustrationTile, IllustrationsFooter, illustrationOf } from './IllustrationTile';
+import { ImageQueueProvider } from './ImageQueueProvider';
 
 interface BackdropGalleryProps {
   /** L'extension du joueur. */
@@ -163,49 +164,52 @@ export function BackdropGallery(props: BackdropGalleryProps) {
               : 'Aucune carte ne porte ce nom.'}
           </p>
         ) : (
-          <ul
-            ref={grid}
-            className="illustrations illustrations--etroite"
-            aria-label={`Illustrations ${ofName(props.set.name, 'l’extension')}`}
-          >
-            {shown.map((card, index) => {
-              const key = backdropKey(card);
-              const name = displayName(card);
-              const favorite = favorites.has(key);
-              return (
-                <IllustrationTile
-                  key={key}
-                  card={card}
-                  current={props.current === key}
-                  label={`Mettre en fond : ${name}${card.artist ? ` (illustration ${ofName(card.artist, '')})` : ''}`}
-                  onClick={() => {
-                    props.onChoose(key);
-                    setStatus(`Fond ${ofPlayer(props.sideName)} : ${name}.`);
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="galerie__favori"
-                    data-cle={key}
-                    aria-pressed={favorite}
-                    aria-label={`Favorite : ${name}`}
+          // Une file pour toute la grille : 6 images à la fois, dans l'ordre de l'écran.
+          <ImageQueueProvider>
+            <ul
+              ref={grid}
+              className="illustrations illustrations--etroite"
+              aria-label={`Illustrations ${ofName(props.set.name, 'l’extension')}`}
+            >
+              {shown.map((card, index) => {
+                const key = backdropKey(card);
+                const name = displayName(card);
+                const favorite = favorites.has(key);
+                return (
+                  <IllustrationTile
+                    key={key}
+                    card={card}
+                    current={props.current === key}
+                    label={`Mettre en fond : ${name}${card.artist ? ` (illustration ${ofName(card.artist, '')})` : ''}`}
                     onClick={() => {
-                      if (onlyFavorites && favorite) {
-                        const next = shown[index + 1] ?? shown[index - 1];
-                        focusAfter.current = { key: next ? backdropKey(next) : null };
-                      }
-                      props.onToggleFavorite(key);
-                      setStatus(
-                        `${name} : ${favorite ? 'retirée des favorites' : 'ajoutée aux favorites'}.`,
-                      );
+                      props.onChoose(key);
+                      setStatus(`Fond ${ofPlayer(props.sideName)} : ${name}.`);
                     }}
                   >
-                    <span aria-hidden="true">{favorite ? '★' : '☆'}</span>
-                  </button>
-                </IllustrationTile>
-              );
-            })}
-          </ul>
+                    <button
+                      type="button"
+                      className="galerie__favori"
+                      data-cle={key}
+                      aria-pressed={favorite}
+                      aria-label={`Favorite : ${name}`}
+                      onClick={() => {
+                        if (onlyFavorites && favorite) {
+                          const next = shown[index + 1] ?? shown[index - 1];
+                          focusAfter.current = { key: next ? backdropKey(next) : null };
+                        }
+                        props.onToggleFavorite(key);
+                        setStatus(
+                          `${name} : ${favorite ? 'retirée des favorites' : 'ajoutée aux favorites'}.`,
+                        );
+                      }}
+                    >
+                      <span aria-hidden="true">{favorite ? '★' : '☆'}</span>
+                    </button>
+                  </IllustrationTile>
+                );
+              })}
+            </ul>
+          </ImageQueueProvider>
         )}
         {shown.length > 0 && copyright !== undefined && (
           <IllustrationsFooter copyright={copyright} />

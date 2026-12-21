@@ -23,6 +23,7 @@ import {
   IllustrationsFooter,
   illustrationOf,
 } from '../backdrop/IllustrationTile';
+import { ImageQueueProvider } from '../backdrop/ImageQueueProvider';
 import { useCardZoom } from './card-zoom';
 
 /**
@@ -166,36 +167,39 @@ export function GalleryPage() {
             <p>Aucune carte ne correspond à ces filtres.</p>
           ) : illustrations ? (
             <>
-              <ul className="illustrations" aria-label={`Illustrations de ${setName}`}>
-                {visible.map((card) => {
-                  const key = backdropKey(card);
-                  const name = displayName(card);
-                  return picking === 'favorites' ? (
-                    <IllustrationTile
-                      key={card.id}
-                      card={card}
-                      label={`Favorite : ${name}`}
-                      pressed={representatives.includes(key)}
-                      star
-                      onClick={() => {
-                        toggleFavoriteCard(setCode, key);
-                      }}
-                    />
-                  ) : (
-                    <IllustrationTile
-                      key={card.id}
-                      card={card}
-                      label={`Mettre dans le bandeau : ${name}`}
-                      current={chosenCard === key}
-                      onClick={() => {
-                        // Un choix fixe : cette carte, toujours, puis retour à la galerie.
-                        updateBannerPrefs(setCode, { source: 'chosen', card: key });
-                        setPicking(null);
-                      }}
-                    />
-                  );
-                })}
-              </ul>
+              {/* Une file pour toute la grille : 6 images à la fois, dans l'ordre de l'écran. */}
+              <ImageQueueProvider>
+                <ul className="illustrations" aria-label={`Illustrations de ${setName}`}>
+                  {visible.map((card) => {
+                    const key = backdropKey(card);
+                    const name = displayName(card);
+                    return picking === 'favorites' ? (
+                      <IllustrationTile
+                        key={card.id}
+                        card={card}
+                        label={`Favorite : ${name}`}
+                        pressed={representatives.includes(key)}
+                        star
+                        onClick={() => {
+                          toggleFavoriteCard(setCode, key);
+                        }}
+                      />
+                    ) : (
+                      <IllustrationTile
+                        key={card.id}
+                        card={card}
+                        label={`Mettre dans le bandeau : ${name}`}
+                        current={chosenCard === key}
+                        onClick={() => {
+                          // Un choix fixe : cette carte, toujours, puis retour à la galerie.
+                          updateBannerPrefs(setCode, { source: 'chosen', card: key });
+                          setPicking(null);
+                        }}
+                      />
+                    );
+                  })}
+                </ul>
+              </ImageQueueProvider>
               {copyright !== undefined && <IllustrationsFooter copyright={copyright} />}
             </>
           ) : (
