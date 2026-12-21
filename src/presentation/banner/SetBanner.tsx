@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { displayName, type Card } from '../../domain/cards/card';
 import {
   backdropForCard,
+  backdropKey,
   copyrightOf,
   isUniversesBeyondSet,
 } from '../../domain/game/card-backdrop';
@@ -20,7 +21,8 @@ import { useImageShape } from './use-image-shape';
 import {
   defaultBannerPrefs,
   loadBannerPrefs,
-  storeBannerPrefs,
+  subscribeBannerPrefs,
+  updateBannerPrefs,
   type BannerPrefs,
   SECONDS_PER_CARD,
 } from './banner-prefs';
@@ -41,6 +43,8 @@ interface SetBannerProps {
   actions?: ReactNode;
   /** Ouvre le choix des cartes représentatives dans la galerie. */
   onPickRepresentatives?: (() => void) | undefined;
+  /** Ouvre la galerie pour y choisir la carte du bandeau. */
+  onPickCard?: (() => void) | undefined;
 }
 
 /** Une illustration montrée : l'image, et le crédit qui doit l'accompagner (CLAUDE.md). */
@@ -52,6 +56,7 @@ interface Shown {
 /** Ce que montre une bande défilante, selon sa source. */
 const STRIP_LABELS: Record<BannerSource, string> = {
   favorites: 'Tes favorites',
+  chosen: 'Carte choisie',
   lands: 'Terrains de l’extension',
   emblematic: 'Cartes marquantes',
   all: 'Toutes les cartes',
@@ -72,18 +77,24 @@ export function SetBanner({
   titleId,
   actions,
   onPickRepresentatives,
+  onPickCard,
 }: SetBannerProps) {
   const { setStyles } = useServices();
   const sheet = setStyles[setCode];
   const [prefs, setPrefs] = useState<BannerPrefs>(
     () => loadBannerPrefs()[setCode] ?? defaultBannerPrefs(Math.random()),
   );
+  // Un autre écran (la galerie) peut changer le réglage : le bandeau le relit.
+  useEffect(
+    () =>
+      subscribeBannerPrefs(() => {
+        const saved = loadBannerPrefs()[setCode];
+        if (saved) setPrefs(saved);
+      }),
+    [setCode],
+  );
   const update = (patch: Partial<BannerPrefs>) => {
-    setPrefs((current) => {
-      const next = { ...current, ...patch };
-      storeBannerPrefs({ ...loadBannerPrefs(), [setCode]: next });
-      return next;
-    });
+    updateBannerPrefs(setCode, patch, prefs);
   };
   // Le menu, et où le poser sur grand écran : sous son bouton.
   const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -125,6 +136,7 @@ export function SetBanner({
         ? bannerCards(cards, setCode, prefs, {
             favorites,
             representatives,
+            chosen: prefs.card,
           })
         : undefined,
     [cards, setCode, prefs, representatives, favorites],
@@ -148,6 +160,9 @@ export function SetBanner({
   const singleBackdrop =
     single && backdropForCard(single.card, setInfo?.name ?? title, universesBeyond, setCode);
 
+  // Le nom de la carte choisie pour le bandeau, pour le menu.
+  const chosenCard = prefs.card ? cards?.find((c) => backdropKey(c) === prefs.card) : undefined;
+  const chosenName = chosenCard && displayName(chosenCard);
   // Une illustration plus haute que large (carte sans bordure, saga) se montre entière.
   const singleShape = useImageShape(single?.image);
   let credit: ReactNode = null;
@@ -325,6 +340,11 @@ export function SetBanner({
           prefs={prefs}
           favoriteCount={favorites.length}
           sheetCount={representatives?.length ?? 0}
+          chosenName={chosenName}
+          onPickCard={() => {
+            setMenuAnchor(null);
+            onPickCard?.();
+          }}
           styles={sheet?.styles ?? []}
           scrolling={scrolling}
           hasImage={ownImage !== undefined}

@@ -14,10 +14,11 @@ import {
  */
 
 /** D'où viennent les illustrations du bandeau. */
-export type BannerSource = 'favorites' | 'lands' | 'emblematic' | 'all' | 'image';
+export type BannerSource = 'favorites' | 'chosen' | 'lands' | 'emblematic' | 'all' | 'image';
 
 export const BANNER_SOURCES: readonly BannerSource[] = [
   'favorites',
+  'chosen',
   'lands',
   'emblematic',
   'all',
@@ -102,6 +103,8 @@ export function bannerCards(
     favorites?: readonly string[] | undefined;
     /** Les cartes représentatives de sa fiche, à défaut d'étoile. */
     representatives?: readonly string[] | undefined;
+    /** La carte choisie dans la galerie (source « Une carte choisie »). */
+    chosen?: string | null | undefined;
   } = {},
 ): BannerResult {
   const present = (pool: Card[], source: BannerSource): BannerResult => {
@@ -119,13 +122,21 @@ export function bannerCards(
       ? present(pool, 'lands')
       : present(backdropPool(cards, setCode).cards, 'emblematic');
   };
+  const favoritesOrSheet = (): BannerResult => {
+    const starred = representativeCards(cards, options.favorites ?? []);
+    if (starred.length > 0) return present(starred, 'favorites');
+    const listed = representativeCards(cards, options.representatives ?? []);
+    return listed.length > 0 ? present(listed, 'favorites') : lands();
+  };
   switch (choice.source) {
-    case 'favorites': {
-      const starred = representativeCards(cards, options.favorites ?? []);
-      if (starred.length > 0) return present(starred, 'favorites');
-      const listed = representativeCards(cards, options.representatives ?? []);
-      return listed.length > 0 ? present(listed, 'favorites') : lands();
+    case 'chosen': {
+      // Un choix fixe : toujours cette carte, sans défilement. Pas encore choisie (ou disparue) :
+      // les favorites en attendant.
+      const card = options.chosen ? representativeCards(cards, [options.chosen])[0] : undefined;
+      return card ? { source: 'chosen', cards: [card], scrolling: false } : favoritesOrSheet();
     }
+    case 'favorites':
+      return favoritesOrSheet();
     case 'emblematic':
       return present(backdropPool(cards, setCode, [], 'emblematic').cards, 'emblematic');
     case 'all':

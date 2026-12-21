@@ -212,4 +212,28 @@ describe('GalleryPage', () => {
     expect(router.state.location.pathname).toBe('/extensions/tst');
     expect(await screen.findByRole('button', { name: 'Favorite : Bolt' })).toBeVisible();
   });
+
+  it('choisit dans la galerie la carte fixe du bandeau', async () => {
+    localStorage.clear();
+    reloadFavorites();
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    await user.click(screen.getByRole('radio', { name: /Une carte choisie/ }));
+    await user.click(screen.getByRole('button', { name: 'La choisir dans la galerie' }));
+    await user.click(screen.getByRole('button', { name: 'Mettre dans le bandeau : Bolt' }));
+
+    // Retour à la galerie ; le bandeau montre la carte, et le menu la nomme.
+    expect(
+      screen.queryByRole('button', { name: /^Mettre dans le bandeau/ }),
+    ).not.toBeInTheDocument();
+    const bandeau = screen.getByRole('heading', { name: 'Terres de Test' }).closest('header');
+    expect(bandeau).toHaveTextContent('Bolt');
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    expect(screen.getByRole('radio', { name: /Une carte choisie/ })).toHaveAccessibleName(
+      /Bolt, toujours la même/,
+    );
+    expect(screen.getByRole('radio', { name: /Défilement/ })).toBeDisabled();
+  });
 });

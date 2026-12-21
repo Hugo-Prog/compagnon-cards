@@ -66,6 +66,24 @@ describe('bandeau : le choix des illustrations', () => {
     expect(fiche.cards.map((c) => c.id)).toEqual(['c2']);
   });
 
+  it('garde la carte choisie, toujours la même, sinon les favorites en attendant', () => {
+    const choisie = bannerCards(
+      cartes,
+      'tst',
+      { source: 'chosen', display: 'scroll', seed: 0.9 },
+      { chosen: 'tst/2', favorites: ['tst/1'] },
+    );
+    expect(choisie).toMatchObject({ source: 'chosen', scrolling: false });
+    expect(choisie.cards.map((c) => c.id)).toEqual(['c2']);
+    const attente = bannerCards(
+      cartes,
+      'tst',
+      { source: 'chosen', display: 'one', seed: 0 },
+      { chosen: null, favorites: ['tst/1'] },
+    );
+    expect(attente).toMatchObject({ source: 'favorites' });
+  });
+
   it('tire parmi toutes les cartes, une fois par œuvre', () => {
     const r = bannerCards(cartes, 'tst', { source: 'all', display: 'scroll', seed: 0 });
     expect(r).toMatchObject({ source: 'all', scrolling: true });

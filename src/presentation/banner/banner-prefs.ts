@@ -1,3 +1,4 @@
+import { isBackdropKey } from '../../domain/game/card-backdrop';
 import { BANNER_SOURCES, type BannerSource, type DisplayMode } from '../../domain/sets/banner';
 
 /*
@@ -18,6 +19,8 @@ export interface BannerPrefs {
   logo: string | null;
   /** Vitesse du défilement, quand les illustrations défilent. */
   speed: ScrollSpeed;
+  /** La carte choisie dans la galerie pour la source « Une carte choisie » (« spm/14 »). */
+  card: string | null;
 }
 
 export type ScrollSpeed = 'lente' | 'normale' | 'rapide';
@@ -32,7 +35,15 @@ const SCHEMA_VERSION = 1;
 const SET_CODE = /^[a-z0-9]{2,8}$/;
 
 export function defaultBannerPrefs(seed: number): BannerPrefs {
-  return { source: 'favorites', display: 'one', seed, style: null, logo: null, speed: 'normale' };
+  return {
+    source: 'favorites',
+    display: 'one',
+    seed,
+    style: null,
+    logo: null,
+    speed: 'normale',
+    card: null,
+  };
 }
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
@@ -60,6 +71,7 @@ export function parseBannerPrefs(raw: string | null): AllBannerPrefs {
         style: text(p.style),
         logo: text(p.logo),
         speed: SCROLL_SPEEDS.find((v) => v === p.speed) ?? 'normale',
+        card: typeof p.card === 'string' && isBackdropKey(p.card) ? p.card : null,
       };
     }
     return prefs;
@@ -86,4 +98,27 @@ export function storeBannerPrefs(prefs: AllBannerPrefs): void {
   } catch {
     // Stockage plein ou refusé : le réglage vaut pour cette visite.
   }
+}
+
+/*
+ * Les réglages des bandeaux sont aussi écrits par d'autres écrans que le bandeau (la galerie,
+ * quand on y choisit la carte du bandeau) : ceux qui les affichent sont prévenus.
+ */
+const listeners = new Set<() => void>();
+
+/** Suit les changements des réglages ; rend la fonction qui arrête de les suivre. */
+export function subscribeBannerPrefs(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Change le réglage d'une extension (à partir de `fallback` s'il n'est pas encore gardé). */
+export function updateBannerPrefs(
+  code: string,
+  patch: Partial<BannerPrefs>,
+  fallback: BannerPrefs = defaultBannerPrefs(Math.random()),
+): void {
+  const all = loadBannerPrefs();
+  storeBannerPrefs({ ...all, [code]: { ...(all[code] ?? fallback), ...patch } });
+  for (const listener of listeners) listener();
 }

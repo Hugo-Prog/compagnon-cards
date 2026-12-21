@@ -5236,3 +5236,13 @@ button.collection__toggle {
 .gallery > .notice--adding {
   margin-bottom: 0.75rem;
 }
+
+/*
+ * Chaque illustration de la bande a sa taille avant d'être chargée (le format des
+ * illustrations de Scryfall) : l'animation part sur la bonne largeur. Sinon le navigateur la
+ * calcule sur une bande encore vide, et le défilement reste très lent jusqu'à un changement.
+ */
+.bandeau__piste img {
+  aspect-ratio: 626 / 457;
+  object-fit: cover;
+}

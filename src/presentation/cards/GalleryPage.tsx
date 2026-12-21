@@ -12,6 +12,7 @@ import { cardPath, poolPath } from '../app/paths';
 import { useExtensionContext } from './ExtensionLayout';
 import { toggleFavoriteCard, useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CardZoom } from './CardZoom';
+import { updateBannerPrefs } from '../banner/banner-prefs';
 import { useCardZoom } from './card-zoom';
 
 /**
@@ -46,7 +47,21 @@ export function GalleryPage() {
 
   return (
     <div className="gallery">
-      {picking && (
+      {picking === 'chosen' && (
+        <div role="status" className="notice notice--adding">
+          <p>Touche la carte dont l’illustration restera dans le bandeau de l’extension.</p>
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => {
+              setPicking(null);
+            }}
+          >
+            Annuler
+          </button>
+        </div>
+      )}
+      {picking === 'favorites' && (
         <div role="status" className="notice notice--adding">
           <p>
             Étoile tes cartes favorites : leurs illustrations servent au bandeau de l’extension et
@@ -56,14 +71,14 @@ export function GalleryPage() {
           <button
             type="button"
             onClick={() => {
-              setPicking(false);
+              setPicking(null);
             }}
           >
             Terminé
           </button>
         </div>
       )}
-      {addingTo && !picking && (
+      {addingTo && picking === null && (
         <div role="status" className="notice notice--adding">
           <p>Ajout au lot « {addingTo.name} » : touche une carte pour en ajouter un exemplaire.</p>
           {lastAdded && (
@@ -120,13 +135,25 @@ export function GalleryPage() {
           ) : (
             <ul className="gallery__grid" data-zoom={zoom}>
               {visible.map((card) =>
-                picking ? (
+                picking === 'favorites' ? (
                   <RepresentativeItem
                     key={card.id}
                     card={card}
                     chosen={representatives.includes(backdropKey(card))}
                     onToggle={() => {
                       toggleFavoriteCard(setCode, backdropKey(card));
+                    }}
+                  />
+                ) : picking === 'chosen' ? (
+                  <RepresentativeItem
+                    key={card.id}
+                    card={card}
+                    chosen={false}
+                    label="Mettre dans le bandeau"
+                    onToggle={() => {
+                      // Un choix fixe : cette carte, toujours, puis retour à la galerie.
+                      updateBannerPrefs(setCode, { source: 'chosen', card: backdropKey(card) });
+                      setPicking(null);
                     }}
                   />
                 ) : (
@@ -152,7 +179,13 @@ function useGalleryImage(images: ReturnType<typeof frontImages>): string | undef
 }
 
 /** Une tuile en mode « étoiler ses favorites » : un toucher l'étoile ou la retire. */
-function RepresentativeItem(props: { card: Card; chosen: boolean; onToggle: () => void }) {
+function RepresentativeItem(props: {
+  card: Card;
+  chosen: boolean;
+  onToggle: () => void;
+  /** Ce que fait le toucher, lu avant le nom de la carte. */
+  label?: string;
+}) {
   const images = frontImages(props.card);
   const src = useGalleryImage(images);
   const name = displayName(props.card);
@@ -161,8 +194,8 @@ function RepresentativeItem(props: { card: Card; chosen: boolean; onToggle: () =
       <button
         type="button"
         className={`gallery__link gallery__add${props.chosen ? ' gallery__choisie' : ''}`}
-        aria-pressed={props.chosen}
-        aria-label={`Favorite : ${name}`}
+        aria-pressed={props.label ? undefined : props.chosen}
+        aria-label={`${props.label ?? 'Favorite'} : ${name}`}
         onClick={props.onToggle}
       >
         {images ? (

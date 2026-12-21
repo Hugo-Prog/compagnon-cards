@@ -8,6 +8,7 @@ import type { SetLogo } from './use-set-logos';
 
 const LABELS: Record<BannerSource, string> = {
   favorites: 'Mes favorites',
+  chosen: 'Une carte choisie',
   lands: 'Les terrains de l’extension',
   emblematic: 'Au hasard parmi les marquantes',
   all: 'Au hasard parmi toutes les cartes',
@@ -23,6 +24,8 @@ export interface BannerMenuProps {
   favoriteCount: number;
   /** Nombre de cartes représentatives listées par sa fiche, à défaut d'étoile. */
   sheetCount: number;
+  /** Le nom de la carte choisie pour le bandeau, s'il y en a une. */
+  chosenName: string | undefined;
   /** Les styles de la fiche (le choix n'apparaît qu'à partir de deux). */
   styles: readonly SetStyle[];
   /** Vrai quand les illustrations défilent : « Une autre au hasard » n'a pas de sens. */
@@ -35,6 +38,8 @@ export interface BannerMenuProps {
   onRedraw: () => void;
   /** Passe la galerie en mode « étoiler ses favorites ». */
   onPickRepresentatives: () => void;
+  /** Passe la galerie en mode « choisir la carte du bandeau ». */
+  onPickCard: () => void;
   onImportImage: (file: Blob) => void;
   onResetImage: () => void;
   onAddLogos: (images: readonly Blob[]) => void;
@@ -81,6 +86,10 @@ export function BannerMenu(props: BannerMenuProps) {
         return props.sheetCount > 0
           ? 'aucune étoile : les cartes choisies pour l’extension en attendant'
           : 'aucune étoile : les terrains en attendant';
+      case 'chosen':
+        return props.chosenName
+          ? `${props.chosenName}, toujours la même`
+          : 'à choisir dans la galerie : un choix fixe';
       case 'lands':
         return 'ses paysages';
       case 'emblematic':
@@ -174,6 +183,16 @@ export function BannerMenu(props: BannerMenuProps) {
                 : 'Les étoiler dans la galerie'}
             </button>
           )}
+          {option('chosen')}
+          {props.prefs.source === 'chosen' && (
+            <button
+              type="button"
+              className="button-secondary bandeau-menu__choisir"
+              onClick={props.onPickCard}
+            >
+              {props.chosenName ? 'Changer de carte dans la galerie' : 'La choisir dans la galerie'}
+            </button>
+          )}
           {option('lands')}
           {option('emblematic')}
           {option('all')}
@@ -199,7 +218,10 @@ export function BannerMenu(props: BannerMenuProps) {
           )}
         </fieldset>
 
-        <fieldset className="bandeau-menu__groupe" disabled={props.prefs.source === 'image'}>
+        <fieldset
+          className="bandeau-menu__groupe"
+          disabled={props.prefs.source === 'image' || props.prefs.source === 'chosen'}
+        >
           <legend>Affichage</legend>
           <div className="bandeau-menu__paire">
             {(
@@ -226,7 +248,7 @@ export function BannerMenu(props: BannerMenuProps) {
           </div>
         </fieldset>
 
-        {props.prefs.display === 'scroll' && props.prefs.source !== 'image' && (
+        {props.scrolling && (
           <div className="bandeau-menu__groupe">
             <h3>Vitesse du défilement</h3>
             <div
@@ -262,7 +284,9 @@ export function BannerMenu(props: BannerMenuProps) {
         <button
           type="button"
           onClick={props.onRedraw}
-          disabled={props.scrolling || props.prefs.source === 'image'}
+          disabled={
+            props.scrolling || props.prefs.source === 'image' || props.prefs.source === 'chosen'
+          }
         >
           Une autre au hasard
         </button>

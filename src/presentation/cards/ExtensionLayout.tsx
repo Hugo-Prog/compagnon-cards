@@ -16,13 +16,18 @@ import { collectionOfSet } from '../collection/collection-store';
 import { OfflineButton, OfflineDialog } from '../offline/OfflineDialog';
 import { useSetCards } from './use-set-cards';
 
+export type PickingMode = 'favorites' | 'chosen' | null;
+
 /** Ce que le cadre d'une extension partage avec ses onglets. */
 export interface ExtensionContext {
   /** La recherche de la galerie, dépliée par la loupe du bandeau. */
   searchOpen: boolean;
-  /** Vrai quand la galerie sert à choisir les cartes représentatives (menu du bandeau). */
-  picking: boolean;
-  setPicking: (picking: boolean) => void;
+  /**
+   * Ce que fait un toucher sur une carte de la galerie, ouverte depuis le menu du bandeau :
+   * l'étoiler (« favorites »), la choisir pour le bandeau (« chosen »), ou rien de spécial.
+   */
+  picking: PickingMode;
+  setPicking: (picking: PickingMode) => void;
 }
 
 /** Le contexte du cadre, pour un onglet (Galerie, Mes cartes, Decks). */
@@ -56,7 +61,7 @@ export function ExtensionLayout() {
       0;
   const [searchOpen, setSearchOpen] = useState(filtering);
   const [offlineOpen, setOfflineOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<PickingMode>(null);
 
   const context: ExtensionContext = {
     searchOpen: searchOpen || filtering,
@@ -75,7 +80,11 @@ export function ExtensionLayout() {
         titleId="titre-galerie"
         onPickRepresentatives={() => {
           // On étoile dans la galerie : elle s'ouvre si l'on était sur un autre onglet.
-          setPicking(true);
+          setPicking('favorites');
+          if (!onGallery) void navigate(`/extensions/${setCode}`);
+        }}
+        onPickCard={() => {
+          setPicking('chosen');
           if (!onGallery) void navigate(`/extensions/${setCode}`);
         }}
         actions={
