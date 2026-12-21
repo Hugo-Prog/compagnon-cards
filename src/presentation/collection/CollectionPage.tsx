@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { collectorLabel, displayName, isToken, type Card } from '../../domain/cards/card';
 import { compareCollectorNumbers } from '../../domain/cards/card-filters';
@@ -31,23 +31,7 @@ import { ficheVariables } from '../banner/use-fiche-theme';
 import { useSetLooks, type SetLook } from '../banner/set-look';
 import { COLLECTION_PATH, myCardsPath, poolPath, proposalsPath } from '../app/paths';
 import { backState } from '../app/use-back-to';
-
-const WIDE = '(min-width: 64rem)';
-
-/** Vrai sur grand écran : toutes les extensions y restent ouvertes, côte à côte. */
-function useWideScreen(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      if (typeof window.matchMedia !== 'function') return () => undefined;
-      const query = window.matchMedia(WIDE);
-      query.addEventListener('change', onChange);
-      return () => {
-        query.removeEventListener('change', onChange);
-      };
-    },
-    () => typeof window.matchMedia === 'function' && window.matchMedia(WIDE).matches,
-  );
-}
+import { useWideScreen } from '../app/use-wide-screen';
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
 

@@ -1663,7 +1663,6 @@ a {
     display: none;
   }
 
-  .pool__layout,
   .deck__layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
@@ -1674,10 +1673,6 @@ a {
   .pool__main > .panel:first-child,
   .deck__main > section:first-child > h3 {
     margin-top: 0;
-  }
-
-  .color-summary {
-    display: block;
   }
 }
 
@@ -5258,22 +5253,66 @@ button.collection__toggle {
   }
 }
 
-.pool__title h2 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
+/* Le titre du lot, son crayon juste à côté, et (sur téléphone) le « ⋯ » tout à droite. */
+.pool__title {
+  flex-wrap: nowrap;
+  gap: 0.5rem;
 }
 
-.pool__plus {
+.pool__title h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Boutons ronds à icône du titre : crayon, ⋯, ✓ et × (cible de 44 px). */
+.pool__icone {
   display: grid;
   flex: none;
   width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
   place-items: center;
   color: var(--texte);
   background: var(--surface-douce);
   border: 1px solid var(--bordure-forte);
   border-radius: 50%;
+}
+
+.pool__crayon {
+  color: var(--accent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.pool__plus {
+  margin-left: auto;
+}
+
+/* Renommage : le champ prend la place du titre, ✓ et × à côté. */
+.pool__title--edition input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  border-color: var(--accent);
+}
+
+.pool__title--edition .pool__icone {
+  border-radius: var(--rayon-bouton);
+}
+
+.pool__title .pool__valider {
+  color: var(--sur-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.pool__annuler {
+  font-size: 1.4rem;
+  line-height: 1;
 }
 
 .pool__resume {
@@ -5299,8 +5338,47 @@ button.collection__toggle {
   flex: none;
 }
 
+/* Le rapport du scan s'ouvre sous la ligne de saisie, après le bouton de la galerie. */
 .pool__saisie .scan--ouvert {
   flex-basis: 100%;
+  order: 1;
+}
+
+/* « Choisir dans la galerie » (ordinateur) ou « Galerie » (téléphone) : icône et libellé. */
+.pool__galerie {
+  display: inline-flex;
+  flex: none;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.9rem;
+  padding: 0.5rem 0.9rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  border-color: var(--accent);
+}
+
+.button-like.pool__galerie {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.pool__galerie--court {
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+}
+
+/* Le titre « Contenu du lot » et, sur téléphone, le bouton « Galerie » sur la même ligne. */
+.pool__contenu-tete {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.5rem 0;
+}
+
+.pool__contenu-tete .pool__contenu-titre {
+  margin: 0;
 }
 
 .entry__champ {
@@ -5377,9 +5455,30 @@ button.collection__toggle {
   }
 }
 
+/* Dès le point de rupture « grand écran » (celui de use-wide-screen.ts), la colonne de droite
+   du lot (extensions, decks, couleurs, export et suppression) se range à côté des cartes : il
+   n'y a plus de menu « ⋯ » pour y accéder. Elle s'élargit un peu à 80rem. */
 @media (min-width: 64rem) {
   .pool__decks-ligne {
     display: none;
+  }
+
+  .pool__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .pool__aside .color-summary {
+    display: block;
+  }
+}
+
+@media (min-width: 80rem) {
+  .pool__layout {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: 2rem;
   }
 }
 
@@ -5389,13 +5488,38 @@ button.collection__toggle {
   overflow-y: auto;
 }
 
-.pool__menu-actions {
-  display: grid;
-  gap: 0.5rem;
-}
-
 .pool__menu .panel {
   margin: 0;
+}
+
+/* Panneau « Le lot » de la colonne de droite : trois boutons sur une même ligne. */
+.pool__buttons--ligne {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.pool__buttons--ligne button {
+  padding: 0.4rem 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.15;
+}
+
+/* Supprimer : un bouton « danger » discret, la confirmation suit en dessous. */
+.pool__actions .pool__supprimer {
+  --bouton-fond: transparent;
+  --bouton-reflet: var(--erreur);
+  --bouton-texte: var(--texte-erreur);
+
+  border: 1px solid color-mix(in srgb, var(--texte-erreur) 50%, transparent);
+}
+
+.pool__supprimer:hover {
+  background: var(--erreur);
+}
+
+.pool__confirmation {
+  margin-bottom: 0;
 }
 
 /* Le bouton appareil photo, aligné sur le champ de saisie. */

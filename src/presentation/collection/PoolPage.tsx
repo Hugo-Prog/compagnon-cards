@@ -27,6 +27,7 @@ import { CardsLoadError } from '../cards/CardsLoadError';
 import { ScanPanel } from './ScanPanel';
 import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
 import { backState } from '../app/use-back-to';
+import { useWideScreen } from '../app/use-wide-screen';
 
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];
@@ -35,7 +36,10 @@ const GROUP_ORDER: PoolColorGroup[] = ['W', 'U', 'B', 'R', 'G', 'multicolor', 'c
 /** Les groupes de couleur proprement dits, sans les jetons. */
 const COLOR_GROUPS = GROUP_ORDER.filter((g) => g !== 'token');
 
-/** Écran d'un lot : saisie des cartes, contenu, export. */
+/**
+ * Écran d'un lot : saisie des cartes, contenu, export. Sur ordinateur, les extensions du lot,
+ * l'export et la suppression sont dans la colonne de droite ; sur téléphone, dans le menu « ⋯ ».
+ */
 export function PoolPage() {
   const params = useParams();
   const setCode = (params.code ?? '').toLowerCase();
@@ -54,8 +58,11 @@ export function PoolPage() {
   const tokens = contents.reduce((sum, { card, qty }) => sum + (isToken(card) ? qty : 0), 0);
   const playable = poolSize(pool?.cards ?? []) - tokens;
   const setNames = useSetsStore((s) => s.sets);
-  // Le menu « ⋯ » du lot, et le renommage qu'il ouvre.
+  // Sur ordinateur, tout est en vue (colonne de droite) ; sur téléphone, le menu « ⋯ ».
+  const wide = useWideScreen();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Le menu n'existe que sur téléphone : la fenêtre élargie, il se ferme.
+  if (wide && menuOpen) setMenuOpen(false);
   const [renaming, setRenaming] = useState(false);
 
   if (!pool) {
@@ -80,6 +87,7 @@ export function PoolPage() {
         name={pool.name}
         editing={renaming}
         onEditingChange={setRenaming}
+        menu={!wide}
         menuOpen={menuOpen}
         onMenu={() => {
           setMenuOpen(true);
@@ -92,77 +100,88 @@ export function PoolPage() {
           ` · avec ${pool.extraSets.map((code) => setNames.find((x) => x.code === code)?.name ?? code.toUpperCase()).join(' et ')}`}
       </p>
 
-      {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
-      {entry?.status === 'error' && (
-        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
-      )}
+      {/* La mise en page existe même sans les cartes : sur ordinateur, la colonne de droite
+          porte les extensions du lot, l'export et la suppression (il n'y a pas de « ⋯ »), qui
+          restent utilisables pendant le chargement ou si les cartes sont indisponibles. */}
+      <div className="pool__layout">
+        <div className="pool__main">
+          {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
+          {entry?.status === 'error' && (
+            <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
+          )}
 
-      {failedExtras.length > 0 && (
-        <p role="alert" className="notice notice--error">
-          Cartes indisponibles pour {failedExtras.map((c) => c.toUpperCase()).join(', ')} : vérifie
-          ta connexion.
-        </p>
-      )}
+          {failedExtras.length > 0 && (
+            <p role="alert" className="notice notice--error">
+              Cartes indisponibles pour {failedExtras.map((c) => c.toUpperCase()).join(', ')} :
+              vérifie ta connexion.
+            </p>
+          )}
 
-      {cards && (
-        <div className="pool__layout">
-          <div className="pool__main">
-            <div className="pool__saisie">
-              <CardEntry cards={cards} setCode={setCode} pool={pool} onAdd={add} />
-              <ScanPanel cards={cards} setCode={setCode} onAdd={add} compact />
-            </div>
+          {cards && (
+            <>
+              <div className="pool__saisie">
+                <CardEntry cards={cards} setCode={setCode} pool={pool} onAdd={add} />
+                <ScanPanel cards={cards} setCode={setCode} onAdd={add} compact />
+                {/* Sur ordinateur, la galerie se choisit depuis la ligne de saisie. */}
+                {wide && <GalleryLink setCode={setCode} poolId={pool.id} />}
+              </div>
 
-            {/* Sur téléphone : l'accès aux decks, sous la saisie (la colonne de droite est
-                réservée aux grands écrans). */}
-            {contents.length > 0 && (
-              <Link
-                to={proposalsPath(setCode)}
-                {...backState(poolPath(setCode, pool.id), pool.name)}
-                className="pool__decks-ligne"
-              >
-                <span>
-                  <strong>Decks proposés</strong> · trois decks avec ce lot
-                </span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            )}
-
-            <h3 className="pool__contenu-titre">Contenu du lot</h3>
-            <PoolContents contents={contents} poolId={pool.id} />
-          </div>
-
-          <aside className="pool__aside" aria-label="Résumé du lot">
-            {contents.length > 0 && (
-              <div className="panel panel--dark">
-                <h3>Prêt à construire</h3>
-                <p>
-                  Avec {formatCardCount(playable)}, l'appli te propose trois decks de 40 cartes,
-                  expliqués carte par carte.
-                  {tokens > 0 && ' Les jetons ne comptent pas : ce sont des cartes annexes.'}
-                </p>
+              {/* Sur téléphone : l'accès aux decks, sous la saisie (la colonne de droite est
+                  réservée aux grands écrans). */}
+              {contents.length > 0 && (
                 <Link
                   to={proposalsPath(setCode)}
                   {...backState(poolPath(setCode, pool.id), pool.name)}
-                  className="button-like button-primary"
+                  className="pool__decks-ligne"
                 >
-                  Voir les decks proposés
+                  <span>
+                    <strong>Decks proposés</strong> · trois decks avec ce lot
+                  </span>
+                  <span aria-hidden="true">→</span>
                 </Link>
+              )}
+
+              <div className="pool__contenu-tete">
+                <h3 className="pool__contenu-titre">Contenu du lot</h3>
+                {/* Sur téléphone, la galerie se choisit à côté du titre du contenu. */}
+                {!wide && <GalleryLink setCode={setCode} poolId={pool.id} short />}
               </div>
-            )}
-            {contents.length > 0 && <ColorSummary contents={contents} />}
-          </aside>
+              <PoolContents contents={contents} poolId={pool.id} />
+            </>
+          )}
         </div>
-      )}
+
+        <aside className="pool__aside" aria-label="Résumé du lot">
+          {wide && <ExtraSetsPanel pool={pool} contents={contents} />}
+          {contents.length > 0 && (
+            <div className="panel panel--dark">
+              <h3>Prêt à construire</h3>
+              <p>
+                Avec {formatCardCount(playable)}, l'appli te propose trois decks de 40 cartes,
+                expliqués carte par carte.
+                {tokens > 0 && ' Les jetons ne comptent pas : ce sont des cartes annexes.'}
+              </p>
+              <Link
+                to={proposalsPath(setCode)}
+                {...backState(poolPath(setCode, pool.id), pool.name)}
+                className="button-like button-primary"
+              >
+                Voir les decks proposés
+              </Link>
+            </div>
+          )}
+          {contents.length > 0 && <ColorSummary contents={contents} />}
+          {wide && (
+            <PoolActions contents={contents} poolId={pool.id} setCode={setCode} layout="aside" />
+          )}
+        </aside>
+      </div>
 
       {menuOpen && (
         <PoolMenu
           pool={pool}
           contents={contents}
           setCode={setCode}
-          onRename={() => {
-            setMenuOpen(false);
-            setRenaming(true);
-          }}
           onClose={() => {
             setMenuOpen(false);
           }}
@@ -172,11 +191,36 @@ export function PoolPage() {
   );
 }
 
+/** Icône crayon du renommage. */
+function PencilIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </svg>
+  );
+}
+
+/**
+ * Titre du lot. Le crayon, juste à côté, le change en champ (Entrée enregistre, Échap annule) ;
+ * sur téléphone, le bouton « ⋯ » ouvre le menu du lot.
+ */
 function PoolTitle({
   id,
   name,
   editing,
   onEditingChange,
+  menu,
   menuOpen,
   onMenu,
 }: {
@@ -184,96 +228,186 @@ function PoolTitle({
   name: string;
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
+  /** Vrai sur téléphone : le bouton « ⋯ » du menu du lot. */
+  menu: boolean;
   menuOpen: boolean;
   onMenu: () => void;
 }) {
   const { collectionStore } = useServices();
   const [draft, setDraft] = useState(name);
   const [wasEditing, setWasEditing] = useState(editing);
-  // Le renommage s'ouvre depuis le menu : le champ part du nom actuel.
+  const field = useRef<HTMLInputElement>(null);
+  const pencil = useRef<HTMLButtonElement>(null);
+  // Le champ refermé, le focus revient au crayon (et pas en haut de la page).
+  const backToPencil = useRef(false);
+  // Le champ part toujours du nom actuel.
   if (editing !== wasEditing) {
     setWasEditing(editing);
     if (editing) setDraft(name);
   }
+  useEffect(() => {
+    if (editing) {
+      // On tape tout de suite : le nom actuel est sélectionné, prêt à être remplacé.
+      field.current?.focus();
+      field.current?.select();
+    } else if (backToPencil.current) {
+      backToPencil.current = false;
+      pencil.current?.focus();
+    }
+  }, [editing]);
+  const close = () => {
+    backToPencil.current = true;
+    onEditingChange(false);
+  };
 
   if (!editing) {
     return (
       <div className="pool__title">
         <h2 id="titre-lot">{name}</h2>
         <button
+          ref={pencil}
           type="button"
-          className="pool__plus"
-          aria-label="Plus d’actions sur le lot"
-          aria-haspopup="dialog"
-          aria-expanded={menuOpen}
-          onClick={onMenu}
+          className="pool__icone pool__crayon"
+          aria-label="Renommer le lot"
+          onClick={() => {
+            onEditingChange(true);
+          }}
         >
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="5" cy="12" r="2" />
-            <circle cx="12" cy="12" r="2" />
-            <circle cx="19" cy="12" r="2" />
-          </svg>
+          <PencilIcon />
         </button>
+        {menu && (
+          <button
+            type="button"
+            className="pool__icone pool__plus"
+            aria-label="Plus d’actions sur le lot"
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            onClick={onMenu}
+          >
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="5" cy="12" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="19" cy="12" r="2" />
+            </svg>
+          </button>
+        )}
       </div>
     );
   }
   return (
     <form
-      className="pool__title"
+      className="pool__title pool__title--edition"
       onSubmit={(e) => {
         e.preventDefault();
+        // Un nom vide redevient « Lot sans nom » (règle du cas d'usage).
         void collectionStore.getState().rename(id, draft);
-        onEditingChange(false);
+        close();
       }}
     >
       <h2 id="titre-lot" className="visually-hidden">
         {name}
       </h2>
-      <label>
+      <label htmlFor="nom-lot" className="visually-hidden">
         Nom du lot
-        <input
-          type="text"
-          value={draft}
-          maxLength={80}
-          // Ouvert depuis le menu : on tape tout de suite.
-          autoFocus
-          onChange={(e) => {
-            setDraft(e.target.value);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') onEditingChange(false);
-          }}
-        />
       </label>
-      <button type="submit">Enregistrer</button>
+      <input
+        id="nom-lot"
+        ref={field}
+        type="text"
+        value={draft}
+        maxLength={80}
+        autoComplete="off"
+        enterKeyHint="done"
+        onChange={(e) => {
+          setDraft(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          }
+        }}
+      />
+      <button type="submit" className="pool__icone pool__valider" aria-label="Enregistrer le nom">
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      </button>
       <button
         type="button"
-        className="button-secondary"
-        onClick={() => {
-          onEditingChange(false);
-        }}
+        className="pool__icone pool__annuler"
+        aria-label="Annuler"
+        onClick={close}
       >
-        Annuler
+        <span aria-hidden="true">×</span>
       </button>
     </form>
   );
 }
 
 /**
- * Le menu « ⋯ » du lot : tout ce qui n'est pas la saisie des cartes. Renommer, ses extensions,
- * l'ajout dans la galerie, l'export et la suppression.
+ * Lien vers la galerie de l'extension, en mode ajout au lot : on y touche les cartes.
+ * Libellé complet sur ordinateur, court (« Galerie ») sur téléphone.
+ */
+function GalleryLink({
+  setCode,
+  poolId,
+  short = false,
+}: {
+  setCode: string;
+  poolId: string;
+  short?: boolean;
+}) {
+  return (
+    <Link
+      to={`/extensions/${setCode}?ajouter=${encodeURIComponent(poolId)}`}
+      className={`button-like button-secondary pool__galerie${short ? ' pool__galerie--court' : ''}`}
+      aria-label={short ? 'Choisir dans la galerie' : undefined}
+    >
+      <svg
+        aria-hidden="true"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="4" y="4" width="6.5" height="6.5" rx="1" />
+        <rect x="13.5" y="4" width="6.5" height="6.5" rx="1" />
+        <rect x="4" y="13.5" width="6.5" height="6.5" rx="1" />
+        <path d="M16.75 13.5v6.5M13.5 16.75H20" />
+      </svg>
+      {short ? 'Galerie' : 'Choisir dans la galerie'}
+    </Link>
+  );
+}
+
+/**
+ * Le menu « ⋯ » du lot, sur téléphone : ce qui n'est pas la saisie des cartes. Ses extensions,
+ * l'export et la suppression (sur ordinateur, tout cela est dans la colonne de droite).
  */
 function PoolMenu({
   pool,
   contents,
   setCode,
-  onRename,
   onClose,
 }: {
   pool: Pool;
   contents: PoolCard[];
   setCode: string;
-  onRename: () => void;
   onClose: () => void;
 }) {
   const titleId = useId();
@@ -319,19 +453,8 @@ function PoolMenu({
             ×
           </button>
         </div>
-        <div className="pool__menu-actions">
-          <button type="button" className="button-secondary" onClick={onRename}>
-            Renommer le lot
-          </button>
-          <Link
-            to={`/extensions/${setCode}?ajouter=${encodeURIComponent(pool.id)}`}
-            className="button-like button-secondary"
-          >
-            Ajouter en touchant les cartes dans la galerie
-          </Link>
-        </div>
         <ExtraSetsPanel pool={pool} contents={contents} />
-        <PoolActions contents={contents} poolId={pool.id} setCode={setCode} />
+        <PoolActions contents={contents} poolId={pool.id} setCode={setCode} layout="menu" />
       </section>
     </div>
   );
@@ -714,15 +837,21 @@ function QuantityControls({
   );
 }
 
-/** Export (liste texte, fichier) et suppression du lot. */
+/**
+ * Export (liste texte, fichier) et suppression du lot. Dans la colonne de droite (ordinateur) :
+ * le panneau « Le lot », ses trois boutons sur une ligne. Dans le menu « ⋯ » (téléphone) :
+ * « Exporter » puis « Supprimer », l'un sous l'autre.
+ */
 function PoolActions({
   contents,
   poolId,
   setCode,
+  layout,
 }: {
   contents: PoolCard[];
   poolId: string;
   setCode: string;
+  layout: 'aside' | 'menu';
 }) {
   const { collectionStore, poolFiles } = useServices();
   const pool = useCollectionStore((s) => s.pools.find((p) => p.id === poolId));
@@ -740,6 +869,7 @@ function PoolActions({
     }
   };
 
+  // Le fichier JSON du lot, pour le garder ou le passer à un autre appareil.
   const download = () => {
     if (!pool) return;
     const numbers = new Map(contents.map(({ card }) => [card.id, collectorLabel(card, setCode)]));
@@ -752,55 +882,82 @@ function PoolActions({
     URL.revokeObjectURL(url);
   };
 
-  return (
-    <div className="panel pool__actions">
-      <h3>Exporter</h3>
-      <div className="pool__buttons">
-        <button type="button" disabled={contents.length === 0} onClick={() => void copy()}>
-          Copier la liste
-        </button>
-        <button type="button" className="button-secondary" onClick={download}>
-          Télécharger le fichier du lot
-        </button>
-      </div>
+  const exportButtons = (
+    <>
+      <button type="button" disabled={contents.length === 0} onClick={() => void copy()}>
+        Copier la liste
+      </button>
+      <button type="button" className="button-secondary" onClick={download}>
+        Exporter en fichier
+      </button>
+    </>
+  );
+  const askDelete = () => {
+    setConfirming(true);
+  };
+  const feedback = (
+    <>
       {message && <p role="status">{message}</p>}
       {message?.startsWith('Copie impossible') && (
         <textarea readOnly value={text} rows={8} aria-label="Liste des cartes" />
       )}
+    </>
+  );
+  const confirmation = confirming && (
+    <p className="pool__confirmation">
+      Supprimer ce lot et toutes ses cartes ? Ce n'est pas réversible (sauf fichier exporté).{' '}
+      <button
+        type="button"
+        onClick={() => {
+          void collectionStore
+            .getState()
+            .remove(poolId)
+            .then(() => navigate(myCardsPath(setCode)));
+        }}
+      >
+        Oui, supprimer
+      </button>{' '}
+      <button
+        type="button"
+        className="button-secondary"
+        onClick={() => {
+          setConfirming(false);
+        }}
+      >
+        Non
+      </button>
+    </p>
+  );
+
+  if (layout === 'aside') {
+    return (
+      <div className="panel pool__actions pool__actions--colonne">
+        <h3>Le lot</h3>
+        <div className="pool__buttons pool__buttons--ligne">
+          {exportButtons}
+          <button
+            type="button"
+            className="pool__supprimer"
+            aria-label="Supprimer ce lot"
+            onClick={askDelete}
+          >
+            Supprimer
+          </button>
+        </div>
+        {feedback}
+        {confirmation}
+      </div>
+    );
+  }
+  return (
+    <div className="panel pool__actions">
+      <h3>Exporter</h3>
+      <div className="pool__buttons">{exportButtons}</div>
+      {feedback}
 
       <h3>Supprimer</h3>
-      {confirming ? (
-        <p>
-          Supprimer ce lot et toutes ses cartes ? Ce n'est pas réversible (sauf fichier exporté).{' '}
-          <button
-            type="button"
-            onClick={() => {
-              void collectionStore
-                .getState()
-                .remove(poolId)
-                .then(() => navigate(myCardsPath(setCode)));
-            }}
-          >
-            Oui, supprimer
-          </button>{' '}
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => {
-              setConfirming(false);
-            }}
-          >
-            Non
-          </button>
-        </p>
-      ) : (
-        <button
-          type="button"
-          className="button-secondary"
-          onClick={() => {
-            setConfirming(true);
-          }}
-        >
+      {confirmation || (
+        <button type="button" className="button-secondary" onClick={askDelete}>
           Supprimer ce lot
         </button>
       )}
@@ -816,7 +973,12 @@ function ExtraSetsPanel({ pool, contents }: { pool: Pool; contents: readonly Poo
   const { collectionStore } = useServices();
   const sets = useSetsStore((s) => s.sets);
   const [query, setQuery] = useState('');
+  // Identifiant unique : le panneau ne doit jamais doubler un identifiant de la page.
+  const inputId = useId();
   const nameOf = (code: string) => sets.find((s) => s.code === code)?.name ?? code.toUpperCase();
+  // Cartes du lot pas encore reconnues (chargement en cours, extension indisponible) : on ne
+  // sait pas de quelle extension elles viennent, alors aucune extension ne se retire.
+  const unresolved = poolSize(pool.cards) > contents.reduce((sum, { qty }) => sum + qty, 0);
   const results =
     query.trim() === ''
       ? []
@@ -837,6 +999,7 @@ function ExtraSetsPanel({ pool, contents }: { pool: Pool; contents: readonly Poo
         </li>
         {pool.extraSets.map((code) => {
           const used = contents.some(({ card }) => card.set === code);
+          const locked = used || unresolved;
           return (
             <li key={code}>
               <span>
@@ -846,8 +1009,14 @@ function ExtraSetsPanel({ pool, contents }: { pool: Pool; contents: readonly Poo
               <button
                 type="button"
                 className="button-secondary"
-                disabled={used}
-                title={used ? 'Retire d’abord ses cartes du lot' : undefined}
+                disabled={locked}
+                title={
+                  used
+                    ? 'Retire d’abord ses cartes du lot'
+                    : unresolved
+                      ? 'Cartes du lot pas encore chargées'
+                      : undefined
+                }
                 aria-label={`Retirer ${nameOf(code)} du lot`}
                 onClick={() => void collectionStore.getState().removeExtraSet(pool.id, code)}
               >
@@ -857,9 +1026,9 @@ function ExtraSetsPanel({ pool, contents }: { pool: Pool; contents: readonly Poo
           );
         })}
       </ul>
-      <label htmlFor="ajout-extension">Ajouter une extension au lot</label>
+      <label htmlFor={inputId}>Ajouter une extension au lot</label>
       <input
-        id="ajout-extension"
+        id={inputId}
         type="search"
         autoComplete="off"
         placeholder="Nom ou code, par exemple MAR"

@@ -33,9 +33,20 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await expect(page.locator('.pool__resume')).toHaveText(/^5 cartes/);
   if (captures) await page.screenshot({ path: `${captures}/lot.png`, fullPage: true });
 
+  // Sur téléphone, « Galerie » est à droite du titre « Contenu du lot », sur la même ligne.
+  const galerie = page.getByRole('link', { name: 'Choisir dans la galerie' });
+  await expect(galerie).toHaveCount(1);
+  await expect(galerie).toHaveText('Galerie');
+  const titre = await page.getByRole('heading', { name: 'Contenu du lot' }).boundingBox();
+  const bouton = await galerie.boundingBox();
+  if (!titre || !bouton) throw new Error('titre du contenu ou bouton Galerie absent');
+  expect(bouton.x).toBeGreaterThan(titre.x + titre.width);
+  expect(bouton.y).toBeLessThan(titre.y + titre.height);
+  expect(bouton.y + bouton.height).toBeGreaterThan(titre.y);
+  expect(bouton.height).toBeGreaterThanOrEqual(44);
+
   // Saisie dans la galerie.
-  await page.getByRole('button', { name: 'Plus d’actions sur le lot' }).click();
-  await page.getByRole('link', { name: /en touchant les cartes dans la galerie/ }).click();
+  await galerie.click();
   await page.getByRole('button', { name: /Ajouter Sphinx de Test au lot/ }).click();
   await expect(
     page.getByRole('button', { name: /Sphinx de Test au lot.*: déjà ×1$/ }),
@@ -50,4 +61,43 @@ test('Mes cartes : créer un lot, saisir par numéro, par nom et dans la galerie
   await page.getByRole('link', { name: '← Mes cartes' }).click();
   await expect(page.getByText('6 cartes', { exact: true })).toBeVisible();
   if (captures) await page.screenshot({ path: `${captures}/mes-cartes.png`, fullPage: true });
+});
+
+test('lot sur téléphone : crayon à côté du titre, menu « ⋯ » réduit', async ({ page, context }) => {
+  await simulerScryfall(context);
+  await page.goto('./');
+  await page.getByRole('link', { name: new RegExp(EXTENSION.nom) }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
+  await page.getByLabel('Nouveau lot').fill('Lot du mardi');
+  await page.getByRole('button', { name: 'Créer le lot' }).click();
+  await expect(page.getByRole('heading', { name: 'Lot du mardi' })).toBeVisible();
+
+  // Le crayon : le titre devient un champ, nom sélectionné ; Échap annule, Entrée enregistre.
+  const crayon = page.getByRole('button', { name: 'Renommer le lot' });
+  await expect(crayon).toBeVisible();
+  await crayon.click();
+  const champ = page.getByLabel('Nom du lot');
+  await expect(champ).toBeFocused();
+  await page.keyboard.type('Brouillon');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Lot du mardi' })).toBeVisible();
+  await crayon.click();
+  await page.keyboard.type('Lot du mercredi');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Lot du mercredi' })).toBeVisible();
+
+  // Le menu « ⋯ » : extensions du lot, export et suppression ; ni renommage ni galerie.
+  await page.getByRole('button', { name: 'Plus d’actions sur le lot' }).click();
+  const menu = page.getByRole('dialog', { name: 'Lot du mercredi' });
+  await expect(menu.getByRole('heading', { level: 3 })).toHaveText([
+    'Extensions du lot',
+    'Exporter',
+    'Supprimer',
+  ]);
+  await expect(menu.getByRole('button', { name: 'Exporter en fichier' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /Renommer/ })).toHaveCount(0);
+  await expect(menu.getByRole('link', { name: /galerie/i })).toHaveCount(0);
+  if (captures) await page.screenshot({ path: `${captures}/lot-menu-telephone.png` });
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 });
