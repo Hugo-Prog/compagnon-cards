@@ -24,22 +24,22 @@ describe('images de fond choisies sur l’appareil', () => {
     const fonds = createBackgroundImages(store);
     const image = new Blob(['pixels'], { type: 'image/webp' });
 
-    await expect(fonds.load('toile')).resolves.toBeUndefined();
-    await expect(fonds.save('toile', image)).resolves.toBe('saved');
-    await expect(fonds.load('toile')).resolves.toBe(image);
+    await expect(fonds.load('spm')).resolves.toBeUndefined();
+    await expect(fonds.save('spm', image)).resolves.toBe('saved');
+    await expect(fonds.load('spm')).resolves.toBe(image);
 
-    await fonds.remove('toile');
-    await expect(fonds.load('toile')).resolves.toBeUndefined();
+    await fonds.remove('spm');
+    await expect(fonds.load('spm')).resolves.toBeUndefined();
   });
 
   it('refuse ce qui n’est pas une image, et une image trop lourde', async () => {
     const store = memoryStore();
     const fonds = createBackgroundImages(store);
-    await expect(fonds.save('cosmos', new Blob(['texte'], { type: 'text/plain' }))).resolves.toBe(
+    await expect(fonds.save('trk', new Blob(['texte'], { type: 'text/plain' }))).resolves.toBe(
       'not-an-image',
     );
     const lourde = new Blob([new Uint8Array(MAX_BACKGROUND_BYTES + 1)], { type: 'image/png' });
-    await expect(fonds.save('cosmos', lourde)).resolves.toBe('too-big');
+    await expect(fonds.save('trk', lourde)).resolves.toBe('too-big');
     expect(store.keys()).toEqual([]);
   });
 });

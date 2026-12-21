@@ -5,7 +5,7 @@ export const MAX_BACKGROUND_BYTES = 6 * 1024 * 1024;
 
 export type SaveBackgroundResult = 'saved' | 'not-an-image' | 'too-big';
 
-/** Cas d'usage : choisir, relire ou retirer l'image de fond d'une ambiance d'extension. */
+/** Cas d'usage : choisir, relire ou retirer l'image de fond d'une extension (clé : son code). */
 export interface BackgroundImages {
   load(key: string): Promise<Blob | undefined>;
   save(key: string, image: Blob): Promise<SaveBackgroundResult>;

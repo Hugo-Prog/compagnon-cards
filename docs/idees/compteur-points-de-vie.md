@@ -65,12 +65,16 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
   deck la prend toute seule pour le joueur du bas. Spider-Man : une ville de bande dessinée la
   nuit, une lune, une toile dans le coin. Star Trek : l'espace, une nébuleuse, une planète à
   anneau, le cadre d'un écran de passerelle. Une autre extension : la couleur du joueur seule.
+  _Abandonné depuis_ : ces dessins ont été remplacés par les illustrations des cartes (voir plus
+  bas), puis retirés du code le 21 décembre 2026 avec les anciennes ambiances « toile » et
+  « cosmos ». Sans image ni illustration de carte, la moitié garde la couleur du joueur seule.
 - **Ces illustrations sont dessinées par nous, en SVG** : pas d'image de carte (les règles de
   Scryfall interdisent de les assombrir ou de les filtrer, et `art_crop` demande d'afficher
   l'artiste), et rien des œuvres d'origine (personnages, logos, vaisseaux, costumes : Marvel et
   Paramount ne sont pas couverts par la politique des contenus de fans de Wizards). Elles restent
   nocturnes en mode clair, avec un texte clair, et la couleur du joueur en liseré sur son bord.
-  Faites de calques, elles tiennent sur un téléphone comme sur un écran large.
+  Faites de calques, elles tenaient sur un téléphone comme sur un écran large (retirées depuis :
+  voir ci-dessus).
 - **Ton image de fond** (19 décembre 2026) : Hugo voulait de vraies illustrations Spider-Man et
   Star Trek. Celles qu'il a trouvées montrent des personnages, un vaisseau ou un logo de Marvel
   et de Paramount : l'appli, publique, ne peut pas les contenir. Dans le menu, pour chaque
@@ -79,12 +83,15 @@ Hugo a envoyé une capture d'un compteur qu'il aime. Ce qu'on en garde, en resta
   glisser l'image et où l'on zoome (deux doigts, molette, curseur, touches + et −), avec un total
   en surimpression pour juger de la lisibilité. L'image est gardée pour **l'extension du joueur**
   (depuis le 20 décembre 2026, n'importe quelle extension, sous son code ; une image gardée avant
-  sous une ambiance, « toile » ou « cosmos », sert encore de repli). Elle vaut pour tous les
+  sous une ambiance est rangée sous le code de l'extension par la version 8 de la base : « toile »
+  devient « spm », « cosmos » devient « trk », sauf si l'extension a déjà sa propre image, qui est
+  alors gardée). Elle vaut pour tous les
   écrans de cette extension (module commun `src/presentation/backdrop/`).
   L'image recadrée est enregistrée à la taille réelle de la moitié d'écran (1 600 pixels au plus,
   WebP), dans IndexedDB sur cet appareil seulement, jamais envoyée ni mise dans le dépôt. Elle
   sert de fond, **grisée** (luminosité 55 %, couleurs un peu éteintes), à toutes les parties de
-  cette extension, pour les deux joueurs. « Reprendre le dessin » revient à notre illustration.
+  cette extension, pour les deux joueurs. « Reprendre le dessin » revenait à notre illustration
+  (remplacé depuis par « Retirer mon image », voir plus bas).
 - **Fond tiré des cartes de l'extension** (20 décembre 2026) : dans le menu, chaque joueur choisit
   l'extension de son deck parmi toutes les extensions (les siennes d'abord) ; une partie lancée
   depuis un deck la prend toute seule. Une carte de cette extension est tirée au hasard, nouvelle

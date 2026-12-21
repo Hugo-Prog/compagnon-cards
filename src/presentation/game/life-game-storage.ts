@@ -1,7 +1,6 @@
 import type { Color } from '../../domain/cards/card';
 import { newGame, type LifeGame } from '../../domain/game/life-counter';
 import { isBackdropKey, type BackdropPoolKind } from '../../domain/game/card-backdrop';
-import { AMBIANCES, type AmbianceId } from '../../domain/sets/ambiance';
 
 /**
  * La partie en cours et la personnalisation des côtés, gardées sur l'appareil : recharger la
@@ -13,8 +12,6 @@ export interface Side {
   color: Color;
   /** Code de l'extension du deck de ce joueur (« blb »), ou null : la couleur seule. */
   set: string | null;
-  /** L'ambiance de cette extension, s'il y en a une (son dessin, ou ton image, en fond). */
-  ambiance: AmbianceId | null;
   /** Graine du tirage de la carte qui orne sa moitié (entre 0 et 1), renouvelée à chaque partie. */
   seed: number;
   /**
@@ -45,7 +42,6 @@ export const DEFAULT_SIDES: Side[] = [
     name: 'Moi',
     color: 'R',
     set: null,
-    ambiance: null,
     seed: 0,
     card: null,
     chosen: false,
@@ -55,7 +51,6 @@ export const DEFAULT_SIDES: Side[] = [
     name: 'Adversaire',
     color: 'U',
     set: null,
-    ambiance: null,
     seed: 0,
     card: null,
     chosen: false,
@@ -83,13 +78,14 @@ export function parseSavedGame(raw: string | null): SavedGame {
       return defaultGame();
     }
     const history = Array.isArray(value.game?.history) ? value.game.history : [];
+    // On ne reprend que les champs connus : un champ d'une ancienne version (l'ancienne
+    // « ambiance » toile ou cosmos, par exemple) est simplement ignoré.
     const sides = DEFAULT_SIDES.map((fallback, i) => {
       const side = value.sides?.[i];
       return {
         name: typeof side?.name === 'string' && side.name.trim() !== '' ? side.name : fallback.name,
         color: side && COLORS.includes(side.color) ? side.color : fallback.color,
         set: typeof side?.set === 'string' && /^[a-z0-9]{2,8}$/.test(side.set) ? side.set : null,
-        ambiance: AMBIANCES.find((a) => a.id === side?.ambiance)?.id ?? null,
         seed: typeof side?.seed === 'number' && side.seed >= 0 && side.seed < 1 ? side.seed : 0,
         // Un ancien identifiant de carte (pas une clé « extension/numéro ») est oublié.
         card: typeof side?.card === 'string' && isBackdropKey(side.card) ? side.card : null,

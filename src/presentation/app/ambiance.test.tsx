@@ -81,32 +81,35 @@ describe('ambiance : le style des extensions', () => {
 });
 
 describe('Partie et extension de son deck', () => {
+  /** L'extension de chaque joueur, telle que la partie gardée sur l'appareil la retient. */
+  const setsOfSides = () =>
+    (
+      JSON.parse(localStorage.getItem('compagnon-cards.partie') ?? '{"sides":[]}') as {
+        sides: { set: string | null }[];
+      }
+    ).sides.map((side) => side.set);
+
   it('suit la partie lancée depuis un deck de l’extension', async () => {
     renderRoute('/partie?extension=spm', services());
     await screen.findByRole('region', { name: 'Moi' });
-    await act(() => Promise.resolve());
-    // Le joueur du bas prend l'illustration de l'extension de son deck.
-    expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute(
-      'data-illustration',
-      'toile',
-    );
-    expect(screen.getByRole('region', { name: 'Adversaire' })).not.toHaveAttribute(
-      'data-illustration',
-    );
+    // Le joueur du bas prend l'extension de son deck ; l'adversaire reste sur sa couleur.
+    await vi.waitFor(() => {
+      expect(setsOfSides()).toEqual(['spm', null]);
+    });
+    // Aucun dessin de repli : sans image ni carte, la moitié garde la couleur du joueur.
+    expect(screen.getByRole('region', { name: 'Moi' })).not.toHaveAttribute('data-fond');
+    expect(screen.getByRole('region', { name: 'Adversaire' })).not.toHaveAttribute('data-fond');
   });
 
-  it('retire l’illustration en lançant la partie d’une extension sans ambiance', async () => {
+  it('change d’extension en lançant la partie d’un deck d’une autre extension', async () => {
     const premiere = renderRoute('/partie?extension=spm', services());
     await vi.waitFor(() => {
-      expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute(
-        'data-illustration',
-        'toile',
-      );
+      expect(setsOfSides()).toEqual(['spm', null]);
     });
     premiere.unmount();
     renderRoute('/partie?extension=tst', services());
     await vi.waitFor(() => {
-      expect(screen.getByRole('region', { name: 'Moi' })).not.toHaveAttribute('data-illustration');
+      expect(setsOfSides()).toEqual(['tst', null]);
     });
   });
 });

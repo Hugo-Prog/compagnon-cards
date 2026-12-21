@@ -151,10 +151,89 @@ describe('CompagnonDatabase', () => {
     const v7 = new CompagnonDatabase(nom);
     await v7.open();
 
-    expect(v7.verno).toBe(7);
+    expect(v7.verno).toBeGreaterThanOrEqual(7);
     expect(await v7.backgrounds.count()).toBe(0);
     expect(await v7.decks.get('deck-1')).toMatchObject({ id: 'deck-1' });
 
     await v7.delete();
+  });
+
+  /** Une base telle que la version 7 l'a laissée, avec ces images de fond. */
+  async function baseV7(nom: string, cles: string[]) {
+    const v7 = new Dexie(nom);
+    v7.version(1).stores({ sets: 'code, releasedAt', meta: 'key' });
+    v7.version(2).stores({ cards: 'id, set', downloads: 'set', symbols: 'symbol' });
+    v7.version(3).stores({ pools: 'id, set' });
+    v7.version(4).stores({ decks: 'id, set' });
+    v7.version(5).stores({});
+    v7.version(6).stores({});
+    v7.version(7).stores({ backgrounds: 'key' });
+    await v7.table('backgrounds').bulkPut(
+      cles.map((key) => ({
+        key,
+        type: 'image/webp',
+        bytes: new TextEncoder().encode(`image ${key}`).buffer,
+        updatedAt: '2026-12-19T00:00:00.000Z',
+      })),
+    );
+    v7.close();
+  }
+
+  const contenu = (record: { bytes: ArrayBuffer } | undefined) =>
+    record ? new TextDecoder().decode(record.bytes) : undefined;
+
+  it('migre une base de la version 7 vers la version 8 : les images « toile » et « cosmos » passent sous « spm » et « trk »', async () => {
+    const nom = 'migration-v7-v8';
+    await baseV7(nom, ['toile', 'cosmos', 'blb']);
+
+    const v8 = new CompagnonDatabase(nom);
+    await v8.open();
+
+    expect(v8.verno).toBeGreaterThanOrEqual(8);
+    expect((await v8.backgrounds.toCollection().primaryKeys()).sort()).toEqual([
+      'blb',
+      'spm',
+      'trk',
+    ]);
+    // L'image est déplacée telle quelle : type, contenu et date restent ceux d'avant.
+    expect(await v8.backgrounds.get('spm')).toMatchObject({
+      key: 'spm',
+      type: 'image/webp',
+      updatedAt: '2026-12-19T00:00:00.000Z',
+    });
+    expect(contenu(await v8.backgrounds.get('spm'))).toBe('image toile');
+    expect(contenu(await v8.backgrounds.get('trk'))).toBe('image cosmos');
+    // Une image déjà rangée sous le code d'une extension ne bouge pas.
+    expect(contenu(await v8.backgrounds.get('blb'))).toBe('image blb');
+
+    await v8.delete();
+  });
+
+  it('migre une base de la version 7 vers la version 8 : l’image de l’extension passe avant l’ancienne, supprimée', async () => {
+    const nom = 'migration-v7-v8-deja-la';
+    await baseV7(nom, ['toile', 'spm', 'cosmos']);
+
+    const v8 = new CompagnonDatabase(nom);
+    await v8.open();
+
+    expect((await v8.backgrounds.toCollection().primaryKeys()).sort()).toEqual(['spm', 'trk']);
+    // « spm » avait déjà sa propre image : elle est gardée, celle de « toile » est supprimée.
+    expect(contenu(await v8.backgrounds.get('spm'))).toBe('image spm');
+    expect(contenu(await v8.backgrounds.get('trk'))).toBe('image cosmos');
+
+    await v8.delete();
+  });
+
+  it('migre une base de la version 7 vers la version 8 sans image de fond', async () => {
+    const nom = 'migration-v7-v8-vide';
+    await baseV7(nom, []);
+
+    const v8 = new CompagnonDatabase(nom);
+    await v8.open();
+
+    expect(v8.verno).toBeGreaterThanOrEqual(8);
+    expect(await v8.backgrounds.count()).toBe(0);
+
+    await v8.delete();
   });
 });

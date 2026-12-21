@@ -317,7 +317,6 @@ describe('compteur de points de vie', () => {
     expect(moi).toHaveAttribute('inert');
     expect(adversaire).not.toHaveAttribute('inert');
     await user.selectOptions(choix, 'stk');
-    expect(adversaire).toHaveAttribute('data-illustration', 'cosmos');
     // Universes Beyond aussi : l'illustration seule, avec l'artiste et les ayants droit.
     await vi.waitFor(() => {
       expect(adversaire).toHaveAttribute('data-fond', 'illustration');
@@ -341,7 +340,8 @@ describe('compteur de points de vie', () => {
       'Illustration : Artiste Trois',
     );
 
-    // Une carte sans artiste connu : entière, en vedette, sur notre dessin de l'ambiance.
+    // Une carte sans artiste connu : entière, en vedette, sur la couleur du joueur (aucun dessin
+    // de repli).
     await user.selectOptions(choix, 'spm');
     const vedette = await within(adversaire).findByRole('button', {
       name: 'Voir la carte : Héros masqué',
@@ -350,16 +350,17 @@ describe('compteur de points de vie', () => {
       'src',
       'https://cards.example.test/normal/s1.jpg',
     );
-    expect(adversaire).toHaveAttribute('data-fond', 'dessin');
-    expect(adversaire.querySelector('.partie__illustration svg')).not.toBeNull();
+    expect(adversaire).not.toHaveAttribute('data-fond');
+    expect(adversaire.querySelector('.partie__illustration')).toBeNull();
+    expect(adversaire.querySelector('svg')).toBeNull();
 
-    // Deux fois le même dessin : chaque dessin garde ses propres identifiants.
+    // L'autre joueur sur la même extension : la même carte vedette, sans fond dessiné.
     choix = await openSide(user, 'Réglages de Moi');
     await user.selectOptions(choix, 'spm');
-    expect(moi).toHaveAttribute('data-illustration', 'toile');
-    const ids = [...document.querySelectorAll('.partie__illustration [id]')].map((e) => e.id);
-    expect(ids.length).toBeGreaterThan(0);
-    expect(new Set(ids).size).toBe(ids.length);
+    await within(moi).findByRole('button', { name: 'Voir la carte : Héros masqué' });
+    expect(moi).not.toHaveAttribute('data-fond');
+    expect(moi.querySelector('.partie__illustration')).toBeNull();
+    expect(moi.querySelector('svg')).toBeNull();
 
     choix = await openSide(user, 'Réglages d’Adversaire');
     await user.selectOptions(choix, '');
@@ -584,7 +585,7 @@ describe('compteur de points de vie', () => {
     const user = userEvent.setup();
     const revoke = vi.fn();
     Object.defineProperty(URL, 'createObjectURL', {
-      value: vi.fn(() => 'blob:fond-toile'),
+      value: vi.fn(() => 'blob:fond-spm'),
       configurable: true,
     });
     Object.defineProperty(URL, 'revokeObjectURL', { value: revoke, configurable: true });
@@ -595,7 +596,11 @@ describe('compteur de points de vie', () => {
       // Sans extension (la couleur seule), pas d'image à choisir.
       expect(screen.queryByLabelText('Choisir une image sur l’appareil')).not.toBeInTheDocument();
       await user.selectOptions(choix, 'spm');
-      expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
+      // La carte vedette, sur la couleur du joueur : pas encore de fond.
+      await within(screen.getByRole('region', { name: 'Moi' })).findByRole('button', {
+        name: 'Voir la carte : Héros masqué',
+      });
+      expect(screen.getByRole('region', { name: 'Moi' })).not.toHaveAttribute('data-fond');
 
       // Importer ouvre le recadrage, sur l'extension du joueur ; « Annuler » ne garde rien.
       const fichier = new File(['pixels'], 'fond.png', { type: 'image/png' });
@@ -622,7 +627,7 @@ describe('compteur de points de vie', () => {
       expect(moi).toHaveAttribute('data-fond', 'image');
       expect(moi.querySelector('.partie__illustration img')).toHaveAttribute(
         'src',
-        'blob:fond-toile',
+        'blob:fond-spm',
       );
       // Ton image passe avant les cartes : leur choix attend qu'elle soit retirée.
       const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
@@ -635,7 +640,7 @@ describe('compteur de points de vie', () => {
 
       // Revenir sur l'écran : l'image est relue depuis l'appareil.
       premiere.unmount();
-      expect(revoke).toHaveBeenCalledWith('blob:fond-toile');
+      expect(revoke).toHaveBeenCalledWith('blob:fond-spm');
       renderRoute('/partie', services);
       await vi.waitFor(() => {
         expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'image');
@@ -645,11 +650,11 @@ describe('compteur de points de vie', () => {
         'Fond : Ton image',
       );
 
-      // « Retirer mon image » rend le fond aux cartes et au dessin.
+      // « Retirer mon image » rend le fond aux cartes : la carte vedette, sur la couleur.
       await user.click(screen.getByRole('button', { name: 'Réglages de Moi' }));
       await user.click(screen.getByRole('button', { name: 'Retirer mon image' }));
       await vi.waitFor(() => {
-        expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
+        expect(screen.getByRole('region', { name: 'Moi' })).not.toHaveAttribute('data-fond');
       });
       await expect(services.backgroundImages.load('spm')).resolves.toBeUndefined();
     } finally {
@@ -835,7 +840,7 @@ describe('compteur de points de vie', () => {
     });
     Reflect.deleteProperty(navigator, 'wakeLock');
   });
-  it('reprend l’image gardée sous l’ancienne ambiance, et la retire avec celle de l’extension', async () => {
+  it('ne lit l’image que sous le code de l’extension, et en offre une à toute extension', async () => {
     const user = userEvent.setup();
     Object.defineProperty(URL, 'createObjectURL', {
       value: vi.fn(() => 'blob:ancienne'),
@@ -844,20 +849,17 @@ describe('compteur de points de vie', () => {
     Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
     try {
       const services = partieServices();
-      // Une image gardée avant la v0.4, sous l'ambiance « toile » (Spider-Man et Marvel).
+      // Une image restée sous une ancienne clé d'ambiance (« toile ») : la migration de la base
+      // la range sous « spm » ; l'écran, lui, ne lit plus que le code de l'extension.
       await services.backgroundImages.save('toile', new Blob(['x'], { type: 'image/png' }));
       renderRoute('/partie', services);
       await user.selectOptions(await openSide(user, 'Réglages de Moi'), 'spm');
-      await vi.waitFor(() => {
-        expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'image');
-      });
-      await user.click(screen.getByRole('button', { name: 'Retirer mon image' }));
-      await vi.waitFor(() => {
-        expect(screen.getByRole('region', { name: 'Moi' })).toHaveAttribute('data-fond', 'dessin');
-      });
-      await expect(services.backgroundImages.load('toile')).resolves.toBeUndefined();
+      const moi = screen.getByRole('region', { name: 'Moi' });
+      await within(moi).findByRole('button', { name: 'Voir la carte : Héros masqué' });
+      expect(moi).not.toHaveAttribute('data-fond');
+      expect(screen.queryByRole('button', { name: 'Retirer mon image' })).not.toBeInTheDocument();
 
-      // Toute extension peut avoir son image, même sans ambiance dessinée.
+      // Toute extension peut avoir son image.
       await user.selectOptions(
         screen.getByRole('combobox', { name: 'Extension de son deck' }),
         'tst',
@@ -905,7 +907,7 @@ describe('compteur de points de vie', () => {
   it('retire au hasard une carte choisie qui n’est plus dans l’extension, et à chaque manche', async () => {
     const user = userEvent.setup();
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
-    const cote = { name: 'Moi', color: 'R', set: 'tst', ambiance: null, seed: 0 };
+    const cote = { name: 'Moi', color: 'R', set: 'tst', seed: 0 };
     localStorage.setItem(
       'compagnon-cards.partie',
       JSON.stringify({

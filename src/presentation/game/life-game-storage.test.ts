@@ -29,6 +29,7 @@ describe('partie gardée sur l’appareil', () => {
             name: 'Hugo',
             color: 'G',
             set: 'stk',
+            // Champ d'une ancienne version (les dessins d'ambiance) : ignoré à la lecture.
             ambiance: 'cosmos',
             seed: 0.25,
             card: 'stk/12',
@@ -56,7 +57,6 @@ describe('partie gardée sur l’appareil', () => {
         name: 'Hugo',
         color: 'G',
         set: 'stk',
-        ambiance: 'cosmos',
         seed: 0.25,
         card: 'stk/12',
         chosen: true,
@@ -65,6 +65,8 @@ describe('partie gardée sur l’appareil', () => {
       // Code d'extension impossible, graine hors bornes : on repart de zéro.
       DEFAULT_SIDES[1],
     ]);
+    // L'ancien champ « ambiance » n'est pas repris dans les côtés relus.
+    expect(relue.sides[0]).not.toHaveProperty('ambiance');
     expect(relue.showPoison).toBe(true);
     // Une manche gagnée se relit ; une valeur impossible repart de zéro.
     expect(relue.wins).toEqual([1, 0]);

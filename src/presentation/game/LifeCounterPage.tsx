@@ -25,7 +25,6 @@ import {
   type BackdropPoolKind,
   type CardBackdrop,
 } from '../../domain/game/card-backdrop';
-import { ambianceOfSet } from '../../domain/sets/ambiance';
 import { compareByReleaseDesc, isLimitedSet } from '../../domain/sets/select-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
@@ -33,7 +32,6 @@ import { useCardsStore, useCollectionStore, useSetsStore } from '../app/services
 import { CardSheet } from '../cards/CardSheet';
 import { useSetName } from '../app/use-set-name';
 import { COLOR_LABELS, ofPlayer } from '../labels';
-import { AmbianceIllustration } from './AmbianceIllustration';
 import { BackdropGallery } from '../backdrop/BackdropGallery';
 import { toggleFavoriteCard, useFavorites } from '../backdrop/backdrop-favorites';
 import { CropDialog } from '../backdrop/CropDialog';
@@ -501,15 +499,15 @@ function PlayerHalf({
   const lost = hasLost(count);
   const shown = steps.slice(-VISIBLE_STEPS);
   const firstShown = steps.length - shown.length;
-  // Une illustration qui ne se charge pas (hors ligne, jamais vue) : on revient au dessin ou à la
-  // couleur, et son crédit disparaît avec elle.
+  // Une illustration qui ne se charge pas (hors ligne, jamais vue) : on revient à la couleur, et
+  // son crédit disparaît avec elle.
   const [broken, setBroken] = useState<string | null>(null);
   // Le fond, par ordre de préférence : l'image choisie sur l'appareil, la carte de son
-  // extension (illustration ou carte entière), notre dessin de l'ambiance, ou la couleur seule.
+  // extension (illustration ou carte entière), ou la couleur seule.
   const art =
     !image && backdrop?.kind === 'illustration' && backdrop.image !== broken ? backdrop : undefined;
   const featured = !image && backdrop?.kind === 'vedette' ? backdrop : undefined;
-  const fond = image ? 'image' : art ? 'illustration' : side.ambiance ? 'dessin' : undefined;
+  const fond = image ? 'image' : art ? 'illustration' : undefined;
   const classes = ['partie__joueur'];
   if (top) classes.push('partie__joueur--face');
   if (fond) classes.push('partie__joueur--illustre');
@@ -526,7 +524,6 @@ function PlayerHalf({
         } as React.CSSProperties
       }
       aria-label={side.name}
-      data-illustration={side.ambiance ?? undefined}
       data-fond={fond}
       inert={covered}
     >
@@ -546,8 +543,6 @@ function PlayerHalf({
                 setBroken(art.image);
               }}
             />
-          ) : side.ambiance ? (
-            <AmbianceIllustration ambiance={side.ambiance} />
           ) : null}
         </div>
       )}
@@ -655,9 +650,9 @@ function PlayerHalf({
   );
 }
 
-/** L'extension d'un joueur, pour son image importée : son code, et son ancienne ambiance. */
+/** L'extension d'un joueur, pour son image importée : son code. */
 function imageTargetOf(side: Side): ImageTarget | null {
-  return side.set ? { code: side.set, legacy: side.ambiance } : null;
+  return side.set ? { code: side.set } : null;
 }
 const isTarget = (t: ImageTarget | null): t is ImageTarget => t !== null;
 
@@ -687,7 +682,7 @@ export function LifeCounterPage() {
   }, [confirmReset]);
   const [draw, setDraw] = useState<Draw | null>(null);
   const drawCount = useRef(0);
-  // Les images importées des extensions des deux joueurs (et leur ancienne image d'ambiance).
+  // Les images importées des extensions des deux joueurs.
   const backgrounds = useSetImages(saved.sides.map(imageTargetOf).filter(isTarget));
   const pageRef = useRef<HTMLDivElement>(null);
   // L'image en cours de recadrage, avec son adresse locale, libérée en refermant.
@@ -718,7 +713,7 @@ export function LifeCounterPage() {
     setCropping(null);
   };
   useWakeLock();
-  // Lancée depuis un deck (?extension=spm), la partie prend l'ambiance de son extension.
+  // Lancée depuis un deck (?extension=spm), la partie prend le fond de son extension.
   const [params] = useSearchParams();
   const extensionName = useSetName(params.get('extension')?.toLowerCase() ?? undefined);
   // Lancée depuis un deck, la partie donne au joueur du bas l'extension de ce deck. Une fois par
@@ -727,13 +722,12 @@ export function LifeCounterPage() {
   const launchedSet = params.get('extension')?.toLowerCase();
   if (extensionName !== undefined && launchedSet && extensionName !== appliedFor) {
     setAppliedFor(extensionName);
-    const ambiance = ambianceOfSet(extensionName) ?? null;
     setSaved((s) => ({
       ...s,
       sides: s.sides.map((side, i) =>
         i !== 0 || side.set === launchedSet
           ? side
-          : { ...side, set: launchedSet, ambiance, seed: Math.random(), card: null, chosen: false },
+          : { ...side, set: launchedSet, seed: Math.random(), card: null, chosen: false },
       ),
     }));
   }
@@ -963,13 +957,11 @@ export function LifeCounterPage() {
       ? 'Ton image'
       : r.backdrop
         ? displayName(r.backdrop.card)
-        : side.ambiance
-          ? 'Dessin de l’extension'
-          : r.error
-            ? 'Cartes indisponibles'
-            : side.set
-              ? 'Cartes en chargement…'
-              : 'Couleur seule';
+        : r.error
+          ? 'Cartes indisponibles'
+          : side.set
+            ? 'Cartes en chargement…'
+            : 'Couleur seule';
     return (
       <li key={i}>
         <button
@@ -1041,11 +1033,8 @@ export function LifeCounterPage() {
                 value={side.set ?? ''}
                 onChange={(e) => {
                   const setCode = e.target.value || null;
-                  const name = sets.find((x) => x.code === setCode)?.name;
-                  const ambiance = name ? (ambianceOfSet(name) ?? null) : null;
                   updateSideKeepingOther(i, {
                     set: setCode,
-                    ambiance,
                     seed: Math.random(),
                     card: null,
                     chosen: false,

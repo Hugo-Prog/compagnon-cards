@@ -55,7 +55,8 @@ points, titres en capitales épaisses, couleurs franches.
 
 - `src/domain/sets/ambiance.ts` : les ambiances et la reconnaissance d'une extension par son nom
   (« Spider-Man » ou « Marvel » pour Toile et bande dessinée, « Star Trek » pour Espace et
-  passerelle).
+  passerelle). Retiré le 21 décembre 2026 avec les dessins de la Partie : les fiches de style par
+  extension l'ont remplacé (voir « Cohérence des écrans » plus bas).
 - `src/presentation/app/themes.css` : quatre blocs de variables (deux ambiances, sombre et clair).
   Un bloc sombre ne s'applique qu'en mode sombre (`:not([data-mode='clair'])`) ; un bloc clair
   part de Parchemin pour ce qu'il ne redéfinit pas.
@@ -121,6 +122,11 @@ illustration seule, intacte, crédit dans la même vue).
   ou celle d'une extension partout, choisie dans une fenêtre d'aperçus. Un style au ton imposé
   (Logo blanc, Avatar) grise le mode, avec une phrase qui dit pourquoi. Les anciennes ambiances
   dessinées « Toile » et « Espace » passent aux styles Spider-Man et Star Trek.
+- **Nettoyage** (21 décembre 2026, validé par Hugo) : les dernières traces de « toile » et
+  « cosmos » quittent le code. La Partie ne dessine plus de fond de repli : sans image ni
+  illustration de carte, la moitié garde la couleur du joueur. Une partie gardée avec l'ancien
+  champ `ambiance` se relit sans lui. Les images de fond importées sous « toile » ou « cosmos »
+  passent sous « spm » ou « trk » (version 8 de la base), sauf si l'extension a déjà la sienne.
 - **Partie** : le fond d'un joueur en pastilles (favorites, marquantes, toutes, choisie),
   « Quitter » dans la barre du bas, le menu en tuiles.
 - **Galerie** : un zoom − / + règle la taille des cartes (gardé sur l'appareil).

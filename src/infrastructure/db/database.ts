@@ -17,7 +17,10 @@ export interface DownloadRecord {
   bytes: number;
 }
 
-/** Image de fond de l'écran de partie, choisie sur l'appareil (clé : l'ambiance). Version 7. */
+/**
+ * Image de fond choisie sur l'appareil, pour une extension (clé : son code, « spm »). Version 7 ;
+ * avant la version 8, la clé pouvait être une ancienne ambiance (« toile », « cosmos »).
+ */
 export interface BackgroundRecord {
   key: string;
   type: string;
@@ -62,6 +65,16 @@ export interface SymbolRecord {
 }
 
 export const DATABASE_NAME = 'compagnon-cards';
+
+/**
+ * Les anciennes clés d'images de fond (les ambiances dessinées d'avant les fiches de style) et
+ * l'extension qui les remplace : « toile » (Spider-Man et Marvel) devient « spm », « cosmos »
+ * (Star Trek) devient « trk », comme dans la migration des Réglages (`appearance.ts`).
+ */
+export const LEGACY_BACKGROUND_KEYS: Readonly<Record<string, string>> = {
+  toile: 'spm',
+  cosmos: 'trk',
+};
 
 /**
  * Base IndexedDB de l'appli. Chaque changement de structure ajoute une version
@@ -132,5 +145,21 @@ export class CompagnonDatabase extends Dexie {
     this.version(7).stores({
       backgrounds: 'key',
     });
+    // Version 8 (v0.4) : fin des ambiances dessinées. L'image gardée sous « toile » passe sous
+    // « spm », celle sous « cosmos » sous « trk », sauf si l'extension a déjà sa propre image :
+    // celle-ci est gardée et l'ancienne est simplement supprimée. Les anciennes clés disparaissent.
+    this.version(8)
+      .stores({})
+      .upgrade(async (tx) => {
+        const backgrounds = tx.table<BackgroundRecord, string>('backgrounds');
+        for (const [legacy, code] of Object.entries(LEGACY_BACKGROUND_KEYS)) {
+          const image = await backgrounds.get(legacy);
+          if (!image) continue;
+          if ((await backgrounds.get(code)) === undefined) {
+            await backgrounds.put({ ...image, key: code });
+          }
+          await backgrounds.delete(legacy);
+        }
+      });
   }
 }
