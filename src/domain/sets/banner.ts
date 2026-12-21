@@ -84,6 +84,11 @@ export interface BannerResult {
   /** Les cartes montrées : une seule, ou plusieurs qui défilent. */
   cards: Card[];
   scrolling: boolean;
+  /**
+   * Combien d'illustrations la source propose en tout. Au-delà de `MAX_SCROLLING`, la graine
+   * choisit où commence la bande : la redemander en change l'ordre.
+   */
+  available: number;
 }
 
 /**
@@ -111,10 +116,15 @@ export function bannerCards(
     if (choice.display === 'scroll' && pool.length > 1) {
       const start = pool.length > MAX_SCROLLING ? Math.floor(choice.seed * pool.length) : 0;
       const rotated = [...pool.slice(start), ...pool.slice(0, start)];
-      return { source, cards: rotated.slice(0, MAX_SCROLLING), scrolling: true };
+      return {
+        source,
+        cards: rotated.slice(0, MAX_SCROLLING),
+        scrolling: true,
+        available: pool.length,
+      };
     }
     const card = pickBySeed(pool, choice.seed);
-    return { source, cards: card ? [card] : [], scrolling: false };
+    return { source, cards: card ? [card] : [], scrolling: false, available: pool.length };
   };
   const lands = (): BannerResult => {
     const pool = landCards(cards, setCode);
@@ -133,7 +143,9 @@ export function bannerCards(
       // Un choix fixe : toujours cette carte, sans défilement. Pas encore choisie (ou disparue) :
       // les favorites en attendant.
       const card = options.chosen ? representativeCards(cards, [options.chosen])[0] : undefined;
-      return card ? { source: 'chosen', cards: [card], scrolling: false } : favoritesOrSheet();
+      return card
+        ? { source: 'chosen', cards: [card], scrolling: false, available: 1 }
+        : favoritesOrSheet();
     }
     case 'favorites':
       return favoritesOrSheet();

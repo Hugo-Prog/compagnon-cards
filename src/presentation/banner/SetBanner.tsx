@@ -7,7 +7,7 @@ import {
   copyrightOf,
   isUniversesBeyondSet,
 } from '../../domain/game/card-backdrop';
-import { artistsOf, bannerCards, type BannerSource } from '../../domain/sets/banner';
+import { artistsOf, bannerCards, MAX_SCROLLING, type BannerSource } from '../../domain/sets/banner';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { defaultStyle, styleOf } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
@@ -19,7 +19,7 @@ import { FrameDialog } from './FrameDialog';
 import { ScreenBackdrop } from './ScreenBackdrop';
 import type { Size } from '../backdrop/crop-geometry';
 import { useSetImages } from '../backdrop/use-set-images';
-import { BannerMenu } from './BannerMenu';
+import { BannerMenu, type BannerPreview, type BannerUndo } from './BannerMenu';
 import { useImageShape } from './use-image-shape';
 import {
   defaultBannerPrefs,
@@ -59,6 +59,9 @@ interface Shown {
   image: string;
   card: Card;
 }
+
+/** Combien de temps « … · Annuler » reste proposé après une suppression. */
+const UNDO_DELAY = 6000;
 
 /** Ce que montre une bande défilante, selon sa source. */
 const STRIP_LABELS: Record<BannerSource, string> = {
@@ -108,6 +111,20 @@ export function SetBanner({
   // Le menu, et où le poser sur grand écran : sous son bouton.
   const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number } | null>(null);
   const menuOpen = menuAnchor !== null;
+  // Sur téléphone, la feuille du menu s'arrête sous le bandeau : on le voit changer.
+  const [bannerBottom, setBannerBottom] = useState<number | null>(null);
+  // La dernière suppression (mon image, un logo), qu'on peut annuler quelques secondes.
+  // `target` dit ce qu'elle remettrait : une nouvelle image importée efface « Image retirée ».
+  const [undo, setUndo] = useState<(BannerUndo & { target: 'image' | 'logo' }) | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => {
+      setUndo(null);
+    }, UNDO_DELAY);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [undo]);
   const [artistsShown, setArtistsShown] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
@@ -117,6 +134,9 @@ export function SetBanner({
   const representatives = sheet?.representatives;
   const images = useSetImages([{ code: setCode }]);
   const ownImage = images.imageOf({ code: setCode });
+  // Une nouvelle image gardée après « Image retirée » : son « Annuler » l'écraserait sans
+  // prévenir, il n'est plus proposé.
+  const offeredUndo = undo?.target === 'image' && ownImage !== undefined ? null : undo;
   const logos = useSetLogos(setCode);
   const logo = logos.logos.find((l) => l.id === prefs.logo);
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
@@ -172,11 +192,31 @@ export function SetBanner({
   const singleBackdrop =
     single && backdropForCard(single.card, setInfo?.name ?? title, universesBeyond, setCode);
 
+  // Une illustration plus haute que large (carte sans bordure, saga) se montre entière.
+  const singleShape = useImageShape(single?.image);
+  // L'aperçu du menu : l'illustration montrée (seule, telle quelle), ou la bande qui défile.
+  let preview: BannerPreview | null = null;
+  if (single) {
+    preview = {
+      kind: 'card',
+      image: single.image,
+      name: displayName(single.card),
+      artist: single.card.artist,
+      tall: singleShape.tall,
+      source: result?.source ?? prefs.source,
+    };
+  } else if (strip.length > 0) {
+    preview = {
+      kind: 'strip',
+      images: strip.slice(0, 3).map((s) => s.image),
+      count: strip.length,
+      source: result?.source ?? prefs.source,
+    };
+  }
+
   // Le nom de la carte choisie pour le bandeau, pour le menu.
   const chosenCard = prefs.card ? cards?.find((c) => backdropKey(c) === prefs.card) : undefined;
   const chosenName = chosenCard && displayName(chosenCard);
-  // Une illustration plus haute que large (carte sans bordure, saga) se montre entière.
-  const singleShape = useImageShape(single?.image);
   let credit: ReactNode = null;
   if (single && singleBackdrop?.kind === 'illustration') {
     credit = `${displayName(single.card)} · ${singleBackdrop.credit}`;
@@ -312,6 +352,7 @@ export function SetBanner({
               aria-haspopup="dialog"
               onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
+                setBannerBottom(header.current?.getBoundingClientRect().bottom ?? null);
                 setMenuAnchor({ top: r.bottom + 8, right: window.innerWidth - r.right });
               }}
             >
@@ -356,6 +397,7 @@ export function SetBanner({
       {menuOpen && (
         <BannerMenu
           anchor={menuAnchor}
+          bannerBottom={bannerBottom}
           setName={title}
           prefs={prefs}
           favoriteCount={favorites.length}
@@ -367,10 +409,13 @@ export function SetBanner({
           }}
           styles={sheet?.styles ?? []}
           scrolling={scrolling}
-          hasImage={ownImage !== undefined}
+          preview={preview}
+          canShuffle={scrolling && result.available > MAX_SCROLLING}
+          ownImage={ownImage}
           imageMessage={images.message}
           logos={logos.logos}
           logoMessage={logos.message}
+          undo={offeredUndo}
           onChange={update}
           onRedraw={() => {
             update({ seed: Math.random() });
@@ -384,15 +429,40 @@ export function SetBanner({
             setMenuAnchor(null);
             setFraming(true);
           }}
-          onResetImage={() => void images.reset({ code: setCode })}
+          onResetImage={() => {
+            void images.reset({ code: setCode }).then((removed) => {
+              if (!removed) return;
+              setUndo({
+                target: 'image',
+                message: 'Image retirée',
+                onUndo: () => {
+                  setUndo(null);
+                  void images.restore({ code: setCode }, removed);
+                },
+              });
+            });
+          }}
           onAddLogos={(files) => {
             void logos.add(files).then((first) => {
               if (first) update({ logo: first });
             });
           }}
           onRemoveLogo={(id) => {
-            void logos.remove(id);
-            if (prefs.logo === id) update({ logo: null });
+            const wasShown = prefs.logo === id;
+            if (wasShown) update({ logo: null });
+            void logos.remove(id).then((removed) => {
+              if (!removed) return;
+              setUndo({
+                target: 'logo',
+                message: 'Logo retiré',
+                onUndo: () => {
+                  setUndo(null);
+                  void logos.restore(removed).then((back) => {
+                    if (back && wasShown) update({ logo: removed.id });
+                  });
+                },
+              });
+            });
           }}
           onLogoMessage={logos.setMessage}
           onClose={closeMenu}

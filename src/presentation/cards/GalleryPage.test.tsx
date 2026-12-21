@@ -140,7 +140,8 @@ describe('GalleryPage', () => {
     await screen.findByText('3 cartes sur 3');
 
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
-    await user.click(screen.getByRole('button', { name: 'Les étoiler dans la galerie' }));
+    // L'étoile, à côté de l'aperçu des favorites, mène à la galerie.
+    await user.click(screen.getByRole('button', { name: 'Étoiler des cartes dans la galerie' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText(/0 favorite\b/)).toBeVisible();
 
@@ -208,7 +209,7 @@ describe('GalleryPage', () => {
     await act(() => router.navigate('/extensions/tst/decks'));
     await screen.findByRole('heading', { name: 'Mes decks gardés' });
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
-    await user.click(screen.getByRole('button', { name: 'Les étoiler dans la galerie' }));
+    await user.click(screen.getByRole('button', { name: 'Étoiler des cartes dans la galerie' }));
     expect(router.state.location.pathname).toBe('/extensions/tst');
     expect(await screen.findByRole('button', { name: 'Favorite : Bolt' })).toBeVisible();
   });
@@ -220,8 +221,15 @@ describe('GalleryPage', () => {
     renderGallery(() => Promise.resolve(result()));
     await screen.findByText('3 cartes sur 3');
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
-    await user.click(screen.getByRole('radio', { name: /Une carte choisie/ }));
-    await user.click(screen.getByRole('button', { name: 'La choisir dans la galerie' }));
+    await user.click(screen.getByRole('button', { name: 'Choisie' }));
+    // Pas de hasard pour une carte choisie : pas de dé, un bouton vers la galerie.
+    expect(screen.queryByRole('button', { name: 'Une autre au hasard' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choisir une carte dans la galerie' })).toBeVisible();
+    // La vignette de l'aperçu est aussi un bouton qui ouvre la galerie.
+    await user.click(
+      screen.getByRole('button', { name: /^Choisir une carte dans la galerie \(aperçu/ }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Mettre dans le bandeau : Bolt' }));
 
     // Retour à la galerie ; le bandeau montre la carte, et le menu la nomme.
@@ -231,9 +239,28 @@ describe('GalleryPage', () => {
     const bandeau = screen.getByRole('heading', { name: 'Terres de Test' }).closest('header');
     expect(bandeau).toHaveTextContent('Bolt');
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
-    expect(screen.getByRole('radio', { name: /Une carte choisie/ })).toHaveAccessibleName(
-      /Bolt, toujours la même/,
+    const menu = screen.getByRole('dialog');
+    expect(menu).toHaveTextContent('Ta carte choisie, toujours la même.');
+    expect(menu.querySelector('.bandeau-menu__apercu strong')).toHaveTextContent('Bolt');
+    expect(
+      within(menu).getByRole('button', {
+        name: 'Choisir une autre carte dans la galerie (aperçu : Bolt)',
+      }),
+    ).toBeVisible();
+    expect(
+      within(menu).getByRole('button', {
+        name: 'Choisir une autre carte dans la galerie',
+      }),
+    ).toHaveAttribute('title', 'Choisir une autre carte dans la galerie');
+    expect(within(menu).getByRole('button', { name: 'Défilement' })).toBeDisabled();
+    // Le bouton à côté de l'aperçu rouvre la galerie, comme la vignette.
+    await user.click(
+      within(menu).getByRole('button', {
+        name: 'Choisir une autre carte dans la galerie',
+      }),
     );
-    expect(screen.getByRole('radio', { name: /Défilement/ })).toBeDisabled();
+    expect(
+      await screen.findByRole('button', { name: 'Mettre dans le bandeau : Bolt' }),
+    ).toBeVisible();
   });
 });

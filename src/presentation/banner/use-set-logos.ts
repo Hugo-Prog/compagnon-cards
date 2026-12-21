@@ -64,6 +64,13 @@ export interface SetLogo {
   url: string;
 }
 
+/** Un logo qu'on vient de retirer : de quoi le remettre à sa place. */
+export interface RemovedLogo {
+  id: string;
+  image: Blob;
+  index: number;
+}
+
 /** Les logos d'une extension. L'écran qui s'en sert est remonté à chaque extension (`key`). */
 export function useSetLogos(code: string) {
   const { backgroundImages } = useServices();
@@ -146,16 +153,37 @@ export function useSetLogos(code: string) {
     return first;
   };
 
-  const remove = async (id: string) => {
+  /** Retire un logo ; rend de quoi le remettre (« Annuler »), si son image a pu être relue. */
+  const remove = async (id: string): Promise<RemovedLogo | null> => {
     setMessage(null);
+    const current = readIndex()[code] ?? [];
+    const image = await backgroundImages.load(logoKey(code, id));
     await backgroundImages.remove(logoKey(code, id));
     show(id, undefined);
-    persist((readIndex()[code] ?? []).filter((x) => x !== id));
+    persist(current.filter((x) => x !== id));
+    return image ? { id, image, index: Math.max(0, current.indexOf(id)) } : null;
+  };
+
+  /** Remet un logo qu'on vient de retirer, à sa place ; vrai s'il est revenu. */
+  const restore = async (removed: RemovedLogo): Promise<boolean> => {
+    setMessage(null);
+    const current = (readIndex()[code] ?? []).filter((x) => x !== removed.id);
+    if (current.length >= MAX_LOGOS) {
+      setMessage(`Au plus ${String(MAX_LOGOS)} logos par extension : retires-en un d’abord.`);
+      return false;
+    }
+    if ((await backgroundImages.save(logoKey(code, removed.id), removed.image)) !== 'saved') {
+      return false;
+    }
+    current.splice(Math.min(removed.index, current.length), 0, removed.id);
+    show(removed.id, removed.image);
+    persist(current);
+    return true;
   };
 
   const logos: SetLogo[] = ids
     .map((id) => ({ id, url: urls[id] }))
     .filter((l): l is SetLogo => l.url !== undefined);
 
-  return { logos, add, remove, message, setMessage };
+  return { logos, add, remove, restore, message, setMessage };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../cards/card';
 import { makeCard } from '../../test/fixtures';
-import { artistsOf, bannerCards, landCards, representativeCards } from './banner';
+import { artistsOf, bannerCards, landCards, MAX_SCROLLING, representativeCards } from './banner';
 import { defaultStyle, styleOf, type SetStyleSheet } from './set-style';
 
 const carte = (n: number, overrides: Partial<Card> = {}): Card =>
@@ -99,8 +99,18 @@ describe('bandeau : le choix des illustrations', () => {
 
   it('fait défiler tous les terrains quand on le demande', () => {
     const r = bannerCards(cartes, 'tst', { source: 'lands', display: 'scroll', seed: 0 });
-    expect(r).toMatchObject({ source: 'lands', scrolling: true });
+    expect(r).toMatchObject({ source: 'lands', scrolling: true, available: 2 });
     expect(r.cards.map((c) => c.id)).toEqual(['c10', 'c11']);
+  });
+
+  it('dit combien d’illustrations la source propose, au-delà de ce qui défile', () => {
+    const beaucoup = Array.from({ length: MAX_SCROLLING + 6 }, (_, i) => terrain(100 + i));
+    const r = bannerCards(beaucoup, 'tst', { source: 'lands', display: 'scroll', seed: 0.5 });
+    expect(r.cards).toHaveLength(MAX_SCROLLING);
+    expect(r.available).toBe(MAX_SCROLLING + 6);
+    // La graine choisit où commence la bande.
+    const autre = bannerCards(beaucoup, 'tst', { source: 'lands', display: 'scroll', seed: 0 });
+    expect(autre.cards[0]?.id).not.toBe(r.cards[0]?.id);
   });
 
   it('prend les cartes marquantes, sans terrain de base', () => {

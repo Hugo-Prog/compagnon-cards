@@ -82,12 +82,23 @@ export function useSetImages(targets: readonly ImageTarget[]) {
     }
   };
 
-  /** Retire l'image d'une extension. */
-  const reset = async (target: ImageTarget) => {
+  /**
+   * Retire l'image d'une extension ; rend l'image retirée, pour pouvoir la remettre
+   * (« Annuler »).
+   */
+  const reset = async (target: ImageTarget): Promise<Blob | undefined> => {
     setMessage(null);
+    const removed = await backgroundImages.load(target.code);
     await backgroundImages.remove(target.code);
     show(target.code, undefined);
+    return removed;
   };
 
-  return { imageOf, message, save, reset, canCrop: canShowBlobs() };
+  /** Remet une image qu'on vient de retirer, sans message. */
+  const restore = async (target: ImageTarget, image: Blob) => {
+    setMessage(null);
+    if ((await backgroundImages.save(target.code, image)) === 'saved') show(target.code, image);
+  };
+
+  return { imageOf, message, save, reset, restore, canCrop: canShowBlobs() };
 }
