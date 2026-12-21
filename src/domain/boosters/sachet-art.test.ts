@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../cards/card';
 import { makeCard } from '../../test/fixtures';
+import { bannerCards, type BannerChoice } from '../sets/banner';
+import { setKeywords } from '../sets/set-keywords';
 import { sachetIllustrations, type SachetArt, type SachetArtInput } from './sachet-art';
 
 /** Une carte fictive de l'extension « tst », une illustration par carte. */
@@ -152,5 +154,69 @@ describe('illustrations des sachets', () => {
       banner: { source: 'image', display: 'one', seed: 0.3 },
     });
     expect(triés(sansImage)).toEqual(triés(sachetIllustrations(base)));
+  });
+
+  describe('avec les feuilles bonus d’un scellé', () => {
+    /** Une carte fictive : de l'extension « spm », sauf mention contraire. */
+    const fictive = (n: number, name: string, extra: Partial<Card> = {}): Card =>
+      makeCard({
+        id: `spm-${String(n)}`,
+        oracleId: `oracle-spm-${String(n)}`,
+        set: 'spm',
+        collectorNumber: String(n),
+        name,
+        illustrationId: `art-spm-${String(n)}`,
+        rarity: 'mythic',
+        typeLine: 'Creature — Human',
+        ...extra,
+      });
+    const legendaire = { typeLine: 'Legendary Creature — Human Hero' };
+    // Kraven ne revient qu'une fois dans « spm » ; la feuille bonus « mar » lui en donne une
+    // deuxième. Aucune carte de « spm » n'est un terrain : « Terrains » passe aux marquantes.
+    const extension: Card[] = [
+      fictive(1, 'Kraven, Hunter', legendaire),
+      fictive(2, 'Spider-Man, Hero', legendaire),
+      fictive(3, 'Spectacular Spider-Man'),
+      fictive(4, 'Web'),
+      fictive(5, 'Goblin'),
+      fictive(6, 'Vulture'),
+    ];
+    const bonus = fictive(7, "Kraven's Last Hunt", {
+      id: 'mar-7',
+      set: 'mar',
+      illustrationId: 'art-mar-7',
+    });
+    const nom = "Marvel's Spider-Man";
+
+    it('ignore les cartes bonus dans les noms qui reviennent', () => {
+      expect(setKeywords(undefined, nom, extension, 'spm')).toEqual(['Spider-Man']);
+      expect(setKeywords(undefined, nom, [...extension, bonus], 'spm')).toEqual(['Spider-Man']);
+    });
+
+    it('tire la carte du bandeau, avant comme après le chargement des cartes bonus', () => {
+      const sources: BannerChoice['source'][] = ['emblematic', 'lands', 'all'];
+      for (const source of sources) {
+        for (let i = 0; i < 200; i++) {
+          const choix: BannerChoice = { source, display: 'one', seed: i / 200 };
+          // Le bandeau ne reçoit que les cartes de l'extension.
+          const duBandeau = bannerCards(extension, 'spm', choix, {
+            keywords: setKeywords(undefined, nom, extension, 'spm'),
+          }).cards[0];
+          expect(duBandeau).toBeDefined();
+          // Le scellé reçoit l'extension, puis ses feuilles bonus une fois chargées.
+          for (const cards of [extension, [...extension, bonus]]) {
+            const arts = sachetIllustrations({
+              cards,
+              setCode: 'spm',
+              seed: `graine-${String(i)}`,
+              count: 6,
+              banner: choix,
+              keywords: setKeywords(undefined, nom, cards, 'spm'),
+            });
+            expect(ids(arts)).toEqual(Array(6).fill(duBandeau?.id));
+          }
+        }
+      }
+    });
   });
 });

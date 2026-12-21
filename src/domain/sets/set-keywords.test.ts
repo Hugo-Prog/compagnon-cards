@@ -89,6 +89,18 @@ describe('noms qui reviennent dans une extension', () => {
     expect(recurringNames(cartes)).toEqual(['Miles Morales']);
   });
 
+  it('avec le code de l’extension, ignore les cartes des autres extensions', () => {
+    const cartes = [
+      carte('Kraven, Hunter', true, { set: 'spm' }),
+      carte('Web Shooter', false, { set: 'spm' }),
+      carte("Kraven's Last Hunt", false, { set: 'mar' }),
+    ];
+    expect(recurringNames(cartes)).toEqual(['Kraven']);
+    expect(recurringNames(cartes, 'spm')).toEqual([]);
+    expect(setKeywords(undefined, "Marvel's Spider-Man", cartes)).toEqual(['Spider-Man', 'Kraven']);
+    expect(setKeywords(undefined, "Marvel's Spider-Man", cartes, 'spm')).toEqual(['Spider-Man']);
+  });
+
   it('écarte un personnage qui ne figure que dans une carte', () => {
     expect(recurringNames([carte('Gwen Stacy, Ghost-Spider', true), carte('Web Shooter')])).toEqual(
       [],

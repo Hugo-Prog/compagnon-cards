@@ -83,15 +83,21 @@ function isStopWord(word: string): boolean {
  * vides (« Marvel's Spider-Man » → « Spider-Man »), suivis des noms qui reviennent dans ses
  * cartes (voir `recurringNames`). Les mots composés restent entiers ; un même mot n'apparaît
  * qu'une fois (sans tenir compte des accents ni des majuscules).
+ *
+ * Avec `setCode`, seules les cartes de cette extension comptent pour les noms qui reviennent :
+ * le bandeau, l'aperçu et les sachets d'un scellé (qui reçoit aussi les feuilles bonus, comme
+ * « mar » pour SPM) trouvent alors les mêmes mots-clés, que les feuilles bonus soient chargées
+ * ou non.
  */
 export function setKeywords(
   sheet: Pick<SetStyleSheet, 'motsCles'> | undefined,
   setName: string,
   cards: readonly Card[] = [],
+  setCode?: string,
 ): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
-  for (const word of [...listedKeywords(sheet, setName), ...recurringNames(cards)]) {
+  for (const word of [...listedKeywords(sheet, setName), ...recurringNames(cards, setCode)]) {
     const key = tokens(word).join(' ');
     if (key === '' || seen.has(key)) continue;
     seen.add(key);
@@ -132,11 +138,14 @@ function characterName(card: Pick<Card, 'name' | 'faces'>): string {
  * Spider-Man » compte pour « Spider-Man »). Les noms de moins de 3 lettres et ceux faits de
  * mots vides sont ignorés. Seules les impressions qui sortent des boosters comptent, s'il y en
  * a ; les jetons ne comptent pas, et plusieurs impressions d'une même carte comptent pour une.
+ * Avec `setCode`, les cartes d'autres extensions (feuilles bonus d'un scellé) sont ignorées.
  * Fonction pure et déterministe : du nom le plus fréquent au moins fréquent, puis par ordre
  * alphabétique (sans accents ni majuscules).
  */
-export function recurringNames(cards: readonly Card[]): string[] {
-  const playable = cards.filter((card) => !isToken(card));
+export function recurringNames(cards: readonly Card[], setCode?: string): string[] {
+  const playable = cards.filter(
+    (card) => !isToken(card) && (setCode === undefined || card.set === setCode),
+  );
   const fromBoosters = playable.filter((card) => card.booster);
   const pool = fromBoosters.length > 0 ? fromBoosters : playable;
 

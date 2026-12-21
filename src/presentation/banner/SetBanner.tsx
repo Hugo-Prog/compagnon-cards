@@ -170,8 +170,8 @@ export function SetBanner({
   // Les mots-clés de la fiche (sinon ceux du nom) et les noms qui reviennent dans les cartes :
   // les marquantes qui en portent un sortent plus souvent.
   const keywords = useMemo(
-    () => setKeywords(sheet, setInfo?.name ?? title, cards),
-    [sheet, setInfo?.name, title, cards],
+    () => setKeywords(sheet, setInfo?.name ?? title, cards, setCode),
+    [sheet, setInfo?.name, title, cards, setCode],
   );
   const result = useMemo(
     () =>

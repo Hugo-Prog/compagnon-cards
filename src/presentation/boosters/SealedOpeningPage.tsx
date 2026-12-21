@@ -180,8 +180,13 @@ function OpeningScreen({
   const favorites = useSetFavorites(setCode);
   const images = useSetImages([{ code: setCode }]);
   const ownImage = images.imageOf({ code: setCode });
-  // Les mots-clés de la fiche (sinon ceux du nom), et les noms qui reviennent dans les cartes.
-  const keywords = useMemo(() => setKeywords(sheet, setName, cards), [sheet, setName, cards]);
+  // Les mots-clés de la fiche (sinon ceux du nom), et les noms qui reviennent dans les cartes de
+  // l'extension seule : les feuilles bonus n'y comptent pas, pour que les sachets trouvent les
+  // mêmes mots-clés que le bandeau, avant comme après leur chargement.
+  const keywords = useMemo(
+    () => setKeywords(sheet, setName, cards, setCode),
+    [sheet, setName, cards, setCode],
+  );
   const arts = useMemo<SachetArt[]>(
     () =>
       cards

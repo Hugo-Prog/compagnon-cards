@@ -125,7 +125,10 @@ export function sachetIllustrations(input: SachetArtInput): SachetArt[] {
       case 'emblematic':
       case 'all': {
         if (banner.display === 'scroll') return undefined;
-        const card = bannerCards(cards, setCode, banner, {
+        // Le bandeau ne voit que les cartes de l'extension : les feuilles bonus du scellé
+        // (« mar » pour SPM) sont écartées, pour tirer exactement la carte du bandeau.
+        const own = cards.filter((c) => c.set === setCode);
+        const card = bannerCards(own, setCode, banner, {
           favorites: input.favorites,
           representatives: input.representatives,
           keywords: input.keywords,

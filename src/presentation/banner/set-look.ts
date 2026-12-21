@@ -81,7 +81,7 @@ export function setLook(
       favorites: context.favorites[code],
       representatives: context.sheet?.representatives,
       chosen: prefs.card,
-      keywords: setKeywords(context.sheet, name, cards),
+      keywords: setKeywords(context.sheet, name, cards, code),
     },
   );
   const card = result.cards[0];
