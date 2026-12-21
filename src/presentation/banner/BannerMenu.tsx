@@ -43,11 +43,10 @@ export type BannerPreview =
     }
   | {
       kind: 'strip';
+      /** Les premières illustrations du tapis roulant, pour la vignette. */
       images: readonly string[];
-      /** Illustrations dans la bande qui défile (au plus MAX_SCROLLING). */
+      /** Toutes les illustrations de la source : le tapis finit par les montrer toutes. */
       count: number;
-      /** Illustrations que la source propose en tout (la bande en tire au plus 24). */
-      available: number;
       source: BannerSource;
     };
 
@@ -76,7 +75,7 @@ export interface BannerMenuProps {
   scrolling: boolean;
   /** Ce que montre le bandeau, quand ce sont des cartes. */
   preview: BannerPreview | null;
-  /** Vrai quand l'ordre du défilement suit la graine (une source plus longue que la bande). */
+  /** Vrai quand l'ordre du défilement suit la graine (plus d'une illustration qui défile). */
   canShuffle: boolean;
   /** L'adresse de l'image importée, s'il y en a une. */
   ownImage: string | undefined;
@@ -310,6 +309,27 @@ export function BannerMenu(props: BannerMenuProps) {
       />
     );
 
+  /**
+   * D'où vient la carte montrée tant qu'aucune n'est choisie : les favorites (ou, sans étoile,
+   * celles de la fiche), sinon les marquantes, sinon (l'extension n'en a aucune) les terrains.
+   */
+  const waitingCard = (shown: BannerSource): string => {
+    switch (shown) {
+      case 'favorites':
+      case 'chosen':
+        return props.favoriteCount > 0
+          ? 'une de tes favorites'
+          : 'une des cartes choisies pour l’extension';
+      case 'emblematic':
+        return 'une des marquantes';
+      case 'all':
+        return 'une des cartes de l’extension';
+      case 'lands':
+      case 'image':
+        return 'un des terrains';
+    }
+  };
+
   /** La phrase qui dit d'où vient l'illustration du moment. */
   const cardSentence = (shown: BannerSource): string => {
     switch (source) {
@@ -318,13 +338,18 @@ export function BannerMenu(props: BannerMenuProps) {
           return `Au hasard parmi tes ${String(props.favoriteCount)} favorites, partagées avec la Partie.`;
         }
         if (props.favoriteCount === 1) return 'Ta seule favorite, partagée avec la Partie.';
-        return props.sheetCount > 0
-          ? 'Aucune étoile : au hasard parmi les cartes choisies pour l’extension, en attendant.'
+        // Sans étoile : la fiche, sinon les marquantes, sinon (aucune) les terrains.
+        if (shown === 'favorites') {
+          return 'Aucune étoile : au hasard parmi les cartes choisies pour l’extension, en attendant.';
+        }
+        return shown === 'emblematic'
+          ? 'Aucune étoile : au hasard parmi les marquantes, en attendant.'
           : 'Aucune étoile : au hasard parmi les terrains, en attendant.';
       case 'chosen':
-        return props.chosenName
-          ? 'Ta carte choisie, toujours la même. Touche l’aperçu ou le bouton pour en choisir une autre.'
-          : 'Aucune carte choisie : une de tes favorites en attendant. Touche l’aperçu ou le bouton pour la choisir.';
+        if (props.chosenName) {
+          return 'Ta carte choisie, toujours la même. Touche l’aperçu ou le bouton pour en choisir une autre.';
+        }
+        return `Aucune carte choisie : ${waitingCard(shown)} en attendant. Touche l’aperçu ou le bouton pour la choisir.`;
       case 'lands':
       case 'image':
         return shown === 'emblematic'
@@ -335,6 +360,17 @@ export function BannerMenu(props: BannerMenuProps) {
       case 'all':
         return 'Au hasard parmi toutes les cartes de l’extension.';
     }
+  };
+
+  /** La phrase qui dit d'où viennent les illustrations qui défilent. */
+  const stripSentence = (shown: BannerSource): string => {
+    if (source === 'chosen') {
+      return 'Aucune carte choisie : ces illustrations défilent en attendant. Touche l’aperçu ou le bouton pour la choisir.';
+    }
+    if (source === 'favorites' && shown === 'emblematic') {
+      return 'Aucune étoile : les marquantes, l’une après l’autre, en attendant.';
+    }
+    return STRIP_SENTENCES[shown];
   };
 
   const chooseLabel = props.chosenName
@@ -480,15 +516,11 @@ export function BannerMenu(props: BannerMenuProps) {
             <span className="bandeau-menu__apercu-texte">
               <strong>Défilement</strong>
               <small>
-                {strip.available > strip.count
-                  ? `${String(strip.count)} tirées parmi ${String(strip.available)} illustrations, sans fin`
-                  : `${String(strip.count)} illustration${strip.count > 1 ? 's' : ''}, sans fin`}
+                {strip.count > 1
+                  ? `${String(strip.count)} illustrations, l’une après l’autre`
+                  : '1 illustration'}
               </small>
-              <small>
-                {source === 'chosen'
-                  ? 'Aucune carte choisie : ces illustrations défilent en attendant. Touche l’aperçu ou le bouton pour la choisir.'
-                  : STRIP_SENTENCES[strip.source]}
-              </small>
+              <small>{stripSentence(strip.source)}</small>
             </span>
           ) : (
             <span className="bandeau-menu__apercu-texte">

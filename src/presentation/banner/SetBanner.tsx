@@ -4,14 +4,16 @@ import { displayName, type Card } from '../../domain/cards/card';
 import {
   backdropForCard,
   backdropKey,
-  copyrightOf,
+  cardCopyright,
   isUniversesBeyondSet,
+  mergeCopyrights,
 } from '../../domain/game/card-backdrop';
-import { artistsOf, bannerCards, MAX_SCROLLING, type BannerSource } from '../../domain/sets/banner';
+import { artistsOf, bannerCards, type BannerSource } from '../../domain/sets/banner';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { defaultStyle, styleOf } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
-import { useAppearance } from '../app/appearance';
+import { useAppearance, useMotionAllowed } from '../app/appearance';
+import { BannerConveyor } from './BannerConveyor';
 import { useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CropDialog } from '../backdrop/CropDialog';
 import { shrinkImage } from '../backdrop/shrink-image';
@@ -74,7 +76,7 @@ const STRIP_LABELS: Record<BannerSource, string> = {
 };
 
 /**
- * Le bandeau en tête d'une extension : une illustration de ses cartes (ou ses terrains qui
+ * Le bandeau en tête d'une extension : une illustration de ses cartes (ou toutes, qui
  * défilent, ou l'image de la personne), sous un dégradé de la couleur de l'extension, avec
  * son symbole, son titre (ou un logo importé) et le crédit de l'illustration. L'icône en haut
  * à droite ouvre son menu. À remonter pour chaque extension (`key`).
@@ -157,6 +159,8 @@ export function SetBanner({
   // Seulement avec l'ambiance « Celle de l'extension ouverte » : « classique » n'en veut pas, et
   // « une extension partout » garde le style choisi (posé par la mise en page).
   const { ambiance } = useAppearance();
+  // Animations réduites (réglage de l'appli ou du système) : la bande ne défile pas.
+  const moving = useMotionAllowed();
   useFicheTheme(sheet ? style : undefined, ambiance === 'extension');
 
   const universesBeyond = cards
@@ -174,22 +178,28 @@ export function SetBanner({
     [cards, setCode, prefs, representatives, favorites],
   );
 
-  // Ce que montre le bandeau : ton image, les terrains qui défilent, ou une illustration.
+  // Ce que montre le bandeau : ton image, les illustrations qui défilent, ou une seule.
   const showImage = prefs.source === 'image' && ownImage !== undefined;
   // « Mon image » sur tout l'écran : derrière le bandeau et le contenu, cadrée.
   const screenImage = showImage && prefs.image.format === 'ecran' ? ownImage : undefined;
   const [framing, setFraming] = useState(false);
-  const credited = (card: Card): Shown | undefined => {
+  /** L'illustration seule d'une carte, qu'elle ait pu se charger ou non. */
+  const illustrated = (card: Card): Shown | undefined => {
     const backdrop = backdropForCard(card, setInfo?.name ?? title, universesBeyond, setCode);
-    return backdrop?.kind === 'illustration' && !broken.has(backdrop.image)
-      ? { image: backdrop.image, card }
-      : undefined;
+    return backdrop?.kind === 'illustration' ? { image: backdrop.image, card } : undefined;
+  };
+  const credited = (card: Card): Shown | undefined => {
+    const shown = illustrated(card);
+    return shown && !broken.has(shown.image) ? shown : undefined;
   };
   const scrolling = !showImage && result?.scrolling === true;
   const shownCards = result?.cards ?? [];
-  const strip = scrolling
-    ? shownCards.map(credited).filter((s): s is Shown => s !== undefined)
+  // Le tapis garde un ordre stable, images cassées comprises (il les passe) : une image qui
+  // casse en route ne déplace pas celles déjà à l'écran.
+  const conveyor = scrolling
+    ? shownCards.map(illustrated).filter((s): s is Shown => s !== undefined)
     : [];
+  const strip = conveyor.filter((s) => !broken.has(s.image));
   const first = shownCards[0];
   const single = !showImage && !scrolling && first ? credited(first) : undefined;
   const singleBackdrop =
@@ -213,7 +223,6 @@ export function SetBanner({
       kind: 'strip',
       images: strip.slice(0, 3).map((s) => s.image),
       count: strip.length,
-      available: result?.available ?? strip.length,
       source: result?.source ?? prefs.source,
     };
   }
@@ -226,12 +235,16 @@ export function SetBanner({
     credit = `${displayName(single.card)} · ${singleBackdrop.credit}`;
   } else if (strip.length > 0) {
     // Une bande compte des dizaines d'artistes : le copyright reste visible, les noms se
-    // déplient d'un toucher (ils restent dans la même vue, comme le veut CLAUDE.md).
-    const artists = artistsOf(strip.map((s) => s.card));
+    // déplient d'un toucher (ils restent dans la même vue, comme le veut CLAUDE.md). Le tapis
+    // finit par montrer toute la source : le crédit la couvre entière, chaque ayant droit
+    // d'une carte (une feuille bonus Universes Beyond comprise) une fois.
+    // Les artistes par ordre alphabétique : la liste ne change pas quand on mélange l'ordre.
+    const artists = artistsOf(strip.map((s) => s.card)).sort((x, y) => x.localeCompare(y, 'fr'));
+    const set = { code: setCode, name: setInfo?.name ?? title };
     credit = (
       <>
         {STRIP_LABELS[result?.source ?? 'lands']} ·{' '}
-        {copyrightOf(universesBeyond, setInfo?.name ?? title, [setCode])}{' '}
+        {mergeCopyrights(strip.map((s) => cardCopyright(s.card, set, universesBeyond)))}{' '}
         <button
           type="button"
           className="bandeau__artistes"
@@ -321,27 +334,13 @@ export function SetBanner({
           />
         )}
         {strip.length > 0 && (
-          <div
-            className="bandeau__piste"
-            aria-hidden="true"
-            style={
-              {
-                '--duree': `${String(strip.length * SECONDS_PER_CARD[prefs.speed])}s`,
-              } as React.CSSProperties
-            }
-          >
-            {/* Deux fois la bande : le défilement reprend sans à-coup. */}
-            {[...strip, ...strip].map((s, i) => (
-              <img
-                key={`${s.card.id}-${String(i)}`}
-                src={s.image}
-                alt=""
-                onError={() => {
-                  markBroken(s.image);
-                }}
-              />
-            ))}
-          </div>
+          <BannerConveyor
+            items={conveyor}
+            broken={broken}
+            secondsPerCard={SECONDS_PER_CARD[prefs.speed]}
+            moving={moving}
+            onBroken={markBroken}
+          />
         )}
         <div className="bandeau__voile" aria-hidden="true" />
         <div className="bandeau__contenu">
@@ -414,7 +413,7 @@ export function SetBanner({
           styles={sheet?.styles ?? []}
           scrolling={scrolling}
           preview={preview}
-          canShuffle={scrolling && result.available > MAX_SCROLLING}
+          canShuffle={strip.length > 1}
           ownImage={ownImage}
           imageMessage={images.message}
           logos={logos.logos}

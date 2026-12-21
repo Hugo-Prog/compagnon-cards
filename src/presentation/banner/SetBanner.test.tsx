@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from '../../domain/cards/card';
@@ -9,7 +9,8 @@ import { createCardsStore } from '../cards/cards-store';
 import { createSetsStore } from '../sets/sets-store';
 import { reloadFavorites } from '../backdrop/backdrop-favorites';
 import type { BannerSource } from '../../domain/sets/banner';
-import { defaultBannerPrefs, storeBannerPrefs } from './banner-prefs';
+import { DEFAULT_APPEARANCE, setAppearance } from '../app/appearance';
+import { defaultBannerPrefs, storeBannerPrefs, type BannerPrefs } from './banner-prefs';
 
 /** Images fictives d'une carte, reconnaissables à son identifiant. */
 const imagesOf = (id: string) => ({
@@ -102,6 +103,89 @@ function simulerAdressesImages(prefixe: string) {
 /** Règle d'avance la source du bandeau de l'extension de test, comme un réglage déjà gardé. */
 const choisirSource = (source: BannerSource) => {
   storeBannerPrefs({ tst: { ...defaultBannerPrefs(0), source } });
+};
+
+/** Règle d'avance tout le bandeau de l'extension de test. */
+const regler = (patch: Partial<BannerPrefs>) => {
+  storeBannerPrefs({ tst: { ...defaultBannerPrefs(0), ...patch } });
+};
+
+/** Trente terrains de base, jamais « marquants » : la source Terrains, longue. */
+const TRENTE_TERRAINS = Array.from({ length: 30 }, (_, i) =>
+  carte(`l${String(i)}`, 300 + i, { name: `Plaine ${String(i)}`, typeLine: 'Basic Land' }),
+);
+
+/**
+ * Le temps des animations, piloté par le test : chaque image demandée par
+ * `requestAnimationFrame` attend `avancer`, qui fait passer le temps par pas de 50 ms.
+ */
+function simulerAnimation() {
+  let rappels = new Map<number, FrameRequestCallback>();
+  let dernier = 0;
+  let maintenant = 1000;
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((rappel) => {
+    dernier += 1;
+    rappels.set(dernier, rappel);
+    return dernier;
+  });
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+    rappels.delete(id);
+  });
+  return {
+    avancer(ms: number) {
+      for (let t = 0; t < ms; t += 50) {
+        maintenant += 50;
+        const enCours = [...rappels.values()];
+        rappels = new Map();
+        act(() => {
+          for (const rappel of enCours) rappel(maintenant);
+        });
+      }
+    },
+    enAttente: () => rappels.size,
+  };
+}
+
+/**
+ * Une mise en page (jsdom n'en fait pas) : chaque illustration de la bande mesure 100 px de
+ * large, le bandeau 300 px. Quatre places visibles, trois préchargées.
+ */
+function simulerMiseEnPage() {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const largeur = this.matches('.bandeau__piste > img') ? 100 : 0;
+    return {
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: largeur,
+      bottom: 0,
+      width: largeur,
+      height: 0,
+    } as DOMRect;
+  });
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('bandeau') ? 300 : 0;
+  });
+}
+
+/** Les illustrations de la bande qui défile, et son décalage vers la gauche (en px). */
+const bande = () => {
+  const piste = document.querySelector<HTMLElement>('.bandeau__piste');
+  const images = [...(piste?.querySelectorAll('img') ?? [])];
+  const decalage = /translate3d\((-?[\d.e-]+)px/.exec(piste?.style.transform ?? '')?.[1];
+  return {
+    images,
+    sources: images.map((i) => i.getAttribute('src')),
+    decalage: decalage === undefined ? 0 : -Number(decalage),
+  };
+};
+
+/** La n-ième illustration de la bande (elle doit y être). */
+const illustration = (images: readonly HTMLImageElement[], n: number) => {
+  const image = images[n];
+  if (!image) throw new Error(`pas d’illustration n° ${String(n)}`);
+  return image;
 };
 
 const imageDuBandeau = async () => {
@@ -206,25 +290,39 @@ describe('bandeau en tête d’une extension', () => {
     expect(pastille(menu, 'Marquantes')).toHaveAttribute('aria-pressed', 'false');
     await user.click(pastille(menu, 'Défilement'));
     expect(pastille(menu, 'Défilement')).toHaveAttribute('aria-pressed', 'true');
-    // L'aperçu montre la bande : trois illustrations au plus, leur nombre.
-    expect(menu).toHaveTextContent('Défilement2 illustrations, sans fin');
+    // L'aperçu montre la bande : trois illustrations au plus, et combien passent en tout.
+    expect(menu).toHaveTextContent('Défilement2 illustrations, l’une après l’autre');
+    expect(menu).toHaveTextContent('Les terrains de l’extension, l’un après l’autre.');
     expect(within(menu).getByRole('group', { name: 'Vitesse du défilement' })).toBeVisible();
     const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
     if (!header) throw new Error('bandeau absent');
-    expect(header.querySelectorAll('.bandeau__piste img')).toHaveLength(4);
-    // La vitesse se règle quand ça défile : deux terrains, 9 s chacun, puis 5 s en rapide.
-    const piste = header.querySelector<HTMLElement>('.bandeau__piste');
-    expect(piste?.style.getPropertyValue('--duree')).toBe('18s');
+    // Le tapis : quatre places (sans mise en page) et trois préchargées ; deux terrains qui
+    // reviennent l'un après l'autre.
+    const { sources } = bande();
+    expect(sources).toHaveLength(7);
+    expect(new Set(sources)).toEqual(
+      new Set([
+        'https://cards.example.test/art_crop/t1.jpg',
+        'https://cards.example.test/art_crop/t2.jpg',
+      ]),
+    );
+    expect(sources[0]).not.toBe(sources[1]);
+    expect(sources[2]).toBe(sources[0]);
     await user.click(within(menu).getByRole('button', { name: 'Rapide' }));
-    expect(piste?.style.getPropertyValue('--duree')).toBe('10s');
+    expect(within(menu).getByRole('button', { name: 'Rapide' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     // Le copyright reste visible ; les artistes se déplient d'un toucher.
     expect(header).toHaveTextContent('Terrains de l’extension · ™ & © Wizards of the Coast');
     expect(header).not.toHaveTextContent('Peintre Un');
     await user.click(within(header).getByRole('button', { name: '+ 2 artistes' }));
-    expect(header).toHaveTextContent('Illustrations : Peintre Un, Peintre Deux');
-    // Pas de dé quand tout défile : deux terrains, la bande les montre tous, dans l'ordre.
+    // Par ordre alphabétique, quel que soit l'ordre du tapis.
+    expect(header).toHaveTextContent('Illustrations : Peintre Deux, Peintre Un');
+    // Quand tout défile, le dé mélange l'ordre (dès deux illustrations) ; pas d'« autre au
+    // hasard ».
     expect(within(menu).queryByRole('button', { name: 'Une autre au hasard' })).toBeNull();
-    expect(within(menu).queryByRole('button', { name: 'Mélanger l’ordre' })).toBeNull();
+    expect(within(menu).getByRole('button', { name: 'Mélanger l’ordre' })).toBeVisible();
 
     // Un seul terrain, son aperçu, puis un autre au hasard d'un coup de dé.
     await user.click(pastille(menu, 'Unique'));
@@ -545,7 +643,8 @@ describe('bandeau en tête d’une extension', () => {
     await user.click(pastille(menu, 'Défilement'));
     // Aucune carte encore choisie : une seule illustration en attendant, plus de défilement.
     await user.click(pastille(menu, 'Choisie'));
-    expect(menu).toHaveTextContent('Aucune carte choisie');
+    // L'extension n'a aucune marquante : l'attente se fait sur les terrains, et le menu le dit.
+    expect(menu).toHaveTextContent('Aucune carte choisie : un des terrains en attendant.');
     expect(pastille(menu, 'Unique')).toHaveAttribute('aria-pressed', 'true');
     expect(pastille(menu, 'Unique')).toBeDisabled();
     // Pas de hasard : ni dé, ni étoile ; le bouton et la vignette mènent à la galerie.
@@ -589,27 +688,233 @@ describe('bandeau en tête d’une extension', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('mélange l’ordre d’un long défilement d’un coup de dé', async () => {
-    const terrains = Array.from({ length: 30 }, (_, i) =>
-      carte(`l${String(i)}`, 300 + i, { name: `Plaine ${String(i)}`, typeLine: 'Basic Land' }),
-    );
+  it('mélange tout l’ordre d’un long défilement d’un coup de dé', async () => {
     // Rien que des terrains de base, qui ne sont jamais « marquants » : la source Terrains.
     choisirSource('lands');
     const user = userEvent.setup();
-    renderBanner({}, terrains);
+    renderBanner({}, TRENTE_TERRAINS);
     await imageDuBandeau();
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
     const menu = screen.getByRole('dialog');
     await user.click(pastille(menu, 'Défilement'));
-    const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
-    const premiere = () => header?.querySelector('.bandeau__piste img')?.getAttribute('src');
-    expect(premiere()).toBe('https://cards.example.test/art_crop/l0.jpg');
-    // La bande en montre 24 sur 30, et le dit : le dé choisit où elle commence.
-    expect(menu).toHaveTextContent('24 tirées parmi 30 illustrations, sans fin');
+    // Les trente passeront, l'une après l'autre ; seules sept sont dans la page.
+    expect(menu).toHaveTextContent('30 illustrations, l’une après l’autre');
     expect(menu.querySelectorAll('.bandeau-menu__vignette--bande img')).toHaveLength(3);
+    const avant = bande().sources;
+    expect(avant).toHaveLength(7);
+    expect(new Set(avant).size).toBe(7);
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     await user.click(within(menu).getByRole('button', { name: 'Mélanger l’ordre' }));
-    expect(premiere()).toBe('https://cards.example.test/art_crop/l15.jpg');
+    const apres = bande().sources;
+    expect(apres).toHaveLength(7);
+    expect(new Set(apres).size).toBe(7);
+    expect(apres).not.toEqual(avant);
+    // La vignette de l'aperçu suit le nouvel ordre.
+    expect(
+      [...menu.querySelectorAll('.bandeau-menu__vignette--bande img')].map((i) =>
+        i.getAttribute('src'),
+      ),
+    ).toEqual(apres.slice(0, 3));
+  });
+
+  it('remplace l’illustration sortie par la suivante, sans saut, à la vitesse choisie', async () => {
+    simulerMiseEnPage();
+    const temps = simulerAnimation();
+    regler({ source: 'lands', display: 'scroll' });
+    const user = userEvent.setup();
+    const { unmount } = renderBanner({}, TRENTE_TERRAINS);
+    await screen.findByRole('heading', { name: 'Extension de test' });
+    // Bandeau de 300 px, illustrations de 100 px : quatre places et trois préchargées.
+    await vi.waitFor(() => {
+      expect(bande().images).toHaveLength(7);
+    });
+    const depart = bande();
+    expect(new Set(depart.sources).size).toBe(7);
+    temps.avancer(50);
+    expect(bande().decalage).toBe(0);
+
+    // Vitesse normale : 9 s pour parcourir une illustration. À mi-chemin, rien n'a changé.
+    temps.avancer(4500);
+    expect(bande().decalage).toBeCloseTo(50, 3);
+    expect(bande().sources).toEqual(depart.sources);
+
+    // La première est entièrement sortie : elle laisse sa place, la suivante de l'ordre
+    // entre au bout, et la bande recule d'autant (aucun saut à l'écran).
+    temps.avancer(4550);
+    const apres = bande();
+    expect(apres.sources.slice(0, 6)).toEqual(depart.sources.slice(1));
+    expect(depart.sources).not.toContain(apres.sources[6]);
+    expect(apres.decalage).toBeCloseTo((9.05 * 100) / 9 - 100, 3);
+    // Les illustrations déjà posées gardent leur élément : rien n'est rechargé.
+    expect(apres.images[0]).toBe(depart.images[1]);
+
+    // Toute la source finit par passer, puis le tapis revient au début.
+    const vues = new Set(apres.sources);
+    for (let i = 0; i < 30; i++) {
+      temps.avancer(9000);
+      for (const source of bande().sources) vues.add(source);
+    }
+    expect(vues.size).toBe(30);
+
+    // En rapide (5 s par illustration), la bande avance plus vite.
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rapide' }));
+    temps.avancer(50);
+    const avant = bande();
+    temps.avancer(2500);
+    const ensuite = bande();
+    const parcouru =
+      ensuite.decalage - avant.decalage + (ensuite.sources[0] === avant.sources[0] ? 0 : 100);
+    expect(parcouru).toBeCloseTo(50, 3);
+
+    // Onglet caché : la bande s'arrête, puis reprend là où elle en était.
+    const visibilite = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    expect(temps.enAttente()).toBe(0);
+    const cachee = bande();
+    temps.avancer(3000);
+    expect(bande()).toEqual(cachee);
+    visibilite.mockReturnValue('visible');
+    fireEvent(document, new Event('visibilitychange'));
+    temps.avancer(1000);
+    expect(bande().decalage).not.toBe(cachee.decalage);
+
+    // Démonté : plus aucune image demandée.
+    unmount();
+    expect(temps.enAttente()).toBe(0);
+  });
+
+  it('passe une image cassée en route sans déplacer celles déjà à l’écran', async () => {
+    simulerMiseEnPage();
+    const temps = simulerAnimation();
+    regler({ source: 'lands', display: 'scroll' });
+    renderBanner({}, TRENTE_TERRAINS);
+    await vi.waitFor(() => {
+      expect(bande().images).toHaveLength(7);
+    });
+    temps.avancer(50);
+    // Deuxième tour du tapis : trente-deux illustrations sont déjà sorties.
+    temps.avancer(32 * 9000);
+    const avant = bande();
+    expect(avant.images).toHaveLength(7);
+    // Une illustration préchargée, hors de l'écran, ne se charge pas : celles posées avant elle
+    // gardent leur élément et leur image, la suivante de l'ordre prend sa place au bout.
+    const cassee = avant.sources[6];
+    fireEvent.error(illustration(avant.images, 6));
+    const apres = bande();
+    expect(apres.sources).toHaveLength(7);
+    expect(apres.sources).not.toContain(cassee);
+    expect(apres.sources.slice(0, 6)).toEqual(avant.sources.slice(0, 6));
+    expect(apres.images.slice(0, 6)).toEqual(avant.images.slice(0, 6));
+    expect(apres.decalage).toBe(avant.decalage);
+    // Une illustration visible qui casse : seules celles d'après avancent d'une place.
+    fireEvent.error(illustration(apres.images, 2));
+    const ensuite = bande();
+    expect(ensuite.images.slice(0, 2)).toEqual(apres.images.slice(0, 2));
+    expect(ensuite.images.slice(2, 6)).toEqual(apres.images.slice(3, 7));
+    // Le tapis continue, sans plus jamais la reposer.
+    const vues = new Set<string | null>();
+    for (let i = 0; i < 30; i++) {
+      temps.avancer(9000);
+      for (const source of bande().sources) vues.add(source);
+    }
+    expect(vues.size).toBe(28);
+    expect(vues).not.toContain(cassee);
+  });
+
+  it('ne fait rien défiler quand les animations sont réduites', async () => {
+    simulerMiseEnPage();
+    const temps = simulerAnimation();
+    regler({ source: 'lands', display: 'scroll' });
+    try {
+      // Le réglage de l'appli.
+      setAppearance({ motion: 'reduites' });
+      const { unmount } = renderBanner({}, TRENTE_TERRAINS);
+      await vi.waitFor(() => {
+        expect(bande().images).toHaveLength(7);
+      });
+      const immobile = bande();
+      temps.avancer(20000);
+      expect(bande()).toEqual(immobile);
+      expect(immobile.decalage).toBe(0);
+      unmount();
+
+      // La préférence du système, même avec le réglage de l'appli sur « complètes ».
+      setAppearance({ motion: 'completes' });
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+      renderBanner({}, TRENTE_TERRAINS);
+      await vi.waitFor(() => {
+        expect(bande().images).toHaveLength(7);
+      });
+      const systeme = bande();
+      temps.avancer(20000);
+      expect(bande()).toEqual(systeme);
+    } finally {
+      vi.unstubAllGlobals();
+      setAppearance(DEFAULT_APPEARANCE);
+    }
+  });
+
+  it('se rabat sur les marquantes quand les favorites n’ont aucune étoile, et le dit', async () => {
+    choisirSource('favorites');
+    const user = userEvent.setup();
+    renderBanner();
+    // Ni étoile ni fiche : une carte de l'extension, pas un terrain.
+    expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/h1.jpg');
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    const menu = screen.getByRole('dialog');
+    expect(pastille(menu, 'Favorites')).toHaveAttribute('aria-pressed', 'true');
+    expect(menu).toHaveTextContent('Aucune étoile : au hasard parmi les marquantes, en attendant.');
+    await user.click(pastille(menu, 'Défilement'));
+    expect(menu).toHaveTextContent('2 illustrations, l’une après l’autre');
+    expect(menu).toHaveTextContent(
+      'Aucune étoile : les marquantes, l’une après l’autre, en attendant.',
+    );
+    expect(new Set(bande().sources)).toEqual(
+      new Set([
+        'https://cards.example.test/art_crop/h1.jpg',
+        'https://cards.example.test/art_crop/h2.jpg',
+      ]),
+    );
+    // « Choisie », sans carte choisie : la même attente.
+    await user.click(pastille(menu, 'Choisie'));
+    expect(menu).toHaveTextContent('Aucune carte choisie : une des marquantes en attendant.');
+  });
+
+  it('attend sur les cartes de la fiche quand rien n’est choisi ni étoilé, et le dit', async () => {
+    storeBannerPrefs({ tst: { ...defaultBannerPrefs(0), source: 'chosen', display: 'one' } });
+    const user = userEvent.setup();
+    renderBanner({ tst: FICHE });
+    // La fiche désigne la carte n° 2 : c'est elle qu'on montre en attendant.
+    expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/h2.jpg');
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Aucune carte choisie : une des cartes choisies pour l’extension en attendant.',
+    );
+  });
+
+  it('crédite chaque ayant droit de la bande, une carte bonus Universes Beyond comprise', async () => {
+    regler({ source: 'all', display: 'scroll' });
+    renderBanner({}, [
+      ...CARTES,
+      carte('b1', 7, { set: 'spm', securityStamp: 'triangle', name: 'Héros masqué' }),
+    ]);
+    const titre = await screen.findByRole('heading', { name: 'Extension de test' });
+    await vi.waitFor(() => {
+      expect(titre.closest('header')).toHaveTextContent(
+        'Toutes les cartes · © MARVEL, ™ & © Wizards of the Coast',
+      );
+    });
+    expect(
+      within(titre.closest('header') ?? document.body).getByRole('button', {
+        name: '+ 3 artistes',
+      }),
+    ).toBeVisible();
   });
 
   it('repasse en « Unique » et cache la vitesse quand on choisit Mon image ou la carte choisie', async () => {

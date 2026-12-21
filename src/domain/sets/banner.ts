@@ -6,6 +6,7 @@ import {
   illustrationKey,
   pickBySeed,
 } from '../game/card-backdrop';
+import { seededRandom, shuffled } from '../recommendation/random';
 
 /*
  * Le bandeau en tête d'une extension : quelles illustrations y mettre. Fonctions pures ; le
@@ -27,9 +28,6 @@ export const BANNER_SOURCES: readonly BannerSource[] = [
 
 /** Une seule illustration, tirée au hasard, ou toutes celles de la source, qui défilent. */
 export type DisplayMode = 'one' | 'scroll';
-
-/** Au plus autant d'illustrations à la suite dans une bande qui défile. */
-export const MAX_SCROLLING = 24;
 
 /** Une seule impression par œuvre, dans l'ordre reçu. */
 function uniqueArtworks(cards: readonly Card[]): Card[] {
@@ -81,23 +79,87 @@ export interface BannerChoice {
 export interface BannerResult {
   /** La source vraiment utilisée (une source vide passe la main à la suivante). */
   source: BannerSource;
-  /** Les cartes montrées : une seule, ou plusieurs qui défilent. */
+  /**
+   * Les cartes montrées : une seule, ou, quand ça défile, toutes celles de la source, dans
+   * l'ordre du tapis roulant (mélangé par la graine : la redemander en change l'ordre).
+   */
   cards: Card[];
   scrolling: boolean;
-  /**
-   * Combien d'illustrations la source propose en tout. Au-delà de `MAX_SCROLLING`, la graine
-   * choisit où commence la bande : la redemander en change l'ordre.
-   */
+  /** Combien d'illustrations la source propose en tout. */
   available: number;
+}
+
+/** Les cartes de la source dans l'ordre du tapis roulant : mélangées par la graine (0 à 1). */
+export function conveyorOrder<T>(pool: readonly T[], seed: number): T[] {
+  return shuffled(pool, seededRandom(Math.floor(seed * 2 ** 32)));
+}
+
+/** La place de l'illustration qui suit celle-ci, en revenant au début après la dernière. */
+export function nextOnConveyor(index: number, length: number): number {
+  return length > 0 ? (index + 1) % length : 0;
+}
+
+/** Une place du tapis roulant : sa position (un compteur sans fin) et l'illustration posée. */
+export interface ConveyorPlace {
+  /**
+   * Où elle est sur le tapis depuis le départ : elle ne change pas tant que l'illustration
+   * reste posée (la clé de son élément, pour ne pas la recharger).
+   */
+  position: number;
+  /** La place de l'illustration dans l'ordre du tapis (`position` modulo leur nombre). */
+  index: number;
+}
+
+/**
+ * La fenêtre du tapis roulant : les `size` illustrations posées à la suite à partir de la
+ * position `start` (un compteur qui grandit sans fin : une illustration sortie de l'écran le fait
+ * avancer). Après la dernière, on revient à la première ; une source plus courte que la fenêtre
+ * s'y répète. Les illustrations `skipped` (une image cassée) sont passées sans changer la
+ * position des autres : celles posées avant ne bougent pas, et une illustration écartée hors de
+ * la fenêtre ne change rien à ce qu'on voit.
+ */
+export function conveyorWindow(
+  start: number,
+  size: number,
+  length: number,
+  skipped: ReadonlySet<number> = new Set(),
+): ConveyorPlace[] {
+  if (length <= 0 || size <= 0) return [];
+  let kept = 0;
+  for (let i = 0; i < length; i++) if (!skipped.has(i)) kept += 1;
+  if (kept === 0) return [];
+  const places: ConveyorPlace[] = [];
+  let position = Math.floor(start);
+  let index = ((position % length) + length) % length;
+  while (places.length < size) {
+    if (!skipped.has(index)) places.push({ position, index });
+    position += 1;
+    index = nextOnConveyor(index, length);
+  }
+  return places;
+}
+
+/**
+ * La position de tête une fois la première illustration de la fenêtre sortie : celle de
+ * l'illustration gardée qui la suit (une écartée est passée).
+ */
+export function conveyorAdvance(
+  start: number,
+  length: number,
+  skipped: ReadonlySet<number> = new Set(),
+): number {
+  return conveyorWindow(start, 2, length, skipped)[1]?.position ?? Math.floor(start) + 1;
 }
 
 /**
  * Les illustrations du bandeau. « Mes favorites » : les cartes étoilées de l'extension (les
- * mêmes que pour la Partie) ; sans étoile, celles de sa fiche ; sans fiche, ses terrains. Les
- * terrains (une extension sans terrain propre) passent aux cartes marquantes. « Mon image » ne
- * donne aucune carte : l'écran montre l'image importée, s'il y en a une, sinon les terrains.
- * Quelle que soit la source, on montre une illustration tirée au hasard, ou toutes à la suite,
- * qui défilent (au plus `MAX_SCROLLING`, à partir d'un point que donne la graine).
+ * mêmes que pour la Partie) ; sans étoile, celles de sa fiche ; sans fiche, ses cartes
+ * marquantes (décision de Hugo, 21 décembre 2026), et ses terrains s'il n'en a aucune. « Une
+ * carte choisie », tant qu'aucune ne l'est, attend sur les favorites. Les terrains (une
+ * extension sans terrain propre) passent aux cartes marquantes. « Mon image » ne donne aucune
+ * carte : l'écran montre l'image importée, s'il y en a une, sinon les terrains. Quelle que soit
+ * la source, on montre une illustration tirée au hasard, ou toutes, l'une après l'autre, sur un
+ * tapis roulant dont la graine mélange l'ordre.
  */
 export function bannerCards(
   cards: readonly Card[],
@@ -114,11 +176,9 @@ export function bannerCards(
 ): BannerResult {
   const present = (pool: Card[], source: BannerSource): BannerResult => {
     if (choice.display === 'scroll' && pool.length > 1) {
-      const start = pool.length > MAX_SCROLLING ? Math.floor(choice.seed * pool.length) : 0;
-      const rotated = [...pool.slice(start), ...pool.slice(0, start)];
       return {
         source,
-        cards: rotated.slice(0, MAX_SCROLLING),
+        cards: conveyorOrder(pool, choice.seed),
         scrolling: true,
         available: pool.length,
       };
@@ -126,17 +186,19 @@ export function bannerCards(
     const card = pickBySeed(pool, choice.seed);
     return { source, cards: card ? [card] : [], scrolling: false, available: pool.length };
   };
+  const emblematic = () => backdropPool(cards, setCode, [], 'emblematic').cards;
   const lands = (): BannerResult => {
     const pool = landCards(cards, setCode);
-    return pool.length > 0
-      ? present(pool, 'lands')
-      : present(backdropPool(cards, setCode).cards, 'emblematic');
+    return pool.length > 0 ? present(pool, 'lands') : present(emblematic(), 'emblematic');
   };
   const favoritesOrSheet = (): BannerResult => {
     const starred = representativeCards(cards, options.favorites ?? []);
     if (starred.length > 0) return present(starred, 'favorites');
     const listed = representativeCards(cards, options.representatives ?? []);
-    return listed.length > 0 ? present(listed, 'favorites') : lands();
+    if (listed.length > 0) return present(listed, 'favorites');
+    // Ni étoile ni fiche : les marquantes en attendant (les terrains, s'il n'y en a aucune).
+    const marked = emblematic();
+    return marked.length > 0 ? present(marked, 'emblematic') : lands();
   };
   switch (choice.source) {
     case 'chosen': {
@@ -150,7 +212,7 @@ export function bannerCards(
     case 'favorites':
       return favoritesOrSheet();
     case 'emblematic':
-      return present(backdropPool(cards, setCode, [], 'emblematic').cards, 'emblematic');
+      return present(emblematic(), 'emblematic');
     case 'all':
       return present(uniqueArtworks(backdropCandidates(cards, setCode)), 'all');
     case 'lands':

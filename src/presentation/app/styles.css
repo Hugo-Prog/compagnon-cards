@@ -3880,7 +3880,10 @@ button.collection__toggle {
   object-position: 50% 30%;
 }
 
-/* Les terrains à la suite, qui défilent sans fin ; arrêtés si l'on réduit les animations. */
+/*
+ * Le tapis roulant : les illustrations à la suite, poussées vers la gauche par un transform
+ * (BannerConveyor.tsx) ; immobiles si l'on réduit les animations.
+ */
 .bandeau__piste {
   position: absolute;
   inset: 0 auto 0 0;
@@ -3888,33 +3891,14 @@ button.collection__toggle {
   display: flex;
   gap: 4px;
   width: max-content;
-  animation: bandeau-defile var(--duree, 40s) linear infinite;
+  will-change: transform;
 }
 
 .bandeau__piste img {
+  flex: none;
   height: 100%;
   width: auto;
   border-inline: 1px solid rgb(0 0 0 / 60%);
-}
-
-@keyframes bandeau-defile {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(calc(-50% - 2px));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bandeau__piste {
-    animation: none;
-  }
-}
-
-:root[data-motion='reduites'] .bandeau__piste {
-  animation: none;
 }
 
 .bandeau__voile {
@@ -5550,8 +5534,7 @@ button.collection__toggle {
 
 /*
  * Chaque illustration de la bande a sa taille avant d'être chargée (le format des
- * illustrations de Scryfall) : l'animation part sur la bonne largeur. Sinon le navigateur la
- * calcule sur une bande encore vide, et le défilement reste très lent jusqu'à un changement.
+ * illustrations de Scryfall) : le tapis mesure la bonne largeur et ne montre pas de trou.
  */
 .bandeau__piste img {
   aspect-ratio: 626 / 457;
