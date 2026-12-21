@@ -226,6 +226,39 @@ export function BannerMenu(props: BannerMenuProps) {
           </div>
         </fieldset>
 
+        {props.prefs.display === 'scroll' && props.prefs.source !== 'image' && (
+          <div className="bandeau-menu__groupe">
+            <h3>Vitesse du défilement</h3>
+            <div
+              className="bandeau-menu__pastilles"
+              role="group"
+              aria-label="Vitesse du défilement"
+            >
+              {(
+                [
+                  ['lente', 'Lente'],
+                  ['normale', 'Normale'],
+                  ['rapide', 'Rapide'],
+                ] as const
+              ).map(([speed, label]) => (
+                <button
+                  key={speed}
+                  type="button"
+                  aria-pressed={props.prefs.speed === speed}
+                  onClick={() => {
+                    props.onChange({ speed });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <small className="bandeau-menu__note">
+              Arrêté si l’appareil ou les Réglages demandent moins d’animations.
+            </small>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={props.onRedraw}

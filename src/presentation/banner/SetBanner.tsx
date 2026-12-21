@@ -21,6 +21,7 @@ import {
   loadBannerPrefs,
   storeBannerPrefs,
   type BannerPrefs,
+  SECONDS_PER_CARD,
 } from './banner-prefs';
 import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
 import { useFicheTheme } from './use-fiche-theme';
@@ -240,7 +241,11 @@ export function SetBanner({
           <div
             className="bandeau__piste"
             aria-hidden="true"
-            style={{ '--duree': `${String(strip.length * 9)}s` } as React.CSSProperties}
+            style={
+              {
+                '--duree': `${String(strip.length * SECONDS_PER_CARD[prefs.speed])}s`,
+              } as React.CSSProperties
+            }
           >
             {/* Deux fois la bande : le défilement reprend sans à-coup. */}
             {[...strip, ...strip].map((s, i) => (

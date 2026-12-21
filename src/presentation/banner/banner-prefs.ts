@@ -16,7 +16,14 @@ export interface BannerPrefs {
   style: string | null;
   /** Logo importé montré à la place du titre, ou null : le titre écrit. */
   logo: string | null;
+  /** Vitesse du défilement, quand les illustrations défilent. */
+  speed: ScrollSpeed;
 }
+
+export type ScrollSpeed = 'lente' | 'normale' | 'rapide';
+export const SCROLL_SPEEDS: readonly ScrollSpeed[] = ['lente', 'normale', 'rapide'];
+/** Secondes par illustration, selon la vitesse. */
+export const SECONDS_PER_CARD: Record<ScrollSpeed, number> = { lente: 14, normale: 9, rapide: 5 };
 
 export type AllBannerPrefs = Readonly<Record<string, BannerPrefs>>;
 
@@ -25,7 +32,7 @@ const SCHEMA_VERSION = 1;
 const SET_CODE = /^[a-z0-9]{2,8}$/;
 
 export function defaultBannerPrefs(seed: number): BannerPrefs {
-  return { source: 'favorites', display: 'one', seed, style: null, logo: null };
+  return { source: 'favorites', display: 'one', seed, style: null, logo: null, speed: 'normale' };
 }
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
@@ -52,6 +59,7 @@ export function parseBannerPrefs(raw: string | null): AllBannerPrefs {
         seed,
         style: text(p.style),
         logo: text(p.logo),
+        speed: SCROLL_SPEEDS.find((v) => v === p.speed) ?? 'normale',
       };
     }
     return prefs;

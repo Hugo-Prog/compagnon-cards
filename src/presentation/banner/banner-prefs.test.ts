@@ -7,7 +7,14 @@ describe('réglages des bandeaux', () => {
     const raw = JSON.stringify({
       schemaVersion: 1,
       sets: {
-        hob: { source: 'lands', display: 'scroll', seed: 0.5, style: null, logo: 'abc123' },
+        hob: {
+          source: 'lands',
+          display: 'scroll',
+          seed: 0.5,
+          style: null,
+          logo: 'abc123',
+          speed: 'rapide',
+        },
         // Ancien nom du réglage (avant le défilement pour toutes les sources).
         msh: { source: 'emblematic', lands: 'scroll', seed: 0.2, style: null, logo: null },
         fin: { source: 'image', display: 'n’importe', seed: 0.1, style: 'menu', logo: '' },
@@ -17,9 +24,30 @@ describe('réglages des bandeaux', () => {
       },
     });
     expect(parseBannerPrefs(raw)).toEqual({
-      hob: { source: 'lands', display: 'scroll', seed: 0.5, style: null, logo: 'abc123' },
-      msh: { source: 'emblematic', display: 'scroll', seed: 0.2, style: null, logo: null },
-      fin: { source: 'image', display: 'one', seed: 0.1, style: 'menu', logo: null },
+      hob: {
+        source: 'lands',
+        display: 'scroll',
+        seed: 0.5,
+        style: null,
+        logo: 'abc123',
+        speed: 'rapide',
+      },
+      msh: {
+        source: 'emblematic',
+        display: 'scroll',
+        seed: 0.2,
+        style: null,
+        logo: null,
+        speed: 'normale',
+      },
+      fin: {
+        source: 'image',
+        display: 'one',
+        seed: 0.1,
+        style: 'menu',
+        logo: null,
+        speed: 'normale',
+      },
     });
     expect(parseBannerPrefs(null)).toEqual({});
     expect(parseBannerPrefs('{abîmé')).toEqual({});
@@ -42,6 +70,7 @@ describe('réglages des bandeaux', () => {
       seed: 0.3,
       style: null,
       logo: null,
+      speed: 'normale',
     });
   });
 

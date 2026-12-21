@@ -5217,3 +5217,10 @@ button.collection__toggle {
   background: var(--or);
   border-color: var(--or);
 }
+
+.bandeau-menu__note {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}

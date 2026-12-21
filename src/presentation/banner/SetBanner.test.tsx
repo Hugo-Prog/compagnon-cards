@@ -145,6 +145,11 @@ describe('bandeau en tête d’une extension', () => {
     const header = screen.getByRole('heading', { name: 'Extension de test' }).closest('header');
     if (!header) throw new Error('bandeau absent');
     expect(header.querySelectorAll('.bandeau__piste img')).toHaveLength(4);
+    // La vitesse se règle quand ça défile : deux terrains, 9 s chacun, puis 5 s en rapide.
+    const piste = header.querySelector<HTMLElement>('.bandeau__piste');
+    expect(piste?.style.getPropertyValue('--duree')).toBe('18s');
+    await user.click(within(menu).getByRole('button', { name: 'Rapide' }));
+    expect(piste?.style.getPropertyValue('--duree')).toBe('10s');
     // Le copyright reste visible ; les artistes se déplient d'un toucher.
     expect(header).toHaveTextContent('Terrains de l’extension · ™ & © Wizards of the Coast');
     expect(header).not.toHaveTextContent('Peintre Un');
@@ -154,6 +159,7 @@ describe('bandeau en tête d’une extension', () => {
 
     // Un seul terrain, puis un autre au hasard.
     await user.click(within(menu).getByRole('radio', { name: /Unique/ }));
+    expect(within(menu).queryByRole('button', { name: 'Rapide' })).not.toBeInTheDocument();
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     await user.click(within(menu).getByRole('button', { name: 'Une autre au hasard' }));
     expect(header.querySelector('.bandeau__image')).toHaveAttribute(
