@@ -29,7 +29,8 @@ import { MosaicBanner } from '../banner/MosaicBanner';
 import { SetStrip } from '../banner/SetStrip';
 import { ficheVariables } from '../banner/use-fiche-theme';
 import { useSetLooks, type SetLook } from '../banner/set-look';
-import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
+import { COLLECTION_PATH, myCardsPath, poolPath, proposalsPath } from '../app/paths';
+import { backState } from '../app/use-back-to';
 
 const WIDE = '(min-width: 64rem)';
 
@@ -362,7 +363,11 @@ function SetSection({
           <ul className="collection__lots">
             {group.pools.map((pool) => (
               <li key={pool.id}>
-                <Link to={poolPath(group.set, pool.id)} className="collection__lot">
+                <Link
+                  to={poolPath(group.set, pool.id)}
+                  {...backState(COLLECTION_PATH, 'Mes cartes')}
+                  className="collection__lot"
+                >
                   <span className="collection__lot-text">
                     <span className="collection__lot-name">{pool.name}</span>
                     <span className="collection__meta">
@@ -377,14 +382,21 @@ function SetSection({
             ))}
           </ul>
           <div className="pool__buttons">
-            <Link to={proposalsPath(group.set)} className="button-like button-primary">
+            {/* Les decks proposés réunissent tous les lots de l'extension ; retour ici ensuite. */}
+            <Link
+              to={proposalsPath(group.set)}
+              {...backState(COLLECTION_PATH, 'Mes cartes')}
+              className="button-like button-primary"
+            >
               Decks proposés
               {keptDecks > 0 && ` · ${plural(keptDecks, 'gardé')}`}
             </Link>
             <Link to={myCardsPath(group.set)} className="button-like button-secondary">
               + Nouveau lot
             </Link>
-            <Link to={`/extensions/${group.set}`}>Galerie</Link>
+            <Link to={`/extensions/${group.set}`} className="button-like button-secondary">
+              Galerie
+            </Link>
           </div>
         </div>
       )}

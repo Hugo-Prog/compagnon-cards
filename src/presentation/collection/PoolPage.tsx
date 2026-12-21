@@ -25,7 +25,8 @@ import { formatCardCount } from '../format';
 import { POOL_GROUP_LABELS } from '../labels';
 import { CardsLoadError } from '../cards/CardsLoadError';
 import { ScanPanel } from './ScanPanel';
-import { myCardsPath, proposalsPath } from '../app/paths';
+import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
+import { backState, useBackTo } from '../app/use-back-to';
 
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];
@@ -52,6 +53,8 @@ export function PoolPage() {
   // parmi les cartes qui construisent un deck.
   const tokens = contents.reduce((sum, { card, qty }) => sum + (isToken(card) ? qty : 0), 0);
   const playable = poolSize(pool?.cards ?? []) - tokens;
+  // Retour vers toute la collection quand on en vient, vers l'onglet de l'extension sinon.
+  const back = useBackTo({ depuis: myCardsPath(setCode), retour: 'Mes cartes' });
 
   if (!pool) {
     return status === 'ready' ? (
@@ -71,7 +74,7 @@ export function PoolPage() {
   return (
     <section className="pool" aria-labelledby="titre-lot">
       <p>
-        <Link to={myCardsPath(setCode)}>← Mes cartes</Link>
+        <Link to={back.depuis}>← {back.retour}</Link>
       </p>
       <PoolTitle id={pool.id} name={pool.name} />
 
@@ -111,7 +114,11 @@ export function PoolPage() {
               </h3>
               {/* Raccourci pour téléphone : le résumé, avec son bouton, est sous toutes les cartes. */}
               {contents.length > 0 && (
-                <Link to={proposalsPath(setCode)} className="pool__decks-shortcut">
+                <Link
+                  to={proposalsPath(setCode)}
+                  {...backState(poolPath(setCode, pool.id), pool.name)}
+                  className="pool__decks-shortcut"
+                >
                   Decks proposés →
                 </Link>
               )}
@@ -129,7 +136,11 @@ export function PoolPage() {
                   expliqués carte par carte.
                   {tokens > 0 && ' Les jetons ne comptent pas : ce sont des cartes annexes.'}
                 </p>
-                <Link to={proposalsPath(setCode)} className="button-like button-primary">
+                <Link
+                  to={proposalsPath(setCode)}
+                  {...backState(poolPath(setCode, pool.id), pool.name)}
+                  className="button-like button-primary"
+                >
                   Voir les decks proposés
                 </Link>
               </div>

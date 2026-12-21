@@ -119,6 +119,14 @@ describe('Mes cartes : toute la collection', () => {
     expect(
       screen.getByRole('link', { name: /Ajouter des cartes d'une autre extension/ }),
     ).toHaveAttribute('href', '/?pour=cartes');
+    expect(within(brumes).getByRole('link', { name: 'Galerie' })).toHaveClass('button-like');
+
+    // Les decks proposés ouverts d'ici ramènent à toute la collection, pas à l'extension.
+    await user.click(within(brumes).getByRole('link', { name: 'Decks proposés · 1 gardé' }));
+    expect(await screen.findByRole('link', { name: '← Mes cartes' })).toHaveAttribute(
+      'href',
+      '/mes-cartes',
+    );
   });
 
   it('cherche une carte, un lot ou une extension dans toute la collection', async () => {

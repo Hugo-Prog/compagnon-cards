@@ -79,6 +79,16 @@ function renderCard(number: string, cards: Card[] = [ours, loup, planeswalker]) 
 }
 
 describe('CardPage', () => {
+  it('distingue les mots-clés expliqués de ceux que le lexique n’a pas encore', async () => {
+    renderCard('1');
+    expect(await screen.findByRole('button', { name: 'Vol' })).toBeVisible();
+    expect(screen.getByText('Mystery')).toHaveAttribute(
+      'title',
+      'Pas encore expliqué dans le lexique de l’appli',
+    );
+    expect(screen.getByText(/ceux en pointillés ne sont pas encore dans le lexique/)).toBeVisible();
+  });
+
   it('dit que Scryfall est injoignable, sans parler de carte introuvable, et réessaie', async () => {
     const user = userEvent.setup();
     let essais = 0;

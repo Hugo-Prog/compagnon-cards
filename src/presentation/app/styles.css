@@ -615,11 +615,16 @@ a {
   border-radius: 999px;
 }
 
+/* Un mot-clé que le lexique n'explique pas encore : même taille, contour en pointillés. */
 .keyword--plain {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
   color: var(--texte);
+  cursor: help;
   background: var(--surface);
-  border: 1px solid var(--bordure);
+  border: 1px dashed var(--bordure-forte);
 }
 
 .keyword-definition {
@@ -1098,11 +1103,11 @@ a {
 
 .filter-chips {
   display: flex;
+  /* Toutes les pastilles restent visibles : elles passent à la ligne plutôt que de défiler. */
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.1rem 0 0.4rem;
   margin: 0 0 0.75rem;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .filter-chip {
@@ -5020,4 +5025,70 @@ button.collection__toggle {
   text-align: center;
   background: var(--apercu-accent);
   border-radius: var(--apercu-rayon);
+}
+
+/* --- Mes cartes et Decks : les espacements de la maquette --- */
+.layout--bandeau .mosaique {
+  margin-bottom: 0.75rem;
+}
+
+.collection .extension-onglets {
+  margin-bottom: 0.65rem;
+}
+
+.collection .collection__summary {
+  margin: 0 0 0.75rem;
+}
+
+.ext-carte .collection__body {
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem 0.75rem;
+}
+
+.ext-carte .collection__body .pool__buttons {
+  gap: 0.5rem;
+}
+
+/* L'illustration respire : le bandeau grandit, le titre et le crédit restent en bas. */
+.ext-bandeau {
+  min-height: 7.5rem;
+}
+
+.ext-bandeau__image {
+  width: 78%;
+  mask-image: linear-gradient(90deg, transparent 0%, black 32%);
+}
+
+.ext-bandeau__voile {
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--bandeau-rgb)) 0%,
+      rgb(var(--bandeau-rgb) / 70%) 28%,
+      rgb(var(--bandeau-rgb) / 0%) 62%
+    ),
+    linear-gradient(180deg, transparent 45%, rgb(0 0 0 / 55%) 100%);
+}
+
+/* Une extension repliée garde un bandeau plus bas. */
+.collection__toggle[aria-expanded='false'] .ext-bandeau {
+  min-height: 5.5rem;
+}
+
+@media (min-width: 64rem) {
+  .ext-bandeau {
+    min-height: 8.5rem;
+  }
+}
+
+.keywords__note {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+/* Les trois actions d'une extension tiennent sur une ligne, même sur téléphone. */
+.ext-carte .pool__buttons .button-like {
+  padding-inline: 0.8rem;
+  font-size: 0.95rem;
 }

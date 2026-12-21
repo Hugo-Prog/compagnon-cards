@@ -10,6 +10,7 @@ import { deckAuraStyle } from './aura';
 import { ManaCurve } from './ManaCurve';
 import { useProposals, useReserve } from './use-reserve';
 import { myCardsPath, proposalPath, proposalsPath, savedDeckPath } from '../app/paths';
+import { useBackTo } from '../app/use-back-to';
 
 /** Cartes d'une proposition (sorts et terrains spéciaux), comme les range un deck gardé. */
 const entriesOf = (p: DeckProposal) =>
@@ -70,11 +71,12 @@ export function ProposalsPage() {
   const total = poolSize(reserve.map(({ card, qty }) => ({ cardId: card.id, qty })));
   const proposals = useProposals(reserve, seed, ready && total > 0);
   const saved = useKeptDecks(setCode);
+  const back = useBackTo({ depuis: myCardsPath(setCode), retour: 'Mes cartes' });
 
   return (
     <section className="decks" aria-labelledby="titre-decks">
       <p>
-        <Link to={myCardsPath(setCode)}>← Mes cartes</Link>
+        <Link to={back.depuis}>← {back.retour}</Link>
       </p>
       <h3 id="titre-decks">Decks proposés</h3>
 

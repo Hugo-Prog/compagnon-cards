@@ -25,7 +25,12 @@ export function KeywordList({ keywords }: { keywords: readonly string[] }) {
           if (!definition) {
             return (
               <li key={keyword}>
-                <span className="keyword keyword--plain">{keyword}</span>
+                <span
+                  className="keyword keyword--plain"
+                  title="Pas encore expliqué dans le lexique de l’appli"
+                >
+                  {keyword}
+                </span>
               </li>
             );
           }
@@ -47,6 +52,12 @@ export function KeywordList({ keywords }: { keywords: readonly string[] }) {
           );
         })}
       </ul>
+      {keywords.some((k) => !findKeyword(glossary, k)) && (
+        <p className="keywords__note">
+          Touche un mot-clé pour sa définition ; ceux en pointillés ne sont pas encore dans le
+          lexique.
+        </p>
+      )}
       {openDefinition && (
         <div
           id={definitionId}
