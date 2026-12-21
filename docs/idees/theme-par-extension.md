@@ -75,15 +75,21 @@ illustration seule, intacte, crédit dans la même vue).
   l'extension posé depuis le bord du titre, transparent (l'illustration se voit à travers).
   Le symbole officiel de l'extension (SVG de Scryfall, tel quel sur une pastille claire), le
   titre dans la police de la fiche, le crédit de l'illustration.
-- **Sources** (menu ouvert par l'icône en haut à droite) : les plus représentatives (choisies
-  dans la galerie, sinon celles de la fiche, sinon les terrains), les terrains de l'extension,
-  au hasard parmi les marquantes, les favorites (les étoiles de la galerie de la Partie), ou
-  l'image de la personne (importée ou collée, partagée avec la Partie).
+- **Sources** (menu ouvert par l'icône en haut à droite) : « Mes favorites » (les étoiles de
+  l'extension, partagées avec la Partie ; sans étoile, les cartes de la fiche, sinon les
+  terrains), « Une carte choisie » (un choix fixe, touché dans la galerie), les terrains de
+  l'extension, au hasard parmi les marquantes, au hasard parmi toutes les cartes, ou « Mon
+  image » (importée ou collée, partagée avec la Partie).
 - **Affichage**, pour toutes les sources : « Unique » (une illustration au hasard) ou
-  « Défilement » (toutes à la suite, sans fin, arrêtées si l'on réduit les animations).
-- **Représentatives** : « Les choisir dans la galerie », dans le menu, fait passer la galerie
-  en mode choix ; un toucher sur une carte la marque d'une étoile (au plus 40, gardées sur
-  l'appareil).
+  « Défilement » (toutes à la suite, sans fin, à la vitesse choisie : lente, normale ou
+  rapide ; arrêtées si l'on réduit les animations).
+- **Favorites** : une seule liste d'étoiles par extension, pour le bandeau et la Partie. « Les
+  étoiler dans la galerie » ouvre la galerie en mode étoile, depuis n'importe quel onglet.
+- **Mon image** : « Bandeau seulement » (recadrée à la taille du bandeau) ou « Tout l'écran »
+  (en fond de l'extension, sous un dégradé transparent de sa couleur), cadrée dans une fenêtre :
+  entière ou remplissant l'écran, à gauche, au centre ou à droite, zoom, et l'on fait glisser.
+- **Illustrations hautes** (cartes sans bordure, sagas) : leur format est mesuré au
+  chargement ; plus hautes que larges, elles se montrent entières, calées à droite.
 - **Fiches** : `ambiances/<code>.json` (voir `ambiances/README.md`) : couleurs, police libre
   (Bangers, Cinzel, Michroma, Oranienbaum, Marcellus SC, licence OFL, servies par l'appli),
   décor étoilé, cartes représentatives. Plusieurs styles possibles (Final Fantasy : « Logo
@@ -103,3 +109,18 @@ illustration seule, intacte, crédit dans la même vue).
   cartes » reste la collection complète.
 - Sur grand écran, la galerie garde des cartes d'une taille lisible et en met autant par ligne
   que la place le permet (sept sur un écran de 1440 pixels) ; trois sur téléphone.
+
+### Cohérence des écrans (maquette v5 validée le 21 décembre 2026)
+
+- **Mes cartes** et **Decks** : un bandeau fait des illustrations des extensions de la
+  collection, puis chaque extension sous son petit bandeau, à ses couleurs et dans sa police.
+  Les decks proposés ouverts depuis Mes cartes y ramènent.
+- **Le lot** s'ouvre dans le cadre de son extension (bandeau compact, onglets) : un seul champ
+  de saisie (numéro, « MAR 12 » ou nom), l'appareil photo à côté, le reste dans « ⋯ ».
+- **Réglages** : Sombre ou Clair, puis l'ambiance de l'extension ouverte, la classique partout,
+  ou celle d'une extension partout, choisie dans une fenêtre d'aperçus. Un style au ton imposé
+  (Logo blanc, Avatar) grise le mode, avec une phrase qui dit pourquoi. Les anciennes ambiances
+  dessinées « Toile » et « Espace » passent aux styles Spider-Man et Star Trek.
+- **Partie** : le fond d'un joueur en pastilles (favorites, marquantes, toutes, choisie),
+  « Quitter » dans la barre du bas, le menu en tuiles.
+- **Galerie** : un zoom − / + règle la taille des cartes (gardé sur l'appareil).
