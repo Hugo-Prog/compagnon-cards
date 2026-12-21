@@ -3527,7 +3527,8 @@ button.collection__toggle {
 .recadrage {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  /* Au-dessus du menu du bandeau (60), d'où on l'ouvre en important ou collant une image. */
+  z-index: 70;
   display: grid;
   place-items: center;
   padding: 1rem;
