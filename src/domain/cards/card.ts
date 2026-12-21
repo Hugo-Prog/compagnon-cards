@@ -85,6 +85,12 @@ export interface Card {
    * Scryfall. Absent des cartes gardées avant son ajout.
    */
   illustrationId?: string | undefined;
+  /**
+   * Vrai si Scryfall marque la carte comme un moment clé de l'histoire de son extension
+   * (`story_spotlight`). Faux par défaut ; absent des cartes gardées avant son ajout
+   * (21 décembre 2026) : on ne sait alors pas si elle en est une.
+   */
+  storySpotlight?: boolean | undefined;
   /** Disposition Scryfall (« normal », « transform », « modal_dfc », « split »…). */
   layout: string;
   /** Images de la carte ; absentes pour une carte recto verso (images par face). */
@@ -133,6 +139,30 @@ export function frontImages(card: Card): CardImages | undefined {
  */
 export function frontTypeLine(card: Pick<Card, 'typeLine' | 'faces'>): string {
   return card.faces?.[0]?.typeLine ?? card.typeLine.split(' // ')[0] ?? '';
+}
+
+/** Cartes qui illustrent un moment clé de l'histoire de leur extension, dans leur ordre. */
+export function storyCards(cards: readonly Card[]): Card[] {
+  return cards.filter((card) => card.storySpotlight === true);
+}
+
+/**
+ * Vrai si l'on ne sait pas quelles cartes racontent l'histoire : au moins une carte ne porte
+ * pas l'information (gardée en cache avant son ajout). Une seule suffit, car les cartes d'une
+ * extension bonus, rangées sous leur propre code, peuvent avoir été renouvelées sans celles
+ * de l'extension principale.
+ */
+export function lacksStoryInfo(cards: readonly Card[]): boolean {
+  return cards.some((card) => card.storySpotlight === undefined);
+}
+
+/**
+ * Images entières de toutes les faces visibles d'une carte : la carte elle-même, ou chacune
+ * des faces d'une carte recto verso.
+ */
+export function allFaceImages(card: Card): CardImages[] {
+  if (card.images) return [card.images];
+  return (card.faces ?? []).flatMap((face) => (face.images ? [face.images] : []));
 }
 
 /** Mises en page Scryfall des cartes qui ne se jouent pas dans un deck. */

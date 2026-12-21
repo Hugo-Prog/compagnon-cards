@@ -1,6 +1,7 @@
 /**
  * Scryfall simulé pour les tests de bout en bout, avec de fausses images en SVG :
- * - « Aube des Cendres » (aaa), 8 cartes écrites à la main ;
+ * - « Aube des Cendres » (aaa), 8 cartes écrites à la main, dont deux marquées comme
+ *   moments de l'histoire (`story_spotlight`) ;
  * - « Brumes de Test » (bbb), 60 cartes fabriquées, assez pour proposer des decks,
  *   et son extension bonus « Bonus des Brumes » (bbx), 2 cartes ;
  * - « Invités des Brumes » (inv), 3 cartes, rattachée à aucune extension.
@@ -24,6 +25,9 @@ const COULEURS = ['W', 'U', 'B', 'R', 'G'] as const;
 const SYMBOLES = ['W', 'U', 'B', 'R', 'G', 'C', 'T', '1', '2', '3', '4', '5'];
 
 export const EXTENSION = { code: 'aaa', nom: 'Aube des Cendres', cartes: NOMS.length };
+
+/** Numéros des cartes de « Aube des Cendres » qui racontent son histoire. */
+export const CARTES_HISTOIRE = [2, 7];
 
 /** Nom anglais fictif : le nom français sans accents. */
 const sansAccents = (texte: string) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -49,6 +53,7 @@ function carte(n: number) {
     rarity: ['common', 'uncommon', 'rare', 'mythic'][n % 4],
     booster: true,
     artist: 'Artiste Fictif',
+    story_spotlight: CARTES_HISTOIRE.includes(n),
     layout: 'normal',
     image_status: 'highres_scan',
     image_uris: {

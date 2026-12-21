@@ -132,4 +132,17 @@ describe('createLoadSetCards', () => {
     expect(result.cards[0]?.id).toBe('neuve');
     expect(store.entries.tst?.format).toBe(CARDS_FORMAT);
   });
+
+  it('renouvelle un cache d’avant le marquage des moments de l’histoire (format 2)', async () => {
+    const fetchSetCards = vi.fn(() =>
+      Promise.resolve([makeCard({ id: 'neuve', storySpotlight: true })]),
+    );
+    const store = memoryStore({
+      tst: { cards: [makeCard({ id: 'vieille' })], fetchedAt: maintenant, format: 2 },
+    });
+    const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
+
+    expect(CARDS_FORMAT).toBeGreaterThan(2);
+    expect(result.cards[0]?.storySpotlight).toBe(true);
+  });
 });

@@ -18,6 +18,12 @@ export interface CardsState {
   /** Filtres de la galerie, par code d'extension. */
   filtersBySet: Partial<Record<string, CardFilters>>;
   load: (setCode: string) => Promise<void>;
+  /**
+   * Recharge les cartes d'une extension déjà chargées. Le cas d'usage garde sa politique de
+   * cache : un cache encore valide est resservi, un cache d'un ancien format est renouvelé
+   * (et resservi s'il n'y a pas de réseau).
+   */
+  reload: (setCode: string) => Promise<void>;
   setFilters: (setCode: string, patch: Partial<CardFilters>) => void;
   resetFilters: (setCode: string) => void;
 }
@@ -65,6 +71,12 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           errorMessage: isOffline() ? CARDS_OFFLINE_MESSAGE : CARDS_ERROR_MESSAGE,
         });
       }
+    },
+
+    async reload(setCode) {
+      if (get().bySet[setCode]?.status === 'loading') return;
+      set((s) => ({ bySet: { ...s.bySet, [setCode]: undefined } }));
+      await get().load(setCode);
     },
 
     setFilters(setCode, patch) {

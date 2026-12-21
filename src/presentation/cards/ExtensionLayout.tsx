@@ -49,6 +49,8 @@ export function ExtensionLayout() {
   const title = setInfo?.name ?? setCode.toUpperCase();
   const owned = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
   const onGallery = /^\/extensions\/[^/]+\/?$/.test(pathname);
+  // Les cartes de l'histoire s'ouvrent depuis la galerie : l'onglet Galerie reste actif.
+  const onStory = /^\/extensions\/[^/]+\/histoire\/?$/.test(pathname);
   // « Mes cartes » reste l'onglet actif dans un lot et sur les decks proposés, qu'on ouvre
   // depuis ses lots.
   const onMyCards = /\/(mes-cartes(\/[^/]+)?|decks\/propositions)\/?$/.test(pathname);
@@ -133,9 +135,12 @@ export function ExtensionLayout() {
         }
       />
       <nav className="extension-onglets" aria-label="Sections de l’extension">
-        <NavLink to={`/extensions/${setCode}`} end>
+        <Link
+          to={`/extensions/${setCode}`}
+          aria-current={onGallery || onStory ? 'page' : undefined}
+        >
           Galerie
-        </NavLink>
+        </Link>
         <Link
           to={myCardsPath(setCode)}
           className="gallery__my-cards"

@@ -84,6 +84,8 @@ export function toCard(card: ScryfallCard): Card {
     fullArt: card.full_art,
     // Une recto verso porte l'illustration de chaque face : celle de la face visible.
     illustrationId: card.illustration_id ?? card.card_faces?.[0]?.illustration_id,
+    // Toujours renseigné pour une carte fraîchement chargée : absent, il signale un ancien cache.
+    storySpotlight: card.story_spotlight ?? false,
     layout: card.layout,
     images: toImages(card.image_uris),
     faces: faces?.map(toFace),

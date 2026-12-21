@@ -1,14 +1,20 @@
 import { useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import {
+  displayName,
+  frontImages,
+  lacksStoryInfo,
+  storyCards,
+  type Card,
+} from '../../domain/cards/card';
 import { backdropKey } from '../../domain/game/card-backdrop';
 import { formatShortDate } from '../format';
 import { useCollectionStore, useServices } from '../app/services';
 import { quantityOf, type Pool } from '../../domain/collection/pool';
 import { GalleryFilters } from './GalleryFilters';
 import { useSetCards } from './use-set-cards';
-import { cardPath, poolPath } from '../app/paths';
+import { cardPath, poolPath, storyPath } from '../app/paths';
 import { useExtensionContext } from './ExtensionLayout';
 import { toggleFavoriteCard, useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CardZoom } from './CardZoom';
@@ -125,9 +131,12 @@ export function GalleryPage() {
             />
           )}
           <div className="gallery__barre-compte">
-            <p className="gallery__count" aria-live="polite">
-              {visible.length} carte{visible.length > 1 ? 's' : ''} sur {entry.cards.length}
-            </p>
+            <div className="gallery__compte">
+              <p className="gallery__count" aria-live="polite">
+                {visible.length} carte{visible.length > 1 ? 's' : ''} sur {entry.cards.length}
+              </p>
+              {picking === null && !addingTo && <StoryLink cards={entry.cards} setCode={setCode} />}
+            </div>
             <CardZoom />
           </div>
           {visible.length === 0 ? (
@@ -165,6 +174,21 @@ export function GalleryPage() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Lien discret vers les cartes qui racontent l'histoire de l'extension : affiché s'il y en a,
+ * ou si l'on ne sait pas encore (cartes gardées avant ce marquage), sans nombre alors.
+ */
+function StoryLink({ cards, setCode }: { cards: readonly Card[]; setCode: string }) {
+  const unknown = lacksStoryInfo(cards);
+  const count = storyCards(cards).length;
+  if (!unknown && count === 0) return null;
+  return (
+    <Link to={storyPath(setCode)} className="gallery__histoire">
+      Cartes de l’histoire{unknown ? '' : ` (${String(count)})`}
+    </Link>
   );
 }
 

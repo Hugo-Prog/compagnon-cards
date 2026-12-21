@@ -29,6 +29,12 @@ export function cardPath(card: Pick<Card, 'set' | 'collectorNumber'>, setCode = 
   return `/extensions/${setCode}/cartes/${encodeURIComponent(collectorLabel(card, setCode))}`;
 }
 
+/**
+ * Écran de contrôle des cartes qui racontent l'histoire d'une extension (marquées
+ * `story_spotlight` par Scryfall).
+ */
+export const storyPath = (setCode: string) => `/extensions/${setCode}/histoire`;
+
 /** Adresse de « Mes cartes » d'une extension, et d'un de ses lots. */
 export const myCardsPath = (setCode: string) => `/extensions/${setCode}/mes-cartes`;
 export const poolPath = (setCode: string, poolId: string) =>

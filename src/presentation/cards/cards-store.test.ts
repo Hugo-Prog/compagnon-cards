@@ -21,6 +21,27 @@ describe('createCardsStore', () => {
     expect(store.getState().bySet.tst).toMatchObject({ status: 'ready', source: 'network' });
   });
 
+  it('recharge les cartes d’une extension déjà chargée', async () => {
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce({ ...resultat, source: 'stale-cache' })
+      .mockResolvedValueOnce(resultat);
+    const store = createCardsStore(load);
+    await store.getState().load('tst');
+    expect(store.getState().bySet.tst?.source).toBe('stale-cache');
+
+    await store.getState().reload('tst');
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(store.getState().bySet.tst).toMatchObject({ status: 'ready', source: 'network' });
+  });
+
+  it('ne relance pas un chargement en cours', async () => {
+    const load = vi.fn(() => Promise.resolve(resultat));
+    const store = createCardsStore(load);
+    await Promise.all([store.getState().load('tst'), store.getState().reload('tst')]);
+    expect(load).toHaveBeenCalledOnce();
+  });
+
   it('passe en erreur avec un message lisible', async () => {
     const store = createCardsStore(() => Promise.reject(new Error('technique')));
     await store.getState().load('tst');

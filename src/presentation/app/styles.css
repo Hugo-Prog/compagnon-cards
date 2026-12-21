@@ -4990,6 +4990,88 @@ button.collection__toggle {
   justify-content: space-between;
 }
 
+/* Le compteur et, à côté, le lien discret vers les cartes de l'histoire. */
+.gallery__compte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+
+.gallery__compte p {
+  margin: 0;
+}
+
+.gallery__histoire {
+  font-size: 0.875rem;
+  color: var(--texte-doux);
+}
+
+/* --- Cartes de l'histoire : écran de contrôle des illustrations --- */
+.histoire__intro,
+.histoire__compte {
+  color: var(--texte-doux);
+}
+
+.histoire__ancien {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.histoire__ancien p {
+  margin: 0;
+}
+
+/* Cartes en grand (images « normal »), pour juger l'illustration. */
+.histoire__grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: 1rem 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .histoire__grille {
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  }
+}
+
+/* Une recto verso montre ses deux faces côte à côte, sur deux colonnes. */
+.histoire__carte[data-faces] {
+  grid-column: span 2;
+}
+
+.histoire__lien {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Les images gardent leurs proportions : aucune déformation ni recadrage. */
+.histoire__lien img {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  border-radius: 4.75% / 3.5%;
+}
+
+.histoire__lien .gallery__placeholder {
+  flex: 1;
+}
+
+.histoire__nom {
+  margin: 0.4rem 0 0;
+  font-weight: 600;
+}
+
+.histoire__artiste {
+  margin: 0.1rem 0 0;
+  font-size: 0.875rem;
+  color: var(--texte-doux);
+}
+
 .zoom-cartes {
   display: flex;
   gap: 0.4rem;

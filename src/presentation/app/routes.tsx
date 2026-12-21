@@ -13,6 +13,7 @@ import { RouteError } from './RouteError';
 const page = {
   card: lazyPage(() => import('../cards/CardPage').then((m) => m.CardPage)),
   gallery: lazyPage(() => import('../cards/GalleryPage').then((m) => m.GalleryPage)),
+  story: lazyPage(() => import('../cards/StoryCardsPage').then((m) => m.StoryCardsPage)),
   collection: lazyPage(() => import('../collection/CollectionPage').then((m) => m.CollectionPage)),
   myCards: lazyPage(() => import('../collection/MyCardsPage').then((m) => m.MyCardsPage)),
   pool: lazyPage(() => import('../collection/PoolPage').then((m) => m.PoolPage)),
@@ -50,6 +51,8 @@ export const routes: RouteObject[] = [
             lazy: page.extension,
             children: [
               { index: true, lazy: page.gallery },
+              // Écran de contrôle : les cartes qui racontent l'histoire de l'extension.
+              { path: 'histoire', lazy: page.story },
               { path: 'mes-cartes', lazy: page.myCards },
               // Un lot s'ouvre dans le cadre de son extension (bandeau compact, onglets).
               { path: 'mes-cartes/:poolId', lazy: page.pool },
