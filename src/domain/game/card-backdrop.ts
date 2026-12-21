@@ -186,6 +186,41 @@ export function copyrightOf(
 }
 
 /**
+ * Le copyright d'une carte précise, montrée en illustration seule : l'ayant droit par l'extension
+ * de la carte (une feuille bonus), puis par celle ouverte, et Wizards (voir `copyrightOf`).
+ */
+export function cardCopyright(
+  card: Card,
+  set: { code?: string | undefined; name: string },
+  universesBeyondSet: boolean,
+): string {
+  return copyrightOf(universesBeyondSet || isUniversesBeyond(card, set.name), set.name, [
+    card.set,
+    set.code,
+  ]);
+}
+
+/**
+ * Le copyright de plusieurs illustrations montrées ensemble : leurs ayants droit, chacun une
+ * fois, puis Wizards.
+ */
+export function mergeCopyrights(copyrights: readonly string[]): string {
+  const holders = [
+    ...new Set(
+      copyrights
+        .map((c) =>
+          c
+            .replace(`, ${WIZARDS_COPYRIGHT}`, '')
+            .replace(`${WIZARDS_COPYRIGHT}, `, '')
+            .replace(WIZARDS_COPYRIGHT, ''),
+        )
+        .filter((h) => h !== ''),
+    ),
+  ];
+  return [...holders, WIZARDS_COPYRIGHT].join(', ');
+}
+
+/**
  * Vrai pour une extension Universes Beyond : nom ou code connu, ou une de ses cartes marquée du
  * triangle.
  */
@@ -209,9 +244,7 @@ export function backdropForCard(
 ): CardBackdrop | undefined {
   const images = frontImages(card);
   if (!images) return undefined;
-  const universesBeyond = universesBeyondSet || isUniversesBeyond(card, setName);
-  // L'ayant droit : par l'extension de la carte (une feuille bonus), puis par celle ouverte.
-  const copyright = copyrightOf(universesBeyond, setName, [card.set, setCode]);
+  const copyright = cardCopyright(card, { code: setCode, name: setName }, universesBeyondSet);
   // Artiste inconnu : la carte entière, dont la ligne du bas le nomme.
   if (card.artist === undefined) {
     return { kind: 'vedette', card, image: images.normal };

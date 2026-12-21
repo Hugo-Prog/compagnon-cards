@@ -50,11 +50,17 @@ test('Partie : l’illustration d’une carte de son extension en fond, choisie 
   await menu.getByRole('button', { name: 'Choisir l’illustration de Moi' }).click();
   const grille = menu.getByRole('list', { name: `Illustrations de ${GRANDE_EXTENSION.nom}` });
   await expect(grille).toBeVisible();
+  // Les illustrations seules, avec leur artiste dessous et le copyright dans le pied.
+  await expect(grille.locator('img').first()).toHaveAttribute('src', /art_crop\//);
+  await expect(grille.getByText('Illustration : Artiste Fictif').first()).toBeVisible();
+  await expect(
+    menu.getByText('Illustrations seules, non modifiées · ™ & © Wizards of the Coast'),
+  ).toBeVisible();
   // Une carte qui n'est pas déjà le fond (sinon le test ne prouverait rien), retrouvée ensuite
   // par son nom : une fois choisie, elle devient la carte en fond (« aria-current »).
   const libelle =
     (await grille
-      .locator('.galerie__choix:not([aria-current="true"])')
+      .locator('.illustrations__bouton:not([aria-current="true"])')
       .nth(3)
       .getAttribute('aria-label')) ?? '';
   const tuile = grille.getByRole('button', { name: libelle, exact: true });

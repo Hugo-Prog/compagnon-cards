@@ -7,7 +7,9 @@ import {
   backdropKey,
   backdropPool,
   cardBackdrop,
+  cardCopyright,
   copyrightOf,
+  mergeCopyrights,
   UNKNOWN_RIGHTS_HOLDERS,
   drawAnother,
   galleryCards,
@@ -221,6 +223,36 @@ describe('fond tiré des cartes : illustration et crédit', () => {
       image: 'https://cards.example.test/normal/c1.jpg',
     });
     expect(backdropForCard(carte(2, { images: undefined }), TEST.name, false)).toBeUndefined();
+  });
+});
+
+describe('fond tiré des cartes : copyright de plusieurs illustrations', () => {
+  it('donne le copyright d’une carte par son extension, puis par celle ouverte', () => {
+    const classique = makeCard({ set: 'tst' });
+    expect(cardCopyright(classique, { code: 'tst', name: 'Extension de test' }, false)).toBe(
+      WIZARDS_COPYRIGHT,
+    );
+    // Une carte d'une feuille bonus Marvel, ouverte depuis une extension classique.
+    const bonus = makeCard({ set: 'spm', securityStamp: 'triangle' });
+    expect(cardCopyright(bonus, { code: 'tst', name: 'Extension de test' }, false)).toBe(
+      `© MARVEL, ${WIZARDS_COPYRIGHT}`,
+    );
+    // Une licence inconnue de l'appli : les ayants droit, sans les nommer.
+    expect(cardCopyright(classique, { code: 'zzz', name: 'Licence nouvelle' }, true)).toBe(
+      `${WIZARDS_COPYRIGHT}, ${UNKNOWN_RIGHTS_HOLDERS}`,
+    );
+  });
+
+  it('réunit les ayants droit, chacun une fois, puis Wizards', () => {
+    expect(mergeCopyrights([WIZARDS_COPYRIGHT, WIZARDS_COPYRIGHT])).toBe(WIZARDS_COPYRIGHT);
+    expect(
+      mergeCopyrights([
+        `© MARVEL, ${WIZARDS_COPYRIGHT}`,
+        WIZARDS_COPYRIGHT,
+        `© MARVEL, ${WIZARDS_COPYRIGHT}`,
+        `${WIZARDS_COPYRIGHT}, ${UNKNOWN_RIGHTS_HOLDERS}`,
+      ]),
+    ).toBe(`© MARVEL, ${UNKNOWN_RIGHTS_HOLDERS}, ${WIZARDS_COPYRIGHT}`);
   });
 });
 

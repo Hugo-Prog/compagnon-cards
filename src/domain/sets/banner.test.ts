@@ -4,9 +4,12 @@ import { makeCard } from '../../test/fixtures';
 import {
   artistsOf,
   bannerCards,
+  conveyorAdvance,
+  conveyorOrder,
+  conveyorWindow,
   KEYWORD_WEIGHT,
   landCards,
-  MAX_SCROLLING,
+  nextOnConveyor,
   pickWeightedBySeed,
   representativeCards,
 } from './banner';
@@ -96,29 +99,63 @@ describe('bandeau : le choix des illustrations', () => {
     const r = bannerCards(cartes, 'tst', { source: 'all', display: 'scroll', seed: 0 });
     expect(r).toMatchObject({ source: 'all', scrolling: true });
     // Comme la galerie des fonds : sans les terrains de base.
-    expect(r.cards.map((c) => c.id)).toEqual(['c1', 'c2']);
+    expect(r.cards.map((c) => c.id).sort()).toEqual(['c1', 'c2']);
   });
 
-  it('passe aux terrains sans fiche, et un terrain au hasard selon la graine', () => {
+  it('passe aux marquantes sans étoile ni fiche, une au hasard selon la graine', () => {
+    // Décision de Hugo (21 décembre 2026) : plus les terrains, les cartes marquantes.
     const r = bannerCards(cartes, 'tst', { source: 'favorites', display: 'one', seed: 0.9 });
-    expect(r.source).toBe('lands');
-    expect(r.cards.map((c) => c.id)).toEqual(['c11']);
+    expect(r.source).toBe('emblematic');
+    // Moins de six marquantes : toutes les cartes de l'extension, sans terrain de base.
+    expect(r.cards.map((c) => c.id)).toEqual(['c2']);
+    const debut = bannerCards(cartes, 'tst', { source: 'favorites', display: 'one', seed: 0 });
+    expect(debut.cards.map((c) => c.id)).toEqual(['c1']);
+  });
+
+  it('fait défiler toutes les marquantes sans étoile, et les terrains s’il n’y en a aucune', () => {
+    const rares = Array.from({ length: 8 }, (_, i) => carte(i + 1, { rarity: 'rare' }));
+    const r = bannerCards([...rares, carte(50), terrain(60)], 'tst', {
+      source: 'favorites',
+      display: 'scroll',
+      seed: 0.3,
+    });
+    expect(r).toMatchObject({ source: 'emblematic', scrolling: true, available: 8 });
+    expect(r.cards.map((c) => c.id).sort()).toEqual(rares.map((c) => c.id).sort());
+    // Rien que des terrains de base (jamais marquants) : les terrains.
+    const terrains = bannerCards([terrain(10), terrain(11)], 'tst', {
+      source: 'favorites',
+      display: 'one',
+      seed: 0,
+    });
+    expect(terrains.source).toBe('lands');
+    // « Choisie », sans carte choisie ni étoile : le même repli.
+    const choisie = bannerCards(
+      cartes,
+      'tst',
+      { source: 'chosen', display: 'one', seed: 0 },
+      { chosen: null },
+    );
+    expect(choisie.source).toBe('emblematic');
   });
 
   it('fait défiler tous les terrains quand on le demande', () => {
     const r = bannerCards(cartes, 'tst', { source: 'lands', display: 'scroll', seed: 0 });
     expect(r).toMatchObject({ source: 'lands', scrolling: true, available: 2 });
-    expect(r.cards.map((c) => c.id)).toEqual(['c10', 'c11']);
+    expect(r.cards.map((c) => c.id).sort()).toEqual(['c10', 'c11']);
   });
 
-  it('dit combien d’illustrations la source propose, au-delà de ce qui défile', () => {
-    const beaucoup = Array.from({ length: MAX_SCROLLING + 6 }, (_, i) => terrain(100 + i));
+  it('met toute la source sur le tapis, dans un ordre que mélange la graine', () => {
+    const beaucoup = Array.from({ length: 30 }, (_, i) => terrain(100 + i));
     const r = bannerCards(beaucoup, 'tst', { source: 'lands', display: 'scroll', seed: 0.5 });
-    expect(r.cards).toHaveLength(MAX_SCROLLING);
-    expect(r.available).toBe(MAX_SCROLLING + 6);
-    // La graine choisit où commence la bande.
-    const autre = bannerCards(beaucoup, 'tst', { source: 'lands', display: 'scroll', seed: 0 });
-    expect(autre.cards[0]?.id).not.toBe(r.cards[0]?.id);
+    // Toutes, chacune une fois : le tapis finit par les montrer toutes.
+    expect(r.cards).toHaveLength(30);
+    expect(r.available).toBe(30);
+    expect(new Set(r.cards.map((c) => c.id)).size).toBe(30);
+    // La même graine redonne le même ordre ; une autre graine, un autre ordre.
+    const encore = bannerCards(beaucoup, 'tst', { source: 'lands', display: 'scroll', seed: 0.5 });
+    expect(encore.cards.map((c) => c.id)).toEqual(r.cards.map((c) => c.id));
+    const autre = bannerCards(beaucoup, 'tst', { source: 'lands', display: 'scroll', seed: 0.1 });
+    expect(autre.cards.map((c) => c.id)).not.toEqual(r.cards.map((c) => c.id));
   });
 
   it('prend les cartes marquantes, sans terrain de base', () => {
@@ -127,7 +164,7 @@ describe('bandeau : le choix des illustrations', () => {
     expect(r.cards[0]?.typeLine).not.toMatch(/Basic/);
   });
 
-  it('prend les favorites, ou les terrains sans favorite', () => {
+  it('prend les favorites, ou les marquantes sans favorite', () => {
     const favorites = bannerCards(
       cartes,
       'tst',
@@ -136,7 +173,7 @@ describe('bandeau : le choix des illustrations', () => {
     );
     expect(favorites.cards.map((c) => c.id)).toEqual(['c2']);
     const none = bannerCards(cartes, 'tst', { source: 'favorites', display: 'one', seed: 0 });
-    expect(none.source).toBe('lands');
+    expect(none.source).toBe('emblematic');
   });
 
   it('se rabat sur les cartes marquantes dans une extension sans terrain', () => {
@@ -182,6 +219,71 @@ describe('bandeau : le choix des illustrations', () => {
     expect(
       artistsOf([carte(1), carte(2, { artist: 'Artiste 1' }), carte(3, { artist: undefined })]),
     ).toEqual(['Artiste 1']);
+  });
+});
+
+describe('bandeau : le tapis roulant', () => {
+  it('mélange l’ordre selon la graine, sans perdre ni doubler une illustration', () => {
+    const lettres = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const ordre = conveyorOrder(lettres, 0.42);
+    expect([...ordre].sort()).toEqual(lettres);
+    expect(conveyorOrder(lettres, 0.42)).toEqual(ordre);
+    expect(conveyorOrder(lettres, 0.43)).not.toEqual(ordre);
+    // Le tableau d'origine n'est pas touché.
+    expect(lettres).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+  });
+
+  it('passe à l’illustration suivante, puis revient à la première après la dernière', () => {
+    expect(nextOnConveyor(0, 3)).toBe(1);
+    expect(nextOnConveyor(2, 3)).toBe(0);
+    expect(nextOnConveyor(0, 0)).toBe(0);
+  });
+
+  /** Les illustrations posées, dans l'ordre de la fenêtre. */
+  const posees = (...args: Parameters<typeof conveyorWindow>) =>
+    conveyorWindow(...args).map((p) => p.index);
+
+  it('donne la fenêtre visible et préchargée, qui avance d’une place à chaque sortie', () => {
+    expect(posees(0, 4, 10)).toEqual([0, 1, 2, 3]);
+    // Une illustration sortie : la suivante de l'ordre entre au bout.
+    expect(posees(1, 4, 10)).toEqual([1, 2, 3, 4]);
+    // Après la dernière, on revient au début, sans fin.
+    expect(posees(8, 4, 10)).toEqual([8, 9, 0, 1]);
+    expect(posees(23, 3, 10)).toEqual([3, 4, 5]);
+    // Chaque place garde sa position sur le tapis, qui ne revient jamais en arrière.
+    expect(conveyorWindow(8, 4, 10).map((p) => p.position)).toEqual([8, 9, 10, 11]);
+  });
+
+  it('répète une source plus courte que la fenêtre, et ne donne rien sans illustration', () => {
+    expect(posees(0, 5, 2)).toEqual([0, 1, 0, 1, 0]);
+    expect(posees(1, 3, 1)).toEqual([0, 0, 0]);
+    expect(posees(4, 3, 0)).toEqual([]);
+    expect(posees(0, 0, 5)).toEqual([]);
+  });
+
+  it('passe une illustration écartée sans déplacer celles posées avant elle', () => {
+    // Au deuxième tour (position 23), l'illustration 5 casse : 3 et 4 restent à leur place.
+    const avant = conveyorWindow(23, 4, 10);
+    const apres = conveyorWindow(23, 4, 10, new Set([5]));
+    expect(apres.slice(0, 2)).toEqual(avant.slice(0, 2));
+    expect(apres.map((p) => p.index)).toEqual([3, 4, 6, 7]);
+    expect(apres.map((p) => p.position)).toEqual([23, 24, 26, 27]);
+    // Écartée hors de la fenêtre : rien ne change à ce qu'on voit.
+    expect(conveyorWindow(23, 4, 10, new Set([9]))).toEqual(avant);
+    // Une écartée en tête est passée ; toutes écartées : plus rien.
+    expect(posees(3, 2, 10, new Set([3]))).toEqual([4, 5]);
+    expect(posees(0, 3, 2, new Set([0, 1]))).toEqual([]);
+    expect(posees(0, 3, 3, new Set([1]))).toEqual([0, 2, 0]);
+  });
+
+  it('avance la tête jusqu’à l’illustration gardée suivante', () => {
+    expect(conveyorAdvance(0, 10)).toBe(1);
+    expect(conveyorAdvance(9, 10)).toBe(10);
+    expect(conveyorAdvance(23, 10, new Set([4, 5]))).toBe(26);
+    // La tête elle-même écartée : on part de la première gardée.
+    expect(conveyorAdvance(3, 10, new Set([3]))).toBe(5);
+    expect(conveyorAdvance(0, 1)).toBe(1);
+    expect(conveyorAdvance(2, 0)).toBe(3);
   });
 });
 
@@ -246,14 +348,47 @@ describe('bandeau : les marquantes qui portent un mot-clé', () => {
     expect(frequence(['Kirk'])).toBeCloseTo(1 / 6, 2);
   });
 
-  it('ne change rien au défilement, ni aux autres sources', () => {
-    const defile = bannerCards(
-      marquantes,
-      'tst',
-      { source: 'emblematic', display: 'scroll', seed: 0.5 },
-      { keywords: ['Spider-Man'] },
-    );
-    expect(defile.cards).toHaveLength(6);
+  it('la met plus souvent en tête du tapis roulant, sans retirer aucune marquante', () => {
+    const defile = (seed: number, keywords?: readonly string[]) =>
+      bannerCards(
+        marquantes,
+        'tst',
+        { source: 'emblematic', display: 'scroll', seed },
+        { keywords },
+      );
+    const r = defile(0.5, ['Spider-Man']);
+    expect(r).toMatchObject({ source: 'emblematic', scrolling: true, available: 6 });
+    expect(r.cards.map((c) => c.id).sort()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6']);
+    // La même graine redonne le même ordre.
+    expect(defile(0.5, ['Spider-Man']).cards).toEqual(r.cards);
+    const enTete = (keywords?: readonly string[]) =>
+      tirages.filter((seed) => defile(seed, keywords).cards[0]?.id === 'c1').length /
+      tirages.length;
+    expect(enTete(['Spider-Man'])).toBeCloseTo(KEYWORD_WEIGHT / (KEYWORD_WEIGHT + 5), 1);
+    expect(enTete(undefined)).toBeCloseTo(1 / 6, 1);
+    // Un mot-clé qu'aucune carte ne porte : le même tapis que sans mot-clé.
+    expect(defile(0.5, ['Kirk']).cards).toEqual(defile(0.5).cards);
+  });
+
+  it('pèse aussi dans le repli des favorites et des terrains sur les marquantes', () => {
+    const enTete = (source: 'favorites' | 'lands', display: 'one' | 'scroll') =>
+      tirages.filter((seed) => {
+        const r = bannerCards(
+          marquantes,
+          'tst',
+          { source, display, seed },
+          { keywords: ['Spider-Man'] },
+        );
+        expect(r.source).toBe('emblematic');
+        return r.cards[0]?.id === 'c1';
+      }).length / tirages.length;
+    const attendu = KEYWORD_WEIGHT / (KEYWORD_WEIGHT + 5);
+    expect(enTete('favorites', 'one')).toBeCloseTo(attendu, 2);
+    expect(enTete('favorites', 'scroll')).toBeCloseTo(attendu, 1);
+    expect(enTete('lands', 'one')).toBeCloseTo(attendu, 2);
+  });
+
+  it('ne change rien aux autres sources', () => {
     const toutes = bannerCards(
       marquantes,
       'tst',
@@ -273,5 +408,25 @@ describe('bandeau : les marquantes qui portent un mot-clé', () => {
     expect(pickWeightedBySeed([a, b], 0.8, poids)?.id).toBe('c2');
     expect(pickWeightedBySeed([a, b], 0.99, () => 0)?.id).toBe('c2');
     expect(pickWeightedBySeed([], 0.5, poids)).toBeUndefined();
+  });
+
+  it('ordonne le tapis au prorata des poids, déterministe, sans perdre de carte', () => {
+    const lettres = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const poids = (l: string) => (l === 'h' ? 4 : 1);
+    const ordre = conveyorOrder(lettres, 0.42, poids);
+    expect([...ordre].sort()).toEqual(lettres);
+    expect(conveyorOrder(lettres, 0.42, poids)).toEqual(ordre);
+    expect(lettres).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+    // « h » (poids 4) passe en tête 4 fois sur 4 + 7 = 11.
+    const graines = Array.from({ length: 2000 }, (_, i) => (i + 0.5) / 2000);
+    const enTete =
+      graines.filter((g) => conveyorOrder(lettres, g, poids)[0] === 'h').length / graines.length;
+    expect(enTete).toBeCloseTo(4 / 11, 1);
+    // Des poids tous égaux : le même mélange que sans poids.
+    expect(conveyorOrder(lettres, 0.42, () => 2)).toEqual(conveyorOrder(lettres, 0.42));
+    // Des poids nuls passent après les autres, dans l'ordre reçu.
+    const nuls = conveyorOrder(lettres, 0.42, (l) => (l === 'a' || l === 'b' ? 1 : 0));
+    expect([...nuls.slice(0, 2)].sort()).toEqual(['a', 'b']);
+    expect(nuls.slice(2)).toEqual(['c', 'd', 'e', 'f', 'g', 'h']);
   });
 });

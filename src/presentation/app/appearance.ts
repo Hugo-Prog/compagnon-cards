@@ -144,3 +144,25 @@ export function motionAllowed(): boolean {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 }
+
+/** La préférence du système, suivie : elle peut changer pendant que l'écran est ouvert. */
+function reducedMotionQuery(): MediaQueryList | undefined {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : undefined;
+}
+
+function subscribeMotion(listener: () => void): () => void {
+  const query = reducedMotionQuery();
+  query?.addEventListener('change', listener);
+  const stop = subscribe(listener);
+  return () => {
+    query?.removeEventListener('change', listener);
+    stop();
+  };
+}
+
+/** Comme `motionAllowed`, pour un composant : il se redessine quand l'un ou l'autre change. */
+export function useMotionAllowed(): boolean {
+  return useSyncExternalStore(subscribeMotion, motionAllowed);
+}

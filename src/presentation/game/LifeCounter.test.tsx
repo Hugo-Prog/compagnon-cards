@@ -467,7 +467,7 @@ describe('compteur de points de vie', () => {
       expect(moi).toHaveAttribute('data-fond', 'illustration');
     });
 
-    // L'aperçu du fond ouvre la galerie de l'extension : les cartes entières, en petit.
+    // L'aperçu du fond ouvre la galerie de l'extension : les illustrations seules.
     await user.click(screen.getByRole('button', { name: 'Choisir l’illustration de Moi' }));
     expect(menuTitle()).toHaveTextContent('Illustrations');
     expect(menuTitle()).toHaveTextContent('Extension de test · 2 cartes');
@@ -478,9 +478,17 @@ describe('compteur de points de vie', () => {
     const elfe = 'Mettre en fond : Elfe guetteuse (illustration d’Artiste Deux)';
     expect(
       within(grille()).getByRole('button', { name: elfe }).querySelector('img'),
-    ).toHaveAttribute('src', 'https://cards.example.test/small/t2.jpg');
-    // Jamais l'illustration seule dans la galerie : la carte entière garde artiste et copyright.
-    expect(grille().querySelector('img[src*="art_crop"]')).toBeNull();
+    ).toHaveAttribute('src', 'https://cards.example.test/art_crop/t2.jpg');
+    // Jamais la carte entière (elle a un artiste connu) : son artiste est écrit dessous, et le
+    // copyright dans le pied de la galerie, dans la même vue.
+    expect(grille().querySelector('img[src*="/small/"]')).toBeNull();
+    const tuileElfe = within(grille()).getByRole('button', { name: elfe }).closest('li');
+    if (!tuileElfe) throw new Error('tuile absente');
+    expect(within(tuileElfe).getByText('Elfe guetteuse')).toBeVisible();
+    expect(within(tuileElfe).getByText('Illustration : Artiste Deux')).toBeVisible();
+    expect(
+      screen.getByText('Illustrations seules, non modifiées · ™ & © Wizards of the Coast'),
+    ).toBeVisible();
     expect(
       within(grille()).getByRole('button', {
         name: 'Mettre en fond : Ourse des bois (illustration d’Artiste Un)',
@@ -561,7 +569,7 @@ describe('compteur de points de vie', () => {
     expect(menuTitle()).toHaveTextContent('Partie');
   });
 
-  it('montre les cartes Universes Beyond entières dans la galerie', async () => {
+  it('montre aussi les illustrations seules des cartes Universes Beyond, ayant droit compris', async () => {
     const user = userEvent.setup();
     renderRoute('/partie', partieServices());
     await user.selectOptions(await openSide(user, 'Réglages d’Adversaire'), 'stk');
@@ -574,11 +582,34 @@ describe('compteur de points de vie', () => {
     });
     expect(tuile.querySelector('img')).toHaveAttribute(
       'src',
-      'https://cards.example.test/small/k1.jpg',
+      'https://cards.example.test/art_crop/k1.jpg',
     );
+    expect(
+      screen.getByText(
+        'Illustrations seules, non modifiées · ™ & © CBS Studios Inc., ™ & © Wizards of the Coast',
+      ),
+    ).toBeVisible();
     // Fermer depuis la galerie ferme tout le menu.
     await user.click(screen.getByRole('button', { name: 'Fermer le menu' }));
     expect(screen.queryByRole('region', { name: 'Menu de la partie' })).not.toBeInTheDocument();
+  });
+
+  it('montre entière, dans la galerie, une carte sans artiste connu', async () => {
+    const user = userEvent.setup();
+    renderRoute('/partie', partieServices());
+    await user.selectOptions(await openSide(user, 'Réglages d’Adversaire'), 'spm');
+    await user.click(
+      await screen.findByRole('button', { name: 'Choisir l’illustration d’Adversaire' }),
+    );
+    const grille = screen.getByRole('list', { name: 'Illustrations de Marvel’s Spider-Man' });
+    const tuile = within(grille).getByRole('button', { name: 'Mettre en fond : Héros masqué' });
+    expect(tuile.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/small/s1.jpg',
+    );
+    expect(tuile.closest('li')).not.toHaveTextContent('Illustration :');
+    // Aucune illustration seule à créditer : pas de pied.
+    expect(screen.queryByText(/^Illustrations seules/)).toBeNull();
   });
 
   it('met en fond l’image choisie sur l’appareil pour l’extension, puis la retire', async () => {

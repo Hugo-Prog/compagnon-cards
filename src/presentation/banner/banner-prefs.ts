@@ -76,7 +76,9 @@ const SET_CODE = /^[a-z0-9]{2,8}$/;
 
 export function defaultBannerPrefs(seed: number): BannerPrefs {
   return {
-    source: 'favorites',
+    // Par défaut, les cartes marquantes de l'extension (décision de Hugo, 21 décembre 2026) ;
+    // les réglages déjà gardés ne changent pas.
+    source: 'emblematic',
     display: 'one',
     seed,
     style: null,

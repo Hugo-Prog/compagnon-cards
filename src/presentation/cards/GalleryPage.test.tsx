@@ -8,6 +8,9 @@ import { createSetsStore } from '../sets/sets-store';
 import { createCardsStore } from './cards-store';
 import { reloadFavorites } from '../backdrop/backdrop-favorites';
 import { reloadCardZoom } from './card-zoom';
+import type { Card } from '../../domain/cards/card';
+import { defaultBannerPrefs, storeBannerPrefs } from '../banner/banner-prefs';
+import type { UserEvent } from '@testing-library/user-event';
 
 const cartes = [
   makeCard({
@@ -32,18 +35,42 @@ function result(overrides: Partial<LoadSetCardsResult> = {}): LoadSetCardsResult
   return { cards: cartes, fetchedAt: new Date(2026, 11, 10), source: 'network', ...overrides };
 }
 
-function renderGallery(loadSetCards: LoadSetCards) {
+function renderGallery(
+  loadSetCards: LoadSetCards,
+  set: { code: string; name: string } = { code: 'tst', name: 'Terres de Test' },
+) {
   const setsStore = createSetsStore(() =>
     Promise.resolve({
-      sets: [makeSet({ code: 'tst', name: 'Terres de Test' })],
+      sets: [makeSet(set)],
       fetchedAt: new Date(),
       source: 'cache',
     }),
   );
   return renderRoute(
-    '/extensions/TST',
+    `/extensions/${set.code.toUpperCase()}`,
     makeServices({ cardsStore: createCardsStore(loadSetCards), setsStore }),
   );
+}
+
+/** Images fictives d'une carte, reconnaissables à son identifiant. */
+const imagesOf = (id: string) => ({
+  small: `https://cards.example.test/small/${id}.jpg`,
+  normal: `https://cards.example.test/normal/${id}.jpg`,
+  artCrop: `https://cards.example.test/art_crop/${id}.jpg`,
+});
+
+/** Des cartes aux images distinctes ; la dernière sans artiste connu. */
+const illustrees: Card[] = [
+  makeCard({ id: 'i1', collectorNumber: '1', name: 'Ourse', artist: 'Peintre Un' }),
+  makeCard({ id: 'i2', collectorNumber: '2', name: 'Éclair', artist: 'Peintre Deux' }),
+  makeCard({ id: 'i3', collectorNumber: '3', name: 'Masque', artist: undefined }),
+].map((c) => ({ ...c, images: imagesOf(c.id) }));
+
+/** Ouvre la galerie pour étoiler ses favorites, depuis le menu du bandeau réglé sur Favorites. */
+async function ouvrirFavorites(user: UserEvent) {
+  await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Favorites' }));
+  await user.click(screen.getByRole('button', { name: 'Étoiler des cartes dans la galerie' }));
 }
 
 const nomsVisibles = () =>
@@ -70,6 +97,10 @@ describe('GalleryPage', () => {
     expect(ours.closest('a')).not.toHaveTextContent('EN');
     expect(screen.getByRole('img', { name: 'Bolt' }).closest('a')).toHaveTextContent('EN');
     expect(screen.getByText('Faceless')).toBeInTheDocument();
+    // Hors du choix d'un fond, la galerie montre les cartes entières, sans pied d'illustrations.
+    expect(screen.getByRole('list').querySelector('img[src*="art_crop"]')).toBeNull();
+    expect(screen.queryByText(/^Illustrations seules/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cartes plus grandes' })).toBeVisible();
   });
 
   it('combine les filtres, puis les efface', async () => {
@@ -140,6 +171,8 @@ describe('GalleryPage', () => {
     await screen.findByText('3 cartes sur 3');
 
     await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    // Le bandeau part des marquantes : on passe aux favorites, dans le menu.
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Favorites' }));
     // L'étoile, à côté de l'aperçu des favorites, mène à la galerie.
     await user.click(screen.getByRole('button', { name: 'Étoiler des cartes dans la galerie' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -208,8 +241,7 @@ describe('GalleryPage', () => {
     await screen.findByText('3 cartes sur 3');
     await act(() => router.navigate('/extensions/tst/decks'));
     await screen.findByRole('heading', { name: 'Mes decks gardés' });
-    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
-    await user.click(screen.getByRole('button', { name: 'Étoiler des cartes dans la galerie' }));
+    await ouvrirFavorites(user);
     expect(router.state.location.pathname).toBe('/extensions/tst');
     expect(await screen.findByRole('button', { name: 'Favorite : Bolt' })).toBeVisible();
   });
@@ -262,5 +294,140 @@ describe('GalleryPage', () => {
     expect(
       await screen.findByRole('button', { name: 'Mettre dans le bandeau : Bolt' }),
     ).toBeVisible();
+  });
+
+  it('montre les illustrations seules pour étoiler ses favorites, artiste et copyright compris', async () => {
+    localStorage.clear();
+    reloadFavorites();
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result({ cards: illustrees })));
+    await screen.findByText('3 cartes sur 3');
+    await ouvrirFavorites(user);
+
+    const grille = screen.getByRole('list', { name: 'Illustrations de Terres de Test' });
+    const eclair = within(grille).getByRole('button', { name: 'Favorite : Éclair' });
+    // L'illustration seule (art_crop), jamais la carte entière.
+    expect(eclair.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/art_crop/i2.jpg',
+    );
+    const tuile = eclair.closest('li');
+    if (!tuile) throw new Error('tuile absente');
+    // Sous l'illustration : le nom de la carte et son artiste.
+    expect(within(tuile).getByText('Éclair')).toBeVisible();
+    expect(within(tuile).getByText('Illustration : Peintre Deux')).toBeVisible();
+    // Le copyright, dans le pied de la grille.
+    expect(
+      screen.getByText('Illustrations seules, non modifiées · ™ & © Wizards of the Coast'),
+    ).toBeVisible();
+    // Le zoom des cartes entières n'a pas de sens ici.
+    expect(screen.queryByRole('button', { name: 'Cartes plus grandes' })).toBeNull();
+
+    // L'étoile ronde, dans le coin : pressée, la carte est favorite.
+    expect(eclair).toHaveAttribute('aria-pressed', 'false');
+    expect(eclair).toHaveTextContent('☆');
+    await user.click(eclair);
+    expect(eclair).toHaveAttribute('aria-pressed', 'true');
+    expect(eclair).toHaveTextContent('★');
+    expect(screen.getByText(/1 favorite\b/)).toBeVisible();
+
+    // Les filtres restent là : la recherche réduit la grille.
+    await user.click(screen.getByRole('button', { name: 'Recherche et filtres' }));
+    await user.type(screen.getByLabelText('Rechercher une carte'), 'ours');
+    expect(within(grille).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('montre entière une carte sans artiste connu, sans illustration seule', async () => {
+    localStorage.clear();
+    reloadFavorites();
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result({ cards: illustrees })));
+    await screen.findByText('3 cartes sur 3');
+    await ouvrirFavorites(user);
+    const masque = screen.getByRole('button', { name: 'Favorite : Masque' });
+    expect(masque.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/small/i3.jpg',
+    );
+    expect(masque.querySelector('.illustrations__cadre--entiere')).not.toBeNull();
+    // Pas de ligne d'artiste inventée : la carte entière le nomme elle-même.
+    expect(masque.closest('li')).not.toHaveTextContent('Illustration :');
+  });
+
+  it('garde le nom d’une carte sans aucune image à la place de son illustration', async () => {
+    localStorage.clear();
+    reloadFavorites();
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    await ouvrirFavorites(user);
+    const faceless = screen.getByRole('button', { name: 'Favorite : Faceless' });
+    expect(faceless.querySelector('img')).toBeNull();
+    expect(faceless.querySelector('.illustrations__vide')).toHaveTextContent('Faceless');
+  });
+
+  it('nomme l’ayant droit d’une licence dans le pied des illustrations', async () => {
+    localStorage.clear();
+    reloadFavorites();
+    const user = userEvent.setup();
+    renderGallery(
+      () => Promise.resolve(result({ cards: illustrees.map((c) => ({ ...c, set: 'spm' })) })),
+      { code: 'spm', name: 'Marvel’s Spider-Man' },
+    );
+    await screen.findByText('3 cartes sur 3');
+    await ouvrirFavorites(user);
+    expect(
+      screen.getByText(
+        'Illustrations seules, non modifiées · © MARVEL, ™ & © Wizards of the Coast',
+      ),
+    ).toBeVisible();
+  });
+
+  it('entoure d’un liseré l’illustration déjà choisie pour le bandeau', async () => {
+    localStorage.clear();
+    reloadFavorites();
+    storeBannerPrefs({ tst: { ...defaultBannerPrefs(0), source: 'chosen', card: 'tst/2' } });
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result({ cards: illustrees })));
+    await screen.findByText('3 cartes sur 3');
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Choisir une autre carte dans la galerie' }),
+    );
+    const grille = screen.getByRole('list', { name: 'Illustrations de Terres de Test' });
+    const eclair = within(grille).getByRole('button', { name: 'Mettre dans le bandeau : Éclair' });
+    expect(eclair).toHaveAttribute('aria-current', 'true');
+    expect(eclair.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/art_crop/i2.jpg',
+    );
+    // Pas d'étoile en choisissant une carte : toucher l'illustration la choisit.
+    expect(eclair).not.toHaveAttribute('aria-pressed');
+    expect(grille.querySelector('.illustrations__etoile')).toBeNull();
+    const ourse = within(grille).getByRole('button', { name: 'Mettre dans le bandeau : Ourse' });
+    expect(ourse).not.toHaveAttribute('aria-current');
+    expect(
+      within(ourse.closest('li') ?? grille).getByText('Illustration : Peintre Un'),
+    ).toBeVisible();
+    expect(screen.getByText(/^Illustrations seules, non modifiées · /)).toBeVisible();
+
+    // Choisir une autre carte : retour à la galerie des cartes entières, le bandeau la montre.
+    await user.click(ourse);
+    expect(screen.queryByRole('list', { name: 'Illustrations de Terres de Test' })).toBeNull();
+    expect(screen.queryByText(/^Illustrations seules/)).toBeNull();
+    const bandeau = screen.getByRole('heading', { name: 'Terres de Test' }).closest('header');
+    expect(bandeau).toHaveTextContent('Ourse');
+    // En rouvrant le choix, le liseré a suivi la nouvelle carte.
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Choisir une autre carte dans la galerie' }),
+    );
+    expect(screen.getByRole('button', { name: 'Mettre dans le bandeau : Ourse' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Mettre dans le bandeau : Éclair' }),
+    ).not.toHaveAttribute('aria-current');
   });
 });

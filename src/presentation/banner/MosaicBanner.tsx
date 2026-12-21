@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { displayName } from '../../domain/cards/card';
-import { WIZARDS_COPYRIGHT } from '../../domain/game/card-backdrop';
+import { mergeCopyrights } from '../../domain/game/card-backdrop';
 import type { SetLook, ShownIllustration } from './set-look';
 
 /** Au plus autant d'illustrations côte à côte (trois seulement sur téléphone, en CSS). */
@@ -8,19 +8,7 @@ const MAX_TILES = 4;
 
 /** Les ayants droit des illustrations montrées, chacun une fois, puis Wizards. */
 export function mosaicCopyright(shown: readonly ShownIllustration[]): string {
-  const holders = [
-    ...new Set(
-      shown
-        .map((s) =>
-          s.copyright
-            .replace(`, ${WIZARDS_COPYRIGHT}`, '')
-            .replace(`${WIZARDS_COPYRIGHT}, `, '')
-            .replace(WIZARDS_COPYRIGHT, ''),
-        )
-        .filter((h) => h !== ''),
-    ),
-  ];
-  return [...holders, WIZARDS_COPYRIGHT].join(', ');
+  return mergeCopyrights(shown.map((s) => s.copyright));
 }
 
 /**

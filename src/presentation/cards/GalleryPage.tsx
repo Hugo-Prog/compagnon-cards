@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { displayName, frontImages, type Card } from '../../domain/cards/card';
-import { backdropKey } from '../../domain/game/card-backdrop';
+import {
+  backdropKey,
+  cardCopyright,
+  isUniversesBeyondSet,
+  mergeCopyrights,
+} from '../../domain/game/card-backdrop';
 import { formatShortDate } from '../format';
 import { useCollectionStore, useServices } from '../app/services';
 import { quantityOf, type Pool } from '../../domain/collection/pool';
@@ -12,20 +17,47 @@ import { cardPath, poolPath } from '../app/paths';
 import { useExtensionContext } from './ExtensionLayout';
 import { toggleFavoriteCard, useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CardZoom } from './CardZoom';
-import { updateBannerPrefs } from '../banner/banner-prefs';
+import { loadBannerPrefs, updateBannerPrefs } from '../banner/banner-prefs';
+import {
+  IllustrationTile,
+  IllustrationsFooter,
+  illustrationOf,
+} from '../backdrop/IllustrationTile';
+import { ImageQueueProvider } from '../backdrop/ImageQueueProvider';
 import { useCardZoom } from './card-zoom';
 
 /**
  * Onglet « Galerie » d'une extension : toutes ses cartes, filtrables. Deux modes changent ce que
- * fait un toucher sur une carte : l'ajout à un lot, et le choix des cartes représentatives.
+ * fait un toucher sur une carte : l'ajout à un lot, et le choix des cartes représentatives. Pour
+ * choisir un fond (étoiler ses favorites, choisir la carte du bandeau), la grille ne montre que
+ * les illustrations, avec leur artiste et leur copyright.
  */
 export function GalleryPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
   const { cardsStore, collectionStore } = useServices();
-  const { entry, filters, visible } = useSetCards(setCode);
+  const { entry, filters, visible, setInfo } = useSetCards(setCode);
   const { searchOpen, picking, setPicking } = useExtensionContext();
   const representatives = useSetFavorites(setCode);
   const zoom = useCardZoom();
+  // La carte déjà choisie pour le bandeau : un liseré l'entoure quand on en choisit une autre.
+  // Relue à chaque ouverture du mode : elle a pu changer depuis la dernière fois.
+  const chosenCard = useMemo(
+    () => (picking === 'chosen' ? (loadBannerPrefs()[setCode]?.card ?? null) : null),
+    [picking, setCode],
+  );
+  const illustrations = picking !== null;
+  const setName = setInfo?.name ?? setCode.toUpperCase();
+  // Le copyright des illustrations seules affichées (les cartes entières portent le leur).
+  const allCards = entry?.status === 'ready' ? entry.cards : undefined;
+  const copyright = useMemo(() => {
+    if (!illustrations || !allCards) return undefined;
+    const set = { code: setCode, name: setName };
+    const universesBeyond = isUniversesBeyondSet(allCards, set);
+    const shown = visible.filter((c) => illustrationOf(c) !== undefined);
+    return shown.length > 0
+      ? mergeCopyrights(shown.map((c) => cardCopyright(c, set, universesBeyond)))
+      : undefined;
+  }, [illustrations, allCards, visible, setCode, setName]);
   // Mode « ajouter à mon lot » : un toucher sur une carte l'ajoute au lot au lieu d'ouvrir sa fiche.
   const [searchParams] = useSearchParams();
   const addingTo = useCollectionStore((s) =>
@@ -128,38 +160,53 @@ export function GalleryPage() {
             <p className="gallery__count" aria-live="polite">
               {visible.length} carte{visible.length > 1 ? 's' : ''} sur {entry.cards.length}
             </p>
-            <CardZoom />
+            {/* Le zoom règle la taille des cartes entières, pas celle des illustrations. */}
+            {!illustrations && <CardZoom />}
           </div>
           {visible.length === 0 ? (
             <p>Aucune carte ne correspond à ces filtres.</p>
+          ) : illustrations ? (
+            <>
+              {/* Une file pour toute la grille : 6 images à la fois, dans l'ordre de l'écran. */}
+              <ImageQueueProvider>
+                <ul className="illustrations" aria-label={`Illustrations de ${setName}`}>
+                  {visible.map((card) => {
+                    const key = backdropKey(card);
+                    const name = displayName(card);
+                    return picking === 'favorites' ? (
+                      <IllustrationTile
+                        key={card.id}
+                        card={card}
+                        label={`Favorite : ${name}`}
+                        pressed={representatives.includes(key)}
+                        star
+                        onClick={() => {
+                          toggleFavoriteCard(setCode, key);
+                        }}
+                      />
+                    ) : (
+                      <IllustrationTile
+                        key={card.id}
+                        card={card}
+                        label={`Mettre dans le bandeau : ${name}`}
+                        current={chosenCard === key}
+                        onClick={() => {
+                          // Un choix fixe : cette carte, toujours, puis retour à la galerie.
+                          updateBannerPrefs(setCode, { source: 'chosen', card: key });
+                          setPicking(null);
+                        }}
+                      />
+                    );
+                  })}
+                </ul>
+              </ImageQueueProvider>
+              {copyright !== undefined && <IllustrationsFooter copyright={copyright} />}
+            </>
           ) : (
             <ul className="gallery__grid" data-zoom={zoom}>
-              {visible.map((card) =>
-                picking === 'favorites' ? (
-                  <RepresentativeItem
-                    key={card.id}
-                    card={card}
-                    chosen={representatives.includes(backdropKey(card))}
-                    onToggle={() => {
-                      toggleFavoriteCard(setCode, backdropKey(card));
-                    }}
-                  />
-                ) : picking === 'chosen' ? (
-                  <RepresentativeItem
-                    key={card.id}
-                    card={card}
-                    chosen={false}
-                    label="Mettre dans le bandeau"
-                    onToggle={() => {
-                      // Un choix fixe : cette carte, toujours, puis retour à la galerie.
-                      updateBannerPrefs(setCode, { source: 'chosen', card: backdropKey(card) });
-                      setPicking(null);
-                    }}
-                  />
-                ) : (
-                  <GalleryItem key={card.id} card={card} addingTo={addingTo} onAdd={add} />
-                ),
-              )}
+              {visible.map((card) => (
+                <GalleryItem key={card.id} card={card} addingTo={addingTo} onAdd={add} />
+              ))}
             </ul>
           )}
         </>
@@ -176,41 +223,6 @@ export function GalleryPage() {
 function useGalleryImage(images: ReturnType<typeof frontImages>): string | undefined {
   const zoom = useCardZoom();
   return zoom >= 2 ? images?.normal : images?.small;
-}
-
-/** Une tuile en mode « étoiler ses favorites » : un toucher l'étoile ou la retire. */
-function RepresentativeItem(props: {
-  card: Card;
-  chosen: boolean;
-  onToggle: () => void;
-  /** Ce que fait le toucher, lu avant le nom de la carte. */
-  label?: string;
-}) {
-  const images = frontImages(props.card);
-  const src = useGalleryImage(images);
-  const name = displayName(props.card);
-  return (
-    <li className="gallery__item">
-      <button
-        type="button"
-        className={`gallery__link gallery__add${props.chosen ? ' gallery__choisie' : ''}`}
-        aria-pressed={props.label ? undefined : props.chosen}
-        aria-label={`${props.label ?? 'Favorite'} : ${name}`}
-        onClick={props.onToggle}
-      >
-        {images ? (
-          <img src={src} alt="" width={146} height={204} loading="lazy" />
-        ) : (
-          <span className="gallery__placeholder">{name}</span>
-        )}
-        {props.chosen && (
-          <span className="gallery__qty" aria-hidden="true">
-            ★
-          </span>
-        )}
-      </button>
-    </li>
-  );
 }
 
 function GalleryItem({
