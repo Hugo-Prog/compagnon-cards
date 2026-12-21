@@ -2,7 +2,7 @@
   "set": "hob",
   "version": 1,
   "source": "https://magic.wizards.com/en/news/feature/collecting-the-hobbit",
-  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté ; le Box Topper de la boîte n'est pas dans le booster. Les Play Boosters ne contiennent que des cartes HOB. Communes : 7 emplacements ; les 2 communes « scene » (sans bordure) ont 7,8 % (publié), les communes de base le reste, 92,2 %. Peu communes : « scene » sans bordure 5,5 % (publié) ; les cartes au cadre Dragon hoard (10,9 % publiés) ne se distinguent pas des cartes de base par la bordure ni l'illustration : elles sont réunies avec elles (83,6 % déduit + 10,9 % = 94,5 %) et tirées au même taux qu'elles dans le groupe. Même regroupement ailleurs pour les cadres Dragon hoard et book cover, supposés imprimés avec bordure (une carte que Scryfall marque sans bordure rejoint le groupe sans bordure) : dans les emplacements rare, joker et brillant, ils sortent un peu plus souvent que publié. Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,33 %, rare ou mythique 1,9 %, brillante 2,8 %), puis additionné dans le groupe d'attributs correspondant. Le taux de commune du joker, 74,17 %, est repris tel que publié. Terrain : taux publiés, brillant compris ; terrains de base Middle-earth journey = illustration intégrale. Limites des attributs : les cartes à illustration étendue (Collector Boosters) comptent comme une impression de plus de leur carte si Scryfall les marque « booster » ; les terrains de base saisonniers à illustration intégrale (Bundles) rejoindraient les terrains journey dans ce cas.",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté ; le Box Topper de la boîte n'est pas dans le booster. Les Play Boosters ne contiennent que des cartes HOB. Communes : 7 emplacements ; les 2 communes « scene » (sans bordure) ont 7,8 % (publié), les communes de base le reste, 92,2 %. Peu communes : « scene » sans bordure 5,5 % (publié) ; les cartes au cadre Dragon hoard (10,9 % publiés) ne se distinguent pas des cartes de base par la bordure ni l'illustration : elles sont réunies avec elles (83,6 % déduit + 10,9 % = 94,5 %) et tirées au même taux qu'elles dans le groupe, soit environ 9,3 % au lieu de 10,9 %. Ailleurs, le même regroupement surreprésente fortement les cadres Dragon hoard (6 peu communes, 11 rares, 8 mythiques) et book cover (4 rares, 6 mythiques), supposés imprimés avec bordure : ils sont tirés au même taux que les cartes de base de leur groupe (61 peu communes, 68 rares, 29 mythiques). Rare ou mythique : environ 25 % (18,9 % de rares, 6,1 % de mythiques) au lieu d'environ 4,2 % (2,3 % publiés, 1,9 % estimés), soit une de ces variantes dans 1 booster sur 4 au lieu de 1 sur 24 ; joker : environ 5,8 % au lieu de 1,6 % ; carte brillante : environ 5,5 % au lieu de 2 %. Si ce sont, comme d'habitude, d'autres impressions de cartes de base, chacune des 15 rares concernées sort deux fois plus souvent qu'une autre rare dans l'emplacement rare (2,5 % contre 1,26 %), alors que la source ne lui donne que 7 à 13 % de plus (1,67 à 1,77 % contre 1,56 %). Les attributs (bordure, illustration intégrale) ne permettent pas de corriger cet écart ; il faudrait les numéros de collection, invérifiables sans Scryfall. Une carte que Scryfall marque sans bordure, quelle que soit sa rareté (une mythique book cover, par exemple), rejoint le groupe sans bordure de son emplacement, qui admet toutes les raretés de l'emplacement ; le poids de ce groupe reste celui des cartes « scene ». Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,33 %, rare ou mythique 1,9 %, brillante 2,8 %), puis additionné dans le groupe d'attributs correspondant. Le taux de commune du joker, 74,17 %, est repris tel que publié. Terrain : taux publiés, brillant compris ; terrains de base Middle-earth journey = illustration intégrale. Limites des attributs : les cartes à illustration étendue (Collector Boosters) comptent comme une impression de plus de leur carte si Scryfall les marque « booster » ; les terrains de base saisonniers à illustration intégrale (Bundles) rejoindraient les terrains journey dans ce cas, et une carte sans bordure réservée aux Collector Boosters (Smaug the Magnificent gleaming gold) le groupe sans bordure.",
   "slots": [
     {
       "label": "Communes",
@@ -64,7 +64,7 @@
         },
         {
           "weight": 0.7,
-          "rarity": ["common", "uncommon", "rare"],
+          "rarity": ["common", "uncommon", "rare", "mythic"],
           "border": "borderless"
         }
       ]
@@ -85,7 +85,7 @@
         },
         {
           "weight": 1.8,
-          "rarity": ["rare"],
+          "rarity": ["rare", "mythic"],
           "border": "borderless"
         }
       ]
@@ -121,7 +121,7 @@
         },
         {
           "weight": 0.84,
-          "rarity": ["common", "uncommon", "rare"],
+          "rarity": ["common", "uncommon", "rare", "mythic"],
           "border": "borderless",
           "foil": true
         }

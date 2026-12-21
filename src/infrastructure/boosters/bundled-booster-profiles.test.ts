@@ -115,6 +115,51 @@ describe('fiches de boosters livrées avec l’appli', () => {
     });
   });
 
+  it('sépare les terrains rares des sorts rares (Star Trek)', () => {
+    const profil = PROFILS.get('trk');
+    expect(profil).toBeDefined();
+    if (profil === undefined) return;
+    const cartes = cartesFictives(profil);
+    const parId = new Map(cartes.map((c) => [c.id, c]));
+    let terrainsRares = 0;
+    const n = 1500;
+    for (let i = 0; i < n; i++) {
+      const booster = openBooster(profil, cartes, seededRandom(`terrains-rares-${String(i)}`));
+      const rare = parId.get(booster.find((c) => c.slot === 'Rare ou mythique')?.cardId ?? '');
+      if (
+        rare?.rarity === 'rare' &&
+        rare.borderColor !== 'borderless' &&
+        rare.typeLine.includes('Land')
+      )
+        terrainsRares++;
+    }
+    // Terrains choc et terrains rares de l'extension : 6,4 % de l'emplacement rare, pas plus.
+    expect(terrainsRares / n).toBeGreaterThan(0.035);
+    expect(terrainsRares / n).toBeLessThan(0.095);
+  });
+
+  it('donne une place aux mythiques sans bordure (Le Hobbit)', () => {
+    const profil = PROFILS.get('hob');
+    expect(profil).toBeDefined();
+    if (profil === undefined) return;
+    const cartes = cartesFictives(profil);
+    const mythiqueSansBordure = cartes.find(
+      (c) =>
+        c.rarity === 'mythic' &&
+        c.borderColor === 'borderless' &&
+        c.typeLine.startsWith('Creature'),
+    );
+    expect(mythiqueSansBordure).toBeDefined();
+    if (mythiqueSansBordure === undefined) return;
+    for (const label of ['Joker', 'Rare ou mythique', 'Carte brillante']) {
+      const slot = profil.slots.find((s) => s.label === label);
+      const admise = slot?.options.some((option) =>
+        optionCandidates(option, profil.set, cartes).includes(mythiqueSansBordure),
+      );
+      expect(admise, label).toBe(true);
+    }
+  });
+
   it('respecte les attributs des variantes (Spider-Man)', () => {
     const profil = PROFILS.get('spm');
     expect(profil).toBeDefined();

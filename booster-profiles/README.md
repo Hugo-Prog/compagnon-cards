@@ -66,12 +66,20 @@ Les variantes d'impression se décrivent de préférence par leurs **attributs**
 `fullArt`) plutôt que par leurs numéros : l'appli fait elle-même le lien avec les cartes
 chargées, et la fiche n'a besoin d'aucune donnée Scryfall.
 
+Limite : une variante à cadre particulier qui garde sa bordure (cadre « Dragon hoard »,
+« LCARS »…) ne se distingue pas de la carte de base par ces attributs. Elle s'ajoute à son
+groupe et y sort au même taux que les cartes de base, souvent bien plus que publié : l'écart
+est chiffré dans `notes`.
+
 Traduire un article de Wizards :
 
 - « 6–7 communes ; dans 1 booster sur 24, une carte X remplace une commune » : 6 communes, puis
   un emplacement « Commune ou X » de poids 23 et 1.
 - Plusieurs groupes de même attribut (toutes les rares sans bordure d'un emplacement) peuvent
   être réunis : on additionne leurs pourcentages publiés.
+- Des terrains rares d'une autre provenance mêlés aux rares (terrains choc à cadre spécial…) :
+  `"filter": "nonland"` sur le groupe des rares, et un groupe `"filter": "nonbasic-land"` à
+  part, qui reçoit leur taux publié plus la part des terrains rares de l'extension.
 - Un taux non publié (« less than 1% », poids des cartes « scene » parmi les peu communes) est
   estimé au prorata du nombre de cartes, et signalé dans `notes`.
 - « Brillante 20 % du temps » : chaque possibilité est dédoublée, 80 % non brillante et 20 %

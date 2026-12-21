@@ -2,7 +2,7 @@
   "set": "trk",
   "version": 1,
   "source": "https://magic.wizards.com/en/news/feature/collecting-star-trek",
-  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. Communes : « 6–7 communes, dans 1 booster sur 25 une carte Stardates remplace une commune » devient 6 communes et un emplacement « Commune ou Stardates » de poids 24 et 1 ; les cartes Stardates (30 mythiques, non brillantes dans les Play Boosters) sont prises dans l'extension SDS. Les variantes à cadre particulier (LCARS, Classic Enterprise, Klingon, terrains choc LCARS) ne se distinguent pas des cartes de base par la bordure ni l'illustration : elles sont réunies avec elles et tirées au même taux qu'elles dans le groupe. Conséquences : la commune au cadre Klingon (2,9 % publiés) sort comme une commune parmi 82 ; parmi les peu communes, le groupe à bordure reçoit 92,3 % (78,1 % de base, déduit, plus 4,6 + 4,6 + 5 % publiés), les cartes « scene » sans bordure 7,7 % ; dans les emplacements rare, joker et brillant, ces variantes (et les terrains choc LCARS, qui ne sont pas des cartes de l'extension principale) sortent plus souvent que publié. On suppose ces cadres imprimés avec bordure ; une carte que Scryfall marque sans bordure rejoint le groupe sans bordure. Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,3 %, rare ou mythique 0,8 %, brillante 3,1 %), puis additionné dans le groupe d'attributs correspondant. Terrain : taux publiés, brillant compris ; terrains de base holodeck et away team (illustration intégrale) réunis (6,7 + 6,7 % et 1,7 + 1,7 %). L'article se contredit sur l'away team brillant (présent dans l'emplacement terrain, réservé aux Collector Boosters et Bundles ailleurs) : le taux de l'emplacement terrain est gardé. Les cartes à bordure réservées aux Collector Boosters (version en écriture klingonne…) comptent comme une impression de plus si Scryfall les marque « booster ».",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. Communes : « 6–7 communes, dans 1 booster sur 25 une carte Stardates remplace une commune » devient 6 communes et un emplacement « Commune ou Stardates » de poids 24 et 1 ; les cartes Stardates (30 mythiques, non brillantes dans les Play Boosters) sont prises dans l'extension SDS. Terrains choc LCARS (10 rares) : dans les emplacements rare, joker et brillant, les rares à bordure sont séparées en sorts (filtre « nonland ») et terrains non de base. Le groupe des terrains reçoit le taux des terrains choc (1,4 % publiés dans l'emplacement rare ; estimés au prorata, 0,3 % dans le joker et 0,41 % dans la brillante) plus la part des 5 terrains rares de l'extension principale (ceux qui ont une version sans bordure), au taux d'une rare de base (5 × 80,1/80 = 5 %, 5 × 16,7/80 = 1,04 % et 5 × 6,3/80 = 0,39 %), soit 6,41, 1,35 et 0,8 ; les sorts rares reçoivent le reste. Terrains choc et terrains de l'extension y sont tirés au même taux : dans l'emplacement rare, terrains choc 4,3 % au lieu de 1,4 %, terrains rares de l'extension 2,1 % au lieu de 5 %, mais le total des terrains rares, 6,4 %, est juste. On suppose que l'extension principale n'a pas d'autre terrain rare ; s'il y en a, il rejoint ce groupe. Variantes à cadre particulier (LCARS, Classic Enterprise, Klingon) : elles ne se distinguent pas des cartes de base par la bordure ni l'illustration ; supposées imprimées avec bordure, elles sont réunies avec elles et tirées au même taux. Communes : la commune au cadre Klingon (2,9 % publiés) sort comme une commune parmi 82 (1,2 %). Peu communes : le groupe à bordure reçoit 92,3 % (78,1 % de base, déduit, plus 4,6 + 4,6 + 5 % publiés) ; les 18 variantes y sortent à environ 13 % au lieu de 14,2 % ; les cartes « scene » sans bordure ont 7,7 %. Ailleurs elles sont fortement surreprésentées : rare ou mythique, environ 27 % (22,4 % parmi 105 rares non-terrains, 4,6 % parmi 39 mythiques) au lieu d'environ 3,8 % publiés ou estimés, soit une variante dans 1 booster sur 4 au lieu de 1 sur 26 ; joker, environ 14 % au lieu de 3,4 % ; carte brillante, environ 8,4 % au lieu de 3,9 %. Si ce sont d'autres impressions de cartes de base, une rare qui a une variante sort deux fois plus souvent qu'une autre dans l'emplacement rare (1,5 % contre 0,75 %), alors que la source ne lui donne que 3 à 13 % de plus. Les attributs ne permettent pas de corriger cet écart ; il faudrait les numéros de collection, invérifiables sans Scryfall. Une carte que Scryfall marque sans bordure rejoint le groupe sans bordure de son emplacement s'il admet sa rareté (aucun emplacement n'a de groupe de communes sans bordure). Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,3 %, rare ou mythique 0,8 %, brillante 3,1 %), puis additionné dans le groupe d'attributs correspondant. Terrain : taux publiés, brillant compris ; terrains de base holodeck et away team (illustration intégrale) réunis (6,7 + 6,7 % et 1,7 + 1,7 %). L'article se contredit sur l'away team brillant (présent dans l'emplacement terrain, réservé aux Collector Boosters et Bundles ailleurs) : le taux de l'emplacement terrain est gardé. Les cartes à bordure réservées aux Collector Boosters (version en écriture klingonne…) comptent comme une impression de plus si Scryfall les marque « booster ».",
   "slots": [
     {
       "label": "Communes",
@@ -64,8 +64,15 @@
           "border": "bordered"
         },
         {
-          "weight": 17.91,
+          "weight": 16.56,
           "rarity": ["rare"],
+          "filter": "nonland",
+          "border": "bordered"
+        },
+        {
+          "weight": 1.35,
+          "rarity": ["rare"],
+          "filter": "nonbasic-land",
           "border": "bordered"
         },
         {
@@ -90,8 +97,15 @@
       "count": 1,
       "options": [
         {
-          "weight": 84.9,
+          "weight": 78.49,
           "rarity": ["rare"],
+          "filter": "nonland",
+          "border": "bordered"
+        },
+        {
+          "weight": 6.41,
+          "rarity": ["rare"],
+          "filter": "nonbasic-land",
           "border": "bordered"
         },
         {
@@ -129,8 +143,16 @@
           "foil": true
         },
         {
-          "weight": 7.93,
+          "weight": 7.13,
           "rarity": ["rare"],
+          "filter": "nonland",
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 0.8,
+          "rarity": ["rare"],
+          "filter": "nonbasic-land",
           "border": "bordered",
           "foil": true
         },
