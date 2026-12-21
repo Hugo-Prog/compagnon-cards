@@ -1,11 +1,12 @@
-import type { Card } from '../cards/card';
+import { frontTypeLine, isToken, type Card } from '../cards/card';
 import { normalizeText } from './select-sets';
 import type { SetStyleSheet, SignatureOpening } from './set-style';
 
 /*
  * Ce qui évoque une extension : son ouverture signature et ses mots-clés (personnages, lieux,
- * vaisseaux), lus dans sa fiche de style. Une carte dont le nom contient un mot-clé illustre
- * bien l'extension : « Spider-Man » pour Marvel's Spider-Man, « Gandalf » pour Le Hobbit.
+ * vaisseaux), lus dans sa fiche de style, et les noms qui reviennent dans ses cartes. Une carte
+ * dont le nom contient un mot-clé illustre bien l'extension : « Spider-Man » pour Marvel's
+ * Spider-Man, « Gandalf » pour Le Hobbit.
  */
 
 /** L'ouverture signature d'une extension sans fiche, ou dont la fiche n'en donne pas. */
@@ -58,11 +59,8 @@ function trimWord(word: string): string {
   return word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 }
 
-/**
- * Les mots-clés d'une extension : ceux de sa fiche, sinon les mots de son nom sans les mots
- * vides (« Marvel's Spider-Man » → « Spider-Man »). Les mots composés restent entiers.
- */
-export function setKeywords(
+/** Les mots de la fiche, sinon ceux du nom de l'extension sans les mots vides. */
+function listedKeywords(
   sheet: Pick<SetStyleSheet, 'motsCles'> | undefined,
   setName: string,
 ): string[] {
@@ -71,8 +69,115 @@ export function setKeywords(
   const words = setName
     .split(/\s+/)
     .map(trimWord)
-    .filter((w) => w.length >= 2 && !STOP_WORDS.has(normalizeText(w).replace(/’/g, "'")));
+    .filter((w) => w.length >= 2 && !isStopWord(w));
   return [...new Set(words)];
+}
+
+/** Vrai pour un mot vide (« the », « de », « Marvel's »…), quelle que soit l'apostrophe. */
+function isStopWord(word: string): boolean {
+  return STOP_WORDS.has(normalizeText(word).replace(/’/g, "'"));
+}
+
+/**
+ * Les mots-clés d'une extension : ceux de sa fiche, sinon les mots de son nom sans les mots
+ * vides (« Marvel's Spider-Man » → « Spider-Man »), suivis des noms qui reviennent dans ses
+ * cartes (voir `recurringNames`). Les mots composés restent entiers ; un même mot n'apparaît
+ * qu'une fois (sans tenir compte des accents ni des majuscules).
+ */
+export function setKeywords(
+  sheet: Pick<SetStyleSheet, 'motsCles'> | undefined,
+  setName: string,
+  cards: readonly Card[] = [],
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const word of [...listedKeywords(sheet, setName), ...recurringNames(cards)]) {
+    const key = tokens(word).join(' ');
+    if (key === '' || seen.has(key)) continue;
+    seen.add(key);
+    result.push(word);
+  }
+  return result;
+}
+
+/** Nombre de lettres en dessous duquel un nom ne compte pas (« Mo », « X »). */
+const MIN_NAME_LETTERS = 3;
+
+/** Nombre de cartes différentes où un nom doit revenir pour être gardé. */
+const MIN_OCCURRENCES = 2;
+
+/** Le nom de la face avant (« Peter Parker // Amazing Spider-Man » → « Peter Parker »). */
+function frontName(card: Pick<Card, 'name' | 'faces'>): string {
+  return card.faces?.[0]?.name ?? card.name.split(' // ')[0] ?? card.name;
+}
+
+/** Vrai si la face avant est légendaire (ligne de type anglaise ou imprimée). */
+function isLegendary(card: Card): boolean {
+  const printed = card.faces?.[0]?.printedTypeLine ?? card.printedTypeLine?.split(' // ')[0];
+  return /\bLegendary\b/.test(frontTypeLine(card)) || /l[ée]gendaire/i.test(printed ?? '');
+}
+
+/**
+ * La partie du nom d'une carte légendaire qui désigne le personnage : avant la virgule
+ * (« Miles Morales, Ultimate Spider-Man » → « Miles Morales »), sinon le nom entier.
+ */
+function characterName(card: Pick<Card, 'name' | 'faces'>): string {
+  return (frontName(card).split(',')[0] ?? '').trim();
+}
+
+/**
+ * Les noms qui reviennent dans une extension : pour chaque carte légendaire, la partie de son
+ * nom avant la virgule, gardée si elle figure (mots entiers, sans accents ni majuscules) dans
+ * au moins deux cartes différentes de l'extension, légendaires ou non (« Spectacular
+ * Spider-Man » compte pour « Spider-Man »). Les noms de moins de 3 lettres et ceux faits de
+ * mots vides sont ignorés. Seules les impressions qui sortent des boosters comptent, s'il y en
+ * a ; les jetons ne comptent pas, et plusieurs impressions d'une même carte comptent pour une.
+ * Fonction pure et déterministe : du nom le plus fréquent au moins fréquent, puis par ordre
+ * alphabétique (sans accents ni majuscules).
+ */
+export function recurringNames(cards: readonly Card[]): string[] {
+  const playable = cards.filter((card) => !isToken(card));
+  const fromBoosters = playable.filter((card) => card.booster);
+  const pool = fromBoosters.length > 0 ? fromBoosters : playable;
+
+  // Une entrée par carte différente (nom de face avant), avec tous les noms qu'elle affiche.
+  const distinct = new Map<string, { names: string[][]; legendary: Card | undefined }>();
+  for (const card of pool) {
+    const key = tokens(frontName(card)).join(' ');
+    const entry = distinct.get(key) ?? { names: [], legendary: undefined };
+    for (const name of [frontName(card), card.printedName, card.flavorName]) {
+      if (name !== undefined) entry.names.push(tokens(name));
+    }
+    if (entry.legendary === undefined && isLegendary(card)) entry.legendary = card;
+    distinct.set(key, entry);
+  }
+
+  // Les noms de personnages candidats, une fois chacun.
+  const candidates = new Map<string, { name: string; needle: string[] }>();
+  for (const { legendary } of distinct.values()) {
+    if (legendary === undefined) continue;
+    const name = characterName(legendary);
+    const needle = tokens(name);
+    const letters = needle.join('').replace(/[^\p{L}]/gu, '').length;
+    if (letters < MIN_NAME_LETTERS || needle.every((t) => STOP_WORDS.has(t))) continue;
+    const key = needle.join(' ');
+    const known = candidates.get(key);
+    // À orthographe égale (accents mis à part), la graphie la plus petite dans l'ordre du code.
+    if (known === undefined || name < known.name) candidates.set(key, { name, needle });
+  }
+
+  const kept: { name: string; key: string; count: number }[] = [];
+  for (const [key, { name, needle }] of candidates) {
+    let count = 0;
+    for (const { names } of distinct.values()) {
+      if (names.some((n) => containsTokens(n, needle))) count++;
+    }
+    if (count >= MIN_OCCURRENCES) kept.push({ name, key, count });
+  }
+  // L'ordre alphabétique se lit sans accents (« Éowyn » avant « Théoden »).
+  return kept
+    .sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map((k) => k.name);
 }
 
 /** Les mots d'un texte, sans accents ni majuscules ni ponctuation (« Spider-Man » → spider, man). */

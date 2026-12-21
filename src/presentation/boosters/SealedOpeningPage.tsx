@@ -180,7 +180,8 @@ function OpeningScreen({
   const favorites = useSetFavorites(setCode);
   const images = useSetImages([{ code: setCode }]);
   const ownImage = images.imageOf({ code: setCode });
-  const keywords = useMemo(() => setKeywords(sheet, setName), [sheet, setName]);
+  // Les mots-clés de la fiche (sinon ceux du nom), et les noms qui reviennent dans les cartes.
+  const keywords = useMemo(() => setKeywords(sheet, setName, cards), [sheet, setName, cards]);
   const arts = useMemo<SachetArt[]>(
     () =>
       cards

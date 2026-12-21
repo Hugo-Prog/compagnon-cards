@@ -167,11 +167,11 @@ export function SetBanner({
   const universesBeyond = cards
     ? isUniversesBeyondSet(cards, { code: setCode, name: setInfo?.name ?? title })
     : false;
-  // Les mots-clés de la fiche (sinon ceux du nom) : les marquantes qui en portent un sortent
-  // plus souvent.
+  // Les mots-clés de la fiche (sinon ceux du nom) et les noms qui reviennent dans les cartes :
+  // les marquantes qui en portent un sortent plus souvent.
   const keywords = useMemo(
-    () => setKeywords(sheet, setInfo?.name ?? title),
-    [sheet, setInfo?.name, title],
+    () => setKeywords(sheet, setInfo?.name ?? title, cards),
+    [sheet, setInfo?.name, title, cards],
   );
   const result = useMemo(
     () =>
