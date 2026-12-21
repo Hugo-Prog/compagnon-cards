@@ -13,23 +13,31 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
   "set": "abc",
   "version": 1,
   "source": "https://…/fiche-de-composition",
-  "notes": "Taux des cartes sans bordure non publiés : estimés au prorata du nombre de cartes.",
+  "notes": "Taux des mythiques variantes non publiés : estimés au prorata du nombre de cartes.",
   "slots": [
     {
       "label": "Rare ou mythique",
       "count": 1,
       "options": [
-        { "weight": 84, "rarity": ["rare"], "border": "bordered" },
-        { "weight": 12, "rarity": ["mythic"], "border": "bordered" },
-        { "weight": 4, "rarity": ["rare", "mythic"], "border": "borderless" }
+        { "weight": 82, "rarity": ["rare"], "printing": "main" },
+        { "weight": 12, "rarity": ["mythic"], "printing": "main" },
+        { "weight": 2.5, "rarity": ["rare"], "printing": "variant", "border": "bordered" },
+        { "weight": 0.5, "rarity": ["mythic"], "printing": "variant", "border": "bordered" },
+        { "weight": 3, "rarity": ["rare", "mythic"], "printing": "variant", "border": "borderless" }
       ]
     },
     {
       "label": "Terrain",
       "count": 1,
       "options": [
-        { "weight": 40, "rarity": ["common"], "filter": "nonbasic-land" },
-        { "weight": 10, "rarity": ["common"], "filter": "nonbasic-land", "foil": true },
+        { "weight": 40, "rarity": ["common"], "filter": "nonbasic-land", "printing": "main" },
+        {
+          "weight": 10,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "foil": true
+        },
         { "weight": 20, "filter": "basic-land", "fullArt": true },
         { "weight": 5, "filter": "basic-land", "fullArt": true, "foil": true },
         { "weight": 20, "filter": "basic-land", "fullArt": false },
@@ -42,7 +50,8 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
 
 - `source` : l'adresse exacte de la fiche ou de l'article d'où viennent les taux.
 - `notes` (facultatif) : ce que le profil approche, dit honnêtement (taux non publiés estimés,
-  regroupements, variantes que les attributs ne distinguent pas).
+  variantes de taux différents réunies dans un groupe, cartes que les attributs ne distinguent
+  pas).
 - `slots` : les emplacements du booster, dans l'ordre ; `count` : combien de cartes.
 - `options` : ce qui peut sortir, au prorata de `weight` (strictement positif). Une possibilité
   est un groupe de cartes ; la carte est tirée au hasard dans le groupe. Les poids peuvent être
@@ -51,6 +60,10 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
   `special`, `bonus`.
 - `filter` (facultatif) : `basic-land`, `nonbasic-land`, `land` ou `nonland`.
 - `foil` (facultatif) : carte brillante.
+- `printing` (facultatif) : `main` pour la seule impression principale de chaque carte dans son
+  extension (la carte de base, qu'elle ait une bordure ou non), `variant` pour ses autres
+  impressions (cadre « Dragon hoard », « LCARS », sans bordure « scene »…). Voir la règle
+  ci-dessous.
 - `border` (facultatif) : `borderless` pour les seules cartes sans bordure (variantes
   « scene », « panel »…), `bordered` pour toutes les autres, y compris celles dont la bordure
   n'est pas connue (cartes gardées avant la v0.4).
@@ -60,24 +73,43 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
   du profil. Ses cartes doivent être chargées avec celles de l'extension du profil.
 - `collectorNumbers` (facultatif) : plage de numéros de collection admis, par exemple
   `{ "from": 1, "to": 271 }`. Elle retient la part d'une feuille partagée entre plusieurs
-  extensions, ou écarte des variantes quand leurs numéros sont sûrs.
+  extensions ; pour écarter les variantes, `printing` suffit.
 
-Les variantes d'impression se décrivent de préférence par leurs **attributs** (`border`,
+Les variantes d'impression se décrivent par leurs **attributs** (`printing`, `border`,
 `fullArt`) plutôt que par leurs numéros : l'appli fait elle-même le lien avec les cartes
-chargées, et la fiche n'a besoin d'aucune donnée Scryfall.
+chargées, et la fiche n'a besoin d'aucune donnée Scryfall ni d'aucun numéro vérifié à la main.
 
-Limite : une variante à cadre particulier qui garde sa bordure (cadre « Dragon hoard »,
-« LCARS »…) ne se distingue pas de la carte de base par ces attributs. Elle s'ajoute à son
-groupe et y sort au même taux que les cartes de base, souvent bien plus que publié : l'écart
-est chiffré dans `notes`.
+Règle de `printing`, calculée par l'appli à chaque tirage (`src/domain/boosters/printing.ts`) :
+
+- dans une même extension, les impressions d'une même carte (même `oracleId`, à défaut même
+  nom) forment un groupe ;
+- l'impression principale est celle qui a le plus petit numéro de collection : on compare la
+  partie numérique en tête (« 12 » avant « 12a » avant « 120 » ; un numéro sans chiffre en tête
+  vient après), puis le numéro complet, puis l'identifiant, pour un ordre toujours le même ;
+- les autres impressions du groupe sont des variantes ;
+- un terrain de base n'est jamais une variante : une extension imprime plusieurs illustrations
+  de chaque terrain de base, toutes principales (`fullArt` les distingue déjà) ;
+- le résultat ne dépend pas de l'ordre de chargement des cartes.
+
+Une carte qui n'existe dans l'extension qu'en version sans bordure (la version principale de
+Spectacular Spider-Man) est donc principale : elle sort avec les cartes de base, pas avec les
+variantes. Une variante à cadre particulier qui garde sa bordure (« Dragon hoard », « LCARS »)
+se range avec `"printing": "variant", "border": "bordered"` et sort à son propre taux, sans
+s'ajouter aux cartes de base : une rare qui a une variante ne sort pas deux fois plus souvent
+qu'une autre. Plusieurs sortes de variantes de même bordure (« Dragon hoard » et « book cover »)
+restent tirées au même taux dans leur groupe : l'écart éventuel est chiffré dans `notes`.
 
 Traduire un article de Wizards :
 
 - « 6–7 communes ; dans 1 booster sur 24, une carte X remplace une commune » : 6 communes, puis
   un emplacement « Commune ou X » de poids 23 et 1.
-- Plusieurs groupes de même attribut (toutes les rares sans bordure d'un emplacement) peuvent
-  être réunis : on additionne leurs pourcentages publiés.
-- Des terrains rares d'une autre provenance mêlés aux rares (terrains choc à cadre spécial…) :
+- Les cartes de base « from the main set » : `"printing": "main"`. Les variantes (« Dragon
+  hoard card », « scene card »…) : `"printing": "variant"`, avec `border` quand la source les
+  dit sans bordure ou à cadre avec bordure.
+- Plusieurs groupes de même attribut (toutes les rares variantes sans bordure d'un emplacement)
+  peuvent être réunis : on additionne leurs pourcentages publiés.
+- Des terrains rares d'une autre provenance mêlés aux rares (terrains choc à cadre spécial, seule
+  impression de leur carte dans l'extension, donc principaux) :
   `"filter": "nonland"` sur le groupe des rares, et un groupe `"filter": "nonbasic-land"` à
   part, qui reçoit leur taux publié plus la part des terrains rares de l'extension.
 - Un taux non publié (« less than 1% », poids des cartes « scene » parmi les peu communes) est
@@ -87,8 +119,11 @@ Traduire un article de Wizards :
 - Le jeton recto verso n'est pas une carte du booster : il ne compte pas.
 
 Une clé inconnue ou mal orthographiée est refusée, pas ignorée. Une carte n'apparaît pas deux
-fois dans un même booster (hors cartes brillantes), même sous deux impressions différentes, et
-le tirage ne dépend pas de l'ordre dans lequel les cartes ont été chargées.
+fois dans un même booster (hors cartes brillantes), même sous deux impressions différentes
+(principale et variante) : quand la possibilité tirée n'a plus de carte neuve (un groupe d'une
+seule variante, comme la commune Klingon de TRK, dont la carte ou sa version de base est déjà
+sortie), une autre possibilité de l'emplacement est tirée à sa place, au prorata des poids. Le
+tirage ne dépend pas de l'ordre dans lequel les cartes ont été chargées.
 
 Seules les cartes que Scryfall marque `booster: true` peuvent sortir ; jetons et cartes
 d'illustration jamais. Aucune donnée Scryfall n'est rangée ici : seulement des taux.

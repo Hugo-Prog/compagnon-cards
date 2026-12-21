@@ -14,8 +14,8 @@ export interface BoosterProfile {
   /** Adresse de la source des taux (fiche officielle de composition, article…). */
   source: string;
   /**
-   * Ce que le profil approche, dit honnêtement : taux non publiés estimés, regroupements,
-   * variantes que les attributs ne distinguent pas.
+   * Ce que le profil approche, dit honnêtement : taux non publiés estimés, regroupements de
+   * variantes tirées au même taux, cartes que les attributs ne distinguent pas.
    */
   notes?: string;
   slots: BoosterSlot[];
@@ -32,8 +32,8 @@ export interface BoosterSlot {
 /**
  * Une possibilité d'un emplacement : une carte tirée au hasard parmi celles qui remplissent
  * toutes les conditions données. Les variantes d'impression se décrivent par leurs attributs
- * (`border`, `fullArt`) : l'appli fait elle-même le lien avec les cartes chargées, sans
- * qu'il faille connaître leurs numéros de collection.
+ * (`printing`, `border`, `fullArt`) : l'appli fait elle-même le lien avec les cartes chargées,
+ * sans qu'il faille connaître leurs numéros de collection.
  */
 export interface SlotOption {
   /** Poids relatif, strictement positif. */
@@ -51,6 +51,15 @@ export interface SlotOption {
    */
   set?: string;
   /**
+   * Impression : `main` pour l'impression principale de chaque carte dans son extension (la
+   * carte de base, même si elle est sans bordure), `variant` pour ses autres impressions
+   * (cadre particulier avec ou sans bordure, illustration étendue…). L'appli le calcule à partir
+   * des cartes chargées : l'impression principale est celle qui a le plus petit numéro de
+   * collection (voir `printing.ts`) ; un terrain de base est toujours principal.
+   * Les deux si absent.
+   */
+  printing?: SlotPrinting;
+  /**
    * Bordure de la carte : `borderless` pour les cartes sans bordure (variantes « scene »,
    * « panel »…), `bordered` pour toutes les autres, cartes dont la bordure n'est pas connue
    * comprises. Les deux si absent.
@@ -63,9 +72,9 @@ export interface SlotOption {
    */
   fullArt?: boolean;
   /**
-   * Plage de numéros de collection admis (bornes comprises). Elle écarte les variantes
-   * d'impression (sans bordure, vitrine…) numérotées après les cartes de base, ou retient la
-   * part d'une feuille partagée entre plusieurs extensions.
+   * Plage de numéros de collection admis (bornes comprises). Elle retient la part d'une
+   * feuille partagée entre plusieurs extensions ; pour écarter les variantes d'impression,
+   * `printing` suffit et ne demande aucun numéro.
    */
   collectorNumbers?: { from: number; to: number };
 }
@@ -79,6 +88,11 @@ export const SLOT_FILTERS: readonly SlotFilter[] = [
   'land',
   'nonland',
 ];
+
+/** Impressions qu'une possibilité peut viser. */
+export type SlotPrinting = 'main' | 'variant';
+
+export const SLOT_PRINTINGS: readonly SlotPrinting[] = ['main', 'variant'];
 
 /** Bordures qu'une possibilité peut viser. */
 export type SlotBorder = 'borderless' | 'bordered';

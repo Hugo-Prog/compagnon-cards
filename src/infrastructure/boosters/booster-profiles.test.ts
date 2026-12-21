@@ -17,9 +17,9 @@ const PROFIL = {
       label: 'Rare ou mythique',
       count: 1,
       options: [
-        { weight: 7, rarity: ['rare'] },
+        { weight: 7, rarity: ['rare'], printing: 'main' },
         { weight: 1, rarity: ['mythic'], foil: false, collectorNumbers: { from: 1, to: 271 } },
-        { weight: 0.3, rarity: ['rare', 'mythic'], border: 'borderless' },
+        { weight: 0.3, rarity: ['rare', 'mythic'], printing: 'variant', border: 'borderless' },
       ],
     },
     {
@@ -46,6 +46,7 @@ describe('profils de boosters', () => {
       fullArt: true,
       foil: true,
     });
+    expect(profil.slots[1]?.options.map((o) => o.printing)).toEqual(['main', undefined, 'variant']);
     // Les champs facultatifs peuvent manquer.
     expect(parseBoosterProfile({ ...PROFIL, notes: undefined }).notes).toBeUndefined();
   });
@@ -82,7 +83,7 @@ describe('profils de boosters', () => {
     for (const faute of fautes) expect(() => parseBoosterProfile(faute)).toThrow();
   });
 
-  it('refuse une bordure, une illustration ou des notes mal saisies', () => {
+  it('refuse une bordure, une impression, une illustration ou des notes mal saisies', () => {
     const option = (extra: Record<string, unknown>) => ({
       ...PROFIL,
       slots: [{ label: 'x', count: 1, options: [{ weight: 1, ...extra }] }],
@@ -92,6 +93,11 @@ describe('profils de boosters', () => {
       option({ border: 'sans-bordure' }),
       option({ border: 'black' }),
       option({ border: true }),
+      option({ printing: 'principale' }),
+      option({ printing: 'Main' }),
+      option({ printing: 'borderless' }),
+      option({ printing: true }),
+      option({ printing: ['main'] }),
       option({ fullArt: 'oui' }),
       option({ fullArt: 1 }),
       { ...PROFIL, notes: 12 },
@@ -100,6 +106,8 @@ describe('profils de boosters', () => {
       // Clés mal orthographiées : refusées, pas ignorées.
       option({ borders: 'borderless' }),
       option({ bordure: 'borderless' }),
+      option({ printings: 'main' }),
+      option({ impression: 'variant' }),
       option({ fullart: true }),
       option({ full_art: true }),
       { ...PROFIL, note: 'au singulier' },

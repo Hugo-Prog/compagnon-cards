@@ -2,16 +2,22 @@
   "set": "trk",
   "version": 1,
   "source": "https://magic.wizards.com/en/news/feature/collecting-star-trek",
-  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. Communes : « 6–7 communes, dans 1 booster sur 25 une carte Stardates remplace une commune » devient 6 communes et un emplacement « Commune ou Stardates » de poids 24 et 1 ; les cartes Stardates (30 mythiques, non brillantes dans les Play Boosters) sont prises dans l'extension SDS. Terrains choc LCARS (10 rares) : dans les emplacements rare, joker et brillant, les rares à bordure sont séparées en sorts (filtre « nonland ») et terrains non de base. Le groupe des terrains reçoit le taux des terrains choc (1,4 % publiés dans l'emplacement rare ; estimés au prorata, 0,3 % dans le joker et 0,41 % dans la brillante) plus la part des 5 terrains rares de l'extension principale (ceux qui ont une version sans bordure), au taux d'une rare de base (5 × 80,1/80 = 5 %, 5 × 16,7/80 = 1,04 % et 5 × 6,3/80 = 0,39 %), soit 6,41, 1,35 et 0,8 ; les sorts rares reçoivent le reste. Terrains choc et terrains de l'extension y sont tirés au même taux : dans l'emplacement rare, terrains choc 4,3 % au lieu de 1,4 %, terrains rares de l'extension 2,1 % au lieu de 5 %, mais le total des terrains rares, 6,4 %, est juste. On suppose que l'extension principale n'a pas d'autre terrain rare ; s'il y en a, il rejoint ce groupe. Variantes à cadre particulier (LCARS, Classic Enterprise, Klingon) : elles ne se distinguent pas des cartes de base par la bordure ni l'illustration ; supposées imprimées avec bordure, elles sont réunies avec elles et tirées au même taux. Communes : la commune au cadre Klingon (2,9 % publiés) sort comme une commune parmi 82 (1,2 %). Peu communes : le groupe à bordure reçoit 92,3 % (78,1 % de base, déduit, plus 4,6 + 4,6 + 5 % publiés) ; les 18 variantes y sortent à environ 13 % au lieu de 14,2 % ; les cartes « scene » sans bordure ont 7,7 %. Ailleurs elles sont fortement surreprésentées : rare ou mythique, environ 27 % (22,4 % parmi 105 rares non-terrains, 4,6 % parmi 39 mythiques) au lieu d'environ 3,8 % publiés ou estimés, soit une variante dans 1 booster sur 4 au lieu de 1 sur 26 ; joker, environ 14 % au lieu de 3,4 % ; carte brillante, environ 8,4 % au lieu de 3,9 %. Si ce sont d'autres impressions de cartes de base, une rare qui a une variante sort deux fois plus souvent qu'une autre dans l'emplacement rare (1,5 % contre 0,75 %), alors que la source ne lui donne que 3 à 13 % de plus. Les attributs ne permettent pas de corriger cet écart ; il faudrait les numéros de collection, invérifiables sans Scryfall. Une carte que Scryfall marque sans bordure rejoint le groupe sans bordure de son emplacement s'il admet sa rareté (aucun emplacement n'a de groupe de communes sans bordure). Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,3 %, rare ou mythique 0,8 %, brillante 3,1 %), puis additionné dans le groupe d'attributs correspondant. Terrain : taux publiés, brillant compris ; terrains de base holodeck et away team (illustration intégrale) réunis (6,7 + 6,7 % et 1,7 + 1,7 %). L'article se contredit sur l'away team brillant (présent dans l'emplacement terrain, réservé aux Collector Boosters et Bundles ailleurs) : le taux de l'emplacement terrain est gardé. Les cartes à bordure réservées aux Collector Boosters (version en écriture klingonne…) comptent comme une impression de plus si Scryfall les marque « booster ».",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. Impressions : chaque groupe « de base » ne prend que l'impression principale de chaque carte (printing « main », le plus petit numéro de collection de la carte dans TRK, calculé par l'appli). Les variantes LCARS, classic Enterprise et Klingon, supposées imprimées avec bordure, forment les groupes printing « variant » avec bordure ; les variantes scene et les terrains sans bordure, les groupes « variant » sans bordure. Une carte qui a une variante ne sort donc plus deux fois plus souvent qu'une autre. Communes : « 6–7 communes, dans 1 booster sur 25 une carte Stardates remplace une commune » devient 6 communes et un emplacement « Commune ou Stardates » ; la commune au cadre Klingon a son taux publié, 2,9 % (97,1 et 2,9 dans les 6 communes ; 23,3, 0,7 et 1 avec Stardates). Elle ne sort pas deux fois dans un booster : quand elle, ou sa version de base, est déjà sortie, l'emplacement tire une autre possibilité (une commune de base, ou Stardates). Les cartes Stardates (30 mythiques, non brillantes dans les Play Boosters) sont prises dans l'extension SDS. Peu communes : de base 78,1 % (déduit) ; variantes avec bordure 14,2 % (LCARS 4,6 + classic Enterprise 4,6 + Klingon 5 %, publiés), tirées au même taux dans le groupe, 0,79 % chacune (publiés : LCARS 0,66 %, classic Enterprise 0,92 %, Klingon 0,83 % chacune) ; scene sans bordure 7,7 %. Terrains choc LCARS (10 rares) : seule impression de chaque terrain choc dans TRK, ce sont des impressions principales, que rien ne distingue des terrains rares de l'extension principale. Dans les emplacements rare, joker et brillant, les rares de base sont séparées en sorts (filtre « nonland ») et terrains non de base. Le groupe des terrains reçoit le taux des terrains choc (1,4 % publiés dans l'emplacement rare ; estimés au prorata, 0,3 % dans le joker et 0,41 % dans la brillante) plus la part des 5 terrains rares de l'extension principale (ceux qui ont une version sans bordure), au taux d'une rare de base (5 × 80,1/80 = 5 %, 5 × 16,7/80 = 1,04 % et 5 × 6,3/80 = 0,39 %), soit 6,41, 1,35 et 0,8 ; les sorts rares reçoivent le reste. Terrains choc et terrains de l'extension y sont tirés au même taux : dans l'emplacement rare, terrains choc 4,3 % au lieu de 1,4 %, terrains rares de l'extension 2,1 % au lieu de 5 %, mais le total des terrains rares, 6,4 %, est juste. On suppose que l'extension principale n'a pas d'autre terrain rare ; s'il y en a, il rejoint ce groupe. Rare ou mythique : rares variantes avec bordure 3,4 % (LCARS 1,8 + classic Enterprise 1,5 % publiés, Klingon 0,1 % estimé), 0,11 % chacune (LCARS 0,13 %, classic Enterprise 0,12 %, Klingon 0,03 % estimé) ; mythiques variantes avec bordure 0,45 % (estimé) ; rares variantes sans bordure 2 % (scene 1 + terrains sans bordure 1 %, publiés), 0,15 % chacune (scene 0,13 %, terrains 0,2 %) ; mythiques variantes sans bordure 0,26 % (estimé). Joker et carte brillante : la source ne cite pas de peu commune classic Enterprise dans ces emplacements, mais le groupe des peu communes variantes avec bordure les admet (18 cartes au lieu de 13 se partagent les 2 % et 2,1 % publiés). Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,3 %, rare ou mythique 0,8 %, brillante 3,1 %), puis additionné dans le groupe d'impression, de rareté et de bordure correspondant. Terrain : taux publiés, brillant compris ; terrains de base holodeck et away team (illustration intégrale) réunis (6,7 + 6,7 % et 1,7 + 1,7 %). L'article se contredit sur l'away team brillant (présent dans l'emplacement terrain, réservé aux Collector Boosters et Bundles ailleurs) : le taux de l'emplacement terrain est gardé. Ce qui reste approché, outre ces regroupements : les cartes réservées aux Collector Boosters (version en écriture klingonne, cartes Commander sans bordure…) rejoindraient, si Scryfall les marquait « booster », le groupe de variantes de leur bordure, ou le groupe de base si c'est la seule impression de leur carte dans TRK.",
   "slots": [
     {
       "label": "Communes",
       "count": 6,
       "options": [
         {
-          "weight": 1,
+          "weight": 97.1,
           "rarity": ["common"],
           "filter": "nonland",
+          "printing": "main"
+        },
+        {
+          "weight": 2.9,
+          "rarity": ["common"],
+          "printing": "variant",
           "border": "bordered"
         }
       ]
@@ -21,9 +27,15 @@
       "count": 1,
       "options": [
         {
-          "weight": 24,
+          "weight": 23.3,
           "rarity": ["common"],
           "filter": "nonland",
+          "printing": "main"
+        },
+        {
+          "weight": 0.7,
+          "rarity": ["common"],
+          "printing": "variant",
           "border": "bordered"
         },
         {
@@ -37,13 +49,20 @@
       "count": 3,
       "options": [
         {
-          "weight": 92.3,
+          "weight": 78.1,
           "rarity": ["uncommon"],
+          "printing": "main"
+        },
+        {
+          "weight": 14.2,
+          "rarity": ["uncommon"],
+          "printing": "variant",
           "border": "bordered"
         },
         {
           "weight": 7.7,
           "rarity": ["uncommon"],
+          "printing": "variant",
           "border": "borderless"
         }
       ]
@@ -53,41 +72,73 @@
       "count": 1,
       "options": [
         {
-          "weight": 20.83,
+          "weight": 20.8,
           "rarity": ["common"],
           "filter": "nonland",
-          "border": "bordered"
+          "printing": "main"
         },
         {
-          "weight": 56.1,
+          "weight": 54.1,
           "rarity": ["uncommon"],
-          "border": "bordered"
+          "printing": "main"
         },
         {
-          "weight": 16.56,
+          "weight": 15.66,
           "rarity": ["rare"],
           "filter": "nonland",
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 1.35,
           "rarity": ["rare"],
           "filter": "nonbasic-land",
+          "printing": "main"
+        },
+        {
+          "weight": 2.6,
+          "rarity": ["mythic"],
+          "printing": "main"
+        },
+        {
+          "weight": 0.03,
+          "rarity": ["common"],
+          "printing": "variant",
           "border": "bordered"
         },
         {
-          "weight": 3.02,
+          "weight": 2,
+          "rarity": ["uncommon"],
+          "printing": "variant",
+          "border": "bordered"
+        },
+        {
+          "weight": 0.91,
+          "rarity": ["rare"],
+          "printing": "variant",
+          "border": "bordered"
+        },
+        {
+          "weight": 0.42,
           "rarity": ["mythic"],
+          "printing": "variant",
           "border": "bordered"
         },
         {
           "weight": 1.5,
           "rarity": ["uncommon"],
+          "printing": "variant",
           "border": "borderless"
         },
         {
-          "weight": 0.64,
-          "rarity": ["rare", "mythic"],
+          "weight": 0.39,
+          "rarity": ["rare"],
+          "printing": "variant",
+          "border": "borderless"
+        },
+        {
+          "weight": 0.24,
+          "rarity": ["mythic"],
+          "printing": "variant",
           "border": "borderless"
         }
       ]
@@ -97,30 +148,44 @@
       "count": 1,
       "options": [
         {
-          "weight": 78.49,
+          "weight": 75.09,
           "rarity": ["rare"],
           "filter": "nonland",
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 6.41,
           "rarity": ["rare"],
           "filter": "nonbasic-land",
+          "printing": "main"
+        },
+        {
+          "weight": 12.4,
+          "rarity": ["mythic"],
+          "printing": "main"
+        },
+        {
+          "weight": 3.4,
+          "rarity": ["rare"],
+          "printing": "variant",
           "border": "bordered"
         },
         {
-          "weight": 12.85,
+          "weight": 0.45,
           "rarity": ["mythic"],
+          "printing": "variant",
           "border": "bordered"
         },
         {
           "weight": 2,
           "rarity": ["rare"],
+          "printing": "variant",
           "border": "borderless"
         },
         {
           "weight": 0.26,
           "rarity": ["mythic"],
+          "printing": "variant",
           "border": "borderless"
         }
       ]
@@ -130,47 +195,84 @@
       "count": 1,
       "options": [
         {
-          "weight": 51.24,
+          "weight": 51.2,
           "rarity": ["common"],
           "filter": "nonland",
-          "border": "bordered",
+          "printing": "main",
           "foil": true
         },
         {
-          "weight": 36.8,
+          "weight": 34.7,
           "rarity": ["uncommon"],
-          "border": "bordered",
+          "printing": "main",
           "foil": true
         },
         {
-          "weight": 7.13,
+          "weight": 5.91,
           "rarity": ["rare"],
           "filter": "nonland",
-          "border": "bordered",
+          "printing": "main",
           "foil": true
         },
         {
           "weight": 0.8,
           "rarity": ["rare"],
           "filter": "nonbasic-land",
+          "printing": "main",
+          "foil": true
+        },
+        {
+          "weight": 1,
+          "rarity": ["mythic"],
+          "printing": "main",
+          "foil": true
+        },
+        {
+          "weight": 0.04,
+          "rarity": ["common"],
+          "printing": "variant",
           "border": "bordered",
           "foil": true
         },
         {
-          "weight": 1.57,
+          "weight": 2.1,
+          "rarity": ["uncommon"],
+          "printing": "variant",
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 1.22,
+          "rarity": ["rare"],
+          "printing": "variant",
+          "border": "bordered",
+          "foil": true
+        },
+        {
+          "weight": 0.57,
           "rarity": ["mythic"],
+          "printing": "variant",
           "border": "bordered",
           "foil": true
         },
         {
           "weight": 1.6,
           "rarity": ["uncommon"],
+          "printing": "variant",
           "border": "borderless",
           "foil": true
         },
         {
-          "weight": 0.86,
-          "rarity": ["rare", "mythic"],
+          "weight": 0.53,
+          "rarity": ["rare"],
+          "printing": "variant",
+          "border": "borderless",
+          "foil": true
+        },
+        {
+          "weight": 0.33,
+          "rarity": ["mythic"],
+          "printing": "variant",
           "border": "borderless",
           "foil": true
         }
@@ -183,12 +285,14 @@
         {
           "weight": 40,
           "rarity": ["common"],
-          "filter": "nonbasic-land"
+          "filter": "nonbasic-land",
+          "printing": "main"
         },
         {
           "weight": 10,
           "rarity": ["common"],
           "filter": "nonbasic-land",
+          "printing": "main",
           "foil": true
         },
         {

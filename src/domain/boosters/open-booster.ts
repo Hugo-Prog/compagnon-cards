@@ -1,6 +1,13 @@
-import { isToken, type Card } from '../cards/card';
+import { frontTypeLine, isToken, type Card } from '../cards/card';
 import { seededRandom, type Random } from '../recommendation/random';
-import type { BoosterProfile, SlotBorder, SlotFilter, SlotOption } from './booster-profile';
+import type {
+  BoosterProfile,
+  SlotBorder,
+  SlotFilter,
+  SlotOption,
+  SlotPrinting,
+} from './booster-profile';
+import { cardKey, printingsOf } from './printing';
 
 /** Carte sortie d'un booster. */
 export interface OpenedCard {
@@ -15,7 +22,7 @@ export interface OpenedCard {
  * une carte « sort // terrain » se range avec les sorts.
  */
 export function matchesFilter(card: Pick<Card, 'typeLine' | 'faces'>, filter: SlotFilter): boolean {
-  const front = card.faces?.[0]?.typeLine ?? card.typeLine.split(' // ')[0] ?? '';
+  const front = frontTypeLine(card);
   const land = /\bLand\b/.test(front);
   const basic = land && /\bBasic\b/.test(front);
   switch (filter) {
@@ -51,23 +58,29 @@ function byId(a: Card, b: Card): number {
 
 /**
  * Cartes qui peuvent sortir pour une possibilité d'emplacement : celles de la bonne extension
- * que Scryfall marque « dans les boosters », de la rareté, de la sorte, de la bordure, de
- * l'illustration (intégrale ou non) et des numéros demandés.
- * Les jetons et cartes d'illustration ne comptent jamais. Elles sont rangées dans un ordre
- * fixe : la même graine tire les mêmes cartes, que l'extension vienne du réseau ou du cache.
+ * que Scryfall marque « dans les boosters », de la rareté, de la sorte, de l'impression
+ * (principale ou variante), de la bordure, de l'illustration (intégrale ou non) et des numéros
+ * demandés. Les jetons et cartes d'illustration ne comptent jamais. Elles sont rangées dans un
+ * ordre fixe : la même graine tire les mêmes cartes, que l'extension vienne du réseau ou du
+ * cache.
+ * `printings` (calculé par `printingsOf` sur les mêmes cartes) évite de refaire ce calcul pour
+ * chaque possibilité ; il est calculé ici s'il manque et que la possibilité en a besoin.
  */
 export function optionCandidates(
   option: SlotOption,
   profileSet: string,
   cards: readonly Card[],
+  printings?: ReadonlyMap<string, SlotPrinting>,
 ): Card[] {
   const set = (option.set ?? profileSet).toLowerCase();
   const range = option.collectorNumbers;
+  const printingOf = option.printing === undefined ? undefined : (printings ?? printingsOf(cards));
   return cards
     .filter((card) => {
       if (!card.booster || card.set.toLowerCase() !== set || isToken(card)) return false;
       if (option.rarity !== undefined && !option.rarity.includes(card.rarity)) return false;
       if (option.filter !== undefined && !matchesFilter(card, option.filter)) return false;
+      if (printingOf !== undefined && printingOf.get(card.id) !== option.printing) return false;
       if (option.border !== undefined && !matchesBorder(card, option.border)) return false;
       if (option.fullArt !== undefined && (card.fullArt === true) !== option.fullArt) return false;
       if (range === undefined) return true;
@@ -77,8 +90,11 @@ export function optionCandidates(
     .sort(byId);
 }
 
-/** Ce qui fait « la même carte » dans un booster : son texte de règles, pas son impression. */
-const sameCard = (card: Card) => card.oracleId ?? card.id;
+/**
+ * Ce qui fait « la même carte » dans un booster : son texte de règles (à défaut son nom), pas
+ * son impression. C'est aussi ce qui regroupe une impression principale et ses variantes.
+ */
+const sameCard = cardKey;
 
 /** Possibilité d'un emplacement à laquelle aucune carte de l'extension ne répond. */
 export interface EmptyOption {
@@ -91,9 +107,10 @@ export interface EmptyOption {
  * Elles sont ignorées à l'ouverture ; l'appli peut le signaler.
  */
 export function emptyOptions(profile: BoosterProfile, cards: readonly Card[]): EmptyOption[] {
+  const printings = printingsOf(cards);
   return profile.slots.flatMap((slot) =>
     slot.options
-      .filter((option) => optionCandidates(option, profile.set, cards).length === 0)
+      .filter((option) => optionCandidates(option, profile.set, cards, printings).length === 0)
       .map((option) => ({ slot: slot.label, option })),
   );
 }
@@ -112,11 +129,38 @@ function weighted<T extends { weight: number }>(items: readonly T[], random: Ran
   return chosen;
 }
 
+/** Un emplacement prêt à tirer : ses possibilités qui ont des cartes, avec leurs cartes. */
+interface PreparedSlot {
+  label: string;
+  count: number;
+  options: { option: SlotOption; weight: number; cards: Card[] }[];
+}
+
+/**
+ * Prépare un tirage : les cartes de chaque possibilité, calculées une seule fois (impressions
+ * principales et variantes comprises) pour tous les boosters ouverts d'un coup.
+ */
+function prepareSlots(profile: BoosterProfile, cards: readonly Card[]): PreparedSlot[] {
+  const printings = printingsOf(cards);
+  return profile.slots.map((slot) => ({
+    label: slot.label,
+    count: slot.count,
+    options: slot.options
+      .map((option) => ({
+        option,
+        weight: option.weight,
+        cards: optionCandidates(option, profile.set, cards, printings),
+      }))
+      .filter((o) => o.weight > 0 && o.cards.length > 0),
+  }));
+}
+
 /**
  * Ouvre un booster : pour chaque emplacement, une possibilité tirée au prorata des poids
  * (parmi celles qui ont des cartes), puis une carte au hasard parmi ses cartes. Comme dans un
  * vrai booster, une carte non brillante n'y sort pas deux fois (même sous une autre
- * impression), tant qu'il en reste d'autres.
+ * impression, principale ou variante) : si la possibilité tirée n'a plus de carte neuve, une
+ * autre possibilité de l'emplacement est tirée à sa place, tant qu'il en reste.
  * Un emplacement sans aucune carte possible est laissé vide.
  */
 export function openBooster(
@@ -124,19 +168,33 @@ export function openBooster(
   cards: readonly Card[],
   random: Random,
 ): OpenedCard[] {
+  return drawBooster(prepareSlots(profile, cards), random);
+}
+
+/**
+ * Tire un booster dans des emplacements préparés.
+ * Si la possibilité tirée n'a plus de carte neuve (un petit groupe, comme une seule commune à
+ * cadre Klingon, dont la carte ou sa version de base est déjà sortie), on tire de nouveau,
+ * toujours au prorata des poids, parmi les possibilités de l'emplacement qui en ont encore :
+ * la carte ne sort pas deux fois. Ce second tirage n'a lieu que dans ce cas, si bien qu'une
+ * ouverture sans groupe épuisé reste la même qu'avant.
+ */
+function drawBooster(slots: readonly PreparedSlot[], random: Random): OpenedCard[] {
   const opened: OpenedCard[] = [];
   const drawn = new Set<string>();
-  for (const slot of profile.slots) {
-    const options = slot.options
-      .map((option) => ({
-        option,
-        weight: option.weight,
-        cards: optionCandidates(option, profile.set, cards),
-      }))
-      .filter((o) => o.weight > 0 && o.cards.length > 0);
+  /** Vrai si la possibilité peut encore donner une carte qui n'est pas déjà sortie. */
+  const hasFresh = (o: PreparedSlot['options'][number]): boolean =>
+    o.option.foil === true || o.cards.some((card) => !drawn.has(sameCard(card)));
+  for (const slot of slots) {
+    const { options } = slot;
     if (options.length === 0) continue;
     for (let i = 0; i < slot.count; i++) {
-      const { option, cards: candidates } = weighted(options, random);
+      let chosen = weighted(options, random);
+      if (!hasFresh(chosen)) {
+        const remaining = options.filter(hasFresh);
+        if (remaining.length > 0) chosen = weighted(remaining, random);
+      }
+      const { option, cards: candidates } = chosen;
       const foil = option.foil === true;
       const fresh = foil ? candidates : candidates.filter((card) => !drawn.has(sameCard(card)));
       const pool = fresh.length > 0 ? fresh : candidates;
@@ -159,8 +217,9 @@ export function openBoosters(
   seed: string,
   count: number,
 ): OpenedCard[][] {
+  const slots = prepareSlots(profile, cards);
   return Array.from({ length: count }, (_, i) =>
-    openBooster(profile, cards, seededRandom(`${seed}/${String(i + 1)}`)),
+    drawBooster(slots, seededRandom(`${seed}/${String(i + 1)}`)),
   );
 }
 

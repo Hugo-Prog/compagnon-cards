@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { BoosterProfile } from '../../domain/boosters/booster-profile';
-import { SLOT_BORDERS, SLOT_FILTERS } from '../../domain/boosters/booster-profile';
+import { SLOT_BORDERS, SLOT_FILTERS, SLOT_PRINTINGS } from '../../domain/boosters/booster-profile';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'mythic', 'special', 'bonus'] as const;
 
@@ -22,6 +22,7 @@ export const boosterProfileSchema = z.strictObject({
               rarity: z.array(z.enum(RARITIES)).min(1).optional(),
               foil: z.boolean().optional(),
               filter: z.enum(SLOT_FILTERS).optional(),
+              printing: z.enum(SLOT_PRINTINGS).optional(),
               border: z.enum(SLOT_BORDERS).optional(),
               fullArt: z.boolean().optional(),
               set: z

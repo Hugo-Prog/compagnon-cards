@@ -231,6 +231,111 @@ describe('ouverture d’un booster', () => {
     expect(ids({ weight: 1, border: 'borderless', fullArt: true })).toEqual([]);
   });
 
+  it('distingue l’impression principale de ses variantes, à bordure ou non', () => {
+    const cartes = [
+      carte('ours', 'rare', { oracleId: 'oracle-ours', collectorNumber: '12' }),
+      carte('ours-hoard', 'rare', { oracleId: 'oracle-ours', collectorNumber: '230' }),
+      carte('ours-scene', 'rare', {
+        oracleId: 'oracle-ours',
+        collectorNumber: '205',
+        borderColor: 'borderless',
+      }),
+      // Seule impression de sa carte, sans bordure : principale.
+      carte('araignee', 'rare', { collectorNumber: '99', borderColor: 'borderless' }),
+      carte('loup', 'rare', { collectorNumber: '40' }),
+    ];
+    const ids = (option: Parameters<typeof optionCandidates>[0]) =>
+      optionCandidates(option, 'tst', cartes).map((c) => c.id);
+    expect(ids({ weight: 1, printing: 'main' })).toEqual(['araignee', 'loup', 'ours']);
+    expect(ids({ weight: 1, printing: 'variant' })).toEqual(['ours-hoard', 'ours-scene']);
+    expect(ids({ weight: 1, printing: 'variant', border: 'bordered' })).toEqual(['ours-hoard']);
+    expect(ids({ weight: 1, printing: 'variant', border: 'borderless' })).toEqual(['ours-scene']);
+    // Sans `printing`, toutes les impressions comptent.
+    expect(ids({ weight: 1 })).toHaveLength(5);
+    // Le tirage ne prend que l'impression demandée, quel que soit l'ordre des cartes.
+    const profil: BoosterProfile = {
+      ...PROFIL,
+      slots: [
+        { label: 'Base', count: 1, options: [{ weight: 1, printing: 'main' }] },
+        { label: 'Variante', count: 1, options: [{ weight: 1, printing: 'variant' }] },
+      ],
+    };
+    for (let i = 0; i < 100; i++) {
+      for (const ordre of [cartes, [...cartes].reverse()]) {
+        const [base, variante] = openBooster(profil, ordre, seededRandom(i));
+        expect(['araignee', 'loup', 'ours']).toContain(base?.cardId);
+        expect(['ours-hoard', 'ours-scene']).toContain(variante?.cardId);
+      }
+    }
+    expect(emptyOptions(profil, cartes.slice(0, 1))).toEqual([
+      { slot: 'Variante', option: { weight: 1, printing: 'variant' } },
+    ]);
+  });
+
+  it('ne sort pas une carte deux fois sous son impression principale et sa variante', () => {
+    const cartes = [
+      carte('ours', 'rare', { oracleId: 'oracle-ours', collectorNumber: '12' }),
+      carte('ours-hoard', 'rare', { oracleId: 'oracle-ours', collectorNumber: '230' }),
+      carte('loup', 'rare', { oracleId: 'oracle-loup', collectorNumber: '40' }),
+    ];
+    const profil: BoosterProfile = {
+      ...PROFIL,
+      slots: [
+        { label: 'Base', count: 1, options: [{ weight: 1, printing: 'main' }] },
+        { label: 'Base ou variante', count: 1, options: [{ weight: 1 }] },
+      ],
+    };
+    let oursPuisLoup = 0;
+    for (let i = 0; i < 200; i++) {
+      const [base, autre] = openBooster(profil, cartes, seededRandom(`doublon-${String(i)}`));
+      // Après l'ours, ni l'ours ni sa variante : le loup.
+      if (base?.cardId === 'ours') {
+        expect(autre?.cardId).toBe('loup');
+        oursPuisLoup++;
+      }
+      if (base?.cardId === 'loup') expect(autre?.cardId).not.toBe('loup');
+    }
+    expect(oursPuisLoup).toBeGreaterThan(50);
+  });
+
+  it('tire une autre possibilité quand le groupe tiré n’a plus de carte neuve', () => {
+    // Un groupe d'une seule variante : après elle (ou sa version de base), il est épuisé.
+    const cartes = [
+      carte('ours', 'common', { oracleId: 'oracle-ours', collectorNumber: '12' }),
+      carte('ours-klingon', 'common', { oracleId: 'oracle-ours', collectorNumber: '230' }),
+      carte('loup', 'common', { oracleId: 'oracle-loup', collectorNumber: '40' }),
+      carte('renard', 'common', { oracleId: 'oracle-renard', collectorNumber: '41' }),
+    ];
+    const profil: BoosterProfile = {
+      ...PROFIL,
+      slots: [
+        { label: 'Variante', count: 1, options: [{ weight: 1, printing: 'variant' }] },
+        {
+          label: 'Communes',
+          count: 2,
+          options: [
+            { weight: 9, printing: 'variant' },
+            { weight: 1, printing: 'main' },
+          ],
+        },
+      ],
+    };
+    for (let i = 0; i < 200; i++) {
+      const booster = openBooster(profil, cartes, seededRandom(`epuise-${String(i)}`));
+      const [variante, ...communes] = booster.map((c) => c.cardId);
+      expect(variante).toBe('ours-klingon');
+      // Ni la variante une deuxième fois, ni sa version de base : les deux autres communes.
+      expect(communes.sort()).toEqual(['loup', 'renard']);
+    }
+  });
+
+  it('ouvre plusieurs boosters comme autant d’ouvertures séparées', () => {
+    const boosters = openBoosters(PROFIL, CARTES, 'soirée', 3);
+    expect(boosters).toEqual(
+      [1, 2, 3].map((i) => openBooster(PROFIL, CARTES, seededRandom(`soirée/${String(i)}`))),
+    );
+  });
+
   it('prend les cartes d’une feuille bonus dans leur extension', () => {
     const option = { weight: 1, set: 'BON' };
     expect(optionCandidates(option, 'tst', CARTES).map((c) => c.id)).toEqual([

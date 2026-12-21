@@ -127,6 +127,14 @@ export function frontImages(card: Card): CardImages | undefined {
   return card.images ?? card.faces?.[0]?.images;
 }
 
+/**
+ * Ligne de type de la face avant (en anglais) : celle qui range une carte recto verso
+ * (une carte « sort // terrain » se range avec les sorts).
+ */
+export function frontTypeLine(card: Pick<Card, 'typeLine' | 'faces'>): string {
+  return card.faces?.[0]?.typeLine ?? card.typeLine.split(' // ')[0] ?? '';
+}
+
 /** Mises en page Scryfall des cartes qui ne se jouent pas dans un deck. */
 const EXTRA_LAYOUTS = new Set(['token', 'double_faced_token', 'emblem', 'art_series']);
 

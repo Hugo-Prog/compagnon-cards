@@ -2,7 +2,7 @@
   "set": "spm",
   "version": 1,
   "source": "https://magic.wizards.com/en/news/feature/collecting-marvels-spider-man",
-  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. Communes : « 6–7 communes, dans 1 booster sur 24 une carte source material sans bordure remplace une commune » devient 6 communes et un emplacement « Commune ou source material » de poids 23 et 1. Les cartes source material sont prises dans l'extension MAR : l'article dit que les Play Boosters contiennent des cartes SPM et MAR, sans nommer MAR à cet endroit (déduction). Peu communes : le poids des 3 peu communes « scene » (sans bordure) n'est pas publié ; il est estimé au prorata du nombre de cartes (55 et 3). Joker et carte brillante : les variantes sans bordure (web-slinger, panel, scene), publiées « less than 1% » chacune, sont réunies en un groupe qui reçoit le reste à 100 % des taux publiés (1,3 % et 1,2 %, arrondis compris), réparti au prorata du nombre de cartes. Rare ou mythique : rares sans bordure = 1,2 + 2,1 + 1 = 4,3 % (publiés) ; mythiques sans bordure, « less than 1% », estimées au reste, 0,3 %. Terrain : bicolore commun 50 %, de base « spiderweb » (illustration intégrale) 25 %, de base au cadre normal 25 %, brillant 20 % du temps, d'où 40/10, 20/5 et 20/5. Limites des attributs : les cartes de base et leurs variantes à bordure (illustration étendue, réservées aux Collector Boosters) ne se distinguent pas ; si Scryfall les marque « booster », une telle carte compte deux impressions et sort plus souvent. Les cartes sans bordure réservées aux Collector Boosters (costume change, The Soul Stone Gauntlet…) rejoignent le groupe sans bordure si Scryfall les marque « booster », et Spectacular Spider-Man, à illustration sans bordure dans l'extension principale, s'y range si Scryfall la marque sans bordure.",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. Impressions : chaque groupe « de base » ne prend que l'impression principale de chaque carte (printing « main », le plus petit numéro de collection de la carte dans SPM, calculé par l'appli) ; les variantes web-slinger, panel et scene, toutes sans bordure, forment les groupes printing « variant » sans bordure. Une rare qui a une variante ne sort donc pas deux fois plus souvent qu'une autre. Spectacular Spider-Man, dont la version de l'extension principale a une illustration sans bordure, est une impression principale : elle est tirée avec les mythiques de base, pas avec les variantes. Communes : « 6–7 communes, dans 1 booster sur 24 une carte source material sans bordure remplace une commune » devient 6 communes et un emplacement « Commune ou source material » de poids 23 et 1. Les cartes source material sont prises dans l'extension MAR (toutes ses cartes sans bordure marquées « booster », au même taux, comme le dit la source) : l'article dit que les Play Boosters contiennent des cartes SPM et MAR, sans nommer MAR à cet endroit (déduction). Peu communes : le poids des 3 peu communes « scene » n'est pas publié ; il est estimé au prorata du nombre de cartes (55 et 3). Joker et carte brillante : les variantes (web-slinger, panel, scene), publiées « less than 1% » chacune, sont réunies en un groupe qui reçoit le reste à 100 % des taux publiés (1,3 % et 1,2 %, arrondis compris), chaque variante au même taux (estimation au prorata du nombre de cartes). Rare ou mythique : rares variantes = 1,2 + 2,1 + 1 = 4,3 % (publiés), tirées au même taux dans le groupe, 0,2 % chacune (publiés : web-slinger 0,17 %, panel 0,21 %, scene 0,25 % chacune) ; mythiques variantes, « less than 1% », estimées au reste, 0,3 %. Terrain : bicolore commun 50 %, de base « spiderweb » (illustration intégrale) 25 %, de base au cadre normal 25 %, brillant 20 % du temps, d'où 40/10, 20/5 et 20/5. Ce qui reste approché : les variantes avec bordure réservées aux Collector Boosters (illustration étendue) ne sortent plus ; mais les variantes sans bordure réservées aux Collector Boosters (costume change, The Soul Stone Gauntlet, classic comic…) rejoindraient les groupes de variantes si Scryfall les marquait « booster ».",
   "slots": [
     {
       "label": "Communes",
@@ -12,7 +12,7 @@
           "weight": 1,
           "rarity": ["common"],
           "filter": "nonland",
-          "border": "bordered"
+          "printing": "main"
         }
       ]
     },
@@ -24,12 +24,12 @@
           "weight": 23,
           "rarity": ["common"],
           "filter": "nonland",
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 1,
-          "set": "mar",
-          "border": "borderless"
+          "border": "borderless",
+          "set": "mar"
         }
       ]
     },
@@ -40,11 +40,12 @@
         {
           "weight": 55,
           "rarity": ["uncommon"],
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 3,
           "rarity": ["uncommon"],
+          "printing": "variant",
           "border": "borderless"
         }
       ]
@@ -57,26 +58,27 @@
           "weight": 70.8,
           "rarity": ["common"],
           "filter": "nonland",
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 4.1,
           "rarity": ["uncommon"],
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 20.9,
           "rarity": ["rare"],
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 2.9,
           "rarity": ["mythic"],
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 1.3,
           "rarity": ["uncommon", "rare", "mythic"],
+          "printing": "variant",
           "border": "borderless"
         }
       ]
@@ -88,21 +90,23 @@
         {
           "weight": 83.7,
           "rarity": ["rare"],
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 11.7,
           "rarity": ["mythic"],
-          "border": "bordered"
+          "printing": "main"
         },
         {
           "weight": 4.3,
           "rarity": ["rare"],
+          "printing": "variant",
           "border": "borderless"
         },
         {
           "weight": 0.3,
           "rarity": ["mythic"],
+          "printing": "variant",
           "border": "borderless"
         }
       ]
@@ -115,30 +119,31 @@
           "weight": 65.8,
           "rarity": ["common"],
           "filter": "nonland",
-          "border": "bordered",
+          "printing": "main",
           "foil": true
         },
         {
           "weight": 24.1,
           "rarity": ["uncommon"],
-          "border": "bordered",
+          "printing": "main",
           "foil": true
         },
         {
           "weight": 7.8,
           "rarity": ["rare"],
-          "border": "bordered",
+          "printing": "main",
           "foil": true
         },
         {
           "weight": 1.1,
           "rarity": ["mythic"],
-          "border": "bordered",
+          "printing": "main",
           "foil": true
         },
         {
           "weight": 1.2,
           "rarity": ["uncommon", "rare", "mythic"],
+          "printing": "variant",
           "border": "borderless",
           "foil": true
         }
@@ -151,12 +156,14 @@
         {
           "weight": 40,
           "rarity": ["common"],
-          "filter": "nonbasic-land"
+          "filter": "nonbasic-land",
+          "printing": "main"
         },
         {
           "weight": 10,
           "rarity": ["common"],
           "filter": "nonbasic-land",
+          "printing": "main",
           "foil": true
         },
         {
