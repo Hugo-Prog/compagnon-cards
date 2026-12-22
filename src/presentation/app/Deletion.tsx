@@ -67,7 +67,9 @@ function rowOf(zone: HTMLElement | null, id: string | undefined): HTMLElement | 
  * `zone` est l'écran qui porte les lignes (avec `tabIndex={-1}`) : après « Annuler », le focus
  * revient sur la ligne remise ; quand le bandeau part sous le focus, il passe à la ligne voisine
  * de celle qui a été supprimée (à défaut, à l'écran). Le bandeau (`notice`) se pose à la fin de
- * cette zone.
+ * cette zone. Sa place à l'écran est l'affaire de la feuille de style : toute la largeur sur
+ * téléphone ; sur ordinateur, en bas au centre, ou en bas à droite de la fenêtre quand l'écran
+ * n'a qu'une colonne de lignes et que la place à sa droite suffit.
  */
 export function useDeletion(zone: RefObject<HTMLElement | null>): {
   remove: (request: DeletionRequest) => Promise<void>;

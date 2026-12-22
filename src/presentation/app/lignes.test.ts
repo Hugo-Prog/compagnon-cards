@@ -85,6 +85,33 @@ describe('lignes de lots et de decks', () => {
     expect(regle(ordinateur, '.annulation')).toMatch(/bottom: [\d.]+rem;/);
   });
 
+  it('sur ordinateur, pose le bandeau « Annuler » en bas au centre, à la taille de son texte', () => {
+    const bandeau = regle(ordinateur, '.annulation');
+    expect(bandeau).toContain('width: fit-content;');
+    expect(bandeau).toContain('margin-inline: auto;');
+    // Sur téléphone, il garde toute la largeur : rien de tel hors des blocs « ordinateur ».
+    expect(regle(partout, '.annulation')).not.toMatch(/fit-content|margin/);
+  });
+
+  it('le pose en bas à droite de la fenêtre quand la place à droite de la colonne suffit', () => {
+    // À partir de 1392 px : 256 (menu) + 40 + 720 (colonne) + 18 + 320 (bandeau) + 18, et une
+    // barre de défilement de 17 px.
+    const large = [...css.matchAll(/@media \(min-width: 87rem\) \{/g)]
+      .map((m) => bloc(m.index))
+      .join('\n');
+    // Seulement sur les écrans à une colonne de 720 px : Mes cartes et Decks d'une extension.
+    expect(large).toMatch(/\.my-cards > \.annulation,\s*\.decks > \.annulation\s*\{/);
+    const bandeau = regle(large, '.my-cards > .annulation');
+    // Il ne prend plus de hauteur dans la page : son contenu remonte au-dessus de sa ligne.
+    expect(bandeau).toContain('height: 0;');
+    expect(bandeau).toContain('justify-content: flex-end;');
+    // Sa largeur est ce qui reste à droite de la colonne, 448 px au plus.
+    expect(bandeau).toContain('width: min(28rem, calc(100% - var(--largeur-liste) + 0.25rem));');
+    // Toujours collé au bas de l'écran, dans son écran : il ne passe pas sur le pied de page.
+    expect(bandeau).not.toContain('position:');
+    expect(regle(partout, '.annulation')).toContain('position: sticky;');
+  });
+
   it('étend le lien du nom à toute la ligne, poubelle exceptée', () => {
     expect(regle(partout, '.ligne__corps')).toContain('position: relative;');
     const zone = regle(partout, '.ligne__lien::after');

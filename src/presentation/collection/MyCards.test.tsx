@@ -257,7 +257,7 @@ describe('Mes cartes', () => {
     expect(screen.getByText("un fichier .json exporté depuis l'appli")).toBeVisible();
   });
 
-  it('pose le champ du nom d’un nouveau lot et son bouton côte à côte, dans la tuile « Mes vraies cartes »', async () => {
+  it('pose le champ du nom d’un nouveau lot et son bouton ensemble, dans la tuile « Mes vraies cartes »', async () => {
     await setup('/extensions/tst/mes-cartes');
     // « Nouveau lot » réunit deux tuiles : les vraies cartes (un nom, puis « Créer le lot »)
     // et le scellé simulé.

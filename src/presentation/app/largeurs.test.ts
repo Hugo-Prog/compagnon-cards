@@ -139,18 +139,38 @@ describe('largeurs sur ordinateur', () => {
     expect(regle(ordinateur, '.pool__title--edition input')).toContain(
       'max-width: var(--largeur-champ);',
     );
-    // « Nouveau lot » : ses deux tuiles (vraies cartes, scellé simulé) l'une sous l'autre, à la
-    // largeur des lots ; dans la première, un champ de 360 px et son bouton à côté, à la taille
-    // de son texte.
-    expect(regle(ordinateur, '.nouveau-lot__tuiles')).toContain(
-      'grid-template-columns: minmax(0, 1fr);',
-    );
-    expect(regle(ordinateur, '.my-cards__saisie')).toContain('flex-direction: row;');
-    const champ = regle(ordinateur, '.my-cards__saisie > input');
-    expect(champ).toContain('width: var(--largeur-champ);');
-    expect(champ).toContain('flex: none;');
-    // Sur téléphone, le champ et le bouton restent l'un sous l'autre, en pleine largeur.
+    // « Nouveau lot » : ses deux tuiles (vraies cartes, scellé simulé) côte à côte. Deux fois la
+    // largeur commune et 16 px entre elles : exactement la largeur des lots (2 × 352 + 16 = 720).
+    const tuiles = regle(ordinateur, '.nouveau-lot__tuiles');
+    expect(tuiles).toContain('grid-template-columns: repeat(2, minmax(0, var(--largeur-tuile)));');
+    expect(tuiles).toContain('gap: 1rem;');
+    // Dans une tuile de 352 px, le champ et son bouton ne tiennent pas côte à côte : sur
+    // ordinateur comme sur téléphone, ils restent l'un sous l'autre, en pleine largeur.
     expect(regle(partout, '.my-cards__saisie')).toContain('flex-direction: column;');
+    expect(() => regle(ordinateur, '.my-cards__saisie')).toThrow('règle absente');
+    expect(() => regle(ordinateur, '.my-cards__saisie > input')).toThrow('règle absente');
+    // La tuile du scellé a la hauteur de sa voisine : son badge se pose en bas.
+    expect(regle(ordinateur, '.nouveau-lot__simulation')).toContain('margin-top: auto;');
+  });
+
+  it('sur téléphone, les tuiles de « Nouveau lot » restent l’une sous l’autre', () => {
+    // Deux colonnes d'au moins 224 px et leur écart ne tiennent pas dans un téléphone.
+    expect(regle(partout, '.nouveau-lot__tuiles')).toContain(
+      'grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));',
+    );
+  });
+
+  it('sur téléphone seulement, donne aux blocs « decks proposés » la largeur des tuiles', () => {
+    const telephone = [...css.matchAll(/@media \(max-width: 63\.99rem\) \{/g)]
+      .map((m) => bloc(m.index))
+      .join('\n');
+    // Un bloc (`flex`), plus un bouton à la taille de son texte (`inline-flex`).
+    expect(partout).toMatch(/\n\.button-like \{\s*display: inline-flex;/);
+    expect(regle(telephone, '.my-cards__decks .button-like')).toContain('display: flex;');
+    expect(regle(telephone, '.decks__vers-proposes .button-like')).toContain('display: flex;');
+    // Sur ordinateur, ces boutons gardent la taille de leur texte.
+    expect(() => regle(ordinateur, '.decks__vers-proposes .button-like')).toThrow('règle absente');
+    expect(() => regle(ordinateur, '.my-cards__decks .button-like')).toThrow('règle absente');
   });
 
   it('donne aux tuiles d’extension une largeur fixe : elles ne s’étirent plus', () => {

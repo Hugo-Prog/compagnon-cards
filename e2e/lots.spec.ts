@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boite, captures, ORDINATEUR, saisirUnLot } from './outils.ts';
+import { boite, captures, ORDINATEUR, saisirUnLot, semerUnDeck } from './outils.ts';
 import { EXTENSION, simulerScryfall } from './scryfall-simule.ts';
 
 /**
@@ -40,10 +40,30 @@ test.describe('sur ordinateur', () => {
     await expect(bandeau).toHaveText(/Lot « Avant-première » supprimé \(3 cartes\)/);
     const annuler = page.getByRole('button', { name: 'Annuler' });
     await expect(annuler).toBeFocused();
-    // Le bandeau reste dans la largeur de la liste, au bas de l'écran.
+    // À 1440 px, la place libre à droite de la colonne suffit : le bandeau s'y pose, en bas à
+    // droite de la fenêtre. Il ne recouvre rien de la colonne (lots, tuiles, import).
     const boiteBandeau = await boite(page.locator('.annulation__boite'));
-    expect(boiteBandeau.width).toBeLessThanOrEqual(720.5);
+    expect(boiteBandeau.width).toBeGreaterThanOrEqual(320);
+    expect(boiteBandeau.width).toBeLessThanOrEqual(448.5);
     expect(boiteBandeau.y + boiteBandeau.height).toBeLessThanOrEqual(900);
+    expect(boiteBandeau.droite).toBeLessThanOrEqual(1440 - 17);
+    expect(boiteBandeau.droite).toBeGreaterThan(1440 - 40);
+    for (const contenu of [
+      '.my-cards__list',
+      '.my-cards__entete',
+      '.nouveau-lot__tuiles',
+      '.my-cards__import',
+    ]) {
+      const colonne = await boite(page.locator(contenu));
+      expect(colonne.droite).toBeLessThanOrEqual(1016.5);
+      expect(boiteBandeau.gauche).toBeGreaterThan(colonne.droite + 8);
+    }
+    // Il garde sa barre de temps, et ne déplace rien : la page n'est pas plus haute avec lui.
+    await expect(page.locator('.annulation__duree')).toBeVisible();
+    expect((await boite(page.locator('.annulation'))).height).toBe(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(0);
     if (captures) await page.screenshot({ path: `${captures}/lot-supprime.png` });
 
     // Entrée remet le lot exactement : même adresse (son identifiant), mêmes cartes, même date.
@@ -71,6 +91,116 @@ test.describe('sur ordinateur', () => {
     await page.reload();
     await expect(page.locator('.my-cards__list > li')).toHaveCount(1);
     await expect(lot).toHaveCount(0);
+  });
+
+  test('bandeau « Annuler » : en bas à droite sans rien recouvrir, sinon en bas au centre', async ({
+    page,
+    context,
+  }) => {
+    await simulerScryfall(context);
+    await saisirUnLot(page, EXTENSION, 'Avant-première', ['1', '2', '2']);
+    await saisirUnLot(page, EXTENSION, 'Boosters entre amis', ['5']);
+    await saisirUnLot(page, EXTENSION, 'Scellé du vendredi', ['3', '4']);
+    const cartes = [1, 2, 3, 4].map(
+      (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+    );
+    for (const id of ['deck-a', 'deck-b', 'deck-c']) {
+      await semerUnDeck(page, { id, nom: `Deck ${id}`, extension: EXTENSION.code, cartes });
+    }
+    await page.reload();
+    const bandeau = page.locator('.annulation__boite');
+    const annuler = page.getByRole('button', { name: 'Annuler' });
+    const supprimer = page.getByRole('button', { name: /^Supprimer le (lot|deck) « / }).first();
+    /** Vrai si le bandeau passe sur un de ces éléments. */
+    const recouvre = async (selecteur: string) => {
+      const b = await boite(bandeau);
+      for (const element of await page.locator(selecteur).all()) {
+        const e = await boite(element);
+        if (
+          e.gauche < b.droite &&
+          e.droite > b.gauche &&
+          e.y < b.y + b.height &&
+          e.y + e.height > b.y
+        )
+          return true;
+      }
+      return false;
+    };
+
+    // Les deux écrans à une colonne de 720 px (Mes cartes et Decks d'une extension) : dès que
+    // la place à droite suffit, le bandeau est en bas à droite de la fenêtre, hors de la colonne.
+    for (const largeur of [1440, 1920, 2560]) {
+      await page.setViewportSize({ width: largeur, height: 900 });
+      for (const [onglet, colonne] of [
+        [
+          'mes-cartes',
+          '.my-cards__list, .my-cards__entete, .nouveau-lot__tuiles, .my-cards__import',
+        ],
+        ['decks', '.my-cards__list, .decks__vers-proposes a'],
+      ] as const) {
+        await page.goto(`./#/extensions/${EXTENSION.code}/${onglet}`);
+        await supprimer.click();
+        await expect(annuler).toBeFocused();
+        const b = await boite(bandeau);
+        expect(b.gauche).toBeGreaterThan(1016 + 8);
+        expect(largeur - b.droite).toBeGreaterThanOrEqual(17);
+        expect(largeur - b.droite).toBeLessThan(40);
+        expect(b.width).toBeGreaterThanOrEqual(320);
+        expect(b.y + b.height).toBeLessThanOrEqual(900);
+        expect(await recouvre(colonne)).toBe(false);
+        // Ni sur le pied de page : la mention « contenu de fan non officiel » reste lisible.
+        expect(await recouvre('.layout__footer')).toBe(false);
+        await annuler.click();
+        await expect(annuler).toHaveCount(0);
+      }
+    }
+
+    // Plus à l'étroit (1024 et 1280 px), la place à droite manque : en bas au centre, à la
+    // taille de son texte, dans la largeur de l'écran.
+    for (const largeur of [1024, 1280]) {
+      await page.setViewportSize({ width: largeur, height: 800 });
+      await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
+      const zone = await boite(page.locator('.my-cards'));
+      await supprimer.click();
+      await expect(annuler).toBeFocused();
+      const b = await boite(bandeau);
+      expect(Math.abs(b.gauche + b.width / 2 - (zone.gauche + zone.width / 2))).toBeLessThan(1);
+      expect(b.width).toBeLessThan(600);
+      expect(b.gauche).toBeGreaterThanOrEqual(zone.gauche);
+      expect(b.droite).toBeLessThanOrEqual(zone.droite);
+      expect(b.y + b.height).toBeLessThanOrEqual(800);
+      expect(await recouvre('.layout__footer')).toBe(false);
+      await annuler.click();
+      await expect(annuler).toHaveCount(0);
+    }
+
+    // Les écrans qui prennent toute la largeur (Mes cartes, Decks, « Tous mes decks ») n'ont
+    // pas de place libre à droite : en bas au centre, à toutes les largeurs.
+    for (const largeur of [1024, 1440, 2560]) {
+      await page.setViewportSize({ width: largeur, height: 900 });
+      for (const [adresse, vue, zoneDe] of [
+        ['./#/mes-cartes', null, '.collection'],
+        ['./#/decks', null, '.all-decks'],
+        ['./#/decks', 'Tous mes decks', '.all-decks'],
+      ] as const) {
+        await page.goto(adresse);
+        if (vue !== null) await page.getByRole('button', { name: vue }).click();
+        const zone = await boite(page.locator(zoneDe));
+        await supprimer.click();
+        await expect(annuler).toBeFocused();
+        const b = await boite(bandeau);
+        expect(Math.abs(b.gauche + b.width / 2 - (zone.gauche + zone.width / 2))).toBeLessThan(1);
+        expect(b.width).toBeLessThan(600);
+        expect(b.y + b.height).toBeLessThanOrEqual(900);
+        expect(await recouvre('.layout__footer')).toBe(false);
+        // La croix est là, à côté de « Annuler ».
+        await expect(
+          page.locator('.annulation').getByRole('button', { name: 'Fermer' }),
+        ).toBeVisible();
+        await annuler.click();
+        await expect(annuler).toHaveCount(0);
+      }
+    }
   });
 
   test('double clic sur une poubelle : un seul lot part ; « Annuler » remet tout ce qui est parti', async ({
@@ -179,6 +309,36 @@ test('sur téléphone : les poubelles sont là aussi, « Annuler » au-dessus du
   expect(champ.width).toBeGreaterThan(tuile.width - 32);
   expect(creer.width).toBeCloseTo(champ.width, 0);
   expect(creer.y).toBeGreaterThan(champ.y + champ.height - 1);
+  // Les deux tuiles restent l'une sous l'autre, de la même largeur (rien ne change ici).
+  const scelle = await boite(nouveau.locator('.nouveau-lot__tuile').nth(1));
+  expect(scelle.width).toBeCloseTo(tuile.width, 0);
+  expect(Math.abs(scelle.gauche - tuile.gauche)).toBeLessThan(0.5);
+  expect(scelle.y).toBeGreaterThan(tuile.y + tuile.height);
+  // « Decks proposés » a la largeur des tuiles et des lignes de lots (demande de Hugo).
+  const ligne = await boite(page.locator('.my-cards__list > li').first());
+  const proposes = await boite(
+    page.locator('.my-cards').getByRole('link', { name: 'Decks proposés' }),
+  );
+  expect(ligne.width).toBeCloseTo(tuile.width, 0);
+  expect(proposes.width).toBeCloseTo(tuile.width, 0);
+  expect(Math.abs(proposes.gauche - tuile.gauche)).toBeLessThan(0.5);
+  if (captures) await page.screenshot({ path: `${captures}/mes-cartes-extension-telephone.png` });
+  // Dans l'onglet Decks, le bloc « Voir les decks proposés » aussi : la largeur des lignes.
+  await semerUnDeck(page, {
+    id: 'deck-telephone',
+    nom: 'Blanc-vert de contrôle',
+    extension: EXTENSION.code,
+    cartes: [1, 2].map((n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`),
+  });
+  await page.goto(`./#/extensions/${EXTENSION.code}/decks`);
+  await page.reload();
+  const deck = await boite(page.locator('.my-cards__list > li').first());
+  const voir = await boite(page.getByRole('link', { name: /^Voir les decks proposés/ }));
+  expect(deck.width).toBeCloseTo(tuile.width, 0);
+  expect(voir.width).toBeCloseTo(deck.width, 0);
+  expect(Math.abs(voir.gauche - deck.gauche)).toBeLessThan(0.5);
+  if (captures) await page.screenshot({ path: `${captures}/decks-extension-telephone.png` });
+  await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
   // La poubelle, au bout de la ligne : une cible de 44 px.
   const poubelle = page.getByRole('button', { name: 'Supprimer le lot « Avant-première »' });
   const cible = await boite(poubelle);
@@ -194,6 +354,9 @@ test('sur téléphone : les poubelles sont là aussi, « Annuler » au-dessus du
   const bandeau = await boite(page.locator('.annulation__boite'));
   const menu = await boite(page.getByRole('navigation', { name: 'Menu principal' }));
   expect(bandeau.y + bandeau.height).toBeLessThanOrEqual(menu.y);
+  // Sur téléphone, il garde toute la largeur de l'écran, marges comprises (rien ne change).
+  expect(bandeau.width).toBeCloseTo(tuile.width, 0);
+  expect(Math.abs(bandeau.gauche - tuile.gauche)).toBeLessThan(0.5);
   if (captures) await page.screenshot({ path: `${captures}/lot-supprime-telephone.png` });
   await annuler.click();
   await expect(page.getByRole('link', { name: /Avant-première/ })).toBeVisible();

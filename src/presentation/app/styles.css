@@ -9826,9 +9826,38 @@ html:has(.fond-ecran) {
   max-width: var(--largeur-liste);
 }
 
+/* Sur ordinateur (demande de Hugo, 22 décembre 2026), le message n'est plus aligné à gauche sur
+   toute la largeur des lots : il a la taille de son texte, en bas au centre de l'écran. */
 @media (min-width: 64rem) {
   .annulation {
     bottom: 1.125rem;
+    width: fit-content;
+    min-width: min(100%, 24rem);
+    margin-inline: auto;
+  }
+}
+
+/* Quand l'écran n'a qu'une colonne de lignes (Mes cartes et Decks d'une extension : 720 px) et
+   que la place libre à sa droite suffit (320 px au moins, barre de défilement comprise), le
+   message se pose là, en bas à droite de la fenêtre : il ne recouvre plus rien. Il reste collé
+   au bas de l'écran sans prendre de hauteur (son contenu remonte au-dessus de sa ligne) et
+   s'arrête à la fin de l'écran, au-dessus du pied de page. */
+@media (min-width: 87rem) {
+  .my-cards > .annulation,
+  .decks > .annulation {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    width: min(28rem, calc(100% - var(--largeur-liste) + 0.25rem));
+    min-width: 0;
+    height: 0;
+    /* Jusqu'à 18 px du bord de la fenêtre, comme du bas : la marge de l'écran fait 40 px. */
+    margin-right: -1.375rem;
+  }
+
+  .my-cards > .annulation .annulation__boite,
+  .decks > .annulation .annulation__boite {
+    margin-top: 0;
   }
 }
 
@@ -9975,6 +10004,24 @@ section[tabindex='-1']:focus {
   font-weight: 400;
 }
 
+/* Sur téléphone, ce qui mène aux decks proposés (« Decks proposés » de Mes cartes, « Voir les
+   decks proposés » de l'onglet Decks) a la largeur des tuiles et des lignes de lots (demande de
+   Hugo, 22 décembre 2026). Sur ordinateur, ces boutons gardent la taille de leur texte. */
+@media (max-width: 63.99rem) {
+  .my-cards__decks .button-like,
+  .decks__vers-proposes .button-like {
+    display: flex;
+  }
+
+  .my-cards__decks .button-like {
+    justify-content: center;
+  }
+
+  .decks__proposes {
+    justify-content: space-between;
+  }
+}
+
 /* --- Largeurs sur ordinateur (maquette « Largeurs », validée le 21 décembre 2026) ---
  * À partir de 1024 px, plus rien ne court jusqu'au bord droit : les textes, les listes de
  * lignes, les champs et les tuiles prennent les largeurs communes (variables --largeur-…,
@@ -10044,25 +10091,30 @@ section[tabindex='-1']:focus {
     white-space: nowrap;
   }
 
-  /* « Nouveau lot » : ses deux tuiles (mes vraies cartes, scellé simulé) l'une sous l'autre, à
-     la largeur des lots ; dans la première, le champ du nom et son bouton côte à côte. */
+  /* « Nouveau lot » : ses deux tuiles (mes vraies cartes, scellé simulé) côte à côte, de même
+     hauteur (demande de Hugo, 22 décembre 2026). Deux tuiles de la largeur commune et 16 px
+     entre elles : exactement la largeur des lots. Plus à l'étroit (1024 px), elles se partagent
+     la place. */
   .nouveau-lot__tuiles {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, var(--largeur-tuile)));
+    gap: 1rem;
   }
 
-  .my-cards__saisie {
-    flex-direction: row;
-    gap: 0.5rem;
-    align-items: stretch;
+  /* Côte à côte, les deux titres ont la même taille : les textes en dessous s'alignent. */
+  .nouveau-lot__tuile > strong {
+    font-size: 1.05rem;
   }
 
-  .my-cards__saisie > input {
-    flex: none;
-    width: var(--largeur-champ);
-  }
-
+  /* Dans une tuile de 352 px, le champ du nom et son bouton ne tiennent pas côte à côte : le
+     bouton reste sous le champ, sur toute la largeur, comme sur téléphone (avec son « + »). */
   .my-cards__saisie > button svg {
     display: block;
+  }
+
+  /* La tuile du scellé a la hauteur de sa voisine : « Simulation approximative » se pose en
+     bas, à la hauteur de « Créer le lot ». */
+  .nouveau-lot__simulation {
+    margin-top: auto;
   }
 
   /* Tuiles d'extension (Mes cartes, Decks) : une largeur fixe, elles ne s'étirent plus. Un
