@@ -9815,7 +9815,8 @@ html:has(.fond-ecran) {
   color: var(--texte);
 }
 
-/* --- Suppression avec « Annuler » : le bandeau reste 8 secondes au bas de l'écran --- */
+/* --- Suppression avec « Annuler » : le message reste 8 secondes en bas au centre de la fenêtre
+   (choix de Hugo, 22 décembre 2026), sur téléphone comme sur ordinateur --- */
 .annulation {
   position: sticky;
   /* Sur téléphone, juste au-dessus de la barre d'onglets fixée en bas. */
@@ -9823,41 +9824,64 @@ html:has(.fond-ecran) {
   z-index: 5;
   display: grid;
   gap: 0.5rem;
-  max-width: var(--largeur-liste);
+  /* À la taille de son texte, au centre : jamais étiré sur la largeur d'une colonne. */
+  justify-items: center;
+  /* Autour du message, sa rangée ne prend aucun clic : ce qui passe dessous reste cliquable. */
+  pointer-events: none;
 }
 
-/* Sur ordinateur (demande de Hugo, 22 décembre 2026), le message n'est plus aligné à gauche sur
-   toute la largeur des lots : il a la taille de son texte, en bas au centre de l'écran. */
+/* Un nom très long passe à la ligne au lieu d'élargir le message (576 px au plus). */
+.annulation > * {
+  max-width: min(100%, 36rem);
+}
+
+.annulation__boite,
+.annulation__echec {
+  pointer-events: auto;
+}
+
+/* Collé au bas de la fenêtre, le message reste dans son écran : il s'arrête à la fin de celui-ci,
+   sur sa propre rangée, au-dessus du pied de page (la mention « contenu de fan non officiel »
+   reste lisible). Quand la page est plus courte que la fenêtre, cette rangée serait au milieu de
+   l'écran : `useDeletion` le fixe alors au bas de la fenêtre, sous le pied de page, où rien d'autre
+   ne se trouve. Les marges de l'écran (16 px) valent des deux côtés : il est au centre. */
+.annulation--fenetre {
+  position: fixed;
+  right: 1rem;
+  left: 1rem;
+}
+
+/* Sur une page plus longue que la fenêtre, le message flotte au-dessus de ce qui défile dessous.
+   Au clavier, un bouton, un lien ou un champ qui prend le focus n'y reste pas caché : tant que le
+   message est là, la page défile pour l'amener au-dessus de lui : sa distance au bas de la fenêtre
+   et sa hauteur (quatre lignes au plus sur téléphone, où un long nom passe à la ligne), le menu
+   du téléphone en plus. */
+html:has(.annulation__boite) :where(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-bottom: calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 10rem);
+}
+
+/* Ses propres boutons ne font rien défiler : le message est déjà à sa place. */
+html .annulation__boite button {
+  scroll-margin-bottom: 0;
+}
+
+/* Sur ordinateur, le menu de gauche (16rem) décale l'écran : le message se centre sur la fenêtre,
+   pas sur l'écran. Sa place va de 8 px après le menu à la même distance du bord droit (la marge
+   de l'écran fait 2.5rem), si bien qu'il ne passe jamais sur le menu. */
 @media (min-width: 64rem) {
   .annulation {
     bottom: 1.125rem;
-    width: fit-content;
-    min-width: min(100%, 24rem);
-    margin-inline: auto;
-  }
-}
-
-/* Quand l'écran n'a qu'une colonne de lignes (Mes cartes et Decks d'une extension : 720 px) et
-   que la place libre à sa droite suffit (320 px au moins, barre de défilement comprise), le
-   message se pose là, en bas à droite de la fenêtre : il ne recouvre plus rien. Il reste collé
-   au bas de l'écran sans prendre de hauteur (son contenu remonte au-dessus de sa ligne) et
-   s'arrête à la fin de l'écran, au-dessus du pied de page. */
-@media (min-width: 87rem) {
-  .my-cards > .annulation,
-  .decks > .annulation {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    width: min(28rem, calc(100% - var(--largeur-liste) + 0.25rem));
-    min-width: 0;
-    height: 0;
-    /* Jusqu'à 18 px du bord de la fenêtre, comme du bas : la marge de l'écran fait 40 px. */
-    margin-right: -1.375rem;
+    margin-inline: calc(0.5rem - 2.5rem) calc(16rem + 0.5rem - 2.5rem);
   }
 
-  .my-cards > .annulation .annulation__boite,
-  .decks > .annulation .annulation__boite {
-    margin-top: 0;
+  .annulation--fenetre {
+    right: calc(16rem + 0.5rem);
+    left: calc(16rem + 0.5rem);
+    margin-inline: 0;
+  }
+
+  html:has(.annulation__boite) :where(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-bottom: 8rem;
   }
 }
 

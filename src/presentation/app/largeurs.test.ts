@@ -68,12 +68,12 @@ describe('largeurs sur ordinateur', () => {
   });
 
   it('ne borne rien sur téléphone : les largeurs ne valent qu’à partir de 1024 px', () => {
-    // Seul le bandeau « Annuler » lit une largeur commune hors de tout bloc : il ne dépasse
-    // jamais la liste qu'il accompagne, et un téléphone est plus étroit qu'elle.
+    // Aucune règle ne lit une largeur commune hors de ces blocs : le message « Annuler », qui
+    // le faisait, a désormais la taille de son texte.
     const lectures = [...partout.matchAll(/([^{}]*)\{[^{}]*var\(--largeur-[a-z]+\)[^{}]*\}/g)].map(
       (m) => m[1]?.trim(),
     );
-    expect(lectures).toEqual(['.annulation']);
+    expect(lectures).toEqual([]);
     expect(ordinateur).toContain('var(--largeur-texte)');
   });
 

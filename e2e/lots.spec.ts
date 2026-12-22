@@ -3,8 +3,9 @@ import { boite, captures, ORDINATEUR, saisirUnLot, semerUnDeck } from './outils.
 import { EXTENSION, simulerScryfall } from './scryfall-simule.ts';
 
 /**
- * Chaque lot a sa poubelle au bout de sa ligne : un clic supprime tout de suite, et un bandeau
- * propose « Annuler » pendant 8 secondes (maquette « Supprimer », choix A).
+ * Chaque lot a sa poubelle au bout de sa ligne : un clic supprime tout de suite, et un message
+ * propose « Annuler » pendant 8 secondes (maquette « Supprimer », choix A), en bas au centre de
+ * la fenêtre (choix de Hugo, 22 décembre 2026).
  */
 
 test.describe('sur ordinateur', () => {
@@ -40,27 +41,17 @@ test.describe('sur ordinateur', () => {
     await expect(bandeau).toHaveText(/Lot « Avant-première » supprimé \(3 cartes\)/);
     const annuler = page.getByRole('button', { name: 'Annuler' });
     await expect(annuler).toBeFocused();
-    // À 1440 px, la place libre à droite de la colonne suffit : le bandeau s'y pose, en bas à
-    // droite de la fenêtre. Il ne recouvre rien de la colonne (lots, tuiles, import).
+    // Le message est en bas au centre de la fenêtre (et non de l'écran, que le menu décale), à
+    // la taille de son texte : il n'est pas étiré sur la colonne des lots (720 px).
     const boiteBandeau = await boite(page.locator('.annulation__boite'));
+    expect(Math.abs(boiteBandeau.gauche + boiteBandeau.width / 2 - 1440 / 2)).toBeLessThan(1);
     expect(boiteBandeau.width).toBeGreaterThanOrEqual(320);
-    expect(boiteBandeau.width).toBeLessThanOrEqual(448.5);
-    expect(boiteBandeau.y + boiteBandeau.height).toBeLessThanOrEqual(900);
-    expect(boiteBandeau.droite).toBeLessThanOrEqual(1440 - 17);
-    expect(boiteBandeau.droite).toBeGreaterThan(1440 - 40);
-    for (const contenu of [
-      '.my-cards__list',
-      '.my-cards__entete',
-      '.nouveau-lot__tuiles',
-      '.my-cards__import',
-    ]) {
-      const colonne = await boite(page.locator(contenu));
-      expect(colonne.droite).toBeLessThanOrEqual(1016.5);
-      expect(boiteBandeau.gauche).toBeGreaterThan(colonne.droite + 8);
-    }
-    // Il garde sa barre de temps, et ne déplace rien : la page n'est pas plus haute avec lui.
+    expect(boiteBandeau.width).toBeLessThan(600);
+    // En bas : à 18 px au moins du bas de la fenêtre (sur sa rangée si la fin de l'écran se voit).
+    expect(900 - (boiteBandeau.y + boiteBandeau.height)).toBeGreaterThan(17.5);
+    expect(boiteBandeau.y).toBeGreaterThan(900 / 2);
+    // Il garde sa barre de temps, et n'élargit pas la page.
     await expect(page.locator('.annulation__duree')).toBeVisible();
-    expect((await boite(page.locator('.annulation'))).height).toBe(0);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
     ).toBeLessThanOrEqual(0);
@@ -93,10 +84,11 @@ test.describe('sur ordinateur', () => {
     await expect(lot).toHaveCount(0);
   });
 
-  test('bandeau « Annuler » : en bas à droite sans rien recouvrir, sinon en bas au centre', async ({
+  test('message « Annuler » : toujours en bas au centre de la fenêtre, jamais sur le pied de page', async ({
     page,
     context,
   }) => {
+    test.slow();
     await simulerScryfall(context);
     await saisirUnLot(page, EXTENSION, 'Avant-première', ['1', '2', '2']);
     await saisirUnLot(page, EXTENSION, 'Boosters entre amis', ['5']);
@@ -108,17 +100,19 @@ test.describe('sur ordinateur', () => {
       await semerUnDeck(page, { id, nom: `Deck ${id}`, extension: EXTENSION.code, cartes });
     }
     await page.reload();
-    const bandeau = page.locator('.annulation__boite');
+    const message = page.locator('.annulation__boite');
     const annuler = page.getByRole('button', { name: 'Annuler' });
     const supprimer = page.getByRole('button', { name: /^Supprimer le (lot|deck) « / }).first();
-    /** Vrai si le bandeau passe sur un de ces éléments. */
+    /** Vrai si le message passe sur un de ces éléments (les siens exceptés). */
     const recouvre = async (selecteur: string) => {
-      const b = await boite(bandeau);
+      const b = await boite(message);
       for (const element of await page.locator(selecteur).all()) {
-        const e = await boite(element);
+        if (await element.evaluate((e) => e.closest('.annulation') !== null)) continue;
+        const e = await element.boundingBox();
         if (
-          e.gauche < b.droite &&
-          e.droite > b.gauche &&
+          e &&
+          e.x < b.droite &&
+          e.x + e.width > b.gauche &&
           e.y < b.y + b.height &&
           e.y + e.height > b.y
         )
@@ -126,81 +120,150 @@ test.describe('sur ordinateur', () => {
       }
       return false;
     };
-
-    // Les deux écrans à une colonne de 720 px (Mes cartes et Decks d'une extension) : dès que
-    // la place à droite suffit, le bandeau est en bas à droite de la fenêtre, hors de la colonne.
-    for (const largeur of [1440, 1920, 2560]) {
-      await page.setViewportSize({ width: largeur, height: 900 });
-      for (const [onglet, colonne] of [
-        [
-          'mes-cartes',
-          '.my-cards__list, .my-cards__entete, .nouveau-lot__tuiles, .my-cards__import',
-        ],
-        ['decks', '.my-cards__list, .decks__vers-proposes a'],
-      ] as const) {
-        await page.goto(`./#/extensions/${EXTENSION.code}/${onglet}`);
-        await supprimer.click();
-        await expect(annuler).toBeFocused();
-        const b = await boite(bandeau);
-        expect(b.gauche).toBeGreaterThan(1016 + 8);
-        expect(largeur - b.droite).toBeGreaterThanOrEqual(17);
-        expect(largeur - b.droite).toBeLessThan(40);
-        expect(b.width).toBeGreaterThanOrEqual(320);
-        expect(b.y + b.height).toBeLessThanOrEqual(900);
-        expect(await recouvre(colonne)).toBe(false);
-        // Ni sur le pied de page : la mention « contenu de fan non officiel » reste lisible.
-        expect(await recouvre('.layout__footer')).toBe(false);
-        await annuler.click();
-        await expect(annuler).toHaveCount(0);
-      }
-    }
-
-    // Plus à l'étroit (1024 et 1280 px), la place à droite manque : en bas au centre, à la
-    // taille de son texte, dans la largeur de l'écran.
-    for (const largeur of [1024, 1280]) {
-      await page.setViewportSize({ width: largeur, height: 800 });
-      await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
-      const zone = await boite(page.locator('.my-cards'));
-      await supprimer.click();
-      await expect(annuler).toBeFocused();
-      const b = await boite(bandeau);
-      expect(Math.abs(b.gauche + b.width / 2 - (zone.gauche + zone.width / 2))).toBeLessThan(1);
+    const BOUTONS = 'button, .button-like, input, select';
+    /** Ce qui vaut partout où le message se pose, que la page ait défilé ou non. */
+    const verifier = async (largeur: number, hauteur: number) => {
+      const b = await boite(message);
+      // Au centre de la fenêtre, à la taille de son texte, sans passer sur le menu de gauche.
+      expect(Math.abs(b.gauche + b.width / 2 - largeur / 2)).toBeLessThan(1);
       expect(b.width).toBeLessThan(600);
-      expect(b.gauche).toBeGreaterThanOrEqual(zone.gauche);
-      expect(b.droite).toBeLessThanOrEqual(zone.droite);
-      expect(b.y + b.height).toBeLessThanOrEqual(800);
+      expect(b.gauche).toBeGreaterThanOrEqual(256 + 8 - 0.5);
+      // En bas : à 18 px du bas de la fenêtre, ou sur sa rangée, juste au-dessus du pied de page.
+      const sousLui = hauteur - (b.y + b.height);
+      expect(sousLui).toBeGreaterThan(17.5);
+      const pied = await boite(page.locator('.layout__footer'));
+      if (sousLui > 18.5) {
+        expect(pied.y).toBeGreaterThanOrEqual(b.y + b.height);
+        expect(pied.y - (b.y + b.height)).toBeLessThan(40);
+      }
+      // Jamais sur le pied de page : la mention « contenu de fan non officiel » reste lisible.
       expect(await recouvre('.layout__footer')).toBe(false);
-      await annuler.click();
-      await expect(annuler).toHaveCount(0);
-    }
+      await expect(page.locator('.layout__footer')).toContainText('non officiel');
+      return { b, pied };
+    };
 
-    // Les écrans qui prennent toute la largeur (Mes cartes, Decks, « Tous mes decks ») n'ont
-    // pas de place libre à droite : en bas au centre, à toutes les largeurs.
-    for (const largeur of [1024, 1440, 2560]) {
-      await page.setViewportSize({ width: largeur, height: 900 });
-      for (const [adresse, vue, zoneDe] of [
-        ['./#/mes-cartes', null, '.collection'],
-        ['./#/decks', null, '.all-decks'],
-        ['./#/decks', 'Tous mes decks', '.all-decks'],
-      ] as const) {
+    const ecrans = [
+      [`./#/extensions/${EXTENSION.code}/mes-cartes`, null],
+      [`./#/extensions/${EXTENSION.code}/decks`, null],
+      ['./#/mes-cartes', null],
+      ['./#/decks', null],
+      ['./#/decks', 'Tous mes decks'],
+    ] as const;
+    for (const [largeur, hauteur] of [
+      [1024, 768],
+      [1440, 900],
+      [1920, 1080],
+      [2560, 1300],
+    ] as const) {
+      await page.setViewportSize({ width: largeur, height: hauteur });
+      for (const [adresse, vue] of ecrans) {
         await page.goto(adresse);
         if (vue !== null) await page.getByRole('button', { name: vue }).click();
-        const zone = await boite(page.locator(zoneDe));
         await supprimer.click();
         await expect(annuler).toBeFocused();
-        const b = await boite(bandeau);
-        expect(Math.abs(b.gauche + b.width / 2 - (zone.gauche + zone.width / 2))).toBeLessThan(1);
-        expect(b.width).toBeLessThan(600);
-        expect(b.y + b.height).toBeLessThanOrEqual(900);
-        expect(await recouvre('.layout__footer')).toBe(false);
+        const { b, pied } = await verifier(largeur, hauteur);
+        const defilable = await page.evaluate(
+          () => document.documentElement.scrollHeight > innerHeight,
+        );
+        const position = await page
+          .locator('.annulation')
+          .evaluate((e) => getComputedStyle(e).position);
+        if (position === 'fixed') {
+          // La page est plus courte que la fenêtre : le message est tout en bas, sous le pied
+          // de page, où rien d'autre ne se trouve.
+          expect(defilable).toBe(false);
+          expect(hauteur - (b.y + b.height)).toBeCloseTo(18, 0);
+          expect(pied.y + pied.height).toBeLessThanOrEqual(b.y);
+          expect(await recouvre(BOUTONS)).toBe(false);
+        }
         // La croix est là, à côté de « Annuler ».
         await expect(
           page.locator('.annulation').getByRole('button', { name: 'Fermer' }),
         ).toBeVisible();
+
+        // Tout en bas de la page, il est sur sa propre rangée : ni sur le pied de page, ni sur
+        // un bouton.
+        await page.evaluate(() => {
+          scrollTo(0, document.documentElement.scrollHeight);
+        });
+        await verifier(largeur, hauteur);
+        expect(await recouvre(BOUTONS)).toBe(false);
         await annuler.click();
         await expect(annuler).toHaveCount(0);
       }
     }
+
+    // Sur un grand écran, ces pages sont plus courtes que la fenêtre : le message n'est pas
+    // resté au milieu, à la fin du contenu, il est au bas de la fenêtre.
+    await page.goto(`./#/extensions/${EXTENSION.code}/decks`);
+    await supprimer.click();
+    await expect(annuler).toBeFocused();
+    await expect(page.locator('.annulation')).toHaveCSS('position', 'fixed');
+    const grand = await boite(message);
+    expect(1300 - (grand.y + grand.height)).toBeCloseTo(18, 0);
+    // La fenêtre rétrécit, la page ne tient plus : il rentre dans son écran, sans passer sur le
+    // pied de page.
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await expect(page.locator('.annulation')).toHaveCSS('position', 'sticky');
+    await verifier(1440, 600);
+    await annuler.click();
+
+    // Page longue (1024 × 768) : le message flotte au bas de la fenêtre. Autour de lui, sa
+    // rangée laisse passer les clics : ce qui est dessous reste cliquable.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
+    await supprimer.click();
+    await expect(annuler).toBeFocused();
+    await expect(page.locator('.annulation')).toHaveCSS('position', 'sticky');
+    const flottant = await boite(message);
+    expect(768 - (flottant.y + flottant.height)).toBeCloseTo(18, 0);
+    const dessous = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest('.annulation') == null,
+      [flottant.gauche + flottant.width / 2, flottant.y - 8],
+    );
+    expect(dessous).toBe(true);
+    if (captures) await page.screenshot({ path: `${captures}/lot-supprime-1024.png` });
+
+    // Ce qu'il cache à cet instant (une tuile de « Nouveau lot ») n'y reste pas quand on y vient
+    // au clavier : la page défile pour l'amener au-dessus du message, qui ne bouge pas.
+    const caches = await page.evaluate(async () => {
+      const sous = (element: Element) => {
+        const m = document.querySelector('.annulation__boite')?.getBoundingClientRect();
+        const e = element.getBoundingClientRect();
+        return (
+          m !== undefined &&
+          e.width > 0 &&
+          e.left < m.right &&
+          e.right > m.left &&
+          e.top < m.bottom &&
+          e.bottom > m.top
+        );
+      };
+      const resultats: { nom: string; encoreDessous: boolean }[] = [];
+      const controles = [
+        ...document.querySelectorAll<HTMLElement>('button, a, input, select, summary'),
+      ].filter((e) => e.closest('.annulation') === null && sous(e));
+      for (const controle of controles) {
+        const depart = scrollY;
+        controle.focus();
+        await new Promise((suite) => requestAnimationFrame(suite));
+        resultats.push({
+          nom: (controle.getAttribute('aria-label') ?? controle.textContent).trim().slice(0, 30),
+          encoreDessous: sous(controle),
+        });
+        scrollTo(0, depart);
+      }
+      return resultats;
+    });
+    expect(caches.length).toBeGreaterThan(0);
+    expect(caches.filter((c) => c.encoreDessous)).toEqual([]);
+    // « Annuler » reprend le focus sans que la page défile : le message est déjà à sa place.
+    const avant = await page.evaluate(() => scrollY);
+    await annuler.focus();
+    await expect(annuler).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(avant);
+    const apres = await boite(message);
+    expect(768 - (apres.y + apres.height)).toBeCloseTo(18, 0);
   });
 
   test('double clic sur une poubelle : un seul lot part ; « Annuler » remet tout ce qui est parti', async ({
@@ -354,13 +417,62 @@ test('sur téléphone : les poubelles sont là aussi, « Annuler » au-dessus du
   const bandeau = await boite(page.locator('.annulation__boite'));
   const menu = await boite(page.getByRole('navigation', { name: 'Menu principal' }));
   expect(bandeau.y + bandeau.height).toBeLessThanOrEqual(menu.y);
-  // Sur téléphone, il garde toute la largeur de l'écran, marges comprises (rien ne change).
+  // Sur téléphone aussi, il est au centre de la fenêtre ; son texte est plus long que l'écran,
+  // il en prend donc toute la largeur, marges comprises, et passe à la ligne.
+  const fenetre = page.viewportSize() ?? { width: 0, height: 0 };
+  expect(Math.abs(bandeau.gauche + bandeau.width / 2 - fenetre.width / 2)).toBeLessThan(1);
   expect(bandeau.width).toBeCloseTo(tuile.width, 0);
-  expect(Math.abs(bandeau.gauche - tuile.gauche)).toBeLessThan(0.5);
+  // Il ne reste plus qu'un texte sur cette page, plus courte que la fenêtre : le message est
+  // fixé juste au-dessus du menu (à 80 px du bas : 68 px de menu et 12 px), sous le pied de page.
+  await expect(page.locator('.annulation')).toHaveCSS('position', 'fixed');
+  expect(fenetre.height - (bandeau.y + bandeau.height)).toBeCloseTo(80, 0);
+  const pied = await boite(page.locator('.layout__footer'));
+  expect(pied.y + pied.height).toBeLessThanOrEqual(bandeau.y);
   if (captures) await page.screenshot({ path: `${captures}/lot-supprime-telephone.png` });
   await annuler.click();
   await expect(page.getByRole('link', { name: /Avant-première/ })).toBeVisible();
   await expect(page.getByText('2 cartes · 1 lot · 1 extension')).toBeVisible();
+});
+
+test('sur téléphone : un message court garde la taille de son texte, au centre', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  await saisirUnLot(page, EXTENSION, 'Avant-première', ['1', '2']);
+  await saisirUnLot(page, EXTENSION, 'Boosters', ['5']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
+  const lignes = page.locator('.my-cards__list > li');
+  await expect(lignes).toHaveCount(2);
+  const ecran = await boite(page.locator('.my-cards'));
+  const supprimer = page.getByRole('button', { name: /^Supprimer le lot « / }).first();
+  const annuler = page.getByRole('button', { name: 'Annuler' });
+  const message = page.locator('.annulation__boite');
+  const menu = await boite(page.getByRole('navigation', { name: 'Menu principal' }));
+
+  // Un lot : le texte est plus long que l'écran, le message en prend la largeur.
+  await supprimer.click();
+  await expect(annuler).toBeFocused();
+  const long = await boite(message);
+  expect(long.width).toBeCloseTo(ecran.width, 0);
+  expect(long.y + long.height).toBeLessThanOrEqual(menu.y);
+
+  // Deux lots : « 2 lots supprimés » est court. Le message a la taille de son texte, au centre
+  // de la fenêtre, toujours au-dessus du menu : il n'est pas étiré sur la largeur de l'écran.
+  await page.waitForTimeout(600);
+  await supprimer.click();
+  await expect(page.getByRole('status').filter({ hasText: 'supprimé' })).toHaveText(
+    /2 lots supprimés/,
+  );
+  const court = await boite(message);
+  expect(court.width).toBeLessThan(ecran.width - 40);
+  expect(Math.abs(court.gauche + court.width / 2 - 390 / 2)).toBeLessThan(1);
+  expect(court.y + court.height).toBeLessThanOrEqual(menu.y);
+  expect(844 - (court.y + court.height)).toBeCloseTo(80, 0);
+  if (captures) await page.screenshot({ path: `${captures}/lots-supprimes-telephone.png` });
+  await annuler.click();
+  await expect(lignes).toHaveCount(2);
 });
 
 test('sur téléphone : « + Nouveau lot » amène le champ du nom à l’écran, au-dessus du menu', async ({

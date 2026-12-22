@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -55,6 +56,25 @@ function rowOf(zone: HTMLElement | null, id: string | undefined): HTMLElement | 
 }
 
 /**
+ * Vrai si la page finit au-dessus de la place du message, au bas de la fenêtre : l'écran et le
+ * pied de page tiennent plus haut, sans défilement. Le message peut alors être fixé là, sous le
+ * pied de page, sans rien recouvrir. Sinon il reste dans son écran, collé au bas de la fenêtre
+ * tant que l'écran continue, puis sur sa propre rangée, au-dessus du pied de page.
+ */
+function pageEndsAboveNotice(notice: HTMLElement): boolean {
+  const footer = document.querySelector('.layout__footer');
+  if (!footer) return false;
+  const styles = getComputedStyle(notice);
+  // Sa distance au bas de la fenêtre (le menu du téléphone compris) : la feuille de style la donne.
+  const fromBottom = Number.parseFloat(styles.bottom);
+  if (Number.isNaN(fromBottom)) return false;
+  // Dans son écran, le message occupe une rangée qui repousse le pied de page : on la retire.
+  const row = styles.position === 'fixed' ? 0 : notice.offsetHeight;
+  const pageEnd = footer.getBoundingClientRect().bottom + window.scrollY - row;
+  return pageEnd <= window.innerHeight - fromBottom - notice.offsetHeight;
+}
+
+/**
  * Suppression d'une ligne avec « Annuler » (choix de Hugo, 21 décembre 2026) : la poubelle
  * supprime tout de suite, et un bandeau propose pendant 8 secondes de tout remettre. Le bandeau
  * est annoncé aux lecteurs d'écran, le focus va sur « Annuler » (Entrée remet), « × » le ferme.
@@ -67,9 +87,13 @@ function rowOf(zone: HTMLElement | null, id: string | undefined): HTMLElement | 
  * `zone` est l'écran qui porte les lignes (avec `tabIndex={-1}`) : après « Annuler », le focus
  * revient sur la ligne remise ; quand le bandeau part sous le focus, il passe à la ligne voisine
  * de celle qui a été supprimée (à défaut, à l'écran). Le bandeau (`notice`) se pose à la fin de
- * cette zone. Sa place à l'écran est l'affaire de la feuille de style : toute la largeur sur
- * téléphone ; sur ordinateur, en bas au centre, ou en bas à droite de la fenêtre quand l'écran
- * n'a qu'une colonne de lignes et que la place à sa droite suffit.
+ * cette zone.
+ *
+ * Sa place (choix de Hugo, 22 décembre 2026) : toujours en bas au centre de la fenêtre, à la
+ * taille de son texte, sur téléphone comme sur ordinateur. La feuille de style le colle au bas de
+ * la fenêtre sans le laisser sortir de son écran : il ne passe jamais sur le pied de page. Quand
+ * la page est plus courte que la fenêtre, la fin de l'écran est au milieu de celle-ci : le hook
+ * le mesure, et le message est alors fixé au bas de la fenêtre (`annulation--fenetre`).
  */
 export function useDeletion(zone: RefObject<HTMLElement | null>): {
   remove: (request: DeletionRequest) => Promise<void>;
@@ -87,6 +111,9 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
   // La ligne voisine de celle qu'on vient de supprimer : la suivante, sinon la précédente.
   const neighbour = useRef<string | undefined>(undefined);
   const undoButton = useRef<HTMLButtonElement>(null);
+  const noticeBox = useRef<HTMLDivElement>(null);
+  // La page finit au-dessus de la place du message : il est fixé au bas de la fenêtre.
+  const [atWindowBottom, setAtWindowBottom] = useState(false);
   const messageId = useId();
 
   const remove = useCallback(
@@ -175,6 +202,27 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
     };
   }, [counting, shown, close]);
 
+  // Où poser le message : mesuré avant qu'il soit peint, puis à chaque fois que la fenêtre ou la
+  // page change de taille pendant qu'il est là (une ligne supprimée de plus, une liste dépliée).
+  const visible = pending !== null || failure !== null;
+  useLayoutEffect(() => {
+    const box = noticeBox.current;
+    if (!visible || !box) return;
+    const place = () => {
+      setAtWindowBottom(pageEndsAboveNotice(box));
+    };
+    place();
+    window.addEventListener('resize', place);
+    const page = document.querySelector('.layout__main');
+    const observer =
+      page && typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+    if (page) observer?.observe(page);
+    return () => {
+      window.removeEventListener('resize', place);
+      observer?.disconnect();
+    };
+  }, [visible, shown, failure]);
+
   // Après « Annuler », le focus revient sur la ligne remise (ou sur l'écran, si elle est repliée).
   useEffect(() => {
     if (!restored) return;
@@ -192,7 +240,11 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
   // Une clé : l'écran peut changer de forme autour du bandeau (dernier lot supprimé) sans que
   // le bandeau soit refait, ni « Annuler » perdu.
   const notice = (
-    <div key="annulation" className="annulation">
+    <div
+      key="annulation"
+      ref={noticeBox}
+      className={atWindowBottom ? 'annulation annulation--fenetre' : 'annulation'}
+    >
       {/* La zone d'annonce reste en place, vide : les lecteurs d'écran lisent ce qui y arrive. */}
       <div role="status">
         {pending && (
