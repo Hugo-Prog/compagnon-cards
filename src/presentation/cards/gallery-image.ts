@@ -1,4 +1,5 @@
 import type { CardImages } from '../../domain/cards/card';
+import { CARD_SIZES_REM } from './card-zoom';
 
 /*
  * Quelle image de Scryfall charger pour une tuile de la galerie, selon la taille des cartes.
@@ -18,12 +19,16 @@ export interface GalleryScreen {
   grid: boolean;
   /** Pixels de l'écran par pixel CSS (1 sur un écran ordinaire, 2 à 3 sur un téléphone). */
   density: number;
-  /** Faux hors ligne : la grande image n'est pas gardée hors ligne, on ne la demande pas. */
+  /**
+   * Faux hors ligne : la grande image n'est pas gardée hors ligne, on demande d'abord la
+   * normale. Ce n'est qu'un indice (`navigator.onLine` dit seulement s'il y a un réseau) :
+   * `galleryImageCandidates` donne les tailles à essayer ensuite.
+   */
   online: boolean;
 }
 
-/** Largeur d'une carte à chaque cran de la grille, en pixels CSS (styles.css, 16 px par rem). */
-const CARD_WIDTHS = [104, 140, 184, 240, 304, 384, 480] as const;
+/** Largeur d'une carte à chaque cran de la grille, en pixels CSS (16 px par rem). */
+const CARD_WIDTHS = CARD_SIZES_REM.map((size) => size * 16);
 /** Les colonnes de la grille s'étirent pour remplir la rangée : une carte est un peu plus large. */
 const STRETCH = 1.25;
 /** Largeur de l'image normale, et l'agrandissement qu'on lui tolère avant de la trouver floue. */
@@ -43,14 +48,25 @@ export function galleryImageSize(zoom: number, screen: GalleryScreen): GalleryIm
   if (!screen.online) return 'normal';
   if (!screen.grid) return zoom >= 4 && screen.density >= 1.5 ? 'large' : 'normal';
   if (zoom >= 5) return 'large';
-  const width = (CARD_WIDTHS[zoom] ?? CARD_WIDTHS[4]) * STRETCH;
+  const width = (CARD_WIDTHS[zoom] ?? 304) * STRETCH;
   return width * screen.density > NORMAL_WIDTH * TOLERANCE ? 'large' : 'normal';
 }
 
-/** L'adresse de l'image à cette taille ; sans grande image connue (ancien cache), la normale. */
-export function galleryImage(images: CardImages, size: GalleryImageSize): string {
-  if (size === 'small') return images.small;
-  return size === 'large' ? (images.large ?? images.normal) : images.normal;
+/**
+ * Les adresses à essayer pour une tuile, dans l'ordre : la taille demandée, puis les autres,
+ * de la plus proche à la plus éloignée. Hors ligne, on ne sait pas d'avance laquelle est en
+ * cache : la grande si la galerie a été parcourue en grand, la normale et la petite si
+ * l'extension est gardée hors ligne. Si l'une ne vient pas, la suivante prend sa place.
+ */
+export function galleryImageCandidates(images: CardImages, size: GalleryImageSize): string[] {
+  const order: Record<GalleryImageSize, readonly GalleryImageSize[]> = {
+    small: ['small', 'normal', 'large'],
+    normal: ['normal', 'large', 'small'],
+    large: ['large', 'normal', 'small'],
+  };
+  const urls = order[size].map((other) => images[other]);
+  // Sans grande image connue (ancien cache), ou deux tailles à la même adresse : une seule fois.
+  return [...new Set(urls.filter((url) => url !== undefined))];
 }
 
 /** L'écran de cet appareil, tel que le choix le regarde. Sans `matchMedia` : un téléphone. */

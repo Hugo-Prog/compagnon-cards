@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   currentGalleryScreen,
-  galleryImage,
+  galleryImageCandidates,
   galleryImageSize,
   type GalleryScreen,
 } from './gallery-image';
@@ -85,14 +85,33 @@ describe('image d’une tuile de la galerie', () => {
     expect(galleryImageSize(4, { ...telephone(), online: false })).toBe('normal');
   });
 
-  it('donne l’adresse de la taille choisie, et la normale à défaut de grande', () => {
+  it('donne d’abord l’adresse de la taille choisie, et la normale à défaut de grande', () => {
     const images = { small: 'petite', normal: 'normale', large: 'grande', artCrop: 'illustration' };
-    expect(galleryImage(images, 'small')).toBe('petite');
-    expect(galleryImage(images, 'normal')).toBe('normale');
-    expect(galleryImage(images, 'large')).toBe('grande');
+    expect(galleryImageCandidates(images, 'small')[0]).toBe('petite');
+    expect(galleryImageCandidates(images, 'normal')[0]).toBe('normale');
+    expect(galleryImageCandidates(images, 'large')[0]).toBe('grande');
     // Une carte gardée en cache avant que l'appli ne connaisse la grande image.
     const ancienne = { small: 'petite', normal: 'normale', artCrop: 'illustration' };
-    expect(galleryImage(ancienne, 'large')).toBe('normale');
+    expect(galleryImageCandidates(ancienne, 'large')[0]).toBe('normale');
+  });
+
+  it('prévoit les autres tailles si la première ne vient pas, la plus proche d’abord', () => {
+    const images = { small: 'petite', normal: 'normale', large: 'grande', artCrop: 'illustration' };
+    // Hors ligne, la normale n'est pas toujours en cache : la grande l'est si la galerie a été
+    // parcourue en grand. Et l'inverse pour une extension gardée hors ligne.
+    expect(galleryImageCandidates(images, 'normal')).toEqual(['normale', 'grande', 'petite']);
+    expect(galleryImageCandidates(images, 'large')).toEqual(['grande', 'normale', 'petite']);
+    expect(galleryImageCandidates(images, 'small')).toEqual(['petite', 'normale', 'grande']);
+    // Jamais l'illustration seule : c'est la carte entière qu'on montre.
+    for (const taille of ['small', 'normal', 'large'] as const) {
+      expect(galleryImageCandidates(images, taille)).not.toContain('illustration');
+    }
+    // Sans grande image, ou deux tailles à la même adresse : chaque adresse une seule fois.
+    const ancienne = { small: 'petite', normal: 'normale', artCrop: 'illustration' };
+    expect(galleryImageCandidates(ancienne, 'large')).toEqual(['normale', 'petite']);
+    expect(galleryImageCandidates(ancienne, 'normal')).toEqual(['normale', 'petite']);
+    const unique = { small: 'meme', normal: 'meme', large: 'meme', artCrop: 'illustration' };
+    expect(galleryImageCandidates(unique, 'large')).toEqual(['meme']);
   });
 
   it('lit l’écran de l’appareil : grille, densité, réseau', () => {

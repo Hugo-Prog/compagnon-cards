@@ -24,8 +24,8 @@ import {
   illustrationOf,
 } from '../backdrop/IllustrationTile';
 import { ImageQueueProvider } from '../backdrop/ImageQueueProvider';
-import { useCardZoom } from './card-zoom';
-import { currentGalleryScreen, galleryImage, galleryImageSize } from './gallery-image';
+import { measureGallery, useCardZoom } from './card-zoom';
+import { currentGalleryScreen, galleryImageCandidates, galleryImageSize } from './gallery-image';
 
 /**
  * Onglet « Galerie » d'une extension : toutes ses cartes, filtrables. Deux modes changent ce que
@@ -79,7 +79,9 @@ export function GalleryPage() {
   };
 
   return (
-    <div className="gallery">
+    // La largeur de la galerie est mesurée : le zoom ne propose que les crans qui changent
+    // le nombre de cartes par rangée.
+    <div className="gallery" ref={measureGallery}>
       {picking === 'chosen' && (
         <div role="status" className="notice notice--adding">
           <p>Touche la carte dont l’illustration restera dans le bandeau de l’extension.</p>
@@ -222,14 +224,17 @@ export function GalleryPage() {
  * plus grands crans et sur les écrans denses, pour rester nette. L'image est affichée telle
  * quelle, sans retouche.
  *
- * Une extension gardée hors ligne garde la petite et la normale : si la grande ne vient pas
- * (hors ligne, réseau coupé), la normale prend sa place.
+ * Hors ligne, la taille demandée n'est pas toujours en cache : une extension gardée hors ligne
+ * garde la petite et la normale, une galerie parcourue en grand n'a que la grande. À chaque
+ * échec, la taille suivante prend sa place (grande ↔ normale, puis petite) ; les adresses déjà
+ * échouées ne sont pas redemandées.
  */
 function GalleryImage({ images, name }: { images: CardImages; name: string }) {
   const zoom = useCardZoom();
-  const wanted = galleryImage(images, galleryImageSize(zoom, currentGalleryScreen()));
-  const [failed, setFailed] = useState<string | null>(null);
-  const src = wanted === failed ? images.normal : wanted;
+  const candidates = galleryImageCandidates(images, galleryImageSize(zoom, currentGalleryScreen()));
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  // Toutes ont échoué : la dernière reste (son texte de remplacement donne le nom de la carte).
+  const src = candidates.find((url) => !failed.includes(url)) ?? candidates.at(-1);
   return (
     <img
       src={src}
@@ -238,7 +243,7 @@ function GalleryImage({ images, name }: { images: CardImages; name: string }) {
       height={204}
       loading="lazy"
       onError={() => {
-        if (wanted === images.large) setFailed(wanted);
+        if (src !== undefined && !failed.includes(src)) setFailed([...failed, src]);
       }}
     />
   );

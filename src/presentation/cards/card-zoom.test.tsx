@@ -4,15 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { simulerEcran } from '../../test/screen-width';
 import { CardZoom } from './CardZoom';
 import {
+  CARD_SIZES_REM,
   DEFAULT_ZOOM,
   DEFAULT_ZOOM_WIDE,
   MAX_ZOOM,
   MAX_ZOOM_NARROW,
   defaultZoom,
+  galleryColumns,
   maxZoom,
+  measureGallery,
   parseZoom,
   reloadCardZoom,
   setCardZoom,
+  setGalleryWidth,
+  stepZoom,
 } from './card-zoom';
 import styles from '../app/styles.css?raw';
 
@@ -32,6 +37,7 @@ describe('zoom des cartes', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     localStorage.clear();
+    setGalleryWidth(null);
     reloadCardZoom();
   });
 
@@ -266,6 +272,161 @@ describe('zoom des cartes', () => {
     });
   });
 
+  describe('crans selon la largeur de la galerie', () => {
+    /** La place de la galerie sur un écran de cette largeur : sans le menu ni les marges. */
+    const place = (ecran: number) => ecran - 16 * 16 - 2 * 2.5 * 16;
+    const parRangee = (largeur: number) =>
+      [0, 1, 2, 3, 4, 5, 6].map((cran) => galleryColumns(cran, largeur));
+
+    it('compte les cartes par rangée comme la grille : 7, 5 et 4 à 2560 px', () => {
+      expect(parRangee(place(2560)).slice(4)).toEqual([7, 5, 4]);
+      expect(parRangee(place(1920)).slice(4)).toEqual([5, 4, 3]);
+      // À 1440 px, les crans 5 et 6 rangent tous deux 2 cartes ; à 1024 px, une seule.
+      expect(parRangee(place(1440)).slice(4)).toEqual([3, 2, 2]);
+      expect(parRangee(place(1024)).slice(4)).toEqual([2, 1, 1]);
+      // Toujours au moins une carte, même dans une grille plus étroite qu'elle.
+      expect(galleryColumns(6, 200)).toBe(1);
+      // Les crans sont en rem : un texte agrandi dans le navigateur élargit les cartes.
+      expect(galleryColumns(4, place(2560), 20)).toBe(5);
+      // Un cran inconnu vaut le plus grand.
+      expect(galleryColumns(9, place(2560))).toBe(4);
+    });
+
+    it('arrête le curseur au dernier cran qui change quelque chose', () => {
+      simulerEcran(true);
+      // Tant que la galerie n'est pas mesurée : tous les crans.
+      expect(maxZoom()).toBe(6);
+      setGalleryWidth(place(1440));
+      expect(maxZoom()).toBe(5);
+      expect(parseZoom('6')).toBe(5);
+      setGalleryWidth(place(1024));
+      expect(maxZoom()).toBe(5);
+      setGalleryWidth(place(1920));
+      expect(maxZoom()).toBe(6);
+      setGalleryWidth(place(2560));
+      expect(maxZoom()).toBe(6);
+      // Une largeur nulle (écran pas encore mis en page) ne dit rien.
+      setGalleryWidth(0);
+      expect(maxZoom()).toBe(6);
+    });
+
+    it('ne change rien sur téléphone : ses crans fixent le nombre de cartes par rangée', () => {
+      setGalleryWidth(380);
+      expect(maxZoom()).toBe(MAX_ZOOM_NARROW);
+      expect([0, 1, 2, 3].map((cran) => stepZoom(cran, 1))).toEqual([1, 2, 3, 4]);
+      expect(stepZoom(4, 1)).toBeNull();
+      expect([1, 2, 3, 4].map((cran) => stepZoom(cran, -1))).toEqual([0, 1, 2, 3]);
+      expect(stepZoom(0, -1)).toBeNull();
+    });
+
+    it('saute les crans qui rangeraient les cartes de la même façon', () => {
+      simulerEcran(true);
+      // Non mesurée : un cran à la fois.
+      expect(stepZoom(4, 1)).toBe(5);
+      expect(stepZoom(6, 1)).toBeNull();
+      expect(stepZoom(0, -1)).toBeNull();
+      // 1200 px : 2 cartes aux crans 4 et 5, une seule au cran 6.
+      setGalleryWidth(place(1200));
+      expect(parRangee(place(1200)).slice(3)).toEqual([3, 2, 2, 1]);
+      expect(maxZoom()).toBe(6);
+      expect(stepZoom(4, 1)).toBe(6);
+      expect(stepZoom(5, 1)).toBe(6);
+      expect(stepZoom(6, -1)).toBe(5);
+      expect(stepZoom(5, -1)).toBe(3);
+      // 1440 px : le cran 6 ne change rien, « + » s'arrête au cran 5.
+      setGalleryWidth(place(1440));
+      expect(stepZoom(4, 1)).toBe(5);
+      expect(stepZoom(5, 1)).toBeNull();
+      expect(stepZoom(5, -1)).toBe(4);
+    });
+
+    it('éteint « + » au cran 5 sur un écran de 1440 px, sans oublier un cran 6 gardé', async () => {
+      const user = userEvent.setup();
+      localStorage.setItem(CLE, '6');
+      simulerEcran(true);
+      reloadCardZoom();
+      render(<CardZoom />);
+      expect(curseur()).toHaveValue('6');
+      act(() => {
+        setGalleryWidth(place(1440));
+      });
+      expect(curseur()).toHaveValue('5');
+      expect(curseur()).toHaveAttribute('max', '5');
+      expect(plusGrandes()).toBeDisabled();
+      expect(localStorage.getItem(CLE)).toBe('6');
+      // Sur un écran plus large, le cran 6 revient.
+      act(() => {
+        setGalleryWidth(place(2560));
+      });
+      expect(curseur()).toHaveValue('6');
+      expect(curseur()).toHaveAttribute('max', '6');
+
+      // « − » part de ce qui est affiché et mène au premier cran qui change la rangée.
+      act(() => {
+        setGalleryWidth(place(1200));
+      });
+      expect(curseur()).toHaveValue('6');
+      await user.click(plusPetites());
+      expect(curseur()).toHaveValue('5');
+      await user.click(plusPetites());
+      expect(curseur()).toHaveValue('3');
+      expect(localStorage.getItem(CLE)).toBe('3');
+      await user.click(plusGrandes());
+      expect(curseur()).toHaveValue('4');
+      await user.click(plusGrandes());
+      expect(curseur()).toHaveValue('6');
+      expect(plusGrandes()).toBeDisabled();
+    });
+
+    it('mesure la galerie dès l’affichage, la suit, et l’oublie quand on la quitte', () => {
+      simulerEcran(true);
+      const observes: Element[] = [];
+      let prevenir: (largeur: number) => void = () => undefined;
+      const deconnecter = vi.fn();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(rappel: (entrees: { contentRect: { width: number } }[]) => void) {
+            prevenir = (largeur) => {
+              rappel([{ contentRect: { width: largeur } }]);
+            };
+          }
+          observe(element: Element) {
+            observes.push(element);
+          }
+          disconnect = deconnecter;
+        },
+      );
+      const galerie = document.createElement('div');
+      galerie.getBoundingClientRect = () => ({ width: place(1440) }) as DOMRect;
+      expect(measureGallery(null)).toBeUndefined();
+      const quitter = measureGallery(galerie);
+      // Mesurée tout de suite, avant que l'écran soit peint.
+      expect(maxZoom()).toBe(5);
+      expect(observes).toEqual([galerie]);
+      // La fenêtre s'élargit.
+      prevenir(place(1920));
+      expect(maxZoom()).toBe(6);
+      prevenir(place(1440));
+      expect(maxZoom()).toBe(5);
+      // La galerie quittée : plus de suivi, et les crans ne dépendent plus de sa largeur.
+      quitter?.();
+      expect(deconnecter).toHaveBeenCalledTimes(1);
+      expect(maxZoom()).toBe(6);
+    });
+
+    it('mesure aussi sans `ResizeObserver` (vieux navigateur), une fois', () => {
+      simulerEcran(true);
+      vi.stubGlobal('ResizeObserver', undefined);
+      const galerie = document.createElement('div');
+      galerie.getBoundingClientRect = () => ({ width: place(1440) }) as DOMRect;
+      const quitter = measureGallery(galerie);
+      expect(maxZoom()).toBe(5);
+      quitter?.();
+      expect(maxZoom()).toBe(6);
+    });
+  });
+
   describe('feuille de style', () => {
     /** La largeur d'une carte à ce cran, dans la grille des écrans de 768 px et plus. */
     const largeur = (cran: number) =>
@@ -284,6 +445,16 @@ describe('zoom des cartes', () => {
         '30',
       ]);
       expect(largeur(MAX_ZOOM + 1)).toBeUndefined();
+      // Le calcul des cartes par rangée lit les mêmes largeurs, et le même écart.
+      expect([0, 1, 2, 3, 4, 5, 6].map((cran) => Number(largeur(cran)))).toEqual([
+        ...CARD_SIZES_REM,
+      ]);
+      expect(styles).toMatch(
+        /@media \(min-width: 48rem\) \{\s*\.gallery__grid \{\s*grid-template-columns: repeat\(auto-fill, minmax\(8\.75rem, 1fr\)\);\s*gap: 0\.625rem;/,
+      );
+      expect(styles).toMatch(
+        /\.gallery__grid\[data-zoom\] \{\s*grid-template-columns: repeat\(auto-fill, minmax\(var\(--taille-carte\), 1fr\)\);/,
+      );
     });
 
     it('range 7, 5 et 4 cartes par rangée aux crans 4, 5 et 6 sur un écran de 2560 px', () => {

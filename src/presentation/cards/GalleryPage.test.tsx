@@ -8,7 +8,7 @@ import { simulerEcran } from '../../test/screen-width';
 import { createSetsStore } from '../sets/sets-store';
 import { createCardsStore } from './cards-store';
 import { reloadFavorites } from '../backdrop/backdrop-favorites';
-import { reloadCardZoom } from './card-zoom';
+import { reloadCardZoom, setCardZoom, setGalleryWidth } from './card-zoom';
 import type { Card } from '../../domain/cards/card';
 import { defaultBannerPrefs, storeBannerPrefs } from '../banner/banner-prefs';
 import type { UserEvent } from '@testing-library/user-event';
@@ -276,6 +276,30 @@ describe('GalleryPage', () => {
       expect(ours()).not.toHaveAttribute('srcset');
     });
 
+    it('mesure sa largeur : à 1440 px, « + » s’arrête au cran 5, le cran 6 n’y changerait rien', async () => {
+      // La place de la galerie sur un écran de 1440 px : 2 cartes par rangée aux crans 5 et 6.
+      const mesure = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return { width: this.classList.contains('gallery') ? 1104 : 0 } as DOMRect;
+        });
+      const user = userEvent.setup();
+      const { unmount } = renderGallery(() => Promise.resolve(result()));
+      await screen.findByText('3 cartes sur 3');
+      expect(grille()).toHaveAttribute('data-zoom', '4');
+      expect(screen.getByRole('slider', { name: 'Taille des cartes' })).toHaveAttribute('max', '5');
+      await user.click(plusGrandes());
+      expect(grille()).toHaveAttribute('data-zoom', '5');
+      expect(plusGrandes()).toBeDisabled();
+      expect(localStorage.getItem('compagnon-cards.taille-cartes')).toBe('5');
+      // La galerie quittée, sa largeur ne compte plus.
+      unmount();
+      mesure.mockRestore();
+      act(() => {
+        setGalleryWidth(null);
+      });
+    });
+
     it('retombe sur l’image normale si la grande ne vient pas (hors ligne)', async () => {
       localStorage.setItem('compagnon-cards.taille-cartes', '6');
       reloadCardZoom();
@@ -285,14 +309,46 @@ describe('GalleryPage', () => {
       // La grande image n'est pas gardée hors ligne : le navigateur échoue à la charger.
       fireEvent.error(ours());
       expect(ours()).toHaveAttribute('src', cartes[0]?.images?.normal);
-      // La normale manque aussi : on n'insiste pas (pas de boucle de chargement).
+      // La normale manque aussi : il reste la petite.
       fireEvent.error(ours());
-      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.normal);
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.small);
+      // Plus rien à essayer : on n'insiste pas (pas de boucle de chargement).
+      fireEvent.error(ours());
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.small);
+      fireEvent.error(ours());
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.small);
       // Les autres cartes gardent leur grande image.
       expect(screen.getByRole('img', { name: 'Bolt' })).toHaveAttribute(
         'src',
         cartes[1]?.images?.large,
       );
+    });
+
+    it('retombe sur la grande image si la normale ne vient pas (galerie parcourue en grand)', async () => {
+      // Hors ligne, la galerie demande d'abord la normale ; seule la grande est en cache.
+      localStorage.setItem('compagnon-cards.taille-cartes', '5');
+      reloadCardZoom();
+      const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      renderGallery(() => Promise.resolve(result()));
+      await screen.findByText('3 cartes sur 3');
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.normal);
+      fireEvent.error(ours());
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.large);
+      // Une adresse qui a échoué n'est pas redemandée quand le cran change.
+      act(() => {
+        setCardZoom(3);
+      });
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.large);
+      expect(screen.getByRole('img', { name: 'Bolt' })).toHaveAttribute(
+        'src',
+        cartes[1]?.images?.normal,
+      );
+      // Au petit cran, la petite image, toujours disponible, reprend sa place.
+      act(() => {
+        setCardZoom(1);
+      });
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.small);
+      reseau.mockRestore();
     });
 
     it('charge la normale au plus grand cran pour une carte sans grande image connue', async () => {
