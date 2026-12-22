@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { SetStyle } from '../../domain/sets/set-style';
-import { useWideScreen } from '../app/use-wide-screen';
+import { MEDIUM_SCREEN, useMediaQuery, useWideScreen } from '../app/use-wide-screen';
 import { MAX_IMAGE_ZOOM, type ImageFrame } from './banner-prefs';
 import { useImageSize } from './FramedImage';
 import {
@@ -179,6 +179,7 @@ export function FrameDialog({
   setName,
   page,
   measurePage,
+  message = null,
   onReplace,
   onSave,
   onCancel,
@@ -195,6 +196,8 @@ export function FrameDialog({
   page: PreviewPage;
   /** La taille de la page de l'extension sur cet écran (le menu de gauche n'en est pas). */
   measurePage: () => Size;
+  /** Pourquoi le fichier choisi avec « Changer » est refusé (pas une image, trop lourd). */
+  message?: string | null;
   /** « Changer » : une autre image, choisie sur l'appareil. */
   onReplace: (file: File) => void;
   onSave: (frame: ImageFrame) => void;
@@ -205,6 +208,9 @@ export function FrameDialog({
   const closeButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const wide = useWideScreen();
+  // Entre le téléphone et l'ordinateur (tablette, fenêtre étroite) : la disposition du téléphone,
+  // mais pas son nom.
+  const medium = useMediaQuery(MEDIUM_SCREEN);
   const device: Device = wide ? 'ordinateur' : 'telephone';
   const [frame, setFrame] = useState<ImageFrame>({ ...initial, name });
   // Une simple aide de l'aperçu, jamais enregistrée.
@@ -212,6 +218,8 @@ export function FrameDialog({
   const { size, onLoad } = useImageSize(image);
   const ratio = ratioOf(size);
   const suggested = useRef(false);
+  // Un fichier qui se dit image mais ne se lit pas (abîmé) : rien à cadrer, rien à enregistrer.
+  const [unreadable, setUnreadable] = useState(false);
   const [pageSize, setPageSize] = useState<Size>(measurePage);
   const patch = (next: Partial<ImageFrame>) => {
     setFrame((f) => ({ ...f, ...next }));
@@ -266,6 +274,8 @@ export function FrameDialog({
 
   const shape = size ? imageShape(size) : undefined;
   const screen = frame.format === 'ecran';
+  // Ce qui cache l'image sous le bandeau : les cartes de la Galerie, le contenu des autres onglets.
+  const content = page.tab === 'galerie' ? 'Cartes' : 'Contenu';
 
   return (
     <div className="fenetre cadrage-fenetre">
@@ -291,7 +301,7 @@ export function FrameDialog({
             <small>
               {wide
                 ? `${setName} · aperçu de cet écran d’ordinateur, avec la vraie page de l’extension`
-                : `Aperçu de ce téléphone · ${setName}`}
+                : `Aperçu de ${medium ? 'cet écran' : 'ce téléphone'} · ${setName}`}
             </small>
           </div>
           <button
@@ -305,229 +315,244 @@ export function FrameDialog({
           </button>
         </div>
 
+        {/* Le corps défile si l'écran manque de hauteur ; le titre et le pied restent en place. */}
         <div className="cadrage__corps">
-          <div className="cadrage__fichier">
-            <span className="cadrage__vignette">
-              <img
-                src={image}
-                alt=""
-                onLoad={(e) => {
-                  const img = e.currentTarget;
-                  onLoad(img);
-                  // À l'import, les réglages proposés dépendent de la forme de l'image.
-                  const loaded = { width: img.naturalWidth, height: img.naturalHeight };
-                  if (!fresh || suggested.current || ratioOf(loaded) === undefined) return;
-                  suggested.current = true;
-                  setFrame({ ...suggestFrame(imageShape(loaded), device), name });
-                }}
-              />
-            </span>
-            <span className="cadrage__nom">
-              <strong>{name ?? 'Mon image'}</strong>
-              {size && <span className="cadrage__forme">{shapeLabel(size)}</span>}
-            </span>
-            <button
-              type="button"
-              className="button-secondary cadrage__changer"
-              onClick={() => fileInput.current?.click()}
-            >
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M3 6h6l2 2h10v11H3z" />
-              </svg>
-              Changer
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              hidden
-              aria-label="Autre image à cadrer"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onReplace(file);
-                e.target.value = '';
-              }}
-            />
-          </div>
-
-          <div className="cadrage__apercu">
-            <PagePreview
-              image={image}
-              frame={frame}
-              ratio={ratio}
-              style={style}
-              page={page}
-              size={pageSize}
-              wide={wide}
-              seeThrough={seeThrough}
-              onChange={setFrame}
-            />
-          </div>
-
-          <div className="cadrage__reglages">
-            <div className="cadrage__groupe">
-              <small className="cadrage__titre">Format</small>
-              <Choices
-                label="Format"
-                className="cadrage__tuiles cadrage__tuiles--format"
-                value={frame.format}
-                onPick={(format) => {
-                  patch({ format });
-                }}
-                options={(
-                  [
-                    ['bandeau', 'l’image en haut, les cartes sur fond uni'],
-                    ['ecran', 'l’image derrière toute la page'],
-                  ] as const
-                ).map(([format, detail]) => ({
-                  value: format,
-                  name: FORMAT_LABELS[format],
-                  content: (
-                    <>
-                      <FormatPicto format={format} />
-                      <span className="cadrage__tuile-texte">
-                        <strong>{FORMAT_LABELS[format]}</strong>
-                        <small>{detail}</small>
-                      </span>
-                    </>
-                  ),
-                }))}
-              />
-            </div>
-
-            <div className="cadrage__groupe">
-              <small className="cadrage__titre">Ajustement</small>
-              <Choices
-                label="Ajustement"
-                className="cadrage__pastilles"
-                value={frame.fit}
-                onPick={(fit) => {
-                  patch({ fit });
-                }}
-                options={(['entiere', 'remplir'] as const).map((fit) => ({
-                  value: fit,
-                  name: FIT_LABELS[fit],
-                  content: FIT_LABELS[fit],
-                }))}
-              />
-              <small className="cadrage__note cadrage__note--ajustement">
-                {fitSentence(frame.fit)}
-              </small>
-            </div>
-
-            <div className="cadrage__groupe">
-              <small className="cadrage__titre">Position</small>
-              <Choices
-                label="Position"
-                className="cadrage__tuiles cadrage__tuiles--position"
-                value={frame.x}
-                onPick={(x) => {
-                  patch({ x });
-                }}
-                options={POSITIONS.map((p) => ({
-                  value: p.x,
-                  name: p.label,
-                  content: (
-                    <>
-                      <PositionPicto frame={{ ...frame, x: p.x }} ratio={ratio} />
-                      {p.label}
-                    </>
-                  ),
-                }))}
-              />
-            </div>
-          </div>
-
-          <div className="cadrage__suite">
-            <div className="cadrage__groupe">
-              <small className="cadrage__titre">Zoom</small>
-              <div className="cadrage__zoom">
-                <button
-                  type="button"
-                  className="cadrage__zoom-bouton"
-                  aria-label="Moins de zoom"
-                  disabled={frame.zoom <= 1}
-                  onClick={() => {
-                    patch({ zoom: clampZoom(frame.zoom - ZOOM_STEP) });
+          <div className="cadrage__grille">
+            <div className="cadrage__fichier">
+              <span className="cadrage__vignette">
+                <img
+                  src={image}
+                  alt=""
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    onLoad(img);
+                    // À l'import, les réglages proposés dépendent de la forme de l'image.
+                    const loaded = { width: img.naturalWidth, height: img.naturalHeight };
+                    if (!fresh || suggested.current || ratioOf(loaded) === undefined) return;
+                    suggested.current = true;
+                    setFrame({ ...suggestFrame(imageShape(loaded), device), name });
                   }}
-                >
-                  −
-                </button>
-                <input
-                  type="range"
-                  min={1}
-                  max={MAX_IMAGE_ZOOM}
-                  step={0.05}
-                  value={frame.zoom}
-                  aria-label="Zoom de l’image"
-                  aria-valuetext={zoomLabel(frame.zoom)}
-                  onChange={(e) => {
-                    patch({ zoom: clampZoom(Number(e.target.value)) });
+                  onError={() => {
+                    setUnreadable(true);
                   }}
                 />
-                <button
-                  type="button"
-                  className="cadrage__zoom-bouton"
-                  aria-label="Plus de zoom"
-                  disabled={frame.zoom >= MAX_IMAGE_ZOOM}
-                  onClick={() => {
-                    patch({ zoom: clampZoom(frame.zoom + ZOOM_STEP) });
-                  }}
+              </span>
+              <span className="cadrage__nom">
+                <strong>{name ?? 'Mon image'}</strong>
+                {size && <span className="cadrage__forme">{shapeLabel(size)}</span>}
+              </span>
+              <button
+                type="button"
+                className="button-secondary cadrage__changer"
+                onClick={() => fileInput.current?.click()}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  +
-                </button>
-                <strong className="cadrage__zoom-valeur">{zoomLabel(frame.zoom)}</strong>
+                  <path d="M3 6h6l2 2h10v11H3z" />
+                </svg>
+                Changer
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                hidden
+                aria-label="Autre image à cadrer"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) onReplace(file);
+                  e.target.value = '';
+                }}
+              />
+              {unreadable && (
+                <p className="cadrage__message cadrage__message--erreur" role="alert">
+                  Cette image ne peut pas être lue. Choisis-en une autre avec « Changer ».
+                </p>
+              )}
+              {message !== null && (
+                <p className="cadrage__message" role="status">
+                  {message}
+                </p>
+              )}
+            </div>
+
+            <div className="cadrage__apercu">
+              <PagePreview
+                image={image}
+                frame={frame}
+                ratio={ratio}
+                style={style}
+                page={page}
+                size={pageSize}
+                wide={wide}
+                seeThrough={seeThrough}
+                onChange={setFrame}
+              />
+            </div>
+
+            <div className="cadrage__reglages">
+              <div className="cadrage__groupe">
+                <small className="cadrage__titre">Format</small>
+                <Choices
+                  label="Format"
+                  className="cadrage__tuiles cadrage__tuiles--format"
+                  value={frame.format}
+                  onPick={(format) => {
+                    patch({ format });
+                  }}
+                  options={(
+                    [
+                      ['bandeau', 'l’image en haut, les cartes sur fond uni'],
+                      ['ecran', 'l’image derrière toute la page'],
+                    ] as const
+                  ).map(([format, detail]) => ({
+                    value: format,
+                    name: FORMAT_LABELS[format],
+                    content: (
+                      <>
+                        <FormatPicto format={format} />
+                        <span className="cadrage__tuile-texte">
+                          <strong>{FORMAT_LABELS[format]}</strong>
+                          <small>{detail}</small>
+                        </span>
+                      </>
+                    ),
+                  }))}
+                />
+              </div>
+
+              <div className="cadrage__groupe">
+                <small className="cadrage__titre">Ajustement</small>
+                <Choices
+                  label="Ajustement"
+                  className="cadrage__pastilles"
+                  value={frame.fit}
+                  onPick={(fit) => {
+                    patch({ fit });
+                  }}
+                  options={(['entiere', 'remplir'] as const).map((fit) => ({
+                    value: fit,
+                    name: FIT_LABELS[fit],
+                    content: FIT_LABELS[fit],
+                  }))}
+                />
+                <small className="cadrage__note cadrage__note--ajustement">
+                  {fitSentence(frame.fit)}
+                </small>
+              </div>
+
+              <div className="cadrage__groupe">
+                <small className="cadrage__titre">Position</small>
+                <Choices
+                  label="Position"
+                  className="cadrage__tuiles cadrage__tuiles--position"
+                  value={frame.x}
+                  onPick={(x) => {
+                    patch({ x });
+                  }}
+                  options={POSITIONS.map((p) => ({
+                    value: p.x,
+                    name: p.label,
+                    content: (
+                      <>
+                        <PositionPicto frame={{ ...frame, x: p.x }} ratio={ratio} />
+                        {p.label}
+                      </>
+                    ),
+                  }))}
+                />
               </div>
             </div>
-            {shape && (
-              <p className="cadrage__conseil">
-                <span aria-hidden="true">i</span>
-                <span>{framingAdvice(shape, device, frame.format)}</span>
-              </p>
-            )}
-            <Switch
-              label="Rogner les bords blancs (4 % autour)"
-              checked={frame.trim}
-              onChange={(trim) => {
-                patch({ trim });
-              }}
-            />
-          </div>
 
-          <div className="cadrage__legende">
-            {screen ? (
-              <>
-                <Switch
-                  label={
-                    wide ? 'Cartes en transparence' : 'Cartes en transparence (zone en pointillés)'
-                  }
-                  checked={seeThrough}
-                  onChange={setSeeThrough}
-                />
-                {wide && (
-                  <span className="cadrage__cle">
-                    <span aria-hidden="true" />
-                    la zone des cartes : l’image y passe derrière
-                  </span>
-                )}
-              </>
-            ) : (
-              <span>
-                {wide
-                  ? 'Bandeau seulement : l’image s’arrête sous le titre, les cartes restent sur le fond uni. Rien n’est caché par les cartes.'
-                  : 'Bandeau seulement : les cartes restent sur le fond uni, rien n’est caché.'}
-              </span>
-            )}
+            <div className="cadrage__suite">
+              <div className="cadrage__groupe">
+                <small className="cadrage__titre">Zoom</small>
+                <div className="cadrage__zoom">
+                  <button
+                    type="button"
+                    className="cadrage__zoom-bouton"
+                    aria-label="Moins de zoom"
+                    disabled={frame.zoom <= 1}
+                    onClick={() => {
+                      patch({ zoom: clampZoom(frame.zoom - ZOOM_STEP) });
+                    }}
+                  >
+                    −
+                  </button>
+                  <input
+                    type="range"
+                    min={1}
+                    max={MAX_IMAGE_ZOOM}
+                    step={0.05}
+                    value={frame.zoom}
+                    aria-label="Zoom de l’image"
+                    aria-valuetext={zoomLabel(frame.zoom)}
+                    onChange={(e) => {
+                      patch({ zoom: clampZoom(Number(e.target.value)) });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="cadrage__zoom-bouton"
+                    aria-label="Plus de zoom"
+                    disabled={frame.zoom >= MAX_IMAGE_ZOOM}
+                    onClick={() => {
+                      patch({ zoom: clampZoom(frame.zoom + ZOOM_STEP) });
+                    }}
+                  >
+                    +
+                  </button>
+                  <strong className="cadrage__zoom-valeur">{zoomLabel(frame.zoom)}</strong>
+                </div>
+              </div>
+              {shape && (
+                <p className="cadrage__conseil">
+                  <span aria-hidden="true">i</span>
+                  <span>{framingAdvice(shape, device, frame.format)}</span>
+                </p>
+              )}
+              <Switch
+                label="Rogner les bords blancs (4 % autour)"
+                checked={frame.trim}
+                onChange={(trim) => {
+                  patch({ trim });
+                }}
+              />
+            </div>
+
+            <div className="cadrage__legende">
+              {screen ? (
+                <>
+                  <Switch
+                    label={`${content} en transparence${wide ? '' : ' (zone en pointillés)'}`}
+                    checked={seeThrough}
+                    onChange={setSeeThrough}
+                  />
+                  {wide && (
+                    <span className="cadrage__cle">
+                      <span aria-hidden="true" />
+                      {page.tab === 'galerie' ? 'la zone des cartes' : 'la zone du contenu'} :
+                      l’image y passe derrière
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>
+                  {wide
+                    ? 'Bandeau seulement : l’image s’arrête sous le titre, les cartes restent sur le fond uni. Rien n’est caché par les cartes.'
+                    : 'Bandeau seulement : les cartes restent sur le fond uni, rien n’est caché.'}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -539,6 +564,7 @@ export function FrameDialog({
             </button>
             <button
               type="button"
+              disabled={unreadable}
               onClick={() => {
                 onSave(frame);
               }}

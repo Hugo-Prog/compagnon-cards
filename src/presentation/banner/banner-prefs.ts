@@ -62,14 +62,36 @@ const clamp = (v: unknown, min: number, max: number, fallback: number): number =
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 
 /**
+ * Le cadrage d'une image recadrée par l'ancienne fenêtre, à la taille du bandeau : elle le
+ * couvrait (`object-fit: cover`), calée à 50 % en largeur et 30 % en hauteur. Relue ainsi, elle
+ * garde l'aspect qu'elle avait, sans fondu sur ses bords.
+ */
+export const LEGACY_BANNER_FRAME: ImageFrame = {
+  format: 'bandeau',
+  fit: 'remplir',
+  x: 50,
+  y: 30,
+  zoom: 1,
+  trim: false,
+  name: null,
+};
+
+/**
  * Relit un cadrage ; une valeur abîmée reprend celle par défaut. Les cadrages gardés avant le
- * rognage des bords et le nom du fichier n'ont pas ces champs : pas de rognage, nom inconnu.
+ * rognage des bords et le nom du fichier n'ont pas ces champs : pas de rognage, nom inconnu. À
+ * cette époque, le cadrage ne valait que pour « Tout l'écran » : dans le bandeau, l'image était
+ * recadrée à sa taille et le couvrait. Un ancien réglage « bandeau » (ou sans cadrage du tout) se
+ * relit donc comme tel, et non comme une image entière calée à droite.
  */
 export function parseImageFrame(v: unknown): ImageFrame {
+  if (v === undefined) return LEGACY_BANNER_FRAME;
   if (typeof v !== 'object' || v === null) return DEFAULT_IMAGE_FRAME;
   const f = v as Record<string, unknown>;
+  const format = f.format === 'ecran' ? 'ecran' : 'bandeau';
+  // Le champ « trim » est écrit avec chaque cadrage depuis la fenêtre « Cadrer mon image ».
+  if (!('trim' in f) && format === 'bandeau') return LEGACY_BANNER_FRAME;
   return {
-    format: f.format === 'ecran' ? 'ecran' : 'bandeau',
+    format,
     fit: f.fit === 'remplir' ? 'remplir' : 'entiere',
     x: clamp(f.x, 0, 100, DEFAULT_IMAGE_FRAME.x),
     y: clamp(f.y, 0, 100, DEFAULT_IMAGE_FRAME.y),

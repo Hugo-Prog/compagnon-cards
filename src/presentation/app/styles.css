@@ -5998,6 +5998,15 @@ html:has(.fond-ecran) {
   min-width: min-content;
 }
 
+/*
+ * Sur un téléphone étroit (de 360 à 410 px environ), la vignette cède quelques pixels pour que la
+ * rangée de boutons tienne à côté d'elle, comme sur la maquette ; plus étroit encore, la rangée
+ * passe dessous.
+ */
+.bandeau-menu__apercu-ligne--outils .bandeau-menu__vignette {
+  width: clamp(3.5rem, 100vw - 19rem, 5.75rem);
+}
+
 .bandeau-menu .bandeau-menu__icone--texte {
   --bouton-fond: var(--accent);
   --bouton-texte: var(--sur-accent);
@@ -6027,7 +6036,8 @@ html:has(.fond-ecran) {
 /* --- Fenêtre « Cadrer mon image » ---
  * Un seul aperçu, celui de l'écran où l'on est. Téléphone : une feuille plein écran, l'aperçu à
  * gauche des réglages puis le zoom dessous. Ordinateur : le grand aperçu à gauche, les réglages
- * dans une colonne à droite, le tout sans défiler.
+ * dans une colonne à droite. Le titre et le pied (« Annuler », « Enregistrer ») restent en place :
+ * si l'écran manque de hauteur, seul le corps défile.
  */
 .cadrage-fenetre {
   /* Au-dessus du menu du bandeau (60), d'où on l'ouvre en important ou collant une image. */
@@ -6042,10 +6052,14 @@ html:has(.fond-ecran) {
   height: 100%;
   max-height: 100dvh;
   padding: 0.75rem 0.875rem 0.875rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border: 0;
   border-radius: 0;
+}
+
+.cadrage__tete,
+.cadrage__pied {
+  flex: none;
 }
 
 .cadrage__tete {
@@ -6077,7 +6091,20 @@ html:has(.fond-ecran) {
   color: var(--texte-doux);
 }
 
+/* Le corps : la seule partie de la fenêtre qui défile, entre le titre et le pied. */
 .cadrage__corps {
+  flex: 0 1 auto;
+  min-height: 0;
+
+  /* Une marge intérieure, reprise à l'extérieur : le contour du focus n'est pas rogné. */
+  padding: 0.25rem;
+  margin: -0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Sa grille garde sa hauteur naturelle (elle ne se tasse pas quand le corps défile). */
+.cadrage__grille {
   display: grid;
   grid-template-areas:
     'fichier fichier'
@@ -6092,10 +6119,27 @@ html:has(.fond-ecran) {
 /* L'image, son nom, sa forme, et « Changer ». */
 .cadrage__fichier {
   display: flex;
+  flex-wrap: wrap;
   grid-area: fichier;
   gap: 0.625rem;
   align-items: center;
   min-width: 0;
+}
+
+/* Un fichier refusé par « Changer », ou une image qui ne se lit pas : dit sous son nom. */
+.cadrage__message {
+  flex: 0 0 100%;
+  padding: 0.4rem 0.6rem;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  background: color-mix(in srgb, var(--texte) 6%, transparent);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.4rem;
+}
+
+.cadrage__message--erreur {
+  background: var(--erreur);
 }
 
 .cadrage__vignette {
@@ -6118,7 +6162,7 @@ html:has(.fond-ecran) {
 
 .cadrage__nom {
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 0.2rem;
   min-width: 0;
@@ -6216,13 +6260,40 @@ html:has(.fond-ecran) {
   outline: calc(1.5px / var(--echelle)) dashed var(--accent);
 }
 
-.cadrage-page__cartes--transparentes .gallery__grid {
-  opacity: 0.42;
-}
-
-/* Un gabarit neutre, tant que les cartes de l'extension ne sont pas chargées. */
+/*
+ * Un gabarit neutre, à la place d'une carte : tant que les cartes ne sont pas chargées, et pour
+ * « Cartes en transparence ». Les images des cartes ne sont jamais rendues translucides : en
+ * transparence, c'est leur contour seul qui laisse voir « Mon image » derrière.
+ */
 .cadrage-page__gabarit {
   border-style: solid;
+}
+
+.cadrage-page__cartes--transparentes .cadrage-page__gabarit {
+  background: rgb(0 0 0 / 22%);
+  border: calc(1px / var(--echelle)) solid color-mix(in srgb, var(--texte) 60%, transparent);
+}
+
+/* Hors de la Galerie : le contenu de l'onglet (listes, decks), figuré par des blocs neutres. */
+.cadrage-page__blocs {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.cadrage-page__bloc {
+  height: 6.5rem;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+@media (min-width: 48rem) {
+  .cadrage-page__blocs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /*
@@ -6480,10 +6551,15 @@ button[aria-checked='true'] > .cadrage__picto .cadrage__picto-image {
   border: 1px solid color-mix(in srgb, var(--texte) 30%, transparent);
 }
 
+/*
+ * Éteint (zoom au plus petit ou au plus grand) : son fond reste transparent, son signe garde donc
+ * la couleur du texte du panneau, pâlie. La couleur prévue pour le fond des boutons éteints
+ * (blanche en thème clair) le rendrait invisible.
+ */
 .cadrage .cadrage__zoom-bouton:disabled {
-  --bouton-texte: var(--sur-desactive);
+  --bouton-texte: var(--texte);
 
-  opacity: 0.6;
+  opacity: 0.45;
 }
 
 .cadrage__zoom-valeur {
@@ -6640,7 +6716,7 @@ button[aria-checked='true'] > .cadrage__picto .cadrage__picto-image {
     font-size: 0.78rem;
   }
 
-  .cadrage__corps {
+  .cadrage__grille {
     /*
      * La légende reste collée sous l'aperçu : la troisième rangée, souple, absorbe la hauteur de
      * l'aperçu ; la suite des réglages déborde sur la rangée de la légende.

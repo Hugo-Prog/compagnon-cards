@@ -10,6 +10,7 @@ import { FrameDialog } from './FrameDialog';
 import type { PreviewPage } from './PagePreview';
 
 const PAGE: PreviewPage = {
+  tab: 'galerie',
   back: 'Extensions',
   surtitle: 'TST · 2025',
   title: 'Extension de test',
@@ -19,10 +20,13 @@ const PAGE: PreviewPage = {
   cards: undefined,
 };
 
-/** Un ordinateur (grand écran) ou un téléphone, pour `useWideScreen`. */
-function simulerEcran(large: boolean) {
+/**
+ * Un ordinateur (grand écran), une tablette (écran moyen) ou un téléphone, pour `useWideScreen`
+ * et `useMediaQuery`.
+ */
+function simulerEcran(large: boolean, moyen = large) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: large && query === '(min-width: 64rem)',
+    matches: (large && query === '(min-width: 64rem)') || (moyen && query === '(min-width: 48rem)'),
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
@@ -39,9 +43,9 @@ function charger(image: Element | null, largeur: number, hauteur: number) {
 
 function ouvrir(
   props: Partial<Parameters<typeof FrameDialog>[0]> = {},
-  ecran: 'ordinateur' | 'telephone' = 'ordinateur',
+  ecran: 'ordinateur' | 'tablette' | 'telephone' = 'ordinateur',
 ) {
-  simulerEcran(ecran === 'ordinateur');
+  simulerEcran(ecran === 'ordinateur', ecran !== 'telephone');
   const onSave = vi.fn<(frame: ImageFrame) => void>();
   const onCancel = vi.fn();
   const onReplace = vi.fn<(file: File) => void>();
@@ -302,10 +306,11 @@ describe('fenêtre « Cadrer mon image »', () => {
       'src',
       'https://img.test/tst.svg',
     );
-    const images = [...(page?.querySelectorAll('.gallery__grid img') ?? [])];
-    expect(images).toHaveLength(3);
-    // Des cartes entières (jamais leur illustration seule, recadrée).
-    for (const image of images) expect(image.getAttribute('src')).not.toContain('art');
+    // Trois boutons en haut du bandeau, comme dans la Galerie : rechercher, hors ligne, bandeau.
+    expect(page?.querySelectorAll('.bandeau__haut button')).toHaveLength(3);
+    expect(page?.querySelector('.extension-onglets [aria-current="page"]')).toHaveTextContent(
+      'Galerie',
+    );
     // Sur ordinateur, le menu est à gauche, hors de l'aperçu : pas de barre du bas.
     expect(page?.querySelector('.main-nav')).toBeNull();
     // Tout l'écran : l'image est derrière toute la page, par le code du vrai rendu.
@@ -323,9 +328,18 @@ describe('fenêtre « Cadrer mon image »', () => {
     const transparence = screen.getByRole('switch', { name: 'Cartes en transparence' });
     expect(transparence).toBeChecked();
     expect(fenetre).toHaveTextContent('la zone des cartes : l’image y passe derrière');
+    // En transparence, un gabarit par carte, au contour seul : aucune image de carte n'est rendue
+    // translucide (CLAUDE.md : ni filtrée, ni modifiée).
+    const images = () => [...(page?.querySelectorAll('.gallery__grid img') ?? [])];
+    expect(images()).toHaveLength(0);
+    expect(page?.querySelectorAll('.gallery__grid .cadrage-page__gabarit')).toHaveLength(3);
     await user.click(transparence);
     expect(transparence).not.toBeChecked();
     expect(zone).not.toHaveClass('cadrage-page__cartes--transparentes');
+    // Sans transparence, les vraies cartes, entières (jamais leur illustration seule, recadrée).
+    expect(images()).toHaveLength(3);
+    for (const image of images()) expect(image.getAttribute('src')).not.toContain('art');
+    expect(page?.querySelector('.gallery__grid .cadrage-page__gabarit')).toBeNull();
 
     // Bandeau seulement : l'image s'arrête sous le titre, les cartes restent sur le fond uni.
     await user.click(screen.getByRole('radio', { name: 'Bandeau seulement' }));
@@ -336,6 +350,8 @@ describe('fenêtre « Cadrer mon image »', () => {
     );
     expect(page?.querySelector('header')).not.toHaveClass('bandeau--ecran');
     expect(zone).not.toHaveClass('cadrage-page__cartes--zone');
+    // Sur le fond uni, les cartes n'ont rien à laisser voir : ce sont les vraies.
+    expect(images()).toHaveLength(3);
     expect(page).not.toHaveTextContent('Ici, les cartes cachent l’image');
     expect(page).toHaveTextContent('Fais glisser l’image');
     expect(screen.queryByRole('switch', { name: /Cartes en transparence/ })).toBeNull();
@@ -445,6 +461,182 @@ describe('fenêtre « Cadrer mon image »', () => {
     // Une autre touche ne déplace rien.
     fireEvent.keyDown(apercu, { key: 'Enter' });
     expect(image?.style.getPropertyValue('--x')).toBe('1');
+  });
+
+  it('ne déplace l’image à la souris qu’avec son bouton principal, et lâche prise sans bouton', () => {
+    const { fenetre } = ouvrir({
+      initial: { ...DEFAULT_IMAGE_FRAME, format: 'ecran', fit: 'entiere', x: 100, y: 0 },
+    });
+    const apercu = within(fenetre).getByRole('group', { name: /Aperçu de cet écran/ });
+    const capture = vi.fn();
+    apercu.setPointerCapture = capture;
+    charger(vignette(fenetre), 600, 900);
+    const x = () =>
+      fenetre
+        .querySelector<HTMLElement>('.cadrage-page__fond .image-cadree')
+        ?.style.getPropertyValue('--x');
+    // Le bouton droit (ou la molette) ne commence aucun glissement.
+    for (const button of [2, 1]) {
+      fireEvent.pointerDown(apercu, { pointerId: 1, pointerType: 'mouse', button, clientX: 300 });
+      fireEvent.pointerMove(apercu, {
+        pointerId: 1,
+        pointerType: 'mouse',
+        buttons: 2,
+        clientX: 154,
+      });
+      fireEvent.pointerUp(apercu, { pointerId: 1 });
+    }
+    expect(capture).not.toHaveBeenCalled();
+    expect(x()).toBe('1');
+    // Le bouton principal déplace l'image tant qu'il est enfoncé.
+    fireEvent.pointerDown(apercu, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 300 });
+    expect(capture).toHaveBeenCalledWith(1);
+    fireEvent.pointerMove(apercu, { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 154 });
+    expect(x()).toBe('0.5');
+    // Le relâchement s'est perdu (un menu du navigateur l'a pris) : plus aucun bouton enfoncé,
+    // l'image ne suit plus le pointeur, ni à ce mouvement ni aux suivants.
+    fireEvent.pointerMove(apercu, { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 300 });
+    fireEvent.pointerMove(apercu, { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 300 });
+    expect(x()).toBe('0.5');
+    // Le doigt, lui, n'a pas de bouton : il déplace toujours.
+    fireEvent.pointerDown(apercu, { pointerId: 2, pointerType: 'touch', button: 0, clientX: 300 });
+    fireEvent.pointerMove(apercu, { pointerId: 2, pointerType: 'touch', buttons: 1, clientX: 446 });
+    expect(x()).toBe('1');
+  });
+
+  it('refuse d’enregistrer une image qui ne se lit pas, et le dit', async () => {
+    const user = userEvent.setup();
+    const { fenetre, onSave } = ouvrir({ name: 'abimee.png', fresh: true });
+    const enregistrer = within(fenetre).getByRole('button', { name: 'Enregistrer' });
+    expect(enregistrer).toBeEnabled();
+    expect(within(fenetre).queryByRole('alert')).toBeNull();
+    // Le fichier se dit image, mais le navigateur ne sait pas le lire.
+    const image = vignette(fenetre);
+    if (!image) throw new Error('vignette introuvable');
+    fireEvent.error(image);
+    expect(within(fenetre).getByRole('alert')).toHaveTextContent(
+      'Cette image ne peut pas être lue. Choisis-en une autre avec « Changer ».',
+    );
+    expect(enregistrer).toBeDisabled();
+    await user.click(enregistrer);
+    expect(onSave).not.toHaveBeenCalled();
+    // Ni forme ni conseil pour une image qu'on n'a pas pu mesurer ; « Changer » et « Annuler »
+    // restent là.
+    expect(fenetre.querySelector('.cadrage__forme')).toBeNull();
+    expect(fenetre.querySelector('.cadrage__conseil')).toBeNull();
+    expect(within(fenetre).getByRole('button', { name: 'Changer' })).toBeEnabled();
+    expect(within(fenetre).getByRole('button', { name: 'Annuler' })).toBeEnabled();
+  });
+
+  it('dit près de « Changer » pourquoi un fichier est refusé', () => {
+    const { fenetre, unmount } = ouvrir({ message: 'Ce fichier n’est pas une image.' });
+    const statut = within(fenetre).getByRole('status');
+    expect(statut).toHaveTextContent('Ce fichier n’est pas une image.');
+    expect(statut.closest('.cadrage__fichier')).not.toBeNull();
+    // L'image qu'on cadrait reste, et peut toujours être enregistrée.
+    expect(within(fenetre).getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
+    expect(within(fenetre).queryByRole('alert')).toBeNull();
+    unmount();
+    // Sans refus, aucune annonce.
+    expect(within(ouvrir().fenetre).queryByRole('status')).toBeNull();
+  });
+
+  it('reprend l’onglet où l’on est : Decks marqué, deux boutons, le contenu figuré sans cartes', async () => {
+    const user = userEvent.setup();
+    const cartes: Card[] = [makeCard({ id: 'c1', name: 'Carte 1' })];
+    const { fenetre } = ouvrir({
+      initial: { ...DEFAULT_IMAGE_FRAME, format: 'ecran' },
+      page: { ...PAGE, tab: 'decks', cards: cartes },
+    });
+    const page = fenetre.querySelector<HTMLElement>('.cadrage-page');
+    const actif = page?.querySelectorAll('.extension-onglets [aria-current="page"]');
+    expect(actif).toHaveLength(1);
+    expect(actif?.[0]).toHaveTextContent('Decks');
+    // Hors de la Galerie, pas de bouton de recherche : hors ligne et bandeau seulement.
+    expect(page?.querySelectorAll('.bandeau__haut button')).toHaveLength(2);
+    // Ni grille de cartes, ni compte, ni réglage de leur taille : des blocs neutres.
+    expect(page?.querySelector('.gallery__grid')).toBeNull();
+    expect(page?.querySelector('.gallery__count')).toBeNull();
+    expect(page?.querySelector('.zoom-cartes')).toBeNull();
+    expect(page?.querySelectorAll('.cadrage-page__bloc').length).toBeGreaterThan(0);
+    expect(page?.querySelector('img[src*="img.test"]')).toBeNull();
+    expect(page).toHaveTextContent('Ici, le contenu cache l’image');
+    expect(page).not.toHaveTextContent('Ici, les cartes cachent l’image');
+    expect(fenetre).toHaveTextContent('la zone du contenu : l’image y passe derrière');
+    const transparence = screen.getByRole('switch', { name: 'Contenu en transparence' });
+    expect(transparence).toBeChecked();
+    const zone = page?.querySelector('.cadrage-page__cartes');
+    expect(zone).toHaveClass('cadrage-page__cartes--zone', 'cadrage-page__cartes--transparentes');
+    await user.click(transparence);
+    expect(zone).not.toHaveClass('cadrage-page__cartes--transparentes');
+  });
+
+  it('marque « Mes cartes » depuis cet onglet ou un lot', () => {
+    const { fenetre } = ouvrir({ page: { ...PAGE, tab: 'mes-cartes', compact: true } });
+    const page = fenetre.querySelector<HTMLElement>('.cadrage-page');
+    expect(page?.querySelector('.extension-onglets [aria-current="page"]')).toHaveTextContent(
+      'Mes cartes',
+    );
+    expect(page?.querySelectorAll('.bandeau__haut button')).toHaveLength(2);
+    expect(page?.querySelector('.gallery__grid')).toBeNull();
+  });
+
+  it('ne parle pas de téléphone sur une tablette ou une fenêtre étroite', () => {
+    const { fenetre } = ouvrir(
+      { name: null, measurePage: () => ({ width: 800, height: 1000 }) },
+      'tablette',
+    );
+    expect(fenetre).toHaveTextContent('Aperçu de cet écran · Extension de test');
+    expect(fenetre).not.toHaveTextContent('téléphone');
+    // La disposition reste celle du téléphone : la barre du bas est dans l'aperçu.
+    expect(fenetre.querySelector('.cadrage-page .main-nav')).not.toBeNull();
+  });
+
+  it('pose autant de cartes que la vraie page en montre sur cet écran', () => {
+    // Une mise en page (jsdom n'en fait pas) : 10 cartes de 140 px de haut par rangée, 8 px
+    // d'écart, la grille en haut de la page. Sur 900 px de haut : 7 rangées, 70 cartes.
+    const style = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const reel = style(element, pseudo);
+      if (!element.classList.contains('gallery__grid')) return reel;
+      return new Proxy(reel, {
+        get: (cible, nom) =>
+          nom === 'gridTemplateColumns'
+            ? Array.from({ length: 10 }, () => '100px').join(' ')
+            : nom === 'rowGap'
+              ? '8px'
+              : (Reflect.get(cible, nom) as unknown),
+      });
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('gallery__item') ? 140 : 0;
+    });
+    try {
+      const cartes: Card[] = Array.from({ length: 100 }, (_, n) =>
+        makeCard({ id: `c${String(n)}`, name: `Carte ${String(n)}` }),
+      );
+      const { fenetre, unmount } = ouvrir({
+        initial: { ...DEFAULT_IMAGE_FRAME, format: 'bandeau' },
+        page: { ...PAGE, cards: cartes },
+      });
+      const page = fenetre.querySelector<HTMLElement>('.cadrage-page');
+      // Pas 72 (l'ancien plafond), mais ce que 900 px de haut demandent ; le compte, lui, dit
+      // toute l'extension.
+      expect(page?.querySelectorAll('.gallery__grid > li')).toHaveLength(70);
+      expect(page).toHaveTextContent('100 cartes sur 100');
+      unmount();
+      // Une extension plus petite que l'écran : toutes ses cartes, sans rien inventer.
+      const petite = ouvrir({ page: { ...PAGE, cards: cartes.slice(0, 12) } });
+      expect(petite.fenetre.querySelectorAll('.gallery__grid > li')).toHaveLength(12);
+      petite.unmount();
+      // Les gabarits d'attente (cartes pas encore chargées) remplissent l'écran de même.
+      const attente = ouvrir();
+      expect(attente.fenetre.querySelectorAll('.cadrage-page__gabarit')).toHaveLength(70);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('change d’image avec « Changer »', async () => {

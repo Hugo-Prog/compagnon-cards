@@ -5,12 +5,17 @@ import { MainNav } from '../app/Layout';
 import { useCardZoom } from '../cards/card-zoom';
 import type { ImageFrame } from './banner-prefs';
 import { BannerFrame } from './FramedImage';
-import { moveFrame, type Size } from './image-framing';
+import { cardsToFill, moveFrame, type Size } from './image-framing';
 import { ScreenBackdrop } from './ScreenBackdrop';
 import { bannerVariables } from './set-look';
 
+/** L'onglet de l'extension où l'on est. */
+export type PreviewTab = 'galerie' | 'mes-cartes' | 'decks';
+
 /** Ce que l'aperçu reprend de la page de l'extension. */
 export interface PreviewPage {
+  /** L'onglet ouvert : l'aperçu le marque, et ne pose la grille de cartes que dans la Galerie. */
+  tab: PreviewTab;
   /** Le retour en haut à gauche (« Extensions »). */
   back: string;
   surtitle: string;
@@ -25,12 +30,15 @@ export interface PreviewPage {
   cards: readonly Card[] | undefined;
 }
 
-/** Les trois boutons du haut du bandeau : rechercher, hors ligne, bandeau. */
-const BUTTONS = [
+/** Le bouton « rechercher » du haut du bandeau : la Galerie seule l'a. */
+const SEARCH_BUTTON = (
   <>
     <circle cx="11" cy="11" r="7" />
     <path d="M20 20l-4-4" />
-  </>,
+  </>
+);
+/** Les boutons de tous les onglets : hors ligne, bandeau. */
+const BUTTONS = [
   <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
   <>
     <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -39,10 +47,20 @@ const BUTTONS = [
   </>,
 ];
 
-/** Combien de cartes poser dans l'aperçu : de quoi remplir l'écran, pas plus. */
+/** Les onglets de l'extension, dans l'ordre de l'écran. */
+const TABS: readonly { tab: PreviewTab; label: string }[] = [
+  { tab: 'galerie', label: 'Galerie' },
+  { tab: 'mes-cartes', label: 'Mes cartes' },
+  { tab: 'decks', label: 'Decks' },
+];
+
+/**
+ * Combien de cartes poser dans l'aperçu tant que sa grille n'est pas mesurée (ensuite : de quoi
+ * remplir l'écran montré, pas plus).
+ */
 const CARDS_SHOWN = { wide: 72, narrow: 12 };
-/** Des gabarits neutres, tant que les cartes ne sont pas chargées. */
-const BLANKS = Array.from({ length: 24 }, (_, i) => i);
+/** Hors de la Galerie, le contenu de l'onglet (listes, decks) est figuré par des blocs neutres. */
+const BLOCKS = Array.from({ length: 8 }, (_, i) => i);
 
 /** Le pas d'une flèche du clavier, en pixels de l'écran montré. */
 const KEY_STEP = 24;
@@ -85,7 +103,9 @@ export function PagePreview({
   onChange: (frame: ImageFrame) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const pageBox = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
+  const grid = useRef<HTMLUListElement>(null);
   const zoom = useCardZoom();
   // L'échelle de la réduction : la largeur de l'aperçu sur celle de la page.
   const [scale, setScale] = useState(0.5);
@@ -106,6 +126,35 @@ export function PagePreview({
   }, [size.width]);
 
   const screen = frame.format === 'ecran';
+  const gallery = page.tab === 'galerie';
+  // Tout l'écran, cartes en transparence : la zone des cartes laisse voir « Mon image ».
+  const clear = screen && seeThrough;
+  const loaded = page.cards !== undefined;
+
+  // Autant de cartes que la vraie page en montre sur cet écran : la grille est mesurée (cartes par
+  // rangée, hauteur d'une rangée, où elle commence), et remplie jusqu'au bas de la page montrée.
+  const [needed, setNeeded] = useState(wide ? CARDS_SHOWN.wide : CARDS_SHOWN.narrow);
+  useLayoutEffect(() => {
+    const list = grid.current;
+    const first = list?.firstElementChild;
+    const shown = pageBox.current;
+    if (!list || !shown || !(first instanceof HTMLElement) || scale <= 0) return;
+    const styles = getComputedStyle(list);
+    // Une grille mise en page donne la largeur de chacune de ses colonnes (« 146px 146px … »).
+    const columns = styles.gridTemplateColumns.split(' ').filter((t) => t.endsWith('px')).length;
+    const count = cardsToFill(
+      {
+        columns,
+        rowHeight: first.offsetHeight,
+        gap: Number.parseFloat(styles.rowGap) || 0,
+        // La page est réduite (`transform`) : ses mesures à l'écran se rapportent à son échelle.
+        top: (list.getBoundingClientRect().top - shown.getBoundingClientRect().top) / scale,
+      },
+      size.height,
+    );
+    if (count !== undefined) setNeeded(count);
+  }, [size.width, size.height, scale, zoom, frame.format, gallery, loaded, clear, page.compact]);
+
   /** La zone où vit l'image, en pixels de la page : tout l'écran, ou le bandeau. */
   const zone = (): Size => {
     if (screen) return size;
@@ -121,7 +170,11 @@ export function PagePreview({
 
   // Le glissement en cours : d'où il est parti, et le cadrage qu'il avait alors.
   const drag = useRef<{ x: number; y: number; frame: ImageFrame } | null>(null);
-  const cards = page.cards?.slice(0, wide ? CARDS_SHOWN.wide : CARDS_SHOWN.narrow);
+  const cards = page.cards?.slice(0, needed);
+  // Des gabarits neutres à la place des cartes : tant qu'elles ne sont pas chargées, ou pour
+  // laisser voir l'image derrière (une image de carte n'est jamais rendue translucide).
+  const blanks = cards && !clear ? undefined : Array.from({ length: cards?.length ?? needed });
+  const buttons = gallery ? [SEARCH_BUTTON, ...BUTTONS] : BUTTONS;
   const classes = ['bandeau', `bandeau--${style.tone}`, 'bandeau--illustre'];
   if (page.compact) classes.push('bandeau--compact');
   if (screen) classes.push('bandeau--ecran');
@@ -141,12 +194,20 @@ export function PagePreview({
       role="group"
       aria-label="Aperçu de cet écran : fais glisser l’image, ou déplace-la avec les flèches"
       onPointerDown={(e) => {
+        // La souris ne déplace l'image qu'avec son bouton principal ; le doigt et le stylet, toujours.
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { x: e.clientX, y: e.clientY, frame };
       }}
       onPointerMove={(e) => {
         const start = drag.current;
         if (!start) return;
+        // Plus aucun bouton enfoncé : le relâchement s'est perdu (un menu du navigateur l'a pris),
+        // l'image ne suit pas le pointeur.
+        if (e.pointerType === 'mouse' && e.buttons === 0) {
+          drag.current = null;
+          return;
+        }
         move(start.frame, (e.clientX - start.x) / scale, (e.clientY - start.y) / scale);
       }}
       onPointerUp={() => {
@@ -163,6 +224,7 @@ export function PagePreview({
       }}
     >
       <div
+        ref={pageBox}
         className="cadrage-page"
         inert
         aria-hidden="true"
@@ -188,7 +250,7 @@ export function PagePreview({
             <div className="bandeau__contenu">
               <div className="bandeau__haut">
                 <a>← {page.back}</a>
-                {BUTTONS.map((icon, i) => (
+                {buttons.map((icon, i) => (
                   <button key={i} type="button" className="bandeau__menu" tabIndex={-1}>
                     <svg
                       width="22"
@@ -233,48 +295,63 @@ export function PagePreview({
             </div>
           </header>
           <div className="extension-onglets">
-            <a aria-current="page">Galerie</a>
-            <a>Mes cartes</a>
-            <a>Decks</a>
+            {TABS.map(({ tab, label }) => (
+              <a key={tab} aria-current={tab === page.tab ? 'page' : undefined}>
+                {label}
+              </a>
+            ))}
           </div>
           <div className="gallery">
-            <div className="gallery__barre-compte">
-              <p className="gallery__count">
-                {cards
-                  ? `${String(page.cards?.length ?? 0)} cartes sur ${String(page.cards?.length ?? 0)}`
-                  : 'Cartes en chargement'}
-              </p>
-              <div className="zoom-cartes">
-                <button type="button" className="zoom-cartes__bouton" tabIndex={-1}>
-                  −
-                </button>
-                <input type="range" min={0} max={4} value={zoom} readOnly tabIndex={-1} />
-                <button type="button" className="zoom-cartes__bouton" tabIndex={-1}>
-                  +
-                </button>
+            {gallery && (
+              <div className="gallery__barre-compte">
+                <p className="gallery__count">
+                  {page.cards
+                    ? `${String(page.cards.length)} cartes sur ${String(page.cards.length)}`
+                    : 'Cartes en chargement'}
+                </p>
+                <div className="zoom-cartes">
+                  <button type="button" className="zoom-cartes__bouton" tabIndex={-1}>
+                    −
+                  </button>
+                  <input type="range" min={0} max={4} value={zoom} readOnly tabIndex={-1} />
+                  <button type="button" className="zoom-cartes__bouton" tabIndex={-1}>
+                    +
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
             <div
               className={`cadrage-page__cartes${screen ? ' cadrage-page__cartes--zone' : ''}${
-                screen && seeThrough ? ' cadrage-page__cartes--transparentes' : ''
+                clear ? ' cadrage-page__cartes--transparentes' : ''
               }`}
             >
               {screen && (
                 <span className="cadrage-page__etiquette cadrage-page__etiquette--mention">
-                  Ici, les cartes cachent l’image
+                  {gallery ? 'Ici, les cartes cachent l’image' : 'Ici, le contenu cache l’image'}
                 </span>
               )}
-              <ul className="gallery__grid" data-zoom={zoom}>
-                {cards
-                  ? cards.map((card) => <PreviewCard key={card.id} card={card} large={zoom >= 2} />)
-                  : BLANKS.map((i) => (
-                      <li key={i} className="gallery__item">
-                        <span className="gallery__link">
-                          <span className="gallery__placeholder cadrage-page__gabarit" />
-                        </span>
-                      </li>
-                    ))}
-              </ul>
+              {gallery ? (
+                <ul ref={grid} className="gallery__grid" data-zoom={zoom}>
+                  {blanks
+                    ? blanks.map((_, i) => (
+                        <li key={i} className="gallery__item">
+                          <span className="gallery__link">
+                            <span className="gallery__placeholder cadrage-page__gabarit" />
+                          </span>
+                        </li>
+                      ))
+                    : cards?.map((card) => (
+                        <PreviewCard key={card.id} card={card} large={zoom >= 2} />
+                      ))}
+                </ul>
+              ) : (
+                // Mes cartes, Decks : des listes et des panneaux, figurés sans rien en dire.
+                <ul className="cadrage-page__blocs">
+                  {BLOCKS.map((i) => (
+                    <li key={i} className="cadrage-page__gabarit cadrage-page__bloc" />
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </div>

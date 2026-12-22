@@ -149,6 +149,33 @@ export function moveFrame(
   };
 }
 
+/** La grille de cartes d'une page, mesurée : de quoi savoir combien de cartes la remplissent. */
+export interface CardGrid {
+  /** Le nombre de cartes par rangée. */
+  columns: number;
+  /** La hauteur d'une rangée, et l'écart entre deux rangées. */
+  rowHeight: number;
+  gap: number;
+  /** Où commence la grille, depuis le haut de la page. */
+  top: number;
+}
+
+/** Jamais plus de cartes que cela dans l'aperçu, quelle que soit la mesure. */
+const MAX_PREVIEW_CARDS = 600;
+
+/**
+ * Combien de cartes il faut pour que la grille descende jusqu'au bas de la page montrée (la
+ * dernière rangée peut en dépasser) : autant de rangées que nécessaire, pleines. Une grille qu'on
+ * n'a pas pu mesurer ne dit rien (undefined).
+ */
+export function cardsToFill(grid: CardGrid, pageHeight: number): number | undefined {
+  const { columns, rowHeight, gap, top } = grid;
+  if (![columns, rowHeight, gap, top, pageHeight].every(Number.isFinite)) return undefined;
+  if (columns < 1 || rowHeight <= 0 || gap < 0) return undefined;
+  const rows = Math.max(1, Math.ceil((pageHeight - top + gap) / (rowHeight + gap)));
+  return Math.min(MAX_PREVIEW_CARDS, Math.round(columns) * rows);
+}
+
 /** Le zoom, borné et arrondi au centième. */
 export function clampZoom(zoom: number): number {
   return Math.min(MAX_IMAGE_ZOOM, Math.max(1, Math.round(zoom * 100) / 100));

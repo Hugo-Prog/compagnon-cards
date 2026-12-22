@@ -18,9 +18,10 @@ import { BannerConveyor } from './BannerConveyor';
 import { useSetFavorites } from '../backdrop/backdrop-favorites';
 import { shrinkImage } from '../backdrop/shrink-image';
 import { FrameDialog } from './FrameDialog';
+import type { PreviewTab } from './PagePreview';
 import { BannerFrame } from './FramedImage';
 import { ScreenBackdrop } from './ScreenBackdrop';
-import { useSetImages } from '../backdrop/use-set-images';
+import { REFUSAL_MESSAGES, useSetImages } from '../backdrop/use-set-images';
 import { BannerMenu, type BannerPreview, type BannerUndo } from './BannerMenu';
 import { useImageShape } from './use-image-shape';
 import {
@@ -55,6 +56,8 @@ interface SetBannerProps {
   back?: { to: string; label: string } | undefined;
   /** Bandeau plus bas, pour un écran de travail (un lot). */
   compact?: boolean | undefined;
+  /** L'onglet de l'extension où l'on est : l'aperçu de « Cadrer mon image » le reprend. */
+  tab?: PreviewTab | undefined;
 }
 
 /** Une illustration montrée : l'image, et le crédit qui doit l'accompagner (CLAUDE.md). */
@@ -102,6 +105,7 @@ export function SetBanner({
   onPickCard,
   back,
   compact = false,
+  tab = 'galerie',
 }: SetBannerProps) {
   const { setStyles } = useServices();
   const sheet = setStyles[setCode];
@@ -193,6 +197,8 @@ export function SetBanner({
   const screenImage = showImage && prefs.image.format === 'ecran' ? ownImage : undefined;
   const [framing, setFraming] = useState<Framing | null>(null);
   const framingOpener = useRef<HTMLElement | null>(null);
+  // Pourquoi le fichier choisi avec « Changer » est refusé, dit dans la fenêtre de cadrage.
+  const [replaceRefusal, setReplaceRefusal] = useState<string | null>(null);
   /** L'illustration seule d'une carte, qu'elle ait pu se charger ou non. */
   const illustrated = (card: Card): Shown | undefined => {
     const backdrop = backdropForCard(card, setInfo?.name ?? title, universesBeyond, setCode);
@@ -299,18 +305,26 @@ export function SetBanner({
    * réduite si elle est très grande, et la fenêtre « Cadrer mon image » s'ouvre aussitôt. Rien
    * n'est enregistré avant « Enregistrer » : « Annuler » laisse l'ancienne image.
    */
-  const importImage = (file: Blob) => {
+  const importImage = (file: Blob, replacing = false) => {
     rememberOpener();
     const name = file instanceof File && file.name !== '' ? file.name : null;
     void shrinkImage(file, MAX_IMAGE_SIDE).then((image) => {
+      const refusal = backgroundRefusal(image);
+      // « Changer », dans la fenêtre : le refus s'y dit (le menu, dessous, est caché), et l'image
+      // qu'on cadrait reste.
+      if (refusal !== null && replacing) {
+        setReplaceRefusal(REFUSAL_MESSAGES[refusal]);
+        return;
+      }
       // Un fichier refusé (pas une image, trop lourd) : le message de l'enregistrement le dit.
       // Sans de quoi montrer une image de l'appareil (très vieux navigateur), pas de fenêtre :
       // l'image est gardée avec le cadrage du moment.
-      if (backgroundRefusal(image) !== null || !images.canCrop) {
+      if (refusal !== null || !images.canCrop) {
         void images.save({ code: setCode }, title, image);
         return;
       }
       const url = URL.createObjectURL(image);
+      setReplaceRefusal(null);
       setFraming((previous) => {
         if (previous?.kind === 'import') URL.revokeObjectURL(previous.url);
         return { kind: 'import', blob: image, url, name };
@@ -320,6 +334,7 @@ export function SetBanner({
   const closeFraming = () => {
     if (framing?.kind === 'import') URL.revokeObjectURL(framing.url);
     setFraming(null);
+    setReplaceRefusal(null);
     // Le focus revient au bouton du menu d'où la fenêtre a été ouverte, s'il est encore là.
     if (framingOpener.current?.isConnected) framingOpener.current.focus();
     framingOpener.current = null;
@@ -331,10 +346,14 @@ export function SetBanner({
     // Le bandeau est appliqué tel que l'aperçu le montrait : le menu se referme, on le voit.
     closeMenu();
   };
-  /** La page de l'extension sur cet écran : la largeur du bandeau, la hauteur de la fenêtre. */
+  /**
+   * La page de l'extension sur cet écran : la largeur de la zone de contenu (sans le menu de
+   * gauche d'un ordinateur) et la hauteur de la fenêtre. Pas la largeur du bandeau : sur une
+   * tablette, il a des marges, et l'aperçu serait plus étroit que l'écran.
+   */
   const measurePage = useCallback(
     () => ({
-      width: (header.current?.offsetWidth ?? 0) || window.innerWidth,
+      width: (header.current?.closest('.layout__main')?.clientWidth ?? 0) || window.innerWidth,
       height: window.innerHeight,
     }),
     [],
@@ -524,6 +543,7 @@ export function SetBanner({
           fresh={framing.kind === 'import'}
           setName={title}
           page={{
+            tab,
             back: back?.label ?? 'Extensions',
             surtitle,
             title,
@@ -533,7 +553,10 @@ export function SetBanner({
             cards,
           }}
           measurePage={measurePage}
-          onReplace={importImage}
+          message={replaceRefusal}
+          onReplace={(file) => {
+            importImage(file, true);
+          }}
           onSave={saveFraming}
           onCancel={closeFraming}
         />

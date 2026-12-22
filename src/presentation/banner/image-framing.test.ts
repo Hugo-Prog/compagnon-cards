@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_IMAGE_FRAME, type ImageFrame } from './banner-prefs';
 import {
+  cardsToFill,
   clampZoom,
   fitSentence,
   frameBox,
@@ -234,5 +235,31 @@ describe('phrases du cadrage', () => {
     expect(framingAdvice('large', 'ordinateur', 'ecran')).toBe(
       'Image très large : en Entière, elle reste en haut de la page, derrière le titre ; en Remplir, elle couvre toute la page, ses côtés rognés.',
     );
+  });
+});
+
+describe('cartes de l’aperçu', () => {
+  it('pose autant de rangées pleines qu’il en faut pour descendre au bas de la page', () => {
+    // 1440 × 900 : 7 cartes par rangée de 208 px, la grille commence à 460 px du haut. Il reste
+    // 440 px à couvrir : trois rangées (la dernière dépasse).
+    expect(cardsToFill({ columns: 7, rowHeight: 208, gap: 8, top: 460 }, 900)).toBe(21);
+    // Un très grand écran aux cartes les plus petites : 19 par rangée, 7 rangées et non 4.
+    expect(cardsToFill({ columns: 19, rowHeight: 151, gap: 8, top: 460 }, 1440)).toBe(19 * 7);
+    // Une rangée qui s'arrête juste au bas de la page suffit.
+    expect(cardsToFill({ columns: 3, rowHeight: 100, gap: 10, top: 0 }, 210)).toBe(6);
+    expect(cardsToFill({ columns: 3, rowHeight: 100, gap: 10, top: 0 }, 211)).toBe(9);
+    // La grille commence sous le bas de la page (bandeau très haut) : une rangée quand même.
+    expect(cardsToFill({ columns: 4, rowHeight: 170, gap: 8, top: 1000 }, 800)).toBe(4);
+  });
+
+  it('borne le nombre de cartes, et ne dit rien d’une grille qu’on n’a pas pu mesurer', () => {
+    expect(cardsToFill({ columns: 40, rowHeight: 10, gap: 0, top: 0 }, 4000)).toBe(600);
+    // Sans mise en page (tests), ou avant elle : ni colonnes ni hauteur.
+    expect(cardsToFill({ columns: 0, rowHeight: 0, gap: 0, top: 0 }, 900)).toBeUndefined();
+    expect(cardsToFill({ columns: 7, rowHeight: 0, gap: 8, top: 0 }, 900)).toBeUndefined();
+    expect(cardsToFill({ columns: 7, rowHeight: 200, gap: -1, top: 0 }, 900)).toBeUndefined();
+    expect(
+      cardsToFill({ columns: 7, rowHeight: 200, gap: 8, top: Number.NaN }, 900),
+    ).toBeUndefined();
   });
 });

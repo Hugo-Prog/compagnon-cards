@@ -855,6 +855,210 @@ describe('bandeau en tête d’une extension', () => {
     }
   });
 
+  it('dit dans la fenêtre pourquoi « Changer » refuse un fichier, et garde l’image qu’on cadrait', async () => {
+    const restaurer = simulerAdressesImages('image');
+    try {
+      const user = userEvent.setup({ applyAccept: false });
+      const { services } = renderBanner();
+      const enregistrer = vi.spyOn(services.backgroundImages, 'save');
+      await imageDuBandeau();
+      await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+      const menu = screen.getByRole('dialog');
+      await user.click(pastille(menu, 'Mon image'));
+      await user.upload(
+        within(menu).getByLabelText('Image à importer'),
+        new File(['une image'], 'affiche.png', { type: 'image/png' }),
+      );
+      const fenetre = await screen.findByRole('dialog', { name: 'Cadrer mon image' });
+      expect(within(fenetre).queryByRole('status')).toBeNull();
+      // Un fichier qui n'est pas une image : le refus se lit dans la fenêtre (le menu, dessous,
+      // est caché par elle), près de « Changer ».
+      const changer = within(fenetre).getByLabelText('Autre image à cadrer');
+      await user.upload(changer, new File(['du texte'], 'notes.txt', { type: 'text/plain' }));
+      const refus = await within(fenetre).findByRole('status');
+      expect(refus).toHaveTextContent('Ce fichier n’est pas une image.');
+      expect(refus.closest('.cadrage__fichier')).not.toBeNull();
+      // La fenêtre garde l'image qu'on cadrait, toujours bonne à enregistrer.
+      expect(fenetre).toBeVisible();
+      expect(fenetre).toHaveTextContent('affiche.png');
+      expect(fenetre.querySelector('.cadrage__vignette img')).toHaveAttribute(
+        'src',
+        'blob:image-1',
+      );
+      expect(within(fenetre).getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
+      // Une image trop lourde : son refus remplace le précédent.
+      const lourde = new File([new Uint8Array(6 * 1024 * 1024 + 1)], 'lourde.png', {
+        type: 'image/png',
+      });
+      await user.upload(changer, lourde);
+      await vi.waitFor(() => {
+        expect(within(fenetre).getByRole('status')).toHaveTextContent(
+          'Cette image est trop lourde : choisis-en une plus petite.',
+        );
+      });
+      expect(enregistrer).not.toHaveBeenCalled();
+      await expect(services.backgroundImages.load('tst')).resolves.toBeUndefined();
+      // Une bonne image ensuite : la fenêtre repart d'elle, sans le message.
+      await user.upload(changer, new File(['une autre'], 'autre.png', { type: 'image/png' }));
+      await vi.waitFor(() => {
+        expect(screen.getByRole('dialog', { name: 'Cadrer mon image' })).toHaveTextContent(
+          'autre.png',
+        );
+      });
+      const suivante = screen.getByRole('dialog', { name: 'Cadrer mon image' });
+      expect(within(suivante).queryByRole('status')).toBeNull();
+      // Un refus n'attend pas la prochaine ouverture : « Annuler » l'efface.
+      await user.upload(
+        within(suivante).getByLabelText('Autre image à cadrer'),
+        new File(['du texte'], 'notes.txt', { type: 'text/plain' }),
+      );
+      expect(await within(suivante).findByRole('status')).toBeVisible();
+      await user.click(within(suivante).getByRole('button', { name: 'Annuler' }));
+      await user.upload(
+        within(menu).getByLabelText('Image à importer'),
+        new File(['une image'], 'affiche.png', { type: 'image/png' }),
+      );
+      const rouverte = await screen.findByRole('dialog', { name: 'Cadrer mon image' });
+      expect(within(rouverte).queryByRole('status')).toBeNull();
+    } finally {
+      restaurer();
+    }
+  });
+
+  it('ne remplace pas la bonne image par un fichier abîmé qui se dit image', async () => {
+    const restaurer = simulerAdressesImages('image');
+    try {
+      const user = userEvent.setup();
+      const services = bannerServices();
+      const bonne = new File(['une bonne image'], 'bonne.png', { type: 'image/png' });
+      await services.backgroundImages.save('tst', bonne);
+      regler({ source: 'image' });
+      const enregistrer = vi.spyOn(services.backgroundImages, 'save');
+      renderRoute('/extensions/tst', services);
+      const titre = await screen.findByRole('heading', { name: 'Extension de test' });
+      await vi.waitFor(() => {
+        expect(titre.closest('header')?.querySelector('.image-cadree')).not.toBeNull();
+      });
+      await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+      const menu = screen.getByRole('dialog');
+      // Le type et le poids sont bons : seul le navigateur peut dire qu'elle ne se lit pas.
+      await user.upload(
+        within(menu).getByLabelText('Image à importer'),
+        new File(['pas une vraie image'], 'abimee.png', { type: 'image/png' }),
+      );
+      const fenetre = await screen.findByRole('dialog', { name: 'Cadrer mon image' });
+      const vignette = fenetre.querySelector('.cadrage__vignette img');
+      expect(vignette).toHaveAttribute('src', 'blob:image-2');
+      if (!vignette) throw new Error('vignette introuvable');
+      fireEvent.error(vignette);
+      expect(within(fenetre).getByRole('alert')).toHaveTextContent(
+        'Cette image ne peut pas être lue.',
+      );
+      const bouton = within(fenetre).getByRole('button', { name: 'Enregistrer' });
+      expect(bouton).toBeDisabled();
+      await user.click(bouton);
+      // Rien n'est enregistré : la fenêtre reste ouverte, l'ancienne image est toujours gardée.
+      expect(fenetre).toBeVisible();
+      expect(enregistrer).not.toHaveBeenCalled();
+      await user.click(within(fenetre).getByRole('button', { name: 'Annuler' }));
+      expect(screen.queryByRole('dialog', { name: 'Cadrer mon image' })).toBeNull();
+      expect((await services.backgroundImages.load('tst'))?.size).toBe(bonne.size);
+      expect(enregistrer).not.toHaveBeenCalled();
+      expect(titre.closest('header')?.querySelector('.image-cadree')).toHaveAttribute(
+        'src',
+        'blob:image-1',
+      );
+      expect(menu.querySelector('.bandeau-menu__vignette img')).toHaveAttribute(
+        'src',
+        'blob:image-1',
+      );
+    } finally {
+      restaurer();
+    }
+  });
+
+  it('montre dans l’aperçu toute la largeur de la page, pas celle du bandeau et de ses marges', async () => {
+    const restaurer = simulerAdressesImages('image');
+    // Une tablette en portrait : la page fait 800 px, le bandeau 768 (16 px de marge de chaque
+    // côté). jsdom ne met rien en page : ces largeurs sont données ici.
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return this.classList.contains('layout__main') ? 800 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('bandeau') ? 768 : 0;
+    });
+    try {
+      const user = userEvent.setup();
+      const services = bannerServices();
+      await services.backgroundImages.save('tst', new File(['x'], 'a.png', { type: 'image/png' }));
+      regler({ source: 'image' });
+      renderRoute('/extensions/tst', services);
+      const titre = await screen.findByRole('heading', { name: 'Extension de test' });
+      expect(titre.closest('.layout__main')).not.toBeNull();
+      await vi.waitFor(() => {
+        expect(titre.closest('header')?.querySelector('.image-cadree')).not.toBeNull();
+      });
+      await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Cadrer mon image' }),
+      );
+      const fenetre = screen.getByRole('dialog', { name: 'Cadrer mon image' });
+      const ecran = fenetre.querySelector<HTMLElement>('.cadrage__ecran');
+      expect(ecran?.style.getPropertyValue('--page-l')).toBe('800');
+      expect(ecran?.style.getPropertyValue('--page-h')).toBe(String(window.innerHeight));
+      expect(fenetre.querySelector<HTMLElement>('.cadrage-page')?.style.width).toBe('800px');
+    } finally {
+      vi.restoreAllMocks();
+      restaurer();
+    }
+  });
+
+  it('reprend dans l’aperçu l’onglet d’où l’on cadre : Galerie, Mes cartes ou Decks', async () => {
+    const restaurer = simulerAdressesImages('image');
+    try {
+      const user = userEvent.setup();
+      for (const [route, onglet, boutons] of [
+        ['/extensions/tst', 'Galerie', 3],
+        ['/extensions/tst/mes-cartes', 'Mes cartes', 2],
+        ['/extensions/tst/decks', 'Decks', 2],
+      ] as const) {
+        const services = bannerServices();
+        await services.backgroundImages.save(
+          'tst',
+          new File(['x'], 'a.png', { type: 'image/png' }),
+        );
+        regler({ source: 'image' });
+        const { unmount } = renderRoute(route, services);
+        const titre = await screen.findByRole('heading', { name: 'Extension de test' });
+        await vi.waitFor(() => {
+          expect(titre.closest('header')?.querySelector('.image-cadree')).not.toBeNull();
+        });
+        await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+        await user.click(
+          within(screen.getByRole('dialog')).getByRole('button', { name: 'Cadrer mon image' }),
+        );
+        const page = screen
+          .getByRole('dialog', { name: 'Cadrer mon image' })
+          .querySelector<HTMLElement>('.cadrage-page');
+        expect(page?.querySelector('.extension-onglets [aria-current="page"]')).toHaveTextContent(
+          onglet,
+        );
+        // Autant de boutons en haut du bandeau que sur l'écran : la recherche n'est que dans la
+        // Galerie.
+        expect(page?.querySelectorAll('.bandeau__haut button')).toHaveLength(boutons);
+        expect(titre.closest('header')?.querySelectorAll('.bandeau__haut button')).toHaveLength(
+          boutons,
+        );
+        expect(page?.querySelector('.gallery__grid') !== null).toBe(onglet === 'Galerie');
+        unmount();
+      }
+    } finally {
+      restaurer();
+    }
+  });
+
   it('ne remet pas l’image retirée par-dessus une nouvelle image, ni une note de collage périmée', async () => {
     const restaurer = simulerAdressesImages('image');
     try {
