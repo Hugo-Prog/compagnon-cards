@@ -6,7 +6,6 @@ import {
   isUniversesBeyondSet,
 } from '../../domain/game/card-backdrop';
 import { bannerCards } from '../../domain/sets/banner';
-import { setKeywords } from '../../domain/sets/set-keywords';
 import {
   defaultStyle,
   styleOf,
@@ -16,6 +15,7 @@ import {
 import { useServices } from '../app/services';
 import { useFavorites, type BackdropFavorites } from '../backdrop/backdrop-favorites';
 import { defaultBannerPrefs, loadBannerPrefs, type AllBannerPrefs } from './banner-prefs';
+import { keywordsOfSet, useKeywordEdits, type AllKeywordEdits } from './keyword-edits';
 import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
 
 /*
@@ -65,6 +65,8 @@ export function setLook(
     sheet: SetStyleSheet | undefined;
     prefs: AllBannerPrefs;
     favorites: BackdropFavorites;
+    /** Les mots-clés ajoutés ou retirés dans les Réglages, par extension. */
+    keywordEdits: AllKeywordEdits;
   },
 ): SetLook {
   const { code, name, cards } = input;
@@ -81,7 +83,7 @@ export function setLook(
       favorites: context.favorites[code],
       representatives: context.sheet?.representatives,
       chosen: prefs.card,
-      keywords: setKeywords(context.sheet, name, cards, code),
+      keywords: keywordsOfSet(context.keywordEdits, context.sheet, name, cards, code),
     },
   );
   const card = result.cards[0];
@@ -111,15 +113,16 @@ export function setLook(
 export function useSetLooks(inputs: readonly SetLookInput[]): Readonly<Record<string, SetLook>> {
   const { setStyles } = useServices();
   const favorites = useFavorites();
+  const keywordEdits = useKeywordEdits();
   const looks = useMemo(() => {
     const prefs = loadBannerPrefs();
     return Object.fromEntries(
       inputs.map((input) => [
         input.code,
-        setLook(input, { sheet: setStyles[input.code], prefs, favorites }),
+        setLook(input, { sheet: setStyles[input.code], prefs, favorites, keywordEdits }),
       ]),
     );
-  }, [inputs, setStyles, favorites]);
+  }, [inputs, setStyles, favorites, keywordEdits]);
   useEffect(() => {
     for (const look of Object.values(looks)) if (look.style.font) loadStyleFont(look.style.font);
   }, [looks]);

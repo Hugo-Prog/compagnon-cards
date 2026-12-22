@@ -68,4 +68,26 @@ describe('DexieCardStore', () => {
     await db.meta.put({ key: cardsFetchedAtKey('tst'), value: 'n’importe quoi' });
     await expect(store.read('tst')).resolves.toBeNull();
   });
+
+  it('liste les extensions gardées et leurs extensions bonus, sans lire les cartes', async () => {
+    const store = newStore();
+    await expect(store.list()).resolves.toEqual([]);
+
+    const fetchedAt = new Date('2026-12-10T12:00:00Z');
+    await store.write('bbb', { cards: [makeCard({ id: 'b1', set: 'bbb' })], fetchedAt });
+    await store.write('aaa', {
+      cards: [makeCard({ id: 'a1', set: 'aaa' }), makeCard({ id: 'x1', set: 'bon' })],
+      fetchedAt,
+      bonusSets: ['bon'],
+      format: 3,
+    });
+    // Une autre valeur technique et une date abîmée ne comptent pas.
+    await db.meta.put({ key: 'sets.fetchedAt', value: fetchedAt.toISOString() });
+    await db.meta.put({ key: cardsFetchedAtKey('zzz'), value: 'n’importe quoi' });
+
+    expect((await store.list()).sort((a, b) => a.setCode.localeCompare(b.setCode))).toEqual([
+      { setCode: 'aaa', bonusSets: ['bon'] },
+      { setCode: 'bbb', bonusSets: [] },
+    ]);
+  });
 });

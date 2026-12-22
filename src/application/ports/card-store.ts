@@ -13,9 +13,17 @@ export interface CachedCards {
   format?: number | undefined;
 }
 
+/** Une extension dont les cartes sont gardées en local, et les extensions bonus venues avec. */
+export interface CachedSet {
+  setCode: string;
+  bonusSets: string[];
+}
+
 /** Port : stockage local des cartes, par extension. */
 export interface CardStore {
   read(setCode: string): Promise<CachedCards | null>;
+  /** Les extensions dont les cartes sont gardées en local, sans lire leurs cartes. */
+  list(): Promise<CachedSet[]>;
   /** Remplace toutes les cartes gardées pour cette extension (bonus comprises). */
   write(setCode: string, entry: CachedCards): Promise<void>;
 }

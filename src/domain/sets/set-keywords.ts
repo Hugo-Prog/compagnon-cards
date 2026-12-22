@@ -106,6 +106,105 @@ export function setKeywords(
   return result;
 }
 
+/**
+ * Ce que la personne a changé aux mots-clés d'une extension, dans les Réglages : les mots
+ * qu'elle a ajoutés, et ceux trouvés automatiquement qu'elle a retirés.
+ */
+export interface KeywordEdits {
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+}
+
+/** Aucun changement : les mots trouvés automatiquement, tels quels. */
+export const NO_KEYWORD_EDITS: KeywordEdits = { added: [], removed: [] };
+
+/**
+ * Ce qui fait qu'un mot-clé est « le même » qu'un autre : ses mots, sans accents, majuscules
+ * ni ponctuation (« Spider-Man », « spider man » et « SPIDER‑MAN » ont la même clé).
+ */
+export function keywordKey(word: string): string {
+  return tokens(word).join(' ');
+}
+
+/**
+ * Les mots-clés qui comptent vraiment pour une extension : ceux trouvés automatiquement (voir
+ * `setKeywords`) moins ceux que la personne a retirés, suivis de ceux qu'elle a ajoutés. Un
+ * même mot n'apparaît qu'une fois ; un mot vide est ignoré. C'est cette liste que lisent le
+ * bandeau (« Marquantes ») et les sachets d'un scellé.
+ */
+export function effectiveKeywords(
+  auto: readonly string[],
+  edits: KeywordEdits = NO_KEYWORD_EDITS,
+): string[] {
+  const removed = new Set(edits.removed.map(keywordKey));
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const keep = (word: string) => {
+    const key = keywordKey(word);
+    if (key === '' || seen.has(key)) return;
+    seen.add(key);
+    result.push(word.trim());
+  };
+  for (const word of auto) if (!removed.has(keywordKey(word))) keep(word);
+  for (const word of edits.added) keep(word);
+  return result;
+}
+
+/** Les mots trouvés automatiquement que la personne a retirés, tels qu'ils ont été trouvés. */
+export function removedKeywords(auto: readonly string[], edits: KeywordEdits): string[] {
+  const removed = new Set(edits.removed.map(keywordKey));
+  return auto.filter((word) => removed.has(keywordKey(word)));
+}
+
+/** Ce qu'a donné une demande d'ajout : ajouté, remis (il avait été retiré), ou refusé. */
+export type AddKeywordOutcome = 'added' | 'restored' | 'empty' | 'duplicate';
+
+/**
+ * Ajoute un mot-clé. Un mot vide (ou fait de seule ponctuation) est refusé, comme un mot déjà
+ * dans la liste (sans tenir compte des accents ni des majuscules). Ajouter un mot trouvé
+ * automatiquement puis retiré le remet, sans le compter parmi les mots ajoutés.
+ */
+export function addKeyword(
+  auto: readonly string[],
+  edits: KeywordEdits,
+  word: string,
+): { edits: KeywordEdits; outcome: AddKeywordOutcome } {
+  const key = keywordKey(word);
+  if (key === '') return { edits, outcome: 'empty' };
+  if (removedKeywords(auto, edits).some((w) => keywordKey(w) === key)) {
+    return { edits: restoreKeyword(edits, word), outcome: 'restored' };
+  }
+  if (effectiveKeywords(auto, edits).some((w) => keywordKey(w) === key)) {
+    return { edits, outcome: 'duplicate' };
+  }
+  return { edits: { ...edits, added: [...edits.added, word.trim()] }, outcome: 'added' };
+}
+
+/**
+ * Retire un mot-clé : un mot ajouté par la personne disparaît ; un mot trouvé automatiquement
+ * passe parmi les retirés (il peut être remis). Un mot inconnu ne change rien.
+ */
+export function removeKeyword(
+  auto: readonly string[],
+  edits: KeywordEdits,
+  word: string,
+): KeywordEdits {
+  const key = keywordKey(word);
+  const added = edits.added.filter((w) => keywordKey(w) !== key);
+  const found = auto.some((w) => keywordKey(w) === key);
+  const already = edits.removed.some((w) => keywordKey(w) === key);
+  return {
+    added,
+    removed: found && !already ? [...edits.removed, word.trim()] : edits.removed,
+  };
+}
+
+/** Remet un mot trouvé automatiquement que la personne avait retiré. */
+export function restoreKeyword(edits: KeywordEdits, word: string): KeywordEdits {
+  const key = keywordKey(word);
+  return { ...edits, removed: edits.removed.filter((w) => keywordKey(w) !== key) };
+}
+
 /** Nombre de lettres en dessous duquel un nom ne compte pas (« Mo », « X »). */
 const MIN_NAME_LETTERS = 3;
 

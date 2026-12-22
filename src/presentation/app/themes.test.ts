@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import arcane from './arcane.css?raw';
+import reglages from './reglages.css?raw';
 import styles from './styles.css?raw';
 import themes from './themes.css?raw';
 
@@ -13,7 +14,7 @@ const sansCommentaires = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 describe('lecture des feuilles', () => {
   it('lit bien le texte des feuilles (sinon les tests suivants ne vérifieraient rien)', () => {
-    for (const css of [themes, styles, arcane]) expect(css.length).toBeGreaterThan(1000);
+    for (const css of [themes, styles, arcane, reglages]) expect(css.length).toBeGreaterThan(1000);
   });
 });
 
@@ -21,6 +22,7 @@ describe('thèmes', () => {
   for (const [fichier, contenu] of [
     ['styles.css', styles],
     ['arcane.css', arcane],
+    ['reglages.css', reglages],
   ] as const) {
     it(`${fichier} ne dépend que des variables de thème`, () => {
       const css = sansCommentaires(contenu);

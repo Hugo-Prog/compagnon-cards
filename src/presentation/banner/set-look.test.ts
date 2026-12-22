@@ -28,7 +28,7 @@ const cartes = [
   makeCard({ id: 'a', set: 'spm', collectorNumber: '1', artist: 'Peintre Un' }),
   makeCard({ id: 'b', set: 'spm', collectorNumber: '2', artist: 'Peintre Deux' }),
 ];
-const context = { sheet: fiche, prefs: {}, favorites: {} };
+const context = { sheet: fiche, prefs: {}, favorites: {}, keywordEdits: {} };
 /** Le bandeau réglé sur « Favorites » : les étoiles, sinon la fiche. */
 const favoritesContext = {
   ...context,
@@ -77,6 +77,31 @@ describe('allure d’une extension hors de son écran', () => {
     );
     expect(look.shown?.card.rarity).toBe('rare');
     expect(look.shown?.card.id).not.toBe('b');
+  });
+
+  it('compte les mots-clés ajoutés ou retirés dans les Réglages, comme le bandeau', () => {
+    // Six rares : la graine 0,7 donne la cinquième ; un mot-clé sur la sixième la fait sortir.
+    const rares = Array.from({ length: 6 }, (_, i) =>
+      makeCard({
+        id: `r${String(i)}`,
+        set: 'zzz',
+        collectorNumber: String(10 + i),
+        name: i === 5 ? 'Zorro du désert' : `Rare ${String(i)}`,
+        rarity: 'rare',
+        illustrationId: `art-r${String(i)}`,
+      }),
+    );
+    const input = { code: 'zzz', name: 'Zone du désert', cards: rares };
+    const reglage = { zzz: { ...defaultBannerPrefs(0.7) } };
+    const sans = { sheet: undefined, prefs: reglage, favorites: {} };
+    // « désert », mot du nom de l'extension, favorise déjà la sixième…
+    expect(setLook(input, { ...sans, keywordEdits: {} }).shown?.card.id).toBe('r5');
+    // … plus du tout une fois retiré…
+    const retire = { zzz: { added: [], removed: ['Désert'] } };
+    expect(setLook(input, { ...sans, keywordEdits: retire }).shown?.card.id).toBe('r4');
+    // … et de nouveau avec un mot ajouté à la main.
+    const ajoute = { zzz: { added: ['Zorro'], removed: ['Désert'] } };
+    expect(setLook(input, { ...sans, keywordEdits: ajoute }).shown?.card.id).toBe('r5');
   });
 
   it('garde sa couleur seule sans cartes, ou sans artiste connu', () => {

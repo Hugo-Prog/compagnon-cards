@@ -108,5 +108,11 @@ test('parcours complet : lot, trois decks, guide, deck gardé puis consulté en 
   await expect(page.getByRole('heading', { name: 'Lexique des capacités' })).toBeVisible();
   await page.goto('./#/reglages');
   await expect(page.getByRole('heading', { name: 'Réglages', level: 2 })).toBeVisible();
+  // L'onglet « Hors ligne » liste l'extension gardée, avec le bouton pour la retirer.
+  await page.getByRole('tab', { name: 'Hors ligne' }).click();
+  await expect(page.getByRole('link', { name: GRANDE_EXTENSION.nom })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: `Retirer ${GRANDE_EXTENSION.nom} du hors ligne` }),
+  ).toBeVisible();
   expect(erreurs).toEqual([]);
 });

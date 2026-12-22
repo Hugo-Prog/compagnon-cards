@@ -1,16 +1,38 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
-import { useOfflineStore, useServices, useSetsStore } from '../app/services';
-import { setAppearance, useAppearance, type Mode, type Motion } from '../app/appearance';
-import { useChosenFiche } from '../banner/use-fiche-theme';
-import { FicheDialog, useFicheChoices } from './FicheDialog';
-import { formatBytes, formatShortDate } from '../format';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import {
+  SETTINGS_TAB_PARAM,
+  SETTINGS_TABS,
+  settingsTabOf,
+  DEFAULT_SETTINGS_TAB,
+  type SettingsTab,
+} from '../app/paths';
+import { useServices, useSetsStore } from '../app/services';
+import { AmbianceTab } from '../settings/AmbianceTab';
+import { AppearanceTab } from '../settings/AppearanceTab';
+import { KeywordsTab } from '../settings/KeywordsTab';
+import { OfflineTab } from '../settings/OfflineTab';
 
-/** Écran « Réglages » : extensions gardées hors ligne et place occupée. */
+const TAB_LABELS: Record<SettingsTab, string> = {
+  apparence: 'Apparence',
+  ambiance: 'Ambiance',
+  cartes: 'Cartes représentatives',
+  'hors-ligne': 'Hors ligne',
+};
+
+const tabId = (tab: SettingsTab) => `onglet-reglages-${tab}`;
+const PANEL_ID = 'panneau-reglages';
+
+/**
+ * Écran « Réglages », en quatre onglets : Apparence (mode, animations), Ambiance, Cartes
+ * représentatives (les mots-clés de chaque extension) et Hors ligne. L'onglet ouvert est dans
+ * l'adresse (`?onglet=ambiance`) : le retour arrière et les liens y mènent.
+ */
 export function SettingsPage() {
   const { offlineStore, setsStore } = useServices();
-  const { status, sets, totalBytes, storage, persisted } = useOfflineStore((s) => s);
   const setNames = useSetsStore((s) => s.sets);
+  const [params, setParams] = useSearchParams();
+  const active = settingsTabOf(params.get(SETTINGS_TAB_PARAM));
 
   useEffect(() => {
     void offlineStore.getState().refresh();
@@ -18,252 +40,152 @@ export function SettingsPage() {
     void setsStore.getState().load();
   }, [offlineStore, setsStore]);
 
-  const nameOf = (code: string) =>
-    setNames.find((s) => s.code === code)?.name ?? code.toUpperCase();
+  const nameOf = useCallback(
+    (code: string) => setNames.find((s) => s.code === code)?.name ?? code.toUpperCase(),
+    [setNames],
+  );
+
+  const tabs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
+  // Un changement d'onglet demandé au clavier, ou par un lien dans un onglet : l'onglet ouvert
+  // reçoit le focus (sinon il resterait sur un élément qui vient de disparaître).
+  const focusNext = useRef(false);
+
+  const open = useCallback(
+    (tab: SettingsTab, options: { replace?: boolean; focus?: boolean } = {}) => {
+      focusNext.current = options.focus === true;
+      // Les paramètres propres à un onglet (l'extension dépliée) ne suivent pas dans un autre.
+      const next = new URLSearchParams();
+      if (tab !== DEFAULT_SETTINGS_TAB) next.set(SETTINGS_TAB_PARAM, tab);
+      setParams(next, { replace: options.replace === true });
+    },
+    [setParams],
+  );
+
+  // Flèches, Début et Fin : l'onglet voisin (ou le premier, le dernier) s'ouvre et prend le
+  // focus. Au clavier, l'historique n'est pas rempli d'une entrée par onglet survolé.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = SETTINGS_TABS.indexOf(active);
+    const last = SETTINGS_TABS.length - 1;
+    const target =
+      event.key === 'ArrowRight'
+        ? SETTINGS_TABS[index === last ? 0 : index + 1]
+        : event.key === 'ArrowLeft'
+          ? SETTINGS_TABS[index === 0 ? last : index - 1]
+          : event.key === 'Home'
+            ? SETTINGS_TABS[0]
+            : event.key === 'End'
+              ? SETTINGS_TABS[last]
+              : undefined;
+    if (target === undefined) return;
+    event.preventDefault();
+    // Début sur le premier onglet, Fin sur le dernier : rien à ouvrir.
+    if (target !== active) open(target, { replace: true, focus: true });
+  };
+
+  // La rangée d'onglets, quand elle est plus large que l'écran (téléphone) : elle défile de
+  // côté, et un fondu marque chaque bord où il reste des onglets.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [fades, setFades] = useState({ start: false, end: false });
+  const measure = useCallback(() => {
+    const element = listRef.current;
+    if (!element) return;
+    const start = element.scrollLeft > 2;
+    const end = element.scrollLeft + element.clientWidth < element.scrollWidth - 2;
+    setFades((previous) =>
+      previous.start === start && previous.end === end ? previous : { start, end },
+    );
+  }, []);
+
+  // L'onglet ouvert est amené dans la vue : seulement la rangée, de côté, sans défilement
+  // vertical de la page.
+  useEffect(() => {
+    const tab = tabs.current[active];
+    if (tab && typeof tab.scrollIntoView === 'function') {
+      tab.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+    if (focusNext.current) tab?.focus();
+    focusNext.current = false;
+    measure();
+  }, [active, measure]);
+
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure]);
 
   return (
-    <section className="settings" aria-labelledby="titre-reglages">
-      <p>
+    <section className="reglages" aria-labelledby="titre-reglages">
+      <p className="reglages__retour">
         <Link to="/">← Extensions</Link>
       </p>
       <h2 id="titre-reglages">Réglages</h2>
 
-      <AppearanceSettings nameOf={nameOf} />
-
-      <h3>Extensions gardées hors ligne</h3>
-      {status === 'error' && (
-        <p role="alert" className="notice notice--error">
-          Impossible de lire les extensions gardées hors ligne.
-        </p>
-      )}
-      {(status === 'idle' || status === 'loading') && sets.length === 0 && (
-        <p role="status">Chargement…</p>
-      )}
-      {status === 'ready' && sets.length === 0 && (
-        <p>
-          Aucune extension gardée hors ligne. Ouvre une extension et touche « Garder hors ligne ».
-        </p>
-      )}
-      {sets.length > 0 && (
-        <>
-          <ul className="settings__list">
-            {sets.map((entry) => (
-              <li key={entry.set} className="settings__item">
-                <div>
-                  <Link to={`/extensions/${entry.set}`}>{nameOf(entry.set)}</Link>
-                  <p className="settings__meta">
-                    {formatBytes(entry.bytes)} · {entry.imageCount} images · le{' '}
-                    {formatShortDate(entry.downloadedAt)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="button-secondary"
-                  aria-label={`Supprimer ${nameOf(entry.set)}`}
-                  onClick={() => {
-                    void offlineStore.getState().remove(entry.set);
-                  }}
-                >
-                  Supprimer
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p>
-            <strong>Place occupée : {formatBytes(totalBytes)}</strong>
-          </p>
-        </>
-      )}
-
-      <h3>Stockage de l'appareil</h3>
-      {storage ? (
-        <p>
-          Plafond accordé à l'appli par le navigateur : {formatBytes(storage.quota)}, dont{' '}
-          {formatBytes(storage.usage)} utilisés (données des cartes comprises).
-        </p>
-      ) : (
-        <p>Ce navigateur n'indique pas la place disponible.</p>
-      )}
-      <p>
-        {persisted
-          ? "Le navigateur s'est engagé à ne pas effacer ces données."
-          : "Le navigateur peut effacer ces données s'il manque de place."}
-      </p>
-      <p className="notice notice--warning">
-        Sur iPhone et iPad, Safari peut effacer les données d'un site après quelques semaines sans
-        visite. Pour mieux les protéger, ajoute l'appli à l'écran d'accueil : bouton Partager, puis
-        « Sur l'écran d'accueil ».
-      </p>
-    </section>
-  );
-}
-
-const MODES: { value: Mode; label: string; hint: string }[] = [
-  { value: 'sombre', label: 'Sombre', hint: 'fond de nuit' },
-  { value: 'clair', label: 'Clair', hint: 'fond clair' },
-];
-
-const MOTIONS: { value: Motion; label: string; hint: string }[] = [
-  { value: 'completes', label: 'Complètes', hint: 'cartes distribuées, lueurs, révélations' },
-  { value: 'reduites', label: 'Réduites', hint: 'aucun mouvement superflu' },
-];
-
-/** Mode, ambiance et animations, gardés sur l'appareil. */
-function AppearanceSettings({ nameOf }: { nameOf: (code: string) => string }) {
-  const { mode, ambiance, fiche, motion } = useAppearance();
-  const chosen = useChosenFiche();
-  const choices = useFicheChoices(nameOf);
-  const [choosing, setChoosing] = useState(false);
-  // Un style choisi pour toute l'appli impose son ton : le mode se grise, et dit pourquoi.
-  const imposed = ambiance === 'fiche' && chosen ? chosen.tone : undefined;
-  const chosenName = fiche ? nameOf(fiche.split('/')[0] ?? '') : '';
-  const other = imposed === 'clair' ? 'sombre' : 'clair';
-  return (
-    <div className="panel appearance">
-      <h3>Apparence</h3>
-      <fieldset className="appearance__group" disabled={imposed !== undefined}>
-        <legend>Mode</legend>
-        {MODES.map((m) => (
-          <label key={m.value} className={`appearance__option appearance__option--${m.value}`}>
-            <input
-              type="radio"
-              name="mode"
-              value={m.value}
-              checked={(imposed ?? mode) === m.value}
-              onChange={() => {
-                setAppearance({ mode: m.value });
+      <div
+        className={`reglages__onglets${fades.start ? ' reglages__onglets--debut' : ''}${
+          fades.end ? ' reglages__onglets--fin' : ''
+        }`}
+      >
+        <div
+          ref={listRef}
+          className="reglages__liste-onglets"
+          role="tablist"
+          aria-label="Onglets des réglages"
+          onKeyDown={onKeyDown}
+          onScroll={measure}
+        >
+          {SETTINGS_TABS.map((tab) => (
+            <button
+              key={tab}
+              ref={(element) => {
+                tabs.current[tab] = element;
               }}
-            />
-            <span className="appearance__swatch" aria-hidden="true" />
-            <span>
-              <strong>{m.label}</strong> <small>{m.hint}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      {imposed && chosen && (
-        <p role="note" className="appearance__impose">
-          Le style <strong>{chosen.label}</strong> de {chosenName} est {imposed} : choisis une autre
-          ambiance pour revenir au {other}.
-        </p>
-      )}
-      <fieldset className="appearance__group">
-        <legend>Ambiance</legend>
-        <label className="appearance__option appearance__option--extension">
-          <input
-            type="radio"
-            name="ambiance"
-            value="extension"
-            checked={ambiance === 'extension'}
-            onChange={() => {
-              setAppearance({ ambiance: 'extension' });
-            }}
-          />
-          <span className="appearance__swatch" aria-hidden="true" />
-          <span>
-            <strong>Celle de l’extension ouverte</strong>{' '}
-            <small>
-              dans une extension, ses couleurs, sa police et ses formes ; ailleurs, la classique
-            </small>
-          </span>
-        </label>
-        <label className="appearance__option appearance__option--classique">
-          <input
-            type="radio"
-            name="ambiance"
-            value="classique"
-            checked={ambiance === 'classique'}
-            onChange={() => {
-              setAppearance({ ambiance: 'classique' });
-            }}
-          />
-          <span className="appearance__swatch" aria-hidden="true" />
-          <span>
-            <strong>Classique partout</strong>{' '}
-            <small>Nuit arcane en sombre, Parchemin en clair, sur tous les écrans</small>
-          </span>
-        </label>
-        <div className="appearance__option appearance__option--fiche">
-          <label className="appearance__fiche">
-            <input
-              type="radio"
-              name="ambiance"
-              value="fiche"
-              checked={ambiance === 'fiche'}
-              disabled={choices.length === 0}
-              onChange={() => {
-                // Sans style choisi, la fenêtre s'ouvre ; sinon le dernier choisi revient.
-                if (fiche) setAppearance({ ambiance: 'fiche' });
-                else setChoosing(true);
+              type="button"
+              role="tab"
+              id={tabId(tab)}
+              className="reglages__onglet"
+              aria-selected={tab === active}
+              // Seul le panneau de l'onglet ouvert existe dans la page.
+              aria-controls={tab === active ? PANEL_ID : undefined}
+              tabIndex={tab === active ? 0 : -1}
+              onClick={() => {
+                if (tab !== active) open(tab);
               }}
-            />
-            <span
-              className="appearance__swatch"
-              aria-hidden="true"
-              style={
-                chosen
-                  ? {
-                      background: `linear-gradient(135deg, rgb(${chosen.gradient.join(' ')}) 0 55%, ${chosen.accent} 55%)`,
-                    }
-                  : undefined
-              }
-            />
-            <span>
-              <strong>Celle d’une extension, partout</strong>{' '}
-              <small>
-                {chosen
-                  ? `choisie : ${chosenName} · ${chosen.label} (${chosen.tone})`
-                  : 'à choisir parmi les styles des extensions'}
-              </small>
-            </span>
-          </label>
-          <button
-            type="button"
-            className="button-secondary appearance__choisir"
-            disabled={choices.length === 0}
-            onClick={() => {
-              setChoosing(true);
-            }}
-          >
-            {chosen ? 'Changer' : 'Choisir'}
-          </button>
+            >
+              {TAB_LABELS[tab]}
+            </button>
+          ))}
         </div>
-      </fieldset>
-      {choosing && (
-        <FicheDialog
-          choices={choices}
-          current={fiche}
-          onApply={(key) => {
-            setAppearance({ ambiance: 'fiche', fiche: key });
-            setChoosing(false);
-          }}
-          onClose={() => {
-            setChoosing(false);
-          }}
-        />
-      )}
-      <fieldset className="appearance__group">
-        <legend>Animations</legend>
-        {MOTIONS.map((m) => (
-          <label key={m.value} className="appearance__option">
-            <input
-              type="radio"
-              name="motion"
-              value={m.value}
-              checked={motion === m.value}
-              onChange={() => {
-                setAppearance({ motion: m.value });
-              }}
-            />
-            <span>
-              <strong>{m.label}</strong> <small>{m.hint}</small>
-            </span>
-          </label>
-        ))}
-        <p className="settings__meta">
-          Si ton appareil demande moins d'animations, l'appli les réduit de toute façon.
-        </p>
-      </fieldset>
-    </div>
+      </div>
+
+      <div
+        id={PANEL_ID}
+        className="reglages__panneau"
+        role="tabpanel"
+        aria-labelledby={tabId(active)}
+        // Au clavier, Tab passe de l'onglet à son panneau, même quand il ne contient que du texte.
+        tabIndex={0}
+      >
+        {active === 'apparence' && (
+          <AppearanceTab
+            nameOf={nameOf}
+            onOpenTab={(tab) => {
+              open(tab, { focus: true });
+            }}
+          />
+        )}
+        {active === 'ambiance' && (
+          <AmbianceTab
+            nameOf={nameOf}
+            onOpenTab={(tab) => {
+              open(tab, { focus: true });
+            }}
+          />
+        )}
+        {active === 'cartes' && <KeywordsTab nameOf={nameOf} />}
+        {active === 'hors-ligne' && <OfflineTab nameOf={nameOf} />}
+      </div>
+    </section>
   );
 }

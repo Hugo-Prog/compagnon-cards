@@ -5,6 +5,7 @@ import { ServicesProvider, type AppServices } from './services';
 import './themes.css';
 import './styles.css';
 import './arcane.css';
+import './reglages.css';
 
 export interface AppProps {
   services: AppServices;

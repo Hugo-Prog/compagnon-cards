@@ -102,7 +102,7 @@ h3,
   .decks__proposal,
   .key-figure,
   .guide-card,
-  .settings__item,
+  .reglages__bloc,
   .deck__aside > section,
   .entry__result,
   .keyword--plain,
@@ -316,72 +316,6 @@ button:disabled {
 
 .color-summary__bar {
   box-shadow: 0 0 8px currentcolor;
-}
-
-/* --- Réglages : apparence --- */
-.appearance__group {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0;
-  margin: 0 0 1rem;
-  border: none;
-}
-
-.appearance__group legend {
-  margin-bottom: 0.4rem;
-  font-weight: 700;
-}
-
-.appearance__option {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  cursor: pointer;
-  border: 1px solid var(--bordure);
-  border-radius: var(--rayon);
-}
-
-.appearance__option:has(input:checked) {
-  border-color: var(--or);
-  box-shadow: var(--lueur);
-}
-
-.appearance__option small {
-  color: var(--texte-doux);
-}
-
-.appearance__swatch {
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 1px solid var(--bordure-forte);
-  border-radius: 0.5rem;
-}
-
-.appearance__option--nuit .appearance__swatch {
-  background: var(--apercu-nuit);
-}
-
-.appearance__option--parchemin .appearance__swatch {
-  background: var(--apercu-parchemin);
-}
-
-.appearance__option--extension .appearance__swatch {
-  background: var(--apercu-extension);
-}
-
-.appearance__option--classique .appearance__swatch {
-  background: var(--apercu-nuit);
-}
-
-.appearance__option--sombre .appearance__swatch {
-  background: var(--apercu-nuit);
-}
-
-.appearance__option--clair .appearance__swatch {
-  background: var(--apercu-parchemin);
 }
 
 /* ========================================================================

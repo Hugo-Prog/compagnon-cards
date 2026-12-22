@@ -1,6 +1,8 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import type { SealedUseCases } from '../../application/boosters/sealed';
+import type { ListDeviceSets } from '../../application/cards/list-device-sets';
+import type { ReadDeviceCards } from '../../application/cards/read-device-cards';
 import type { BackgroundImages } from '../../application/game/background-images';
 import type { PoolFileCodec } from '../../application/ports/pool-file-codec';
 import type { ScanCards } from '../../application/scan/scan-cards';
@@ -41,6 +43,17 @@ export interface AppServices {
    * simulé créé aussitôt) et le rejouer avec sa graine.
    */
   sealed: SealedUseCases;
+  /**
+   * Les extensions dont les cartes sont déjà sur l'appareil (ouvertes ou gardées hors ligne) :
+   * les Réglages y montrent les mots-clés de chacune.
+   */
+  listDeviceSets: ListDeviceSets;
+  /**
+   * Les cartes d'une de ces extensions, lues sur l'appareil sans jamais rien télécharger : de
+   * quoi compter ses mots dans les Réglages sans l'ouvrir (seule l'extension dépliée est
+   * chargée pour de bon, par `cardsStore`).
+   */
+  readDeviceCards: ReadDeviceCards;
 }
 
 const ServicesContext = createContext<AppServices | null>(null);

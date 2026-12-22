@@ -112,7 +112,7 @@ describe('Garder hors ligne (galerie)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Gérer dans les réglages' })).toHaveAttribute(
       'href',
-      '/reglages',
+      '/reglages?onglet=hors-ligne',
     );
   });
 

@@ -11,6 +11,7 @@ import { reloadFavorites } from '../backdrop/backdrop-favorites';
 import type { BannerSource } from '../../domain/sets/banner';
 import { DEFAULT_APPEARANCE, setAppearance } from '../app/appearance';
 import { defaultBannerPrefs, storeBannerPrefs, type BannerPrefs } from './banner-prefs';
+import { storeKeywordEdits } from './keyword-edits';
 
 /** Images fictives d'une carte, reconnaissables à son identifiant. */
 const imagesOf = (id: string) => ({
@@ -971,5 +972,46 @@ describe('bandeau en tête d’une extension', () => {
       );
     });
     expect(titre.closest('header')).toHaveTextContent('FIN · Universes Beyond · 2025');
+  });
+});
+
+describe('bandeau : les mots-clés réglés dans les Réglages', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    reloadFavorites();
+  });
+
+  // Six rares (les « marquantes ») : avec la graine 0,7 et des poids égaux, la cinquième sort.
+  // Une marquante qui porte un mot-clé pèse trois fois plus : alors c'est la sixième.
+  const RARES = Array.from({ length: 6 }, (_, i) =>
+    carte(`r${String(i)}`, 10 + i, { name: `Rare ${String(i)}`, rarity: 'rare' }),
+  );
+  const avecZorro = [...RARES.slice(0, 5), carte('r5', 15, { name: 'Zorro', rarity: 'rare' })];
+
+  it('tire plus souvent une marquante dont le nom porte un mot ajouté, dès qu’il est ajouté', async () => {
+    regler({ seed: 0.7 });
+    renderBanner({}, avecZorro);
+    expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/r4.jpg');
+
+    act(() => {
+      storeKeywordEdits('tst', { added: ['zorro'], removed: [] });
+    });
+    expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/r5.jpg');
+  });
+
+  it('ne favorise plus une marquante dont le mot, trouvé automatiquement, a été retiré', async () => {
+    // « Extension de test » donne les mots « Extension » et « test ».
+    const avecTest = [
+      ...RARES.slice(0, 5),
+      carte('r5', 15, { name: 'Banc de test', rarity: 'rare' }),
+    ];
+    regler({ seed: 0.7 });
+    renderBanner({}, avecTest);
+    expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/r5.jpg');
+
+    act(() => {
+      storeKeywordEdits('tst', { added: [], removed: ['Test'] });
+    });
+    expect(await imageDuBandeau()).toBe('https://cards.example.test/art_crop/r4.jpg');
   });
 });

@@ -8,6 +8,7 @@ import {
   conveyorOrder,
   conveyorWindow,
   KEYWORD_WEIGHT,
+  keywordCards,
   landCards,
   nextOnConveyor,
   pickWeightedBySeed,
@@ -428,5 +429,41 @@ describe('bandeau : les marquantes qui portent un mot-clé', () => {
     const nuls = conveyorOrder(lettres, 0.42, (l) => (l === 'a' || l === 'b' ? 1 : 0));
     expect([...nuls.slice(0, 2)].sort()).toEqual(['a', 'b']);
     expect(nuls.slice(2)).toEqual(['c', 'd', 'e', 'f', 'g', 'h']);
+  });
+});
+
+describe('cartes qui évoquent une extension', () => {
+  it('garde celles dont le nom contient un mot-clé, les marquantes d’abord, par numéro', () => {
+    const cartes = [
+      carte(1, { name: 'Web Shooter' }),
+      carte(2, { name: 'Spider-Man, Web-Slinger' }),
+      carte(3, { name: 'Miles Morales, Hero', rarity: 'mythic' }),
+      carte(4, { name: 'Daily Bugle', printedName: 'Le journal de Spider-Man', rarity: 'rare' }),
+      carte(5, { name: 'Spider-Man Token', layout: 'token', typeLine: 'Token Creature' }),
+      carte(6, { name: 'Spider-Man’s Forest', typeLine: 'Basic Land — Forest' }),
+    ];
+    expect(keywordCards(cartes, 'tst', ['Spider-Man', 'Miles Morales']).map((c) => c.id)).toEqual([
+      'c3',
+      'c4',
+      'c2',
+    ]);
+  });
+
+  it('ne garde qu’une impression par illustration, et rien sans mot-clé', () => {
+    const cartes = [
+      carte(1, { name: 'Venom, Lethal Protector' }),
+      carte(40, { name: 'Venom, Lethal Protector', illustrationId: 'art-1' }),
+      carte(41, { name: 'Venom, Lethal Protector', illustrationId: 'art-41' }),
+    ];
+    expect(keywordCards(cartes, 'tst', ['Venom']).map((c) => c.id)).toEqual(['c1', 'c41']);
+    expect(keywordCards(cartes, 'tst', [])).toEqual([]);
+  });
+
+  it('range les cartes de l’extension avant celles de ses feuilles bonus', () => {
+    const cartes = [
+      carte(1, { name: 'Venom Unleashed', set: 'bonus' }),
+      carte(9, { name: 'Venom Rises' }),
+    ];
+    expect(keywordCards(cartes, 'tst', ['Venom']).map((c) => c.id)).toEqual(['c9', 'c1']);
   });
 });

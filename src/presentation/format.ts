@@ -14,6 +14,13 @@ export function formatShortDate(date: Date): string {
   return dateCourte.format(date);
 }
 
+const jourLong = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' });
+
+/** Date en toutes lettres (« 11 décembre 2026 »), dans le fuseau du joueur. */
+export function formatLongDate(date: Date): string {
+  return jourLong.format(date);
+}
+
 /** « 1 carte », « 250 cartes », « 1 234 cartes ». */
 export function formatCardCount(count: number): string {
   return `${nombre.format(count)} carte${count > 1 ? 's' : ''}`;
