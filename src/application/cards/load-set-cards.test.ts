@@ -256,7 +256,7 @@ describe('createLoadSetCards', () => {
     expect(result.cards[0]?.id).toBe('gardee');
   });
 
-  describe('avec `onStale` : les cartes de l’appareil montrées en attendant les fraîches', () => {
+  describe('avec `onDeviceCards` : les cartes de l’appareil remises tout de suite', () => {
     /** Une promesse qu'on résout à la main : un réseau qui tarde. */
     function differe<T>() {
       let resolve: (value: T) => void = () => undefined;
@@ -285,16 +285,16 @@ describe('createLoadSetCards', () => {
       const reseau = differe<ReturnType<typeof makeCard>[]>();
       const fetchSetCards = vi.fn(() => reseau.promise);
       const store = memoryStore({ tst: { cards: [ancienne], fetchedAt: hier, format: 5 } });
-      const onStale = vi.fn();
+      const onDeviceCards = vi.fn();
       const fini = vi.fn();
       const chargement = createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('TST', {
-        onStale,
+        onDeviceCards,
       });
       void chargement.then(fini);
       await unInstant();
 
       // Le réseau n'a pas répondu : les cartes de l'appareil sont déjà là, avec leur vraie date.
-      expect(onStale).toHaveBeenCalledExactlyOnceWith({ cards: [ancienne], fetchedAt: hier });
+      expect(onDeviceCards).toHaveBeenCalledExactlyOnceWith({ cards: [ancienne], fetchedAt: hier });
       expect(fetchSetCards).toHaveBeenCalledTimes(1);
       expect(fini).not.toHaveBeenCalled();
 
@@ -304,7 +304,7 @@ describe('createLoadSetCards', () => {
         fetchedAt: maintenant,
         cards: [{ id: 'neuve' }],
       });
-      expect(onStale).toHaveBeenCalledTimes(1);
+      expect(onDeviceCards).toHaveBeenCalledTimes(1);
       expect(store.entries.tst?.format).toBe(CARDS_FORMAT);
     });
 
@@ -318,40 +318,76 @@ describe('createLoadSetCards', () => {
           format: CARDS_FORMAT,
         },
       ]) {
-        const onStale = vi.fn();
+        const onDeviceCards = vi.fn();
         const fetchSetCards = vi.fn(() => Promise.resolve([]));
         void createLoadSetCards({
           catalog: { fetchSetCards },
           store: memoryStore({ tst: entry }),
           clock,
           listSets: () => liste.promise,
-        })('tst', { onStale });
+        })('tst', { onDeviceCards });
         await unInstant();
 
-        expect(onStale).toHaveBeenCalledTimes(1);
+        expect(onDeviceCards).toHaveBeenCalledTimes(1);
         expect(fetchSetCards).not.toHaveBeenCalled();
       }
     });
 
-    it('remet une seule fois un cache récent écrit sans ses cartes bonus, la liste connue', async () => {
+    it('remet des cartes à jour sans attendre la liste des extensions, puis rend les mêmes', async () => {
+      // La liste des extensions a plus de 7 jours : elle attend le réseau, qui tarde.
       const liste = differe<ReturnType<typeof makeSet>[]>();
-      const onStale = vi.fn();
+      const fetchSetCards = vi.fn(() => Promise.resolve([makeCard({ id: 'neuve' })]));
+      const store = memoryStore({
+        tst: { cards: [ancienne], fetchedAt: hier, format: CARDS_FORMAT, bonusSets: ['bon'] },
+      });
+      const onDeviceCards = vi.fn();
+      const chargement = createLoadSetCards({
+        catalog: { fetchSetCards },
+        store,
+        clock,
+        listSets: () => liste.promise,
+      })('tst', { onDeviceCards });
+      await unInstant();
+
+      // Les cartes de l'appareil sont remises tout de suite, sans rien télécharger.
+      expect(onDeviceCards).toHaveBeenCalledExactlyOnceWith({ cards: [ancienne], fetchedAt: hier });
+      expect(fetchSetCards).not.toHaveBeenCalled();
+
+      // La liste arrive et confirme que rien ne manque : le résultat est le cache, tel quel.
+      liste.resolve(sets);
+      const result = await chargement;
+      expect(result).toMatchObject({ source: 'cache', fetchedAt: hier });
+      expect(result.cards).toBe(store.entries.tst?.cards);
+      expect(fetchSetCards).not.toHaveBeenCalled();
+      expect(onDeviceCards).toHaveBeenCalledTimes(1);
+    });
+
+    it('remet une seule fois un cache récent écrit sans ses cartes bonus, puis rend les fraîches', async () => {
+      const liste = differe<ReturnType<typeof makeSet>[]>();
+      const onDeviceCards = vi.fn();
+      const fetchSetCards = vi.fn(() => Promise.resolve([makeCard({ id: 'neuve' })]));
       const store = memoryStore({
         tst: { cards: [ancienne], fetchedAt: hier, format: CARDS_FORMAT },
       });
       const chargement = createLoadSetCards({
-        catalog: { fetchSetCards: () => Promise.resolve([makeCard({ id: 'neuve' })]) },
+        catalog: { fetchSetCards },
         store,
         clock,
         listSets: () => liste.promise,
-      })('tst', { onStale });
+      })('tst', { onDeviceCards });
       await unInstant();
-      // Récent et du bon format : périmé seulement si l'extension a des cartes bonus.
-      expect(onStale).not.toHaveBeenCalled();
+      // Récent et du bon format : montré tout de suite ; périmé seulement si l'extension a des
+      // cartes bonus, ce que seule la liste dira.
+      expect(onDeviceCards).toHaveBeenCalledExactlyOnceWith({ cards: [ancienne], fetchedAt: hier });
+      expect(fetchSetCards).not.toHaveBeenCalled();
 
       liste.resolve(sets);
-      await expect(chargement).resolves.toMatchObject({ source: 'network' });
-      expect(onStale).toHaveBeenCalledExactlyOnceWith({ cards: [ancienne], fetchedAt: hier });
+      await expect(chargement).resolves.toMatchObject({
+        source: 'network',
+        cards: [{ id: 'neuve' }],
+      });
+      expect(fetchSetCards).toHaveBeenCalledExactlyOnceWith('tst', ['bon']);
+      expect(onDeviceCards).toHaveBeenCalledTimes(1);
     });
 
     it('si le réseau échoue, rend ces mêmes cartes, avec leur vraie date', async () => {
@@ -362,7 +398,7 @@ describe('createLoadSetCards', () => {
         store,
         clock,
       })('tst', {
-        onStale: ({ cards }) => {
+        onDeviceCards: ({ cards }) => {
           montrees.push(cards);
         },
       });
@@ -372,33 +408,30 @@ describe('createLoadSetCards', () => {
       expect(result.cards).toBe(montrees[0]);
     });
 
-    it('ne dit rien d’un cache encore valide, ni sans cache, ni d’un cache sans carte', async () => {
-      const onStale = vi.fn();
+    it('ne remet rien sans cache, ni d’un cache sans carte', async () => {
+      const onDeviceCards = vi.fn();
       const fetchSetCards = vi.fn(() => Promise.resolve([makeCard({ id: 'neuve' })]));
-      const valide = memoryStore({
-        tst: { cards: [ancienne], fetchedAt: hier, format: CARDS_FORMAT },
-      });
-      const servi = await createLoadSetCards({ catalog: { fetchSetCards }, store: valide, clock })(
-        'tst',
-        { onStale },
-      );
-      expect(servi.source).toBe('cache');
-      expect(fetchSetCards).not.toHaveBeenCalled();
-
       for (const store of [
         memoryStore(),
         memoryStore({ tst: { cards: [], fetchedAt: hier, format: 5 } }),
       ]) {
         const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })(
           'tst',
-          { onStale },
+          { onDeviceCards },
         );
         expect(result.source).toBe('network');
       }
-      expect(onStale).not.toHaveBeenCalled();
+      // Une extension sans carte, à jour : rien à montrer d'avance, le résultat suffit.
+      const vide = memoryStore({ tst: { cards: [], fetchedAt: hier, format: CARDS_FORMAT } });
+      const servi = await createLoadSetCards({ catalog: { fetchSetCards }, store: vide, clock })(
+        'tst',
+        { onDeviceCards },
+      );
+      expect(servi).toMatchObject({ source: 'cache', cards: [] });
+      expect(onDeviceCards).not.toHaveBeenCalled();
     });
 
-    it('sans `onStale`, attend le réseau comme avant (boosters, extension gardée hors ligne)', async () => {
+    it('sans `onDeviceCards`, attend le réseau comme avant (boosters, extension gardée hors ligne)', async () => {
       const reseau = differe<ReturnType<typeof makeCard>[]>();
       const fini = vi.fn();
       const store = memoryStore({ tst: { cards: [ancienne], fetchedAt: hier, format: 5 } });
@@ -426,8 +459,8 @@ describe('createLoadSetCards', () => {
       const load = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
 
       // La galerie montre les cartes de l'appareil ; pendant qu'elles se renouvellent, on ouvre
-      // des boosters (sans `onStale` : il lui faut les cartes fraîches).
-      const galerie = load('tst', { onStale: vi.fn() });
+      // des boosters (sans `onDeviceCards` : il lui faut les cartes fraîches).
+      const galerie = load('tst', { onDeviceCards: vi.fn() });
       await unInstant();
       const boosters = load('tst');
       await unInstant();
@@ -464,17 +497,17 @@ describe('createLoadSetCards', () => {
     });
 
     it('un cache illisible ne bloque rien', async () => {
-      const onStale = vi.fn();
+      const onDeviceCards = vi.fn();
       const store = memoryStore();
       store.read = () => Promise.reject(new Error('IndexedDB'));
       const result = await createLoadSetCards({
         catalog: { fetchSetCards: () => Promise.resolve([makeCard({ id: 'neuve' })]) },
         store,
         clock,
-      })('tst', { onStale });
+      })('tst', { onDeviceCards });
 
       expect(result.source).toBe('network');
-      expect(onStale).not.toHaveBeenCalled();
+      expect(onDeviceCards).not.toHaveBeenCalled();
     });
   });
 });

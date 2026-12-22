@@ -4,7 +4,7 @@ import type { SetInfo } from '../../domain/sets/set-info';
 import type { CardCatalog } from '../ports/card-catalog';
 import type { CardStore } from '../ports/card-store';
 import type { Clock } from '../ports/clock';
-import { cacheFirst, isFresh, type DataSource } from '../shared/cache-first';
+import { cacheFirst, type DataSource } from '../shared/cache-first';
 
 export interface LoadSetCardsResult {
   cards: Card[];
@@ -40,8 +40,8 @@ function sameCodes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((code, i) => code === b[i]);
 }
 
-/** Les cartes périmées d'une extension, telles qu'elles sont sur l'appareil. */
-export interface StaleSetCards {
+/** Les cartes d'une extension telles qu'elles sont sur l'appareil, à jour ou non. */
+export interface DeviceSetCards {
   cards: Card[];
   /** La vraie date de leur téléchargement. */
   fetchedAt: Date;
@@ -49,13 +49,15 @@ export interface StaleSetCards {
 
 export interface LoadSetCardsOptions {
   /**
-   * Pour montrer les cartes tout de suite : appelé au plus une fois, avant tout téléchargement,
-   * quand l'extension a sur l'appareil des cartes périmées (trop anciennes, d'un ancien format,
-   * ou sans ses cartes bonus). Le résultat, qui attend le téléchargement, les remplace ensuite.
+   * Pour montrer les cartes tout de suite : appelé au plus une fois, dès le cache lu, quand
+   * l'extension a des cartes sur l'appareil, à jour ou non. Rien n'est attendu avant : ni la
+   * liste des extensions (qui dit si des cartes bonus manquent, et peut elle-même attendre le
+   * réseau), ni un téléchargement. Le résultat les remplace ensuite : les mêmes cartes si elles
+   * étaient à jour (« cache ») ou si le réseau échoue (« stale-cache »), sinon les fraîches.
    * Sans ce rappel, rien ne change : l'appelant attend des cartes à jour (ouverture de
    * boosters, extension gardée hors ligne).
    */
-  onStale?: ((cache: StaleSetCards) => void) | undefined;
+  onDeviceCards?: ((device: DeviceSetCards) => void) | undefined;
 }
 
 export type LoadSetCards = (
@@ -70,7 +72,7 @@ export type LoadSetCards = (
  *
  * Un cache périmé est renouvelé en ligne, et le résultat attend ce téléchargement (plusieurs
  * requêtes à la suite pour une grosse extension). Les écrans qui ne font que montrer les cartes
- * donnent `onStale` : ils reçoivent d'abord les cartes de l'appareil, puis les fraîches.
+ * donnent `onDeviceCards` : ils reçoivent d'abord les cartes de l'appareil, puis le résultat.
  */
 export function createLoadSetCards({
   catalog,
@@ -94,24 +96,15 @@ export function createLoadSetCards({
     return started;
   };
 
-  return async (setCode, { onStale } = {}) => {
+  return async (setCode, { onDeviceCards } = {}) => {
     const code = setCode.toLowerCase();
-    // Le cache est lu en premier, avant la liste des extensions (qui peut elle-même attendre
-    // le réseau) : des cartes périmées peuvent être montrées sans attendre quoi que ce soit.
+    // Le cache est lu en premier, et ses cartes remises aussitôt : à jour ou non, elles peuvent
+    // être montrées sans attendre la liste des extensions (elle-même en cache d'abord : passé
+    // 7 jours, elle attend le réseau) ni le téléchargement. Un cache sans aucune carte n'a rien
+    // à montrer : l'appelant attend le résultat.
     const entry = await store.read(code).catch(() => null);
-    let shown = false;
-    const showStale = () => {
-      // Un cache sans aucune carte n'a rien à montrer : l'appelant attend le téléchargement.
-      if (!entry || shown || entry.cards.length === 0) return;
-      shown = true;
-      onStale?.({ cards: entry.cards, fetchedAt: entry.fetchedAt });
-    };
-    // Ancien format, ou trop vieux : périmé quelle que soit la liste des extensions.
-    if (
-      entry &&
-      (entry.format !== CARDS_FORMAT || !isFresh(entry.fetchedAt, clock.now(), maxAgeMs))
-    ) {
-      showStale();
+    if (entry && entry.cards.length > 0) {
+      onDeviceCards?.({ cards: entry.cards, fetchedAt: entry.fetchedAt });
     }
     // Liste des extensions indisponible (hors ligne sans cache) : pas de bonus.
     const sets = listSets ? await listSets().catch(() => []) : [];
@@ -132,8 +125,6 @@ export function createLoadSetCards({
       fetch: () => download(code, bonus),
       clock,
       ...(maxAgeMs === undefined ? {} : { maxAgeMs }),
-      // Périmé seulement faute de ses cartes bonus : on ne le sait qu'ici, la liste connue.
-      onStale: showStale,
     });
     // Cache servi faute de réseau : sa vraie date, pas celle qui le rendait périmé.
     return {

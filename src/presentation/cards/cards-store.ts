@@ -9,14 +9,15 @@ export interface SetCardsEntry {
   cards: Card[];
   fetchedAt: Date | null;
   /**
-   * D'où viennent les cartes montrées. Pendant un renouvellement (`refreshing`), ce sont celles
-   * de l'appareil (« cache ») ; si le réseau échoue ensuite, elles restent (« stale-cache »).
+   * D'où viennent les cartes montrées. Tant que `refreshing` est vrai, ce sont celles de
+   * l'appareil (« cache ») ; si le réseau échoue ensuite, elles restent (« stale-cache »).
    */
   source: DataSource | null;
   /**
-   * Vrai tant que les cartes montrées sont celles, périmées, de l'appareil, et que les
-   * fraîches se téléchargent : elles vont être remplacées, et une carte absente de cette
-   * liste peut encore arriver.
+   * Vrai tant que les cartes montrées sont celles de l'appareil et que le chargement n'a pas
+   * fini : il vérifie qu'elles sont à jour (liste des extensions) et, périmées, télécharge les
+   * fraîches. Elles peuvent donc encore être remplacées, et une carte absente de cette liste
+   * peut encore arriver.
    */
   refreshing: boolean;
   errorMessage: string | null;
@@ -53,9 +54,10 @@ export function filtersOf(state: CardsState, setCode: string): CardFilters {
  * Store Zustand des cartes ; il reçoit le cas d'usage en paramètre.
  *
  * Cartes montrées tout de suite, renouvelées en arrière-plan : une extension dont les cartes
- * sont sur l'appareil, même périmées, est « prête » dès qu'elles sont lues. Les cartes fraîches
- * les remplacent à la fin du téléchargement, sans repasser par « chargement » ; si le réseau
- * échoue, celles de l'appareil restent.
+ * sont sur l'appareil, à jour ou périmées, est « prête » dès qu'elles sont lues, sans attendre
+ * la liste des extensions ni Scryfall. Périmées, les cartes fraîches les remplacent à la fin du
+ * téléchargement, sans repasser par « chargement » ; si le réseau échoue, celles de l'appareil
+ * restent.
  */
 export function createCardsStore(loadSetCards: LoadSetCards) {
   return createStore<CardsState>()((set, get) => ({
@@ -80,12 +82,13 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
       });
       try {
         const { cards, fetchedAt, source } = await loadSetCards(setCode, {
-          // Des cartes périmées sur l'appareil : montrées en attendant les fraîches.
-          onStale: (cache) => {
+          // Des cartes sur l'appareil : montrées en attendant de les savoir à jour, ou que les
+          // fraîches arrivent.
+          onDeviceCards: (device) => {
             update({
               status: 'ready',
-              cards: cache.cards,
-              fetchedAt: cache.fetchedAt,
+              cards: device.cards,
+              fetchedAt: device.fetchedAt,
               source: 'cache',
               refreshing: true,
               errorMessage: null,

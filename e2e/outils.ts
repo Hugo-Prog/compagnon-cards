@@ -135,6 +135,45 @@ export async function perimerLeCache(
   );
 }
 
+/**
+ * Rend périmée la liste des extensions gardée sur l'appareil (IndexedDB) : sa date recule de
+ * huit jours, un de plus que la durée du cache. L'appli la redemande alors à Scryfall à la
+ * prochaine ouverture. L'appli doit déjà avoir chargé la liste.
+ */
+export async function perimerLaListe(page: Page) {
+  await page.evaluate(async () => {
+    const base = await new Promise<IDBDatabase>((resolve, reject) => {
+      const ouverture = indexedDB.open('compagnon-cards');
+      ouverture.onsuccess = () => {
+        resolve(ouverture.result);
+      };
+      ouverture.onerror = () => {
+        reject(new Error('base de l’appli illisible'));
+      };
+    });
+    await new Promise<void>((resolve, reject) => {
+      const ecriture = base.transaction('meta', 'readwrite');
+      const meta = ecriture.objectStore('meta');
+      const lecture = meta.get('sets.fetchedAt');
+      lecture.onsuccess = () => {
+        if (!lecture.result) throw new Error('liste des extensions absente de l’appareil');
+        const ilYaHuitJours = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+        meta.put({ key: 'sets.fetchedAt', value: ilYaHuitJours.toISOString() });
+      };
+      ecriture.oncomplete = () => {
+        resolve();
+      };
+      ecriture.onerror = () => {
+        reject(new Error('liste non modifiée'));
+      };
+      ecriture.onabort = () => {
+        reject(new Error('liste non modifiée'));
+      };
+    });
+    base.close();
+  });
+}
+
 /** Le format des cartes gardées pour une extension, tel qu'il est noté sur l'appareil. */
 export async function formatDuCache(page: Page, extension: { code: string }): Promise<string> {
   return page.evaluate(async (code) => {

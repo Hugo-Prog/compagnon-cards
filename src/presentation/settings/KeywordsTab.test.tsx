@@ -641,7 +641,7 @@ describe('Cartes représentatives : cartes de l’appareil d’abord, renouvelé
     let echouer: (error: Error) => void = () => undefined;
     const load = vi.fn<LoadSetCards>((code, options) => {
       if (code !== 'tst') return Promise.reject(new Error('inconnue'));
-      options?.onStale?.({ cards: anciennes, fetchedAt: new Date(2026, 11, 1) });
+      options?.onDeviceCards?.({ cards: anciennes, fetchedAt: new Date(2026, 11, 1) });
       return new Promise((resolve, reject) => {
         repondre = resolve;
         echouer = reject;

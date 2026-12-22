@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { formatDuCache, perimerLeCache } from './outils.ts';
+import { formatDuCache, perimerLaListe, perimerLeCache } from './outils.ts';
 import { EXTENSION_BONUS, GRANDE_EXTENSION, simulerScryfall } from './scryfall-simule.ts';
 
 /**
@@ -122,6 +122,54 @@ test('galerie : les cartes de l’appareil tout de suite, les fraîches ensuite,
   // directement sur un écran chargé à la demande n'a pas réclamé d'élément d'attente.
   expect(demandes.filter((url) => url.includes('lang%3Aen'))).toHaveLength(1);
   expect(console.filter((message) => message.includes('HydrateFallback'))).toEqual([]);
+});
+
+test('galerie : des cartes à jour se montrent sans attendre la liste des extensions', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // L'extension ouverte une première fois : ses cartes sont sur l'appareil, à jour. Seule la
+  // liste des extensions a vieilli (plus de 7 jours) : l'appli la redemande à Scryfall.
+  await page.goto(`./#/extensions/${GRANDE_EXTENSION.code}`);
+  const compte = page.getByText(`${String(TOUTES)} cartes sur ${String(TOUTES)}`);
+  await expect(compte).toBeVisible();
+  await perimerLaListe(page);
+
+  // Un Scryfall lent : la liste ne part que quand le test le décide.
+  let liberer = (): void => undefined;
+  const retenue = new Promise<void>((resolve) => {
+    liberer = resolve;
+  });
+  const listes: string[] = [];
+  const cartes: string[] = [];
+  await context.route('https://api.scryfall.com/sets**', async (route) => {
+    listes.push(route.request().url());
+    await retenue;
+    await route.fallback();
+  });
+  await context.route('https://api.scryfall.com/cards/search**', async (route) => {
+    cartes.push(route.request().url());
+    await route.fallback();
+  });
+
+  // L'appli rouverte sur l'extension : la liste est demandée, et pas encore arrivée (le titre
+  // n'a que le code de l'extension) ; ses cartes sont pourtant déjà là.
+  await page.reload();
+  await expect(compte).toBeVisible();
+  await expect.poll(() => listes.length).toBeGreaterThan(0);
+  await expect(page.getByRole('heading', { name: GRANDE_EXTENSION.nom })).toHaveCount(0);
+  await expect(page.getByText('Chargement des cartes…')).toHaveCount(0);
+  const haut = await marquer(page, '.gallery__grid > li:nth-child(12)');
+
+  // La liste arrive : rien ne manquait aux cartes, elles restent telles quelles, sans
+  // téléchargement.
+  liberer();
+  await expect(page.getByRole('heading', { name: GRANDE_EXTENSION.nom })).toBeVisible();
+  await expect(compte).toBeVisible();
+  expect(await temoin(page)).toBe(haut);
+  expect(cartes).toEqual([]);
+  await expect(page.getByText(/Scryfall est injoignable/)).toHaveCount(0);
 });
 
 test('réglages › cartes représentatives : les cartes de l’appareil tout de suite, mises à jour sans replier l’extension', async ({

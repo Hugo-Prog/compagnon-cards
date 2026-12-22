@@ -91,10 +91,10 @@ describe('GalleryPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Chargement des cartes');
     expect(await screen.findByText('3 cartes sur 3')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Terres de Test' })).toBeInTheDocument();
-    // Le code en minuscules, et de quoi montrer tout de suite des cartes périmées de l'appareil.
+    // Le code en minuscules, et de quoi montrer tout de suite les cartes de l'appareil.
     const [code, options] = load.mock.calls[0] ?? [];
     expect(code).toBe('tst');
-    expect(options?.onStale).toBeTypeOf('function');
+    expect(options?.onDeviceCards).toBeTypeOf('function');
   });
 
   it('affiche les images, un badge pour les cartes en anglais, et mène aux fiches', async () => {
@@ -282,7 +282,7 @@ describe('GalleryPage', () => {
       let repondre: (value: LoadSetCardsResult) => void = () => undefined;
       let echouer: (error: Error) => void = () => undefined;
       const load = vi.fn<LoadSetCards>((_code, options) => {
-        options?.onStale?.({ cards: anciennes, fetchedAt: new Date(2026, 11, 10) });
+        options?.onDeviceCards?.({ cards: anciennes, fetchedAt: new Date(2026, 11, 10) });
         return new Promise((resolve, reject) => {
           repondre = resolve;
           echouer = reject;

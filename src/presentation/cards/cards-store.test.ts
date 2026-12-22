@@ -6,8 +6,10 @@ import {
   type LoadSetCardsResult,
 } from '../../application/cards/load-set-cards';
 import type { CachedCards, CardStore } from '../../application/ports/card-store';
+import { createLoadSets } from '../../application/sets/load-sets';
 import type { Card } from '../../domain/cards/card';
-import { makeCard } from '../../test/fixtures';
+import type { SetInfo } from '../../domain/sets/set-info';
+import { makeCard, makeSet } from '../../test/fixtures';
 import { NO_FILTERS } from '../../domain/cards/card-filters';
 import {
   CARDS_ERROR_MESSAGE,
@@ -203,24 +205,88 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     expect(tst()).toMatchObject({ source: 'network', refreshing: false });
   });
 
-  it('ne change rien pour un cache encore valide : aucun appel réseau, aucun renouvellement', async () => {
+  it('montre un cache encore valide dès qu’il est lu, sans aucun appel réseau', async () => {
     const { store, fetchSetCards } = magasin({
       cards: [ancienne],
       fetchedAt: hier,
       format: CARDS_FORMAT,
     });
-    const renouvellements: boolean[] = [];
-    store.subscribe((state) => renouvellements.push(state.bySet.tst?.refreshing ?? false));
+    const etats: string[] = [];
+    const listes = new Set<readonly Card[]>();
+    store.subscribe((state) => {
+      const entry = state.bySet.tst;
+      if (!entry) return;
+      etats.push(`${entry.status}${entry.refreshing ? ' (vérification)' : ''}`);
+      if (entry.status === 'ready') listes.add(entry.cards);
+    });
     await store.getState().load('tst');
 
     expect(fetchSetCards).not.toHaveBeenCalled();
-    expect(renouvellements).toEqual([false, false]);
-    expect(store.getState().bySet.tst).toMatchObject({
+    // Prêtes tout de suite, puis confirmées à jour : la même liste, rien à recalculer.
+    expect(etats).toEqual(['loading', 'ready (vérification)', 'ready']);
+    expect(listes.size).toBe(1);
+    expect(store.getState().bySet.tst).toEqual({
       status: 'ready',
       cards: [ancienne],
       fetchedAt: hier,
       source: 'cache',
+      refreshing: false,
+      errorMessage: null,
     });
+  });
+
+  it('montre des cartes à jour sans attendre la liste des extensions, elle périmée', async () => {
+    // La liste gardée a 8 jours : le vrai cas d'usage la redemande à Scryfall, qui tarde.
+    const liste = differe<SetInfo[]>();
+    const fetchAll = vi.fn(() => liste.promise);
+    const loadSets = createLoadSets({
+      catalog: { fetchAll },
+      cache: {
+        read: () =>
+          Promise.resolve({
+            sets: [makeSet({ code: 'tst' })],
+            fetchedAt: new Date(maintenant.getTime() - 8 * JOUR),
+          }),
+        write: () => Promise.resolve(),
+      },
+      clock,
+    });
+    const fetchSetCards = vi.fn(() => Promise.resolve([fraiche]));
+    const store = createCardsStore(
+      createLoadSetCards({
+        catalog: { fetchSetCards },
+        store: appareil({ cards: [ancienne], fetchedAt: hier, format: CARDS_FORMAT }),
+        clock,
+        listSets: async () => (await loadSets()).sets,
+      }),
+    );
+    const tst = () => store.getState().bySet.tst;
+    const chargement = store.getState().load('tst');
+    await unInstant();
+
+    // La liste n'est pas arrivée : les cartes de l'appareil sont déjà prêtes.
+    expect(fetchAll).toHaveBeenCalledTimes(1);
+    expect(tst()).toEqual({
+      status: 'ready',
+      cards: [ancienne],
+      fetchedAt: hier,
+      source: 'cache',
+      refreshing: true,
+      errorMessage: null,
+    });
+
+    // Elle confirme que rien ne manque : les mêmes cartes restent, sans téléchargement.
+    liste.resolve([makeSet({ code: 'tst' })]);
+    await chargement;
+    expect(tst()).toEqual({
+      status: 'ready',
+      cards: [ancienne],
+      fetchedAt: hier,
+      source: 'cache',
+      refreshing: false,
+      errorMessage: null,
+    });
+    expect(fetchSetCards).not.toHaveBeenCalled();
   });
 
   it('sans cache, reste en « chargement » jusqu’à la réponse du réseau', async () => {
@@ -245,7 +311,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
   it('garde aussi les cartes montrées si le chargement plante après coup', async () => {
     const fin = differe<LoadSetCardsResult>();
     const load: LoadSetCards = (_code, options) => {
-      options?.onStale?.({ cards: [ancienne], fetchedAt: hier });
+      options?.onDeviceCards?.({ cards: [ancienne], fetchedAt: hier });
       return fin.promise;
     };
     const store = createCardsStore(load);

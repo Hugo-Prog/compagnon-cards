@@ -283,7 +283,7 @@ describe('CardPage', () => {
     function appareilPerime() {
       let repondre: (cards: Card[]) => void = () => undefined;
       const cardsStore = createCardsStore((_code, options) => {
-        options?.onStale?.({ cards: [ours], fetchedAt: new Date(2026, 11, 1) });
+        options?.onDeviceCards?.({ cards: [ours], fetchedAt: new Date(2026, 11, 1) });
         return new Promise((resolve) => {
           repondre = (cards) => {
             resolve({ cards, fetchedAt: new Date(), source: 'network' });
