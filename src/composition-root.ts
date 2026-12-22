@@ -25,6 +25,7 @@ import { DexieSymbolStore } from './infrastructure/db/dexie-symbol-store';
 import { createBrowserDeviceStorage } from './infrastructure/offline/browser-device-storage';
 import { CacheStorageImageCache } from './infrastructure/offline/cache-storage-image-cache';
 import {
+  localStoragePauseStore,
   ScryfallCardCatalog,
   ScryfallClient,
   ScryfallSetCatalog,
@@ -41,8 +42,10 @@ import { createSetsStore } from './presentation/sets/sets-store';
 export function createAppServices(): AppServices {
   const db = new CompagnonDatabase();
   // Pas de User-Agent personnalisé : dans le navigateur, c'est le navigateur qui l'envoie.
-  // Un seul client, donc une seule file d'attente pour tous les appels à Scryfall.
-  const scryfall = new ScryfallClient();
+  // Un seul client, donc une seule file d'attente pour tous les appels à Scryfall. L'arrêt
+  // qui suit un 429 est gardé dans localStorage : il vaut après un rechargement et pour
+  // tous les onglets.
+  const scryfall = new ScryfallClient({ pauseStore: localStoragePauseStore() });
   const clock = systemClock;
 
   const loadSets = createLoadSets({

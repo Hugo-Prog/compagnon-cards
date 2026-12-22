@@ -51,6 +51,15 @@ describe('createCardsStore', () => {
     });
   });
 
+  it('dit de patienter quand les appels à Scryfall sont à l’arrêt (requête sans réponse)', async () => {
+    const aLArret = Object.assign(new Error('Scryfall ne répond pas'), { retryAfterMs: 60_000 });
+    const store = createCardsStore(() => Promise.reject(aLArret));
+    await store.getState().load('tst');
+    expect(store.getState().bySet.tst?.errorMessage).toBe(CARDS_BUSY_MESSAGE);
+    // Le message ne pousse pas à réessayer tout de suite.
+    expect(CARDS_BUSY_MESSAGE).toContain('Patiente une minute');
+  });
+
   it('garde des filtres séparés par extension', () => {
     const store = createCardsStore(() => Promise.resolve(resultat));
     store.getState().setFilters('aaa', { rarities: ['rare'] });

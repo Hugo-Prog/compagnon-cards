@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import type { LoadSets, SetsSource } from '../../application/sets/load-sets';
-import { isTooManyRequests } from '../../application/shared/too-many-requests';
+import { mustRetryLater } from '../../application/shared/retry-later';
 import type { SetInfo } from '../../domain/sets/set-info';
 
 export type SetsStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -23,9 +23,12 @@ export interface SetsState {
 export const LOAD_ERROR_MESSAGE =
   'Impossible de charger la liste des extensions. Vérifie ta connexion, puis réessaie.';
 
-/** Scryfall a répondu « trop de requêtes » deux fois de suite : il faut patienter. */
+/**
+ * Les appels à Scryfall sont à l'arrêt (réponse « trop de requêtes », ou aucune réponse alors
+ * que l'appareil est connecté) : réessayer tout de suite n'enverrait rien, il faut patienter.
+ */
 export const LOAD_BUSY_MESSAGE =
-  'Scryfall, la source des extensions, demande de ralentir. Patiente une minute, puis réessaie.';
+  'Scryfall, la source des extensions, ne répond pas ou demande de ralentir. Patiente une minute, puis réessaie. Si cela dure, vérifie ta connexion.';
 
 /**
  * Store Zustand de l'écran des extensions. Il reçoit le cas d'usage en paramètre :
@@ -52,7 +55,7 @@ export function createSetsStore(loadSets: LoadSets) {
       } catch (error) {
         set({
           status: 'error',
-          errorMessage: isTooManyRequests(error) ? LOAD_BUSY_MESSAGE : LOAD_ERROR_MESSAGE,
+          errorMessage: mustRetryLater(error) ? LOAD_BUSY_MESSAGE : LOAD_ERROR_MESSAGE,
         });
       }
     },

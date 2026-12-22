@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { virtualScheduler } from '../../test/virtual-scheduler';
 import {
+  MAX_PAUSE_MS,
+  QueuePausedError,
   RequestQueue,
   SCRYFALL_MIN_INTERVAL_MS,
   SCRYFALL_SEARCH_INTERVAL_MS,
+  type PauseStore,
 } from './request-queue';
 
 /** File sur une horloge virtuelle, et l'instant de départ de chaque tâche nommée. */
@@ -64,65 +67,197 @@ describe('RequestQueue', () => {
     });
   });
 
-  it('suspendue, ne laisse partir aucune tâche avant la fin de la pause', async () => {
-    const { queue, departs, tache } = timedQueue();
-    await queue.enqueue(tache('avant'));
+  describe('suspendue', () => {
+    /** Résultat d'une promesse : sa valeur, ou l'erreur qui l'a fait échouer. */
+    const issue = (promise: Promise<unknown>) => promise.catch((error: unknown) => error);
 
-    queue.pause(30_000);
-    await Promise.all([queue.enqueue(tache('a')), queue.enqueue(tache('b'), 500)]);
+    it('refuse aussitôt toute nouvelle tâche, sans attendre ni la lancer', async () => {
+      const { scheduler, queue, departs, tache } = timedQueue();
+      await queue.enqueue(tache('avant'));
 
-    expect(departs).toEqual({ avant: 1_000, a: 31_000, b: 31_500 });
-  });
+      queue.pause(30_000);
+      const refus = await issue(queue.enqueue(tache('pendant')));
 
-  it('une pause demandée par une tâche retient les tâches déjà en file', async () => {
-    const { queue, departs, tache } = timedQueue();
-
-    await Promise.all([
-      queue.enqueue(() => {
-        queue.pause(40_000);
-        return Promise.resolve();
-      }),
-      queue.enqueue(tache('suivante')),
-    ]);
-
-    expect(departs.suivante).toBe(41_000);
-  });
-
-  it('une pause plus courte ne raccourcit pas une pause en cours', async () => {
-    const { queue, departs, tache } = timedQueue();
-
-    queue.pause(60_000);
-    queue.pause(30_000);
-    await queue.enqueue(tache('a'));
-
-    expect(departs.a).toBe(61_000);
-  });
-
-  it('une pause demandée pendant l’attente d’une tâche la retient aussi', async () => {
-    let time = 0;
-    let pendant: (() => void) | undefined;
-    const queue = new RequestQueue(100, {
-      now: () => time,
-      sleep(ms) {
-        // La pause arrive pendant que la tâche attend son tour.
-        pendant?.();
-        pendant = undefined;
-        time += ms;
-        return Promise.resolve();
-      },
-    });
-    await queue.enqueue(() => Promise.resolve());
-    pendant = () => {
-      queue.pause(5_000);
-    };
-
-    let depart = -1;
-    await queue.enqueue(() => {
-      depart = time;
-      return Promise.resolve();
+      expect(refus).toBeInstanceOf(QueuePausedError);
+      expect(refus).toMatchObject({ remainingMs: 30_000 });
+      // Ni départ ni attente : le temps n'a pas avancé.
+      expect(departs).toEqual({ avant: 1_000 });
+      expect(scheduler.now()).toBe(1_000);
+      expect(queue.pauseRemainingMs()).toBe(30_000);
     });
 
-    expect(depart).toBe(5_000);
+    it('laisse repartir les tâches une fois la pause finie', async () => {
+      const { scheduler, queue, departs, tache } = timedQueue();
+
+      queue.pause(30_000);
+      await scheduler.sleep(29_999);
+      await expect(queue.enqueue(tache('trop tôt'))).rejects.toMatchObject({ remainingMs: 1 });
+      await scheduler.sleep(1);
+      await queue.enqueue(tache('après'));
+
+      expect(departs).toEqual({ après: 31_000 });
+      expect(queue.pauseRemainingMs()).toBe(0);
+    });
+
+    it('une pause demandée par une tâche fait refuser celles qui attendaient déjà', async () => {
+      const { scheduler, queue, departs, tache } = timedQueue();
+
+      const [premiere, ...suivantes] = await Promise.all([
+        issue(
+          queue.enqueue(() => {
+            queue.pause(40_000);
+            return Promise.resolve('partie');
+          }),
+        ),
+        issue(queue.enqueue(tache('a'))),
+        issue(queue.enqueue(tache('b'), 500)),
+      ]);
+
+      expect(premiere).toBe('partie');
+      expect(suivantes.every((refus) => refus instanceof QueuePausedError)).toBe(true);
+      expect(departs).toEqual({});
+      // Aucune attente pour rien : les refus sont immédiats.
+      expect(scheduler.now()).toBe(1_000);
+    });
+
+    it('une pause demandée pendant l’attente d’une tâche la fait refuser aussi', async () => {
+      let time = 0;
+      let pendant: (() => void) | undefined;
+      const queue = new RequestQueue(100, {
+        now: () => time,
+        sleep(ms) {
+          // La pause arrive pendant que la tâche attend son tour.
+          pendant?.();
+          pendant = undefined;
+          time += ms;
+          return Promise.resolve();
+        },
+      });
+      await queue.enqueue(() => Promise.resolve());
+      pendant = () => {
+        queue.pause(5_000);
+      };
+
+      const tache = vi.fn(() => Promise.resolve());
+      await expect(queue.enqueue(tache)).rejects.toBeInstanceOf(QueuePausedError);
+
+      expect(tache).not.toHaveBeenCalled();
+    });
+
+    it('une pause plus courte ne raccourcit pas une pause en cours', () => {
+      const { queue } = timedQueue();
+
+      queue.pause(60_000);
+      queue.pause(30_000);
+
+      expect(queue.pauseRemainingMs()).toBe(60_000);
+    });
+
+    it('ne dépasse jamais 10 minutes, même pour un délai aberrant', () => {
+      const { queue } = timedQueue();
+
+      queue.pause(Number.MAX_SAFE_INTEGER);
+      expect(queue.pauseRemainingMs()).toBe(MAX_PAUSE_MS);
+
+      queue.pause(-5_000);
+      expect(queue.pauseRemainingMs()).toBe(MAX_PAUSE_MS);
+      expect(MAX_PAUSE_MS).toBe(600_000);
+    });
+
+    it('après une tâche refusée, la file continue une fois la pause finie', async () => {
+      const { scheduler, queue, departs, tache } = timedQueue();
+      queue.pause(1_000);
+      await issue(queue.enqueue(tache('refusée')));
+
+      await scheduler.sleep(1_000);
+      await Promise.all([queue.enqueue(tache('a')), queue.enqueue(tache('b'))]);
+
+      expect(departs).toEqual({ a: 2_000, b: 2_100 });
+    });
+  });
+
+  describe('pause gardée hors de la page', () => {
+    /** Mémoire de pause fictive, comme `localStorage` : partagée entre plusieurs files. */
+    function memoire(initial: number | null = null) {
+      let until = initial;
+      const store: PauseStore = {
+        read: () => until,
+        write(value) {
+          until = value;
+        },
+      };
+      return { store, valeur: () => until };
+    }
+
+    it('enregistre la fin de la pause', () => {
+      const { store, valeur } = memoire();
+      const queue = new RequestQueue(100, virtualScheduler(1_000), store);
+
+      queue.pause(60_000);
+
+      expect(valeur()).toBe(61_000);
+    });
+
+    it('après un rechargement de la page, la nouvelle file reste suspendue', async () => {
+      const { store } = memoire();
+      const scheduler = virtualScheduler(1_000);
+      new RequestQueue(100, scheduler, store).pause(60_000);
+      await scheduler.sleep(8_000);
+
+      // Nouvelle page : nouvelle file, même mémoire.
+      const rechargee = new RequestQueue(100, scheduler, store);
+      const tache = vi.fn(() => Promise.resolve());
+
+      await expect(rechargee.enqueue(tache)).rejects.toMatchObject({ remainingMs: 52_000 });
+      expect(tache).not.toHaveBeenCalled();
+    });
+
+    it('une pause demandée dans un autre onglet fait refuser les tâches de celui-ci', async () => {
+      const { store } = memoire();
+      const scheduler = virtualScheduler(1_000);
+      const ici = new RequestQueue(100, scheduler, store);
+      const ailleurs = new RequestQueue(100, scheduler, store);
+      await ici.enqueue(() => Promise.resolve());
+
+      ailleurs.pause(30_000);
+
+      await expect(ici.enqueue(() => Promise.resolve())).rejects.toBeInstanceOf(QueuePausedError);
+      await scheduler.sleep(30_000);
+      await expect(ici.enqueue(() => Promise.resolve('ok'))).resolves.toBe('ok');
+    });
+
+    it('ignore une fin de pause déjà passée', async () => {
+      const { store } = memoire(500);
+      const queue = new RequestQueue(100, virtualScheduler(1_000), store);
+
+      expect(queue.pauseRemainingMs()).toBe(0);
+      await expect(queue.enqueue(() => Promise.resolve('ok'))).resolves.toBe('ok');
+    });
+
+    it('plafonne à 10 minutes une valeur aberrante (horloge changée, donnée abîmée)', () => {
+      const { store } = memoire(Date.parse('2040-05-01T00:00:00Z'));
+      const queue = new RequestQueue(100, virtualScheduler(1_000), store);
+
+      expect(queue.pauseRemainingMs()).toBe(MAX_PAUSE_MS);
+    });
+
+    it('fonctionne quand la mémoire refuse la lecture et l’écriture', async () => {
+      const scheduler = virtualScheduler(1_000);
+      const queue = new RequestQueue(100, scheduler, {
+        read() {
+          throw new Error('accès refusé');
+        },
+        write() {
+          throw new Error('quota dépassé');
+        },
+      });
+
+      await expect(queue.enqueue(() => Promise.resolve('ok'))).resolves.toBe('ok');
+      queue.pause(30_000);
+
+      // La pause vaut au moins pour cette page.
+      expect(queue.pauseRemainingMs()).toBe(30_000);
+    });
   });
 
   it('espace les départs d’au moins 100 ms, jamais plus de 10 par seconde', async () => {
