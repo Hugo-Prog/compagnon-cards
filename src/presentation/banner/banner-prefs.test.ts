@@ -112,7 +112,50 @@ describe('réglages des bandeaux', () => {
       x: 100,
       y: 0,
       zoom: 3,
+      trim: false,
+      name: null,
     });
     expect(parseImageFrame('abîmé')).toEqual(DEFAULT_IMAGE_FRAME);
+  });
+
+  it('relit un cadrage gardé avant le rognage des bords et le nom de l’image', () => {
+    // Des réglages d'avant : ni « trim » ni « name ». Rien n'est rogné, le nom est inconnu.
+    const raw = JSON.stringify({
+      schemaVersion: 1,
+      sets: {
+        hob: {
+          source: 'image',
+          display: 'single',
+          seed: 0.5,
+          style: null,
+          logo: null,
+          image: { format: 'ecran', fit: 'entiere', x: 100, y: 50, zoom: 1.4 },
+        },
+      },
+    });
+    expect(parseBannerPrefs(raw).hob?.image).toEqual({
+      format: 'ecran',
+      fit: 'entiere',
+      x: 100,
+      y: 50,
+      zoom: 1.4,
+      trim: false,
+      name: null,
+    });
+    expect(DEFAULT_IMAGE_FRAME).toMatchObject({ trim: false, name: null });
+  });
+
+  it('relit le rognage et le nom de l’image, et écarte un nom abîmé', () => {
+    const base = { format: 'bandeau', fit: 'remplir', x: 50, y: 50, zoom: 1 };
+    expect(parseImageFrame({ ...base, trim: true, name: 'gandalf.jpg' })).toMatchObject({
+      trim: true,
+      name: 'gandalf.jpg',
+    });
+    expect(parseImageFrame({ ...base, trim: 'oui', name: 12 })).toMatchObject({
+      trim: false,
+      name: null,
+    });
+    expect(parseImageFrame({ ...base, name: '' }).name).toBeNull();
+    expect(parseImageFrame({ ...base, name: 'x'.repeat(300) }).name).toHaveLength(120);
   });
 });

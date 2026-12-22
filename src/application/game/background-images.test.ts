@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { BackgroundImageStore } from '../ports/background-image-store';
-import { createBackgroundImages, MAX_BACKGROUND_BYTES } from './background-images';
+import {
+  backgroundRefusal,
+  createBackgroundImages,
+  MAX_BACKGROUND_BYTES,
+} from './background-images';
 
 function memoryStore(): BackgroundImageStore & { keys: () => string[] } {
   const images = new Map<string, Blob>();
@@ -41,5 +45,12 @@ describe('images de fond choisies sur l’appareil', () => {
     const lourde = new Blob([new Uint8Array(MAX_BACKGROUND_BYTES + 1)], { type: 'image/png' });
     await expect(fonds.save('trk', lourde)).resolves.toBe('too-big');
     expect(store.keys()).toEqual([]);
+  });
+
+  it('dit d’avance pourquoi une image serait refusée, sans rien garder', () => {
+    expect(backgroundRefusal(new Blob(['texte'], { type: 'text/plain' }))).toBe('not-an-image');
+    const lourde = new Blob([new Uint8Array(MAX_BACKGROUND_BYTES + 1)], { type: 'image/png' });
+    expect(backgroundRefusal(lourde)).toBe('too-big');
+    expect(backgroundRefusal(new Blob(['pixels'], { type: 'image/webp' }))).toBeNull();
   });
 });

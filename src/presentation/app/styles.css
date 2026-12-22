@@ -4329,9 +4329,12 @@ button.collection__toggle {
   gap: 0.4rem;
 }
 
+/* « Mon image » : dossier, coller, « Cadrer » et corbeille sur une seule rangée, même ligne. */
 .bandeau-menu__icones--ligne {
   flex-direction: row;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  align-items: center;
   margin-top: 0.3rem;
 }
 
@@ -5839,13 +5842,15 @@ button.collection__toggle {
   overflow: hidden;
   pointer-events: none;
   background: rgb(var(--bandeau-rgb));
+  /* La zone où « Mon image » se cadre : elle se mesure elle-même (voir .image-cadree). */
+  container-type: size;
 }
 
-.fond-ecran__image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+/* Sur ordinateur, la page de l'extension commence après le menu de gauche : l'image aussi. */
+@media (min-width: 64rem) {
+  .fond-ecran {
+    left: 16rem;
+  }
 }
 
 .fond-ecran__voile {
@@ -5875,82 +5880,6 @@ button.collection__toggle {
   background: none;
 }
 
-/* La fenêtre de cadrage : aperçus ordinateur et téléphone, puis les réglages. */
-.cadrage {
-  width: min(100%, 40rem);
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
-}
-
-.cadrage__apercus {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
-}
-
-.cadrage__ordinateur,
-.cadrage__telephone {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--bordure-forte);
-  border-radius: 0.5rem;
-}
-
-.cadrage__ordinateur {
-  flex: 1;
-  aspect-ratio: 16 / 10;
-  cursor: grab;
-  touch-action: none;
-}
-
-.cadrage__ordinateur:active {
-  cursor: grabbing;
-}
-
-.cadrage__telephone {
-  flex: none;
-  width: 5.5rem;
-  aspect-ratio: 9 / 19;
-}
-
-.cadrage__fond {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: rgb(var(--bandeau-rgb));
-}
-
-.cadrage__etiquette {
-  position: absolute;
-  right: 0.3rem;
-  bottom: 0.3rem;
-  padding: 0.1rem 0.4rem;
-  font-size: 0.65rem;
-  color: rgb(255 255 255);
-  background: rgb(0 0 0 / 55%);
-  border-radius: 0.3rem;
-}
-
-.cadrage__groupe {
-  display: grid;
-  gap: 0.4rem;
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-
-.cadrage__groupe legend {
-  margin-bottom: 0.35rem;
-  font-size: 0.85rem;
-  color: var(--texte-doux);
-}
-
-.cadrage__actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-}
-
 /*
  * Le fond de la page se peindrait par-dessus « Mon image » (posée derrière tout le contenu) :
  * tant qu'elle est là, le fond de la page devient transparent, la couleur passe à <html>.
@@ -5964,7 +5893,6 @@ html:has(.fond-ecran) {
 }
 
 /* Pastilles à choix unique : celle qui est choisie se distingue des autres. */
-.cadrage .bandeau-menu__pastilles button,
 .bandeau-menu .bandeau-menu__pastilles button,
 .bandeau-menu .bandeau-menu__pastille {
   color: var(--texte);
@@ -5972,7 +5900,6 @@ html:has(.fond-ecran) {
   border: 1px solid var(--bordure-forte);
 }
 
-.cadrage .bandeau-menu__pastilles button[aria-pressed='true'],
 .bandeau-menu .bandeau-menu__pastilles button[aria-pressed='true'],
 .bandeau-menu .bandeau-menu__pastille[aria-pressed='true'] {
   color: var(--sur-accent);
@@ -5992,23 +5919,879 @@ html:has(.fond-ecran) {
   opacity: 0.45;
 }
 
-.cadrage .bandeau-menu__pastilles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.45rem 0 0 1.8rem;
+/* --- « Mon image », cadrée dans sa zone (le bandeau, ou tout l'écran) ---
+ * La zone se mesure elle-même (`container-type: size`, unités cqw et cqh). L'image reçoit ses
+ * proportions (--r), son zoom (--z), sa position (--x et --y, de 0 à 1) et l'agrandissement du
+ * rognage (--t) : les mêmes calculs que `frameBox` (image-framing.ts). Entière, elle tient dans
+ * la zone ; en Remplir, elle la couvre. C'est l'image de la personne, gardée sur son appareil,
+ * jamais une illustration de carte.
+ */
+.bandeau__cadre {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  container-type: size;
 }
 
-/* Le cadrage garde ses pastilles (les règles du menu du bandeau ne s'y appliquent pas). */
-.cadrage .bandeau-menu__pastilles button {
-  min-height: 2.5rem;
-  border-radius: 999px;
+.image-cadree {
+  --base: min(100cqw, 100cqh * var(--r));
+  --largeur: calc(var(--base) * var(--z));
+  --hauteur: calc(var(--largeur) / var(--r));
+  --marge: 0%;
+
+  position: absolute;
+  top: calc((100cqh - var(--hauteur)) * var(--y) - var(--hauteur) * (var(--t) - 1) / 2);
+  left: calc((100cqw - var(--largeur)) * var(--x) - var(--largeur) * (var(--t) - 1) / 2);
+  width: calc(var(--largeur) * var(--t));
+  max-width: none;
+  height: calc(var(--hauteur) * var(--t));
+  user-select: none;
+}
+
+.image-cadree--remplir {
+  --base: max(100cqw, 100cqh * var(--r));
+}
+
+/* Ses proportions ne sont pas encore connues (elle se charge) : pas d'image mal placée. */
+.image-cadree--attente {
+  visibility: hidden;
+}
+
+/* Rogner les bords : la marge de 4 % sort du cadre, le reste prend sa place (--t). */
+.image-cadree--rognee {
+  --marge: 4%;
+
+  clip-path: inset(4%);
 }
 
 /* Entière : les bords de l'image se fondent dans la couleur de l'extension. */
-.fond-ecran__image--entiere {
+.image-cadree--entiere {
   mask-image:
-    linear-gradient(90deg, transparent, black 18%, black 82%, transparent),
-    linear-gradient(180deg, transparent, black 12%, black 88%, transparent);
+    linear-gradient(
+      90deg,
+      transparent var(--marge),
+      black calc(var(--marge) + 18%),
+      black calc(82% - var(--marge)),
+      transparent calc(100% - var(--marge))
+    ),
+    linear-gradient(
+      180deg,
+      transparent var(--marge),
+      black calc(var(--marge) + 12%),
+      black calc(88% - var(--marge)),
+      transparent calc(100% - var(--marge))
+    );
   mask-composite: intersect;
+}
+
+/* --- Menu du bandeau, « Mon image » : dossier, coller, « Cadrer » et corbeille sur une rangée ---
+ * « Cadrer » est un bouton de la même famille que ses voisins : même hauteur, même forme, même
+ * alignement ; seul son libellé le rend plus large.
+ */
+/* Trop à l'étroit à côté de la vignette, la rangée passe dessous, toujours d'un seul tenant. */
+.bandeau-menu__apercu-ligne--outils {
+  flex-wrap: wrap;
+}
+
+.bandeau-menu__apercu-ligne--outils .bandeau-menu__apercu-texte {
+  min-width: min-content;
+}
+
+.bandeau-menu .bandeau-menu__icone--texte {
+  --bouton-fond: var(--accent);
+  --bouton-texte: var(--sur-accent);
+
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: 0.3rem;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 2.75rem;
+  padding: 0 0.6rem;
+  font-size: 0.85rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.bandeau-menu__icone--texte svg {
+  flex: none;
+}
+
+.bandeau-menu__apercu p.bandeau-menu__resume {
+  font-size: 0.8rem;
+  color: var(--texte);
+}
+
+/* --- Fenêtre « Cadrer mon image » ---
+ * Un seul aperçu, celui de l'écran où l'on est. Téléphone : une feuille plein écran, l'aperçu à
+ * gauche des réglages puis le zoom dessous. Ordinateur : le grand aperçu à gauche, les réglages
+ * dans une colonne à droite, le tout sans défiler.
+ */
+.cadrage-fenetre {
+  /* Au-dessus du menu du bandeau (60), d'où on l'ouvre en important ou collant une image. */
+  z-index: 70;
+  padding: 0;
+}
+
+.cadrage {
+  gap: 0.625rem;
+  width: 100%;
+  max-width: 36rem;
+  height: 100%;
+  max-height: 100dvh;
+  padding: 0.75rem 0.875rem 0.875rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+}
+
+.cadrage__tete {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.cadrage__tete > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.layout__main .cadrage__tete h2 {
+  padding: 0;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.layout__main .cadrage__tete h2::after {
+  content: none;
+}
+
+.cadrage__tete small {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+}
+
+.cadrage__corps {
+  display: grid;
+  grid-template-areas:
+    'fichier fichier'
+    'apercu reglages'
+    'suite suite'
+    'legende legende';
+  grid-template-columns: 50% minmax(0, 1fr);
+  gap: 0.625rem 0.75rem;
+  align-items: start;
+}
+
+/* L'image, son nom, sa forme, et « Changer ». */
+.cadrage__fichier {
+  display: flex;
+  grid-area: fichier;
+  gap: 0.625rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.cadrage__vignette {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4.125rem;
+  height: 3.25rem;
+  overflow: hidden;
+  background: var(--champ);
+  border: 1px solid var(--bordure);
+  border-radius: 0.375rem;
+}
+
+.cadrage__vignette img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.cadrage__nom {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.cadrage__nom strong {
+  overflow: hidden;
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cadrage__forme {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.05rem 0.5rem;
+  overflow: hidden;
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--surface-douce);
+  border-radius: 999px;
+}
+
+/* Les boutons au trait de la fenêtre : « Changer », « Annuler ». */
+.cadrage .button-secondary {
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+}
+
+.cadrage .cadrage__changer {
+  display: inline-flex;
+  flex: none;
+  gap: 0.375rem;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.7rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* L'aperçu : la page de l'extension à la taille de l'écran (--page-l × --page-h), réduite. */
+.cadrage__apercu {
+  grid-area: apercu;
+  min-width: 0;
+}
+
+.cadrage__ecran {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--page-l) / var(--page-h);
+  overflow: hidden;
+  touch-action: none;
+  cursor: move;
+  border: 1px solid var(--accent);
+  border-radius: 0.625rem;
+}
+
+.cadrage-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  color: var(--texte);
+  pointer-events: none;
+  background: var(--fond);
+  transform-origin: 0 0;
+}
+
+.cadrage-page__fond {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: rgb(var(--bandeau-rgb));
+  container-type: size;
+}
+
+/* Le contenu de la page passe devant « Mon image », comme sur le vrai écran. */
+.cadrage-page__contenu {
+  position: relative;
+}
+
+/* Les cartes de l'aperçu : elles ne débordent pas de la page montrée. */
+.cadrage-page__cartes {
+  position: relative;
+}
+
+/* Tout l'écran : la zone où les cartes cachent l'image, entourée de pointillés. */
+.cadrage-page__cartes--zone {
+  padding: calc(6px / var(--echelle));
+  margin: calc(-6px / var(--echelle));
+  background: rgb(0 0 0 / 12%);
+  border-radius: calc(10px / var(--echelle));
+  outline: calc(1.5px / var(--echelle)) dashed var(--accent);
+}
+
+.cadrage-page__cartes--transparentes .gallery__grid {
+  opacity: 0.42;
+}
+
+/* Un gabarit neutre, tant que les cartes de l'extension ne sont pas chargées. */
+.cadrage-page__gabarit {
+  border-style: solid;
+}
+
+/*
+ * Les mentions de l'aperçu (« Fais glisser l'image », « Ici, les cartes cachent l'image ») :
+ * posées dans la page réduite, agrandies d'autant pour rester lisibles.
+ */
+.cadrage-page__etiquette {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.3rem 0.625rem;
+  font-family: var(--police-texte);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: rgb(255 255 255);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  background: rgb(0 0 0 / 72%);
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 999px;
+  transform: scale(calc(1 / var(--echelle)));
+}
+
+.cadrage-page__etiquette--mention {
+  top: calc(40px / var(--echelle));
+  left: calc(6px / var(--echelle));
+  padding: 0.25rem 0.5rem;
+  font-size: 0.5625rem;
+  border-color: var(--accent);
+  transform-origin: 0 0;
+}
+
+/* Bandeau seulement : à droite du bandeau, sous ses boutons, sans toucher au titre. */
+.cadrage-page__etiquette--glisser {
+  top: calc(44px / var(--echelle));
+  right: calc(6px / var(--echelle));
+  transform-origin: 100% 0;
+}
+
+/* Tout l'écran : en bas à gauche de l'écran, au-dessus de la barre du bas sur téléphone. */
+.cadrage-page__etiquette--bas {
+  top: auto;
+  right: auto;
+  bottom: calc(var(--hauteur-menu) + 10px / var(--echelle));
+  left: calc(10px / var(--echelle));
+  transform-origin: 0 100%;
+}
+
+/* Les réglages : format, ajustement, position ; puis zoom, conseil, rognage. */
+.cadrage__reglages,
+.cadrage__suite {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.cadrage__reglages {
+  grid-area: reglages;
+}
+
+.cadrage__suite {
+  grid-area: suite;
+  gap: 0.625rem;
+}
+
+.cadrage__groupe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.cadrage__titre {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+  letter-spacing: 0.02em;
+}
+
+.cadrage__note {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--texte-doux);
+}
+
+/* Sur téléphone, la phrase de l'ajustement laisse la place aux boutons. */
+.cadrage__note--ajustement {
+  display: none;
+}
+
+/* Les tuiles (format, position) et les pastilles (ajustement) : des boutons radio. */
+.cadrage__tuiles,
+.cadrage__pastilles {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.cadrage__tuiles {
+  flex-direction: column;
+}
+
+.cadrage .cadrage__tuiles button,
+.cadrage .cadrage__pastilles button {
+  --bouton-fond: color-mix(in srgb, var(--texte) 6%, transparent);
+  --bouton-texte: var(--texte);
+
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--texte) 22%, transparent);
+}
+
+.cadrage .cadrage__pastilles button[aria-checked='true'] {
+  --bouton-fond: var(--accent);
+  --bouton-texte: var(--sur-accent);
+
+  font-weight: 700;
+  border-color: var(--accent);
+}
+
+/* Une tuile garde ses coins doux, quelle que soit la forme des boutons de l'extension. */
+:root .layout__main .cadrage .cadrage__tuiles--format button {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  text-align: left;
+  background: transparent;
+  border-radius: 0.625rem;
+}
+
+.cadrage .cadrage__tuiles button[aria-checked='true'] {
+  --bouton-fond: color-mix(in srgb, var(--texte) 7%, transparent);
+  --bouton-texte: var(--accent);
+
+  font-weight: 700;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 0.5px var(--accent);
+}
+
+:root .layout__main .cadrage .cadrage__tuiles--format button[aria-checked='true'] {
+  background: color-mix(in srgb, var(--texte) 7%, transparent);
+}
+
+.cadrage__tuile-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.cadrage__tuile-texte strong {
+  font-size: 0.8rem;
+  line-height: 1.15;
+}
+
+.cadrage__tuile-texte small {
+  display: none;
+  font-size: 0.7rem;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--texte-doux);
+}
+
+/* Le petit dessin d'un écran : la part que prend l'image (en couleur quand c'est le choix). */
+.cadrage__picto {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.625rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--texte) 10%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--texte) 55%, transparent);
+  border-radius: 0.2rem;
+}
+
+.cadrage__picto-image {
+  position: absolute;
+  background: color-mix(in srgb, var(--texte) 55%, transparent);
+  opacity: 0.85;
+}
+
+.cadrage__picto--bandeau .cadrage__picto-image {
+  inset: 0 0 auto;
+  height: 0.5rem;
+}
+
+.cadrage__picto--ecran .cadrage__picto-image {
+  inset: 0;
+}
+
+.cadrage__picto-cartes {
+  position: absolute;
+  inset: auto 0.2rem 0.15rem;
+  display: flex;
+  gap: 2px;
+}
+
+.cadrage__picto-cartes span {
+  flex: 1;
+  height: 0.55rem;
+  background: color-mix(in srgb, var(--texte) 55%, transparent);
+  border-radius: 1px;
+}
+
+button[aria-checked='true'] > .cadrage__picto {
+  border-color: var(--accent);
+}
+
+button[aria-checked='true'] > .cadrage__picto .cadrage__picto-image {
+  background: var(--accent);
+}
+
+/* Sur téléphone, les positions sont de simples pastilles : le dessin viendra avec la place. */
+.cadrage__tuiles--position .cadrage__picto {
+  display: none;
+}
+
+.cadrage .cadrage__tuiles--position button[aria-checked='true'] {
+  --bouton-fond: var(--accent);
+  --bouton-texte: var(--sur-accent);
+}
+
+/* Le zoom : −, le curseur, +, et le pourcentage. */
+.cadrage__zoom {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+}
+
+.cadrage__zoom input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.cadrage .cadrage__zoom-bouton {
+  --bouton-fond: transparent;
+  --bouton-texte: var(--texte);
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+  font-size: 1.1rem;
+  line-height: 1;
+  border: 1px solid color-mix(in srgb, var(--texte) 30%, transparent);
+}
+
+.cadrage .cadrage__zoom-bouton:disabled {
+  --bouton-texte: var(--sur-desactive);
+
+  opacity: 0.6;
+}
+
+.cadrage__zoom-valeur {
+  flex: none;
+  width: 3rem;
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+/* Le conseil, selon la forme de l'image. */
+.cadrage__conseil {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--texte) 5%, transparent);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.625rem;
+}
+
+.cadrage__conseil > span:first-child {
+  font-weight: 800;
+  color: var(--accent);
+}
+
+/* Un interrupteur : la bascule, puis son libellé. */
+.cadrage .cadrage__interrupteur {
+  --bouton-fond: transparent;
+  --bouton-texte: var(--texte);
+
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 1.75rem;
+  padding: 0.15rem 0.25rem 0.15rem 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-align: left;
+  border-radius: 0.4rem;
+}
+
+.cadrage__bascule {
+  position: relative;
+  flex: none;
+  width: 2rem;
+  height: 1.125rem;
+  background: color-mix(in srgb, var(--texte) 22%, transparent);
+  border-radius: 999px;
+}
+
+.cadrage__bascule::after {
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  content: '';
+  background: var(--texte);
+  border-radius: 50%;
+}
+
+[aria-checked='true'] > .cadrage__bascule {
+  background: var(--accent);
+}
+
+[aria-checked='true'] > .cadrage__bascule::after {
+  left: auto;
+  right: 0.125rem;
+  background: var(--sur-accent);
+}
+
+/* Sous l'aperçu : ce que font les cartes à l'image. */
+.cadrage__legende {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: legende;
+  gap: 0.3rem 1.125rem;
+  align-items: center;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--texte-doux);
+}
+
+.cadrage__cle {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.cadrage__cle > span {
+  width: 1.125rem;
+  height: 0.7rem;
+  border: 1.5px dashed var(--accent);
+  border-radius: 0.2rem;
+}
+
+/* Le pied : sur téléphone, les boutons puis la mention ; sur ordinateur, côte à côte. */
+.cadrage__pied {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.cadrage__pied small {
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--texte-doux);
+  text-align: center;
+}
+
+.cadrage__actions {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.cadrage__actions button {
+  flex: 1;
+  min-height: 2.875rem;
+  font-weight: 700;
+}
+
+.cadrage__actions button:last-child {
+  flex: 1.4;
+}
+
+@media (min-width: 64rem) {
+  .cadrage-fenetre {
+    padding: 1rem;
+  }
+
+  .cadrage {
+    gap: 0.875rem;
+
+    /* La largeur de la maquette (1256 px) ; sur un très grand écran, l'aperçu grandit avec lui. */
+    width: min(100%, max(78.5rem, 62vw));
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - 2rem);
+    padding: 1.125rem 1.5rem 1.25rem;
+    border: 1px solid color-mix(in srgb, var(--texte) 14%, transparent);
+    border-radius: 1rem;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 60%);
+  }
+
+  .layout__main .cadrage__tete h2 {
+    font-size: 1.25rem;
+  }
+
+  .cadrage__tete small {
+    font-size: 0.78rem;
+  }
+
+  .cadrage__corps {
+    /*
+     * La légende reste collée sous l'aperçu : la troisième rangée, souple, absorbe la hauteur de
+     * l'aperçu ; la suite des réglages déborde sur la rangée de la légende.
+     */
+    grid-template-areas:
+      'apercu fichier'
+      'apercu reglages'
+      'apercu suite'
+      'legende suite';
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) 23.125rem;
+    gap: 0.875rem 1.5rem;
+  }
+
+  /* L'aperçu prend la largeur qui reste, sans faire défiler la fenêtre. */
+  .cadrage__ecran {
+    width: min(100%, calc((100dvh - 18.5rem) * var(--page-l) / var(--page-h)));
+    margin: 0 auto;
+  }
+
+  .cadrage__legende {
+    align-self: start;
+    margin-top: -0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .cadrage-page__etiquette,
+  .cadrage-page__etiquette--mention {
+    padding: 0.3rem 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .cadrage-page__etiquette--mention {
+    left: calc(10px / var(--echelle));
+  }
+
+  .cadrage-page__etiquette--glisser {
+    top: calc(87px / var(--echelle));
+    right: calc(10px / var(--echelle));
+  }
+
+  .cadrage-page__etiquette--bas {
+    top: auto;
+    right: auto;
+  }
+
+  .cadrage__reglages,
+  .cadrage__suite {
+    gap: 0.875rem;
+  }
+
+  .cadrage__titre {
+    font-size: 0.78rem;
+  }
+
+  .cadrage__note--ajustement {
+    display: block;
+  }
+
+  .cadrage__tuiles,
+  .cadrage__pastilles {
+    gap: 0.5rem;
+  }
+
+  .cadrage__tuiles {
+    flex-direction: row;
+  }
+
+  .cadrage .cadrage__pastilles button {
+    font-size: 0.875rem;
+  }
+
+  :root .layout__main .cadrage .cadrage__tuiles--format button {
+    gap: 0.625rem;
+    padding: 0.625rem;
+  }
+
+  .cadrage__tuile-texte strong {
+    font-size: 0.85rem;
+  }
+
+  .cadrage__tuile-texte small {
+    display: block;
+    padding-right: 0.875rem;
+  }
+
+  /* La coche de la tuile choisie. */
+  .cadrage__tuiles--format button[aria-checked='true']::after {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    display: grid;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    font-size: 0.7rem;
+    line-height: 1;
+    color: var(--sur-accent);
+    content: '✓';
+    background: var(--accent);
+    border-radius: 50%;
+  }
+
+  /* Les positions, avec le dessin de l'endroit où l'image se cale. */
+  :root .layout__main .cadrage .cadrage__tuiles--position button {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    align-items: center;
+    padding: 0.45rem 0.25rem 0.375rem;
+    background: color-mix(in srgb, var(--texte) 4%, transparent);
+    border-radius: 0.625rem;
+  }
+
+  .cadrage__tuiles--position .cadrage__picto {
+    display: block;
+  }
+
+  .cadrage .cadrage__tuiles--position button[aria-checked='true'] {
+    --bouton-texte: var(--accent);
+  }
+
+  :root .layout__main .cadrage .cadrage__tuiles--position button[aria-checked='true'] {
+    background: color-mix(in srgb, var(--texte) 7%, transparent);
+  }
+
+  .cadrage .cadrage__zoom-bouton {
+    width: 2.25rem;
+    min-height: 2.25rem;
+  }
+
+  .cadrage__conseil {
+    font-size: 0.75rem;
+  }
+
+  .cadrage__pied {
+    flex-direction: row;
+    gap: 0.75rem;
+    align-items: center;
+    padding-top: 0.75rem;
+    border-top: 1px solid color-mix(in srgb, var(--texte) 10%, transparent);
+  }
+
+  .cadrage__pied small {
+    flex: 1;
+    font-size: 0.72rem;
+    text-align: left;
+  }
+
+  .cadrage__actions {
+    flex: none;
+    width: 23.125rem;
+  }
 }
