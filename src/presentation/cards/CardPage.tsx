@@ -14,7 +14,7 @@ import { FROM_SHEET, isFromSheet } from './CardSheet';
 import { KeywordList } from './KeywordList';
 import { CardText, ManaCost } from './ManaSymbols';
 import { useCardSwipe } from './swipe';
-import { useSetCards } from './use-set-cards';
+import { useGalleryCards } from './use-set-cards';
 import { cardPath } from '../app/paths';
 
 /** Écran « Fiche » : une carte en grand, avec tout son texte. */
@@ -22,16 +22,18 @@ export function CardPage() {
   const params = useParams();
   const setCode = (params.code ?? '').toLowerCase();
   const number = params.number ?? '';
-  const { entry, visible } = useSetCards(setCode);
+  const { entry, visible, shown } = useGalleryCards(setCode);
   const navigate = useNavigate();
   // Venue de la fiche d'un écran (deck, lot, collection) : voir `back` plus bas.
   const fromSheet = isFromSheet(useLocation().state);
   const card =
     entry?.status === 'ready' ? findByCollectorNumber(entry.cards, number, setCode) : undefined;
-  // Précédente et suivante parmi les cartes visibles avec les filtres de la galerie.
-  const index = card ? visible.findIndex((c) => c.id === card.id) : -1;
-  const previous = index > 0 ? visible[index - 1] : undefined;
-  const next = index >= 0 ? visible[index + 1] : undefined;
+  // Précédente et suivante parmi les cartes que montre la galerie, filtres compris. Une version
+  // que la galerie masque (ouverte par son adresse) garde ses voisines parmi toutes les versions.
+  const neighbours = card && !shown.some((c) => c.id === card.id) ? visible : shown;
+  const index = card ? neighbours.findIndex((c) => c.id === card.id) : -1;
+  const previous = index > 0 ? neighbours[index - 1] : undefined;
+  const next = index >= 0 ? neighbours[index + 1] : undefined;
   // Balayage et flèches du clavier : la carte voisine remplace celle-ci dans l'historique,
   // pour que « retour » ramène à la galerie et non à chaque carte vue.
   const swipe = useCardSwipe((direction) => {

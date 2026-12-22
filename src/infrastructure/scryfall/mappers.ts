@@ -100,6 +100,10 @@ export function toCard(card: ScryfallCard): Card {
     fullArt: card.full_art,
     // Une recto verso porte l'illustration de chaque face : celle de la face visible.
     illustrationId: card.illustration_id ?? card.card_faces?.[0]?.illustration_id,
+    frame: card.frame,
+    frameEffects: card.frame_effects,
+    textless: card.textless,
+    attractionLights: card.attraction_lights,
     layout: card.layout,
     images: toImages(card.image_uris),
     faces: faces?.map(toFace),
@@ -122,6 +126,10 @@ function lacksImage(card: ScryfallCard): boolean {
  * la laisser à `false` sur les impressions françaises d'extensions récentes (cause la plus
  * probable des boosters vides de Star Trek et de The Hobbit ; à confirmer en conditions
  * réelles, Scryfall n'étant pas joignable depuis les sessions de développement).
+ * L'illustration et le cadre sont aussi ceux de l'emplacement de collection : ce que l'impression
+ * française ne dit pas (une carte pas encore scannée n'a pas toujours son illustration) vient
+ * de l'anglaise. Sans cela, elle ne serait jamais reconnue comme la même version qu'une
+ * impression brillante qui n'existe qu'en anglais (voir `versionKey`).
  */
 export function pickLocalized(
   english: ScryfallCard | undefined,
@@ -132,6 +140,13 @@ export function pickLocalized(
     // Nom de collection absent de l'impression française : celui de l'anglaise.
     flavor_name: frenchPrint.flavor_name ?? english?.flavor_name,
     booster: frenchPrint.booster || english?.booster === true,
+    illustration_id: frenchPrint.illustration_id ?? english?.illustration_id,
+    frame: frenchPrint.frame ?? english?.frame,
+    frame_effects: frenchPrint.frame_effects ?? english?.frame_effects,
+    card_faces: frenchPrint.card_faces?.map((face, i) => ({
+      ...face,
+      illustration_id: face.illustration_id ?? english?.card_faces?.[i]?.illustration_id,
+    })),
   };
   if (!french) return english;
   if (!english || !lacksImage(french)) return french;

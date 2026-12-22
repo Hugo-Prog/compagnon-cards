@@ -1,7 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import type { Card } from '../../domain/cards/card';
 import { selectCards } from '../../domain/cards/card-filters';
-import { useCardsStore, useServices, useSetsStore } from '../app/services';
+import { hiddenVersions } from '../../domain/cards/card-versions';
+import { ownedPools } from '../../domain/collection/pool';
+import { useCardsStore, useCollectionStore, useServices, useSetsStore } from '../app/services';
+import { useAllVersions } from './all-versions';
 import { filtersOf } from './cards-store';
 
 /** Charge les cartes d'une extension et renvoie l'état, les filtres et les cartes visibles. */
@@ -28,6 +31,46 @@ export function useSetCards(setCode: string) {
   );
 
   return { entry, filters, visible, setInfo };
+}
+
+/** Liste vide partagée : tant que les cartes d'une extension ne sont pas chargées. */
+const NO_CARDS: readonly Card[] = [];
+
+/**
+ * Les cartes que montre la galerie d'une extension. Par défaut, une seule impression par
+ * version d'une carte : la française, sans ses doubles en anglais ou en finition brillante
+ * (voir `hiddenVersions`) ; le réglage « Toutes les versions » de l'appareil les montre toutes.
+ * Une carte possédée (dans un lot réel) n'est jamais masquée, ni celle que `pinned` retient
+ * (à donner stable d'un rendu à l'autre : `useCallback`).
+ *
+ * Seul l'affichage de la galerie change : la saisie d'un lot et les boosters simulés
+ * travaillent toujours sur toutes les impressions (`entry.cards`).
+ */
+export function useGalleryCards(setCode: string, pinned?: (card: Card) => boolean) {
+  const base = useSetCards(setCode);
+  const allVersions = useAllVersions();
+  const pools = useCollectionStore((s) => s.pools);
+  const cards = base.entry?.status === 'ready' ? base.entry.cards : NO_CARDS;
+
+  const hidden = useMemo(() => {
+    const owned = new Set(ownedPools(pools).flatMap((pool) => pool.cards.map((e) => e.cardId)));
+    return hiddenVersions(cards, (card) => owned.has(card.id) || pinned?.(card) === true);
+  }, [cards, pools, pinned]);
+  const shown = useMemo(
+    () => (allVersions ? base.visible : base.visible.filter((card) => !hidden.has(card.id))),
+    [allVersions, base.visible, hidden],
+  );
+
+  return {
+    ...base,
+    /** Les cartes affichées : filtrées, triées, sans les versions masquées. */
+    shown,
+    /** Ce que la galerie peut afficher, sans filtre : le « sur N » de son compteur. */
+    total: cards.length - (allVersions ? 0 : hidden.size),
+    /** Les versions masquées par défaut : le « + N » de « Toutes les versions ». */
+    hiddenCount: hidden.size,
+    allVersions,
+  };
 }
 
 /**

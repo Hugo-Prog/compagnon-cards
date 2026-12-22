@@ -146,6 +146,112 @@ describe('ScryfallCardCatalog', () => {
     });
   });
 
+  it('garde ce qui distingue les versions : cadre, effets, sans texte, numéros d’attraction', async () => {
+    const vitrine = fakeScryfallCard({
+      collector_number: '1',
+      frame: '2015',
+      frame_effects: ['legendary', 'showcase'],
+      textless: true,
+      attraction_lights: [2, 6],
+    });
+    const courante = fakeScryfallCard({ collector_number: '2', frame: '1997', textless: false });
+    const { catalog } = fakeClient(fakeList([vitrine, courante]), introuvable);
+    const cards = await catalog.fetchSetCards('tst');
+
+    expect(cards[0]).toMatchObject({
+      frame: '2015',
+      frameEffects: ['legendary', 'showcase'],
+      textless: true,
+      attractionLights: [2, 6],
+    });
+    expect(cards[1]).toMatchObject({ frame: '1997', textless: false });
+    // Une carte sans effet de cadre n'en invente pas.
+    expect(cards[1]?.frameEffects).toBeUndefined();
+    expect(cards[1]?.attractionLights).toBeUndefined();
+  });
+
+  it('garde une carte dont un de ces champs a une forme inattendue, sans le champ', async () => {
+    const bizarre = fakeScryfallCard({
+      frame: 2015,
+      frame_effects: 'showcase',
+      textless: 'non',
+      attraction_lights: ['deux'],
+    });
+    const { catalog } = fakeClient(fakeList([bizarre]), introuvable);
+    const cards = await catalog.fetchSetCards('tst');
+
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ collectorNumber: '1', name: 'Test Bear' });
+    expect(cards[0]?.frame).toBeUndefined();
+    expect(cards[0]?.frameEffects).toBeUndefined();
+    expect(cards[0]?.textless).toBeUndefined();
+    expect(cards[0]?.attractionLights).toBeUndefined();
+  });
+
+  it('donne à l’impression française l’illustration et le cadre que seule l’anglaise connaît', async () => {
+    // Une impression française pas encore scannée n'a pas toujours son illustration : c'est
+    // celle de l'impression anglaise du même numéro (le même emplacement de collection).
+    const { catalog } = fakeClient(
+      fakeList([
+        fakeScryfallCard({
+          collector_number: '1',
+          illustration_id: 'illu-en-1',
+          frame: '2015',
+          frame_effects: ['showcase'],
+        }),
+        fakeScryfallCard({
+          collector_number: '2',
+          illustration_id: 'illu-en-2',
+          frame: '2015',
+          frame_effects: ['legendary'],
+        }),
+        // La même œuvre que le n° 1, en impression brillante qui n'existe qu'en anglais.
+        fakeScryfallCard({ collector_number: '9', illustration_id: 'illu-en-1', frame: '2015' }),
+      ]),
+      fakeList([
+        fakeFrenchCard({ collector_number: '1', image_status: 'placeholder' }),
+        // Ce que l'impression française dit elle-même est gardé.
+        fakeFrenchCard({
+          collector_number: '2',
+          illustration_id: 'illu-fr-2',
+          frame: '1997',
+          frame_effects: ['extendedart'],
+        }),
+      ]),
+    );
+    const cards = await catalog.fetchSetCards('tst');
+
+    expect(cards.map((c) => [c.collectorNumber, c.lang, c.illustrationId, c.frame])).toEqual([
+      ['1', 'fr', 'illu-en-1', '2015'],
+      ['2', 'fr', 'illu-fr-2', '1997'],
+      ['9', 'en', 'illu-en-1', '2015'],
+    ]);
+    expect(cards.map((c) => c.frameEffects)).toEqual([['showcase'], ['extendedart'], undefined]);
+  });
+
+  it('donne à une recto verso française l’illustration de sa face avant anglaise', async () => {
+    const faces = (lang: string, illustration: string | undefined) => [
+      {
+        name: 'Day',
+        type_line: 'Creature',
+        illustration_id: illustration,
+        image_uris: fakeScryfallCard({ lang }).image_uris,
+      },
+      { name: 'Night', type_line: 'Creature', image_uris: fakeScryfallCard({ lang }).image_uris },
+    ];
+    const recto = { layout: 'transform', image_uris: undefined };
+    const { catalog } = fakeClient(
+      fakeList([fakeScryfallCard({ ...recto, card_faces: faces('en', 'illu-jour') })]),
+      fakeList([fakeFrenchCard({ ...recto, card_faces: faces('fr', undefined) })]),
+    );
+    const [card] = await catalog.fetchSetCards('tst');
+
+    expect(card?.lang).toBe('fr');
+    expect(card?.illustrationId).toBe('illu-jour');
+    // Ses propres images restent les siennes.
+    expect(card?.faces?.[0]?.images?.normal).toContain('/fr/');
+  });
+
   it('donne l’adresse de l’image du dos, rangée par les deux premiers caractères', async () => {
     // Identifiant fictif, écrit à la main.
     const carte = fakeScryfallCard({ card_back_id: 'ABCDEF01-2345-4678-9abc-def012345678' });

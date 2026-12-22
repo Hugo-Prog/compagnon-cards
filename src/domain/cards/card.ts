@@ -85,6 +85,17 @@ export interface Card {
    * Scryfall. Absent des cartes gardées avant son ajout.
    */
   illustrationId?: string | undefined;
+  /**
+   * Cadre de la carte (« 2015 », « 1997 » pour l'ancien cadre, « future »…). Scryfall le donne
+   * toujours : absent, la carte a été gardée avant son ajout (voir `versionKey`).
+   */
+  frame?: string | undefined;
+  /** Effets du cadre (« showcase », « extendedart », « legendary »…), s'il en a. */
+  frameEffects?: string[] | undefined;
+  /** Vrai pour une carte imprimée sans son texte de règles. */
+  textless?: boolean | undefined;
+  /** Numéros allumés d'une attraction (Unfinity) : ils changent d'une variante à l'autre. */
+  attractionLights?: number[] | undefined;
   /** Disposition Scryfall (« normal », « transform », « modal_dfc », « split »…). */
   layout: string;
   /** Images de la carte ; absentes pour une carte recto verso (images par face). */

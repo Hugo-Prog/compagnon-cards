@@ -8,7 +8,9 @@
  *   les boosters (hob) : de quoi simuler un scellé avec des cartes fictives. Ses cartes ont un
  *   dos (fausse image servie à la place de backs.scryfall.io), et cinq de ses communes sont
  *   recto verso. Elle existe aussi en français, et ses impressions françaises ne sont pas
- *   marquées « dans les boosters » : ses boosters doivent s'ouvrir pleins quand même.
+ *   marquées « dans les boosters » : ses boosters doivent s'ouvrir pleins quand même ;
+ * - « Reflets Jumeaux » (jum), 7 cartes écrites à la main, dont trois ne sont que le double
+ *   brillant, en anglais seulement, d'une carte qui existe en français.
  * Aucune donnée réelle de Scryfall.
  */
 import type { BrowserContext } from '@playwright/test';
@@ -91,6 +93,78 @@ export const EXTENSION_SCELLEE = { code: 'hob', nom: 'Contrée Scellée', cartes
 /** Identifiant du dos (fictif) des cartes de « Contrée Scellée ». */
 export const DOS_SIMULE = 'd05d05d0-0000-4000-8000-00000000d05e';
 
+/**
+ * « Reflets Jumeaux » : deux plaines et une tour, en français, plus la variante « vitrine » de
+ * la tour ; et, plus loin dans la numérotation, le double de chacune des trois premières : la
+ * même carte, la même illustration, le même cadre, mais en anglais seulement et en finition
+ * brillante. La galerie n'en montre qu'une par version (`versions`), sauf réglage contraire.
+ */
+export const EXTENSION_VERSIONS = { code: 'jum', nom: 'Reflets Jumeaux', cartes: 7, versions: 4 };
+
+/** Carte de « Reflets Jumeaux » : son numéro, et son illustration (3 : la tour). */
+function carteJumelle(numero: number, oeuvre: number, autres: Record<string, unknown> = {}) {
+  const tour = oeuvre === 3;
+  // La fausse image ne dépend que de l'illustration : deux impressions de la même se ressemblent.
+  const image = (format: string) =>
+    `https://cards.scryfall.io/${format}/jum-${String(numero)}-${String(oeuvre)}.svg`;
+  return {
+    object: 'card',
+    id: `jum-0000-0000-0000-${String(numero).padStart(12, '0')}`,
+    oracle_id: tour ? 'jum-oracle-tour' : 'jum-oracle-plaine',
+    illustration_id: `jum-oeuvre-${String(oeuvre)}`,
+    lang: 'en',
+    set: EXTENSION_VERSIONS.code,
+    collector_number: String(numero),
+    name: tour ? 'Silver Tower' : 'Plains',
+    mana_cost: '',
+    cmc: 0,
+    colors: [],
+    color_identity: tour ? [] : ['W'],
+    type_line: tour ? 'Legendary Land' : 'Basic Land — Plains',
+    oracle_text: tour ? '{T}: Add {C}.' : '({T}: Add {W}.)',
+    keywords: [],
+    rarity: tour ? 'rare' : 'common',
+    // Les doubles (numéros 11 et suivants) n'existent qu'en finition brillante.
+    booster: numero < 10,
+    finishes: numero < 10 ? ['nonfoil', 'foil'] : ['foil'],
+    artist: 'Artiste Fictif',
+    layout: 'normal',
+    frame: '2015',
+    ...(tour ? { frame_effects: ['legendary'] } : {}),
+    border_color: 'black',
+    full_art: false,
+    image_status: 'highres_scan',
+    image_uris: { small: image('small'), normal: image('normal'), art_crop: image('art_crop') },
+    ...autres,
+  };
+}
+
+const CARTES_JUMELLES = [
+  carteJumelle(1, 1),
+  carteJumelle(2, 2),
+  carteJumelle(3, 3),
+  // Une vraie variante visuelle de la tour (cadre « vitrine ») : elle reste dans la galerie.
+  carteJumelle(4, 3, { frame_effects: ['legendary', 'showcase'] }),
+  carteJumelle(11, 1),
+  carteJumelle(12, 2),
+  carteJumelle(13, 3),
+];
+
+/** Impression française d'une carte de « Reflets Jumeaux », au même numéro. */
+const jumelleFrancaise = (numero: number, nom: string, autres: Record<string, unknown> = {}) => ({
+  ...carteJumelle(numero, numero),
+  id: `jum-00fr-0000-0000-${String(numero).padStart(12, '0')}`,
+  lang: 'fr',
+  printed_name: nom,
+  ...autres,
+});
+const CARTES_FR_JUMELLES = [
+  jumelleFrancaise(1, 'Plaine'),
+  // Comme une impression pas encore scannée : son illustration n'est dite que par l'anglaise.
+  jumelleFrancaise(2, 'Plaine', { illustration_id: undefined }),
+  jumelleFrancaise(3, 'Tour Argentée'),
+];
+
 const NOMS_GRANDE = [
   'Braise Vive',
   'Loup des Brumes',
@@ -172,6 +246,7 @@ const CARTES_PAR_EXTENSION: Record<string, unknown[]> = {
   [EXTENSION_BONUS.code]: fabriquer(EXTENSION_BONUS.code, EXTENSION_BONUS.cartes),
   [EXTENSION_INVITES.code]: fabriquer(EXTENSION_INVITES.code, EXTENSION_INVITES.cartes),
   [EXTENSION_SCELLEE.code]: fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.cartes),
+  [EXTENSION_VERSIONS.code]: CARTES_JUMELLES,
 };
 
 /**
@@ -193,6 +268,7 @@ const CARTES_FR_SCELLEE = fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.ca
 function rechercher(q: string): unknown[] {
   if (q.includes('lang:fr')) {
     if (q.includes(`set:${EXTENSION.code}`)) return CARTES_FR;
+    if (q.includes(`set:${EXTENSION_VERSIONS.code}`)) return CARTES_FR_JUMELLES;
     return q.includes(`set:${EXTENSION_SCELLEE.code}`) ? CARTES_FR_SCELLEE : [];
   }
   return [...q.matchAll(/set:(\w+)/g)].flatMap(
@@ -233,6 +309,7 @@ function reponseApi(url: URL): unknown {
           set_type: 'masterpiece',
         }),
         extension(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.nom, EXTENSION_SCELLEE.cartes),
+        extension(EXTENSION_VERSIONS.code, EXTENSION_VERSIONS.nom, EXTENSION_VERSIONS.cartes),
       ]);
     case '/symbology':
       return liste(
