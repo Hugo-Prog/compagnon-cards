@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { SaveBackgroundResult } from '../../application/game/background-images';
 import { useServices } from '../app/services';
 
 /*
@@ -17,6 +18,12 @@ export interface ImageTarget {
 }
 
 export type SetImageUrls = Readonly<Record<string, string>>;
+
+/** Pourquoi un fichier n'est pas gardé, dit à la personne. */
+export const REFUSAL_MESSAGES: Record<Exclude<SaveBackgroundResult, 'saved'>, string> = {
+  'too-big': 'Cette image est trop lourde : choisis-en une plus petite.',
+  'not-an-image': 'Ce fichier n’est pas une image.',
+};
 
 const canShowBlobs = () => typeof URL.createObjectURL === 'function';
 
@@ -74,11 +81,7 @@ export function useSetImages(targets: readonly ImageTarget[]) {
       show(target.code, image);
       setMessage(`Image gardée pour ${setName}, sur cet appareil.`);
     } else {
-      setMessage(
-        result === 'too-big'
-          ? 'Cette image est trop lourde : choisis-en une plus petite.'
-          : 'Ce fichier n’est pas une image.',
-      );
+      setMessage(REFUSAL_MESSAGES[result]);
     }
   };
 

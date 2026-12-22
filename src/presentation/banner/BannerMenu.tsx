@@ -3,6 +3,7 @@ import type { BannerSource } from '../../domain/sets/banner';
 import type { SetStyle } from '../../domain/sets/set-style';
 import type { BannerPrefs } from './banner-prefs';
 import { imagesFromPaste, readClipboardImages } from './clipboard-images';
+import { frameSummary } from './image-framing';
 import type { SetLogo } from './use-set-logos';
 
 /**
@@ -91,7 +92,7 @@ export interface BannerMenuProps {
   /** Passe la galerie en mode « choisir la carte du bandeau ». */
   onPickCard: () => void;
   onImportImage: (file: Blob) => void;
-  /** Ouvre le cadrage de « Mon image » sur tout l'écran. */
+  /** Ouvre la fenêtre « Cadrer mon image » (format, ajustement, position, zoom). */
   onFrameImage: () => void;
   onResetImage: () => void;
   onAddLogos: (images: readonly Blob[]) => void;
@@ -126,7 +127,13 @@ const ICONS = {
       <path d="M9 4h6v3H9z" />
     </>
   ),
-  cadrer: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  cadrer: (
+    <>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </>
+  ),
+  corbeille: <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />,
   plus: <path d="M12 5v14M5 12h14" />,
 } as const;
 
@@ -377,13 +384,20 @@ export function BannerMenu(props: BannerMenuProps) {
     ? 'Choisir une autre carte dans la galerie'
     : 'Choisir une carte dans la galerie';
 
+  /** Retire « Mon image » (la croix de la vignette, ou la corbeille) ; « Annuler » la remet. */
+  const removeImage = () => {
+    setImageNote(null);
+    props.onResetImage();
+    sheet.current?.focus();
+  };
+
   /** L'aperçu de l'illustration du moment, et les boutons qui vont avec. */
   const preview = (): ReactNode => {
     if (source === 'image') {
       const image = props.ownImage;
       return (
         <div className="bandeau-menu__apercu">
-          <div className="bandeau-menu__apercu-ligne">
+          <div className="bandeau-menu__apercu-ligne bandeau-menu__apercu-ligne--outils">
             <div className="bandeau-menu__vignette-cadre">
               <div
                 className={`bandeau-menu__vignette${image ? '' : ' bandeau-menu__vignette--vide'}`}
@@ -394,25 +408,19 @@ export function BannerMenu(props: BannerMenuProps) {
                 <RemoveButton
                   label="Retirer mon image"
                   title="Retirer mon image"
-                  onClick={() => {
-                    setImageNote(null);
-                    props.onResetImage();
-                    sheet.current?.focus();
-                  }}
+                  onClick={removeImage}
                 />
               )}
             </div>
             <span className="bandeau-menu__apercu-texte">
               <strong>Mon image</strong>
-              <small>
-                {!image &&
-                  'Choisis une image sur l’appareil, ou colle-la. En attendant, le bandeau montre les terrains.'}
-                {image &&
-                  (prefs.image.format === 'ecran'
-                    ? 'Sur tout l’écran, sous un dégradé de la couleur de l’extension.'
-                    : 'Recadrée à la taille du bandeau.')}
-              </small>
-              {/* Trois boutons : la place manque à droite, ils passent sous le texte. */}
+              {!image && (
+                <small>
+                  Choisis une image sur l’appareil, ou colle-la. En attendant, le bandeau montre les
+                  terrains.
+                </small>
+              )}
+              {/* Une seule rangée : dossier, coller, « Cadrer » et corbeille, à la même hauteur. */}
               <span className="bandeau-menu__icones bandeau-menu__icones--ligne">
                 <IconButton
                   label="Choisir une image sur l’appareil"
@@ -424,8 +432,24 @@ export function BannerMenu(props: BannerMenuProps) {
                   icon="coller"
                   onClick={() => void paste('image')}
                 />
-                {prefs.image.format === 'ecran' && image && (
-                  <IconButton label="Cadrer mon image" icon="cadrer" onClick={props.onFrameImage} />
+                {image && (
+                  <>
+                    <button
+                      type="button"
+                      className="bandeau-menu__icone bandeau-menu__icone--texte"
+                      aria-label="Cadrer mon image"
+                      title="Cadrer mon image"
+                      onClick={props.onFrameImage}
+                    >
+                      <Icon name="cadrer" />
+                      Cadrer
+                    </button>
+                    <IconButton
+                      label="Supprimer mon image"
+                      icon="corbeille"
+                      onClick={removeImage}
+                    />
+                  </>
                 )}
               </span>
             </span>
@@ -445,21 +469,12 @@ export function BannerMenu(props: BannerMenuProps) {
               }}
             />
           </div>
+          {/* Le cadrage enregistré, en une ligne : le format se choisit dans la fenêtre. */}
+          {image && <p className="bandeau-menu__resume">{frameSummary(prefs.image)}</p>}
           {pasteArea('image')}
           {(imageNote ?? props.imageMessage) && (
             <p role="status">{imageNote ?? props.imageMessage}</p>
           )}
-          <Pills
-            label="Format de mon image"
-            options={[
-              ['bandeau', 'Bandeau seulement'],
-              ['ecran', 'Tout l’écran'],
-            ]}
-            value={prefs.image.format}
-            onPick={(format) => {
-              props.onChange({ image: { ...prefs.image, format } });
-            }}
-          />
           <small className="bandeau-menu__note">
             Elle reste sur cet appareil : rien n’est envoyé.
           </small>

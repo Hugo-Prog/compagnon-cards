@@ -84,6 +84,7 @@ export function ExtensionLayout() {
         title={title}
         titleId="titre-galerie"
         compact={onPool}
+        tab={onGallery ? 'galerie' : onMyCards ? 'mes-cartes' : 'decks'}
         back={onPool ? { to: poolBack.depuis, label: poolBack.retour } : undefined}
         onPickRepresentatives={() => {
           // On étoile dans la galerie : elle s'ouvre si l'on était sur un autre onglet.
