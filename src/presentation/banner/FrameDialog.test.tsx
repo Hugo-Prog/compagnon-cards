@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from '../../domain/cards/card';
 import { defaultStyle } from '../../domain/sets/set-style';
 import { makeCard } from '../../test/fixtures';
+import { reloadCardZoom } from '../cards/card-zoom';
 import { DEFAULT_IMAGE_FRAME, type ImageFrame } from './banner-prefs';
 import { FrameDialog } from './FrameDialog';
 import type { PreviewPage } from './PagePreview';
@@ -81,6 +82,9 @@ const coche = (fenetre: HTMLElement, groupe: string) =>
 describe('fenêtre « Cadrer mon image »', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    // La taille des cartes choisie par un test ne vaut que pour lui.
+    localStorage.clear();
+    reloadCardZoom();
   });
 
   it('règle le format, l’ajustement, la position, le zoom et le rognage, puis enregistre le cadrage', async () => {
@@ -361,6 +365,53 @@ describe('fenêtre « Cadrer mon image »', () => {
     expect(fenetre).toHaveTextContent(
       'L’image reste sur cet appareil : elle n’est envoyée nulle part.',
     );
+  });
+
+  it('montre dans l’aperçu l’image de la galerie, repli compris quand la grande ne vient pas', () => {
+    // Les plus grandes cartes d'un ordinateur : la galerie y charge la grande image.
+    localStorage.setItem('compagnon-cards.taille-cartes', '6');
+    reloadCardZoom();
+    const cartes: Card[] = [1, 2].map((n) =>
+      makeCard({
+        id: `c${String(n)}`,
+        name: `Carte ${String(n)}`,
+        images: {
+          small: `https://img.test/c${String(n)}-small.jpg`,
+          normal: `https://img.test/c${String(n)}-normal.jpg`,
+          large: `https://img.test/c${String(n)}-large.jpg`,
+          artCrop: `https://img.test/c${String(n)}-art.jpg`,
+        },
+      }),
+    );
+    // Bandeau seulement : les cartes de l'aperçu sont les vraies, pas des gabarits.
+    const { fenetre } = ouvrir({ page: { ...PAGE, cards: cartes } });
+    const images = () => [...fenetre.querySelectorAll<HTMLImageElement>('.gallery__grid img')];
+    const premiere = () => {
+      const image = images()[0];
+      if (!image) throw new Error('aucune carte dans l’aperçu');
+      return image;
+    };
+    expect(fenetre.querySelector('.gallery__grid')).toHaveAttribute('data-zoom', '6');
+    expect(images().map((image) => image.getAttribute('src'))).toEqual([
+      'https://img.test/c1-large.jpg',
+      'https://img.test/c2-large.jpg',
+    ]);
+    // Un décor, qu'on ne fait pas glisser à la place de « Mon image ».
+    expect(premiere()).toHaveAttribute('alt', '');
+    expect(premiere()).toHaveAttribute('draggable', 'false');
+    // La grande image ne vient pas (extension gardée hors ligne, Scryfall injoignable) : comme
+    // dans la galerie, la normale prend sa place, puis la petite ; pas d'image cassée.
+    fireEvent.error(premiere());
+    expect(premiere()).toHaveAttribute('src', 'https://img.test/c1-normal.jpg');
+    fireEvent.error(premiere());
+    expect(premiere()).toHaveAttribute('src', 'https://img.test/c1-small.jpg');
+    // Plus rien à essayer : on n'insiste pas.
+    fireEvent.error(premiere());
+    expect(premiere()).toHaveAttribute('src', 'https://img.test/c1-small.jpg');
+    // L'autre carte garde sa grande image, et aucune n'est retouchée.
+    expect(images()[1]).toHaveAttribute('src', 'https://img.test/c2-large.jpg');
+    expect(premiere()).not.toHaveAttribute('style');
+    expect(premiere()).not.toHaveAttribute('srcset');
   });
 
   it('montre l’aperçu de ce téléphone, avec sa barre du bas et des gabarits en attendant les cartes', async () => {
