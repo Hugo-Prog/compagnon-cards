@@ -32,6 +32,7 @@ import { ficheVariables } from '../banner/use-fiche-theme';
 import { useSetLooks, type SetLook } from '../banner/set-look';
 import { COLLECTION_PATH, myCardsPath, poolPath, proposalsPath } from '../app/paths';
 import { backState } from '../app/use-back-to';
+import { onSearchEscape, useSearchToggle } from '../app/use-search-toggle';
 import { useWideScreen } from '../app/use-wide-screen';
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
@@ -68,7 +69,14 @@ export function CollectionPage() {
   // et l'écran revient alors sur « Toutes mes cartes », la seule vue qui ouvre des fiches.
   const [openCardId, setOpenCardId] = useOpenCard();
   const [view, setView] = useState<'ext' | 'all'>(() => (openCardId === null ? 'ext' : 'all'));
-  const [searchOpen, setSearchOpen] = useState(false);
+  // La recherche reste dépliée tant qu'on cherche quelque chose.
+  const {
+    open: searchOpen,
+    button: searchButton,
+    field: searchField,
+    toggle: toggleSearch,
+    close: closeSearch,
+  } = useSearchToggle(query !== '');
 
   const groups = useMemo(() => groupPoolsBySet(pools), [pools]);
   // Les cartes des extensions des lots, principales et complémentaires.
@@ -165,13 +173,13 @@ export function CollectionPage() {
         titleId="titre-collection"
         actions={
           <button
+            ref={searchButton}
             type="button"
             className="bandeau__menu"
             aria-label="Recherche"
-            aria-expanded={searchOpen || query !== ''}
-            onClick={() => {
-              setSearchOpen((v) => !v);
-            }}
+            aria-expanded={searchOpen}
+            // Ouvre la recherche, le focus dans son champ ; la replie, le focus sur la loupe.
+            onClick={toggleSearch}
           >
             <svg
               aria-hidden="true"
@@ -209,18 +217,28 @@ export function CollectionPage() {
           Toutes mes cartes
         </button>
       </div>
-      {(searchOpen || query !== '') && (
+      {searchOpen && (
         <div className="collection__search">
           <label htmlFor={searchId}>Chercher dans ma collection</label>
+          {/* La loupe y met le focus en dépliant la recherche : on peut taper tout de suite. */}
           <input
             id={searchId}
+            ref={searchField}
             type="search"
             value={query}
-            // La loupe déplie la recherche : on peut taper tout de suite.
-            autoFocus={query === ''}
             placeholder="Nom d'une carte, d'un lot ou d'une extension"
             onChange={(e) => {
               setQuery(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              onSearchEscape(
+                e,
+                query,
+                () => {
+                  setQuery('');
+                },
+                closeSearch,
+              );
             }}
           />
         </div>

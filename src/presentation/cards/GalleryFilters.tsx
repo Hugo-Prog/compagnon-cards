@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type RefObject } from 'react';
 import {
   CARD_TYPES,
   MAX_MANA_VALUE_FILTER,
@@ -6,12 +6,16 @@ import {
   type ColorFilter,
 } from '../../domain/cards/card-filters';
 import type { Rarity } from '../../domain/cards/card';
+import { onSearchEscape } from '../app/use-search-toggle';
 import { COLOR_LABELS, RARITY_LABELS, TYPE_LABELS } from '../labels';
 import { ManaSymbol } from './ManaSymbols';
 
 const COLOR_FILTERS: ColorFilter[] = ['W', 'U', 'B', 'R', 'G', 'colorless', 'multicolor'];
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'mythic'];
 const MANA_VALUES = Array.from({ length: MAX_MANA_VALUE_FILTER + 1 }, (_, i) => i);
+/** Ce que « Toutes les versions » ajoute, dit au survol de la pastille. */
+const VERSIONS_HINT =
+  'Montrer aussi les impressions qui ne diffèrent que par la langue ou la finition brillante';
 
 /** Ajoute ou retire une valeur d'une liste. */
 function toggle<T>(list: readonly T[], value: T): T[] {
@@ -49,17 +53,39 @@ function ChipGroup<T>({ legend, values, selected, label, name, onChange }: ChipG
   );
 }
 
+/** Le filtre « Toutes les versions » : un réglage de l'appareil, pas un filtre de l'extension. */
+export interface VersionsFilter {
+  /** Versions masquées par défaut dans cette extension. Aucune : le filtre n'apparaît pas. */
+  hidden: number;
+  /** Vrai si la galerie les montre toutes. */
+  all: boolean;
+  onChange: (all: boolean) => void;
+}
+
 interface GalleryFiltersProps {
   filters: CardFilters;
   onChange: (patch: Partial<CardFilters>) => void;
   onReset: () => void;
+  versions?: VersionsFilter | undefined;
+  /** Le champ de recherche, pour que la loupe qui ouvre ces filtres y mette le focus. */
+  fieldRef?: RefObject<HTMLInputElement | null> | undefined;
+  /** Échap dans le champ de recherche vide : replier la recherche. */
+  onClose?: (() => void) | undefined;
 }
 
 /**
  * Filtres de la galerie : une barre de recherche (son libellé en indication dans le champ) et
- * le bouton des filtres (entonnoir) qui déplie couleur, rareté, type et coût de mana.
+ * le bouton des filtres (entonnoir) qui déplie couleur, rareté, type et coût de mana, puis
+ * « Toutes les versions » quand l'extension a des versions masquées.
  */
-export function GalleryFilters({ filters, onChange, onReset }: GalleryFiltersProps) {
+export function GalleryFilters({
+  filters,
+  onChange,
+  onReset,
+  versions,
+  fieldRef,
+  onClose,
+}: GalleryFiltersProps) {
   const searchId = useId();
   const panelId = useId();
   const manaLabel = (v: number) => (v === MAX_MANA_VALUE_FILTER ? `${String(v)}+` : String(v));
@@ -93,11 +119,22 @@ export function GalleryFilters({ filters, onChange, onReset }: GalleryFiltersPro
           </svg>
           <input
             id={searchId}
+            ref={fieldRef}
             type="search"
             placeholder="Rechercher une carte"
             value={filters.query}
             onChange={(e) => {
               onChange({ query: e.target.value });
+            }}
+            onKeyDown={(e) => {
+              onSearchEscape(
+                e,
+                filters.query,
+                () => {
+                  onChange({ query: '' });
+                },
+                () => onClose?.(),
+              );
             }}
           />
         </label>
@@ -175,6 +212,23 @@ export function GalleryFilters({ filters, onChange, onReset }: GalleryFiltersPro
             onChange({ manaValues });
           }}
         />
+        {/* Sans version masquée, rien à montrer de plus : pas de filtre. « Effacer les filtres »
+            ne le touche pas : c'est un réglage gardé sur l'appareil, pour toutes les extensions. */}
+        {versions !== undefined && versions.hidden > 0 && (
+          <fieldset className="chips">
+            <legend>Versions</legend>
+            <label className="chip" title={VERSIONS_HINT}>
+              <input
+                type="checkbox"
+                checked={versions.all}
+                onChange={(e) => {
+                  versions.onChange(e.target.checked);
+                }}
+              />
+              Toutes les versions (+ {versions.hidden})
+            </label>
+          </fieldset>
+        )}
       </div>
       {/* Rien à effacer tant qu'aucun filtre ni aucune recherche n'est en cours. */}
       {(active > 0 || filters.query.trim() !== '') && (

@@ -130,6 +130,23 @@ describe('impression principale ou variante', () => {
     );
   });
 
+  it('regroupe une carte française et ses variantes restées en anglais, marquées ou non', () => {
+    // Extension vue en français : la carte de base existe en français, ses variantes seulement
+    // en anglais. Ni la langue, ni le nom imprimé, ni la marque « dans les boosters » ne
+    // changent le groupe : le texte de règles (oracleId) est le même.
+    const cartes = [
+      impression('ours-fr', 'ours', '12', { lang: 'fr', printedName: 'Ours', booster: false }),
+      impression('ours-scene-en', 'ours', '205', { lang: 'en', borderColor: 'borderless' }),
+      impression('ours-hoard-en', 'ours', '230', { lang: 'en', booster: false }),
+    ];
+    expect(impressions(cartes)).toEqual({
+      'ours-fr': 'main',
+      'ours-scene-en': 'variant',
+      'ours-hoard-en': 'variant',
+    });
+    expect(impressions([...cartes].reverse())).toEqual(impressions(cartes));
+  });
+
   it('ignore les jetons et cartes d’illustration', () => {
     const cartes = [
       impression('ours', 'ours', '12'),

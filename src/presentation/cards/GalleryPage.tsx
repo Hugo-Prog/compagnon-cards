@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { displayName, frontImages, type Card } from '../../domain/cards/card';
@@ -12,10 +12,11 @@ import { formatShortDate } from '../format';
 import { useCollectionStore, useServices } from '../app/services';
 import { quantityOf, type Pool } from '../../domain/collection/pool';
 import { GalleryFilters } from './GalleryFilters';
-import { useSetCards } from './use-set-cards';
+import { useGalleryCards } from './use-set-cards';
+import { setAllVersions } from './all-versions';
 import { cardPath, poolPath } from '../app/paths';
 import { useExtensionContext } from './ExtensionLayout';
-import { toggleFavoriteCard, useSetFavorites } from '../backdrop/backdrop-favorites';
+import { loadFavorites, toggleFavoriteCard, useSetFavorites } from '../backdrop/backdrop-favorites';
 import { CardZoom } from './CardZoom';
 import { loadBannerPrefs, updateBannerPrefs } from '../banner/banner-prefs';
 import {
@@ -27,16 +28,16 @@ import { ImageQueueProvider } from '../backdrop/ImageQueueProvider';
 import { useCardZoom } from './card-zoom';
 
 /**
- * Onglet « Galerie » d'une extension : toutes ses cartes, filtrables. Deux modes changent ce que
- * fait un toucher sur une carte : l'ajout à un lot, et le choix des cartes représentatives. Pour
- * choisir un fond (étoiler ses favorites, choisir la carte du bandeau), la grille ne montre que
- * les illustrations, avec leur artiste et leur copyright.
+ * Onglet « Galerie » d'une extension : ses cartes, filtrables, une seule impression par version
+ * (voir `useGalleryCards`). Deux modes changent ce que fait un toucher sur une carte : l'ajout à
+ * un lot, et le choix des cartes représentatives. Pour choisir un fond (étoiler ses favorites,
+ * choisir la carte du bandeau), la grille ne montre que les illustrations, avec leur artiste et
+ * leur copyright.
  */
 export function GalleryPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
   const { cardsStore, collectionStore } = useServices();
-  const { entry, filters, visible, setInfo } = useSetCards(setCode);
-  const { searchOpen, picking, setPicking } = useExtensionContext();
+  const { searchOpen, searchField, closeSearch, picking, setPicking } = useExtensionContext();
   const representatives = useSetFavorites(setCode);
   const zoom = useCardZoom();
   // La carte déjà choisie pour le bandeau : un liseré l'entoure quand on en choisit une autre.
@@ -45,19 +46,6 @@ export function GalleryPage() {
     () => (picking === 'chosen' ? (loadBannerPrefs()[setCode]?.card ?? null) : null),
     [picking, setCode],
   );
-  const illustrations = picking !== null;
-  const setName = setInfo?.name ?? setCode.toUpperCase();
-  // Le copyright des illustrations seules affichées (les cartes entières portent le leur).
-  const allCards = entry?.status === 'ready' ? entry.cards : undefined;
-  const copyright = useMemo(() => {
-    if (!illustrations || !allCards) return undefined;
-    const set = { code: setCode, name: setName };
-    const universesBeyond = isUniversesBeyondSet(allCards, set);
-    const shown = visible.filter((c) => illustrationOf(c) !== undefined);
-    return shown.length > 0
-      ? mergeCopyrights(shown.map((c) => cardCopyright(c, set, universesBeyond)))
-      : undefined;
-  }, [illustrations, allCards, visible, setCode, setName]);
   // Mode « ajouter à mon lot » : un toucher sur une carte l'ajoute au lot au lieu d'ouvrir sa fiche.
   const [searchParams] = useSearchParams();
   const addingTo = useCollectionStore((s) =>
@@ -68,6 +56,40 @@ export function GalleryPage() {
         (p.set === setCode || p.extraSets.includes(setCode)),
     ),
   );
+  // Les favorites déjà étoilées à l'ouverture du mode. Relues à ce moment-là, et non suivies :
+  // une tuile ne disparaît pas sous le doigt quand on retire son étoile.
+  const starredAtOpening = useMemo(
+    () => (picking === 'favorites' ? (loadFavorites()[setCode] ?? []) : []),
+    [picking, setCode],
+  );
+  // Ce que le mode en cours montre sur une tuile reste à l'écran, même pour une version masquée
+  // par défaut : la quantité déjà dans le lot qu'on remplit, l'étoile d'une favorite, le liseré
+  // de la carte du bandeau.
+  const pinned = useCallback(
+    (card: Card) => {
+      if (addingTo && quantityOf(addingTo.cards, card.id) > 0) return true;
+      const key = backdropKey(card);
+      return starredAtOpening.includes(key) || chosenCard === key;
+    },
+    [addingTo, starredAtOpening, chosenCard],
+  );
+  const { entry, filters, shown, total, hiddenCount, allVersions, setInfo } = useGalleryCards(
+    setCode,
+    pinned,
+  );
+  const illustrations = picking !== null;
+  const setName = setInfo?.name ?? setCode.toUpperCase();
+  // Le copyright des illustrations seules affichées (les cartes entières portent le leur).
+  const allCards = entry?.status === 'ready' ? entry.cards : undefined;
+  const copyright = useMemo(() => {
+    if (!illustrations || !allCards) return undefined;
+    const set = { code: setCode, name: setName };
+    const universesBeyond = isUniversesBeyondSet(allCards, set);
+    const illustrated = shown.filter((c) => illustrationOf(c) !== undefined);
+    return illustrated.length > 0
+      ? mergeCopyrights(illustrated.map((c) => cardCopyright(c, set, universesBeyond)))
+      : undefined;
+  }, [illustrations, allCards, shown, setCode, setName]);
 
   // Dernière carte ajoutée en mode ajout, pour l'annoncer et pouvoir l'annuler.
   const [lastAdded, setLastAdded] = useState<Card | null>(null);
@@ -154,23 +176,27 @@ export function GalleryPage() {
               onReset={() => {
                 cardsStore.getState().resetFilters(setCode);
               }}
+              versions={{ hidden: hiddenCount, all: allVersions, onChange: setAllVersions }}
+              fieldRef={searchField}
+              onClose={closeSearch}
             />
           )}
           <div className="gallery__barre-compte">
+            {/* Le compteur compte ce qui est affichable : sans les versions masquées. */}
             <p className="gallery__count" aria-live="polite">
-              {visible.length} carte{visible.length > 1 ? 's' : ''} sur {entry.cards.length}
+              {shown.length} carte{shown.length > 1 ? 's' : ''} sur {total}
             </p>
             {/* Le zoom règle la taille des cartes entières, pas celle des illustrations. */}
             {!illustrations && <CardZoom />}
           </div>
-          {visible.length === 0 ? (
+          {shown.length === 0 ? (
             <p>Aucune carte ne correspond à ces filtres.</p>
           ) : illustrations ? (
             <>
               {/* Une file pour toute la grille : 6 images à la fois, dans l'ordre de l'écran. */}
               <ImageQueueProvider>
                 <ul className="illustrations" aria-label={`Illustrations de ${setName}`}>
-                  {visible.map((card) => {
+                  {shown.map((card) => {
                     const key = backdropKey(card);
                     const name = displayName(card);
                     return picking === 'favorites' ? (
@@ -204,7 +230,7 @@ export function GalleryPage() {
             </>
           ) : (
             <ul className="gallery__grid" data-zoom={zoom}>
-              {visible.map((card) => (
+              {shown.map((card) => (
                 <GalleryItem key={card.id} card={card} addingTo={addingTo} onAdd={add} />
               ))}
             </ul>

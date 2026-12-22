@@ -132,4 +132,68 @@ describe('createLoadSetCards', () => {
     expect(result.cards[0]?.id).toBe('neuve');
     expect(store.entries.tst?.format).toBe(CARDS_FORMAT);
   });
+
+  it('renouvelle un cache du format 3 : la marque « dans les boosters » a changé de sens', async () => {
+    // Depuis le format 4, la marque d'une carte française vaut aussi celle de son impression
+    // anglaise. Le cache est renouvelé au format courant (5 : voir plus bas).
+    expect(CARDS_FORMAT).toBe(5);
+    const fetchSetCards = vi.fn(() => Promise.resolve([makeCard({ id: 'neuve', booster: true })]));
+    const store = memoryStore({
+      tst: {
+        cards: [makeCard({ id: 'vieille', lang: 'fr', booster: false })],
+        fetchedAt: maintenant,
+        format: 3,
+      },
+    });
+    const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
+
+    expect(fetchSetCards).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ source: 'network', cards: [{ id: 'neuve', booster: true }] });
+    expect(store.entries.tst?.format).toBe(5);
+  });
+
+  it('sert hors ligne un cache du format 3, faute de mieux', async () => {
+    const store = memoryStore({
+      tst: { cards: [makeCard({ id: 'vieille' })], fetchedAt: maintenant, format: 3 },
+    });
+    const result = await createLoadSetCards({
+      catalog: { fetchSetCards: () => Promise.reject(new Error('hors ligne')) },
+      store,
+      clock,
+    })('tst');
+
+    expect(result).toMatchObject({ source: 'stale-cache', cards: [{ id: 'vieille' }] });
+  });
+
+  it('renouvelle un cache du format 4 : les cartes gagnent leur cadre et ses effets', async () => {
+    // Format 5 : de quoi reconnaître les impressions d'une même version (galerie).
+    expect(CARDS_FORMAT).toBe(5);
+    const fetchSetCards = vi.fn(() =>
+      Promise.resolve([makeCard({ id: 'neuve', frame: '2015', frameEffects: ['showcase'] })]),
+    );
+    const store = memoryStore({
+      tst: { cards: [makeCard({ id: 'vieille' })], fetchedAt: maintenant, format: 4 },
+    });
+    const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
+
+    expect(fetchSetCards).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      source: 'network',
+      cards: [{ id: 'neuve', frame: '2015', frameEffects: ['showcase'] }],
+    });
+    expect(store.entries.tst?.format).toBe(5);
+  });
+
+  it('sert hors ligne un cache du format 4, faute de mieux', async () => {
+    const store = memoryStore({
+      tst: { cards: [makeCard({ id: 'vieille' })], fetchedAt: maintenant, format: 4 },
+    });
+    const result = await createLoadSetCards({
+      catalog: { fetchSetCards: () => Promise.reject(new Error('hors ligne')) },
+      store,
+      clock,
+    })('tst');
+
+    expect(result).toMatchObject({ source: 'stale-cache', cards: [{ id: 'vieille' }] });
+  });
 });

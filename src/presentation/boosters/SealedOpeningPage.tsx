@@ -122,6 +122,10 @@ export function SealedOpeningPage() {
     case 'no-profile':
       message = 'La composition des boosters de cette extension n’est plus décrite.';
       break;
+    case 'empty':
+      message =
+        'Ce lot simulé est vide : il n’y a pas de boosters à rouvrir. Tu peux le supprimer, puis lancer un nouveau scellé simulé depuis « Mes cartes ».';
+      break;
     case 'changed':
       message =
         'Ces boosters ne peuvent plus être rouverts à l’identique : la liste des cartes de l’extension a changé depuis l’ouverture, ou le lot a été modifié. Les cartes restent dans le lot.';

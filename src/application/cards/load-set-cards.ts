@@ -26,10 +26,13 @@ export interface LoadSetCardsDependencies {
 
 /**
  * Version du format des cartes gardées en cache. À augmenter quand une carte gagne un
- * champ utile (2 : nom de collection, 14 décembre 2026 ; 3 : image du dos, 21 décembre 2026) :
- * les caches plus anciens sont alors renouvelés au prochain chargement en ligne.
+ * champ utile ou qu'un champ change de sens (2 : nom de collection, 14 décembre 2026 ; 3 : image
+ * du dos, 21 décembre 2026 ; 4 : la marque « dans les boosters » d'une carte française vaut
+ * aussi celle de son impression anglaise, 21 décembre 2026 ; 5 : cadre, effets du cadre et carte
+ * sans texte, pour reconnaître les impressions d'une même version, 22 décembre 2026) : les
+ * caches plus anciens sont alors renouvelés au prochain chargement en ligne.
  */
-export const CARDS_FORMAT = 3;
+export const CARDS_FORMAT = 5;
 
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {

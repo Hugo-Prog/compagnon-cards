@@ -1,12 +1,16 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LoadSetCards, LoadSetCardsResult } from '../../application/cards/load-set-cards';
+import { createPoolUseCases, type PoolUseCases } from '../../application/collection/pools';
 import { makeCard, makeSet } from '../../test/fixtures';
+import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
 import { makeServices, renderRoute } from '../../test/render-app';
+import { createCollectionStore } from '../collection/collection-store';
 import { createSetsStore } from '../sets/sets-store';
 import { createCardsStore } from './cards-store';
-import { reloadFavorites } from '../backdrop/backdrop-favorites';
+import { reloadFavorites, storeFavorites } from '../backdrop/backdrop-favorites';
+import { reloadAllVersions } from './all-versions';
 import { reloadCardZoom } from './card-zoom';
 import type { Card } from '../../domain/cards/card';
 import { defaultBannerPrefs, storeBannerPrefs } from '../banner/banner-prefs';
@@ -125,6 +129,112 @@ describe('GalleryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
     expect(screen.getByText('3 cartes sur 3')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).not.toBeInTheDocument();
+  });
+
+  it('met le focus dans la recherche que la loupe déplie, et le rend à la loupe en la repliant', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    const loupe = screen.getByRole('button', { name: 'Recherche et filtres' });
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+
+    // Le champ a le focus dès le clic : on tape sans le toucher.
+    await user.click(loupe);
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher une carte' });
+    expect(champ).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('ours');
+    expect(champ).toHaveValue('ours');
+    expect(screen.getByText('1 carte sur 3')).toBeVisible();
+
+    // Échap vide d'abord la recherche, le focus toujours dans le champ…
+    await user.keyboard('{Escape}');
+    expect(champ).toHaveValue('');
+    expect(champ).toHaveFocus();
+    expect(screen.getByText('3 cartes sur 3')).toBeVisible();
+    // … puis la replie : le focus revient à la loupe.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(loupe).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+
+    // La loupe la rouvre puis la replie de même.
+    await user.click(loupe);
+    expect(screen.getByRole('searchbox', { name: 'Rechercher une carte' })).toHaveFocus();
+    await user.click(loupe);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(loupe).toHaveFocus();
+  });
+
+  it('laisse la loupe inactive pendant le chargement des cartes, puis elle met le focus dans le champ', async () => {
+    const user = userEvent.setup();
+    // Première visite sur un réseau lent : les cartes n'arrivent que quand on le décide.
+    let arriver: (cartes: LoadSetCardsResult) => void = () => undefined;
+    renderGallery(
+      () =>
+        new Promise<LoadSetCardsResult>((resolve) => {
+          arriver = resolve;
+        }),
+    );
+    expect(screen.getByText('Chargement des cartes…')).toBeVisible();
+    const loupe = screen.getByRole('button', { name: 'Recherche et filtres' });
+    expect(loupe).toBeDisabled();
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+
+    // La toucher ne déplie rien : pas de recherche ouverte sans champ, que le toucher suivant
+    // replierait au lieu d'y mettre le focus.
+    await user.click(loupe);
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+
+    act(() => {
+      arriver(result());
+    });
+    expect(await screen.findByText('3 cartes sur 3')).toBeVisible();
+    expect(loupe).toBeEnabled();
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+
+    // Les cartes là, le premier toucher ouvre la recherche, le focus dans son champ.
+    await user.click(loupe);
+    expect(screen.getByRole('searchbox', { name: 'Rechercher une carte' })).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('ours');
+    expect(screen.getByText('1 carte sur 3')).toBeVisible();
+  });
+
+  it('laisse la loupe inactive quand les cartes ne se chargent pas', async () => {
+    renderGallery(() => Promise.reject(new Error('hors ligne')));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Recherche et filtres' })).toBeDisabled();
+  });
+
+  it('garde la recherche dépliée tant qu’un filtre est en cours : la loupe ramène le focus au champ', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    const loupe = screen.getByRole('button', { name: 'Recherche et filtres' });
+    await user.click(loupe);
+    await user.click(screen.getByRole('button', { name: 'Filtres' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Rouge' }));
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher une carte' });
+    expect(champ).not.toHaveFocus();
+
+    // Rien à replier : le filtre retient la recherche, la loupe y remet le focus.
+    await user.click(loupe);
+    expect(champ).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('1 carte sur 3')).toBeVisible();
+    // Échap dans le champ vide ne la replie pas non plus, et ne touche pas au filtre.
+    await user.keyboard('{Escape}');
+    expect(champ).toHaveFocus();
+    expect(screen.getByText('1 carte sur 3')).toBeVisible();
+
+    // Le filtre effacé, la loupe replie la recherche et reprend le focus.
+    await user.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
+    await user.click(loupe);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(loupe).toHaveFocus();
   });
 
   it('cherche par nom français ou anglais, et filtre par rareté et coût', async () => {
@@ -429,5 +539,259 @@ describe('GalleryPage', () => {
     expect(
       screen.getByRole('button', { name: 'Mettre dans le bandeau : Éclair' }),
     ).not.toHaveAttribute('aria-current');
+  });
+});
+
+/**
+ * Le cas vu par Hugo : deux plaines en français, chacune doublée, plus loin dans la
+ * numérotation, d'une impression brillante qui n'existe qu'en anglais (même illustration, même
+ * cadre). Et une carte restée en anglais, avec sa vraie variante à cadre étendu.
+ */
+const courante = { frame: '2015', borderColor: 'black', fullArt: false };
+const plaine = {
+  ...courante,
+  oracleId: 'oracle-plaine',
+  name: 'Plains',
+  typeLine: 'Basic Land — Plains',
+  colors: [],
+  manaCost: undefined,
+  cmc: 0,
+};
+const tour = { ...courante, oracleId: 'oracle-tour', name: 'White Tower', illustrationId: 'tour' };
+const versions: Card[] = [
+  makeCard({ ...tour, id: 'tour-49', collectorNumber: '49' }),
+  makeCard({ ...tour, id: 'tour-120', collectorNumber: '120', frameEffects: ['extendedart'] }),
+  makeCard({
+    ...plaine,
+    id: 'plaine-307',
+    collectorNumber: '307',
+    lang: 'fr',
+    printedName: 'Plaine',
+    illustrationId: 'pics',
+  }),
+  makeCard({
+    ...plaine,
+    id: 'plaine-317',
+    collectorNumber: '317',
+    lang: 'fr',
+    printedName: 'Plaine',
+    illustrationId: 'coupole',
+  }),
+  makeCard({ ...plaine, id: 'plains-482', collectorNumber: '482', illustrationId: 'pics' }),
+  makeCard({ ...plaine, id: 'plains-559', collectorNumber: '559', illustrationId: 'coupole' }),
+].map((c) => ({ ...c, images: imagesOf(c.id) }));
+
+/** La galerie des versions, avec les lots que `prepare` crée (réels ou simulés). */
+async function renderVersions(
+  prepare?: (pools: PoolUseCases) => Promise<void>,
+  path = '/extensions/tst',
+) {
+  const pools = createPoolUseCases({
+    store: new MemoryPoolStore(),
+    clock: { now: () => new Date(2026, 11, 22, 10) },
+    ids: sequentialIds(),
+  });
+  await prepare?.(pools);
+  const setsStore = createSetsStore(() =>
+    Promise.resolve({
+      sets: [makeSet({ code: 'tst', name: 'Terres de Test' })],
+      fetchedAt: new Date(),
+      source: 'cache',
+    }),
+  );
+  return renderRoute(
+    path,
+    makeServices({
+      cardsStore: createCardsStore(() => Promise.resolve(result({ cards: versions }))),
+      collectionStore: createCollectionStore(pools),
+      setsStore,
+    }),
+  );
+}
+
+/** Les numéros de collection des cartes affichées, dans l'ordre de la grille. */
+const numeros = () =>
+  within(screen.getByRole('list'))
+    .getAllByRole('link')
+    .map((lien) => lien.getAttribute('href')?.split('/').pop());
+
+/** Déplie la recherche, puis ses filtres. */
+async function ouvrirFiltres(user: UserEvent) {
+  await user.click(screen.getByRole('button', { name: 'Recherche et filtres' }));
+  await user.click(screen.getByRole('button', { name: /^Filtres/ }));
+}
+
+describe('GalleryPage : une impression par version', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    reloadAllVersions();
+    reloadFavorites();
+  });
+  afterEach(() => {
+    localStorage.clear();
+    reloadAllVersions();
+    reloadFavorites();
+  });
+
+  it('ne montre que l’impression française d’une carte doublée en anglais brillant', async () => {
+    await renderVersions();
+    // Le compteur compte ce qui est affichable : les deux doubles n'en font pas partie.
+    expect(await screen.findByText('4 cartes sur 4')).toBeVisible();
+    // Les deux plaines (illustrations différentes) restent, comme la variante à cadre étendu.
+    expect(numeros()).toEqual(['49', '120', '307', '317']);
+    expect(screen.getAllByRole('img', { name: 'Plaine' })).toHaveLength(2);
+    expect(screen.queryByRole('img', { name: 'Plains' })).toBeNull();
+  });
+
+  it('montre toutes les versions avec le filtre, et s’en souvient sur l’appareil', async () => {
+    const user = userEvent.setup();
+    await renderVersions();
+    await screen.findByText('4 cartes sur 4');
+    await ouvrirFiltres(user);
+
+    // À côté des autres filtres, avec le nombre de versions qu'il ajoute.
+    const toutes = screen.getByRole('checkbox', { name: 'Toutes les versions (+ 2)' });
+    expect(toutes).not.toBeChecked();
+    expect(toutes.closest('fieldset')).toHaveTextContent(/^Versions/);
+    expect(toutes.closest('.gallery-filters__panel')).not.toBeNull();
+
+    await user.click(toutes);
+    expect(toutes).toBeChecked();
+    expect(screen.getByText('6 cartes sur 6')).toBeVisible();
+    expect(numeros()).toEqual(['49', '120', '307', '317', '482', '559']);
+    expect(screen.getAllByRole('img', { name: 'Plains' })).toHaveLength(2);
+    expect(localStorage.getItem('compagnon-cards.toutes-versions')).toBe('oui');
+    // Ce n'est pas un filtre de l'extension : ni compté, ni effacé avec eux.
+    expect(screen.getByRole('button', { name: 'Filtres' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).toBeNull();
+
+    // Le filtre reste là, avec le même nombre, pour revenir à une impression par version.
+    await user.click(screen.getByRole('checkbox', { name: 'Toutes les versions (+ 2)' }));
+    expect(screen.getByText('4 cartes sur 4')).toBeVisible();
+    expect(numeros()).toEqual(['49', '120', '307', '317']);
+    expect(localStorage.getItem('compagnon-cards.toutes-versions')).toBeNull();
+  });
+
+  it('relit le réglage gardé sur l’appareil', async () => {
+    localStorage.setItem('compagnon-cards.toutes-versions', 'oui');
+    reloadAllVersions();
+    const user = userEvent.setup();
+    await renderVersions();
+    expect(await screen.findByText('6 cartes sur 6')).toBeVisible();
+    await ouvrirFiltres(user);
+    expect(screen.getByRole('checkbox', { name: 'Toutes les versions (+ 2)' })).toBeChecked();
+  });
+
+  it('n’affiche pas le filtre quand aucune version n’est masquée', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    await ouvrirFiltres(user);
+    expect(screen.getByRole('checkbox', { name: 'Rouge' })).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Toutes les versions/ })).toBeNull();
+    expect(screen.queryByText('Versions')).toBeNull();
+  });
+
+  it('combine les versions et les filtres : la recherche trouve la carte sous ses deux noms', async () => {
+    const user = userEvent.setup();
+    await renderVersions();
+    await screen.findByText('4 cartes sur 4');
+    await user.click(screen.getByRole('button', { name: 'Recherche et filtres' }));
+
+    // Le nom anglais trouve l'impression française gardée, pas son double masqué.
+    await user.type(screen.getByLabelText('Rechercher une carte'), 'plains');
+    expect(screen.getByText('2 cartes sur 4')).toBeVisible();
+    expect(numeros()).toEqual(['307', '317']);
+
+    await user.click(screen.getByRole('button', { name: /^Filtres/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Toutes les versions (+ 2)' }));
+    expect(screen.getByText('4 cartes sur 6')).toBeVisible();
+    expect(numeros()).toEqual(['307', '317', '482', '559']);
+  });
+
+  it('ne masque jamais une carte possédée, mais bien celle d’un lot simulé', async () => {
+    const user = userEvent.setup();
+    await renderVersions(async (pools) => {
+      const lot = await pools.create({ set: 'tst', name: 'Avant-première' });
+      await pools.add(lot.id, 'plains-482', 1);
+      // Les cartes d'un scellé simulé ne sont pas possédées.
+      const scelle = await pools.create({ set: 'tst', name: 'Scellé simulé', origin: 'virtual' });
+      await pools.add(scelle.id, 'plains-559', 1);
+    });
+    expect(await screen.findByText('5 cartes sur 5')).toBeVisible();
+    expect(numeros()).toEqual(['49', '120', '307', '317', '482']);
+    await ouvrirFiltres(user);
+    expect(screen.getByRole('checkbox', { name: 'Toutes les versions (+ 1)' })).toBeVisible();
+  });
+
+  it('garde à l’écran, en mode ajout, les cartes déjà dans le lot qu’on remplit', async () => {
+    await renderVersions(async (pools) => {
+      const scelle = await pools.create({ set: 'tst', name: 'Scellé simulé', origin: 'virtual' });
+      await pools.add(scelle.id, 'plains-559', 2);
+    }, '/extensions/tst?ajouter=lot-1');
+    expect(await screen.findByText(/Ajout au lot « Scellé simulé »/)).toBeVisible();
+    // La quantité déjà saisie reste visible sur sa tuile ; l'autre double reste masqué.
+    expect(screen.getByText('5 cartes sur 5')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Ajouter Plains au lot (EN) : déjà ×2' }),
+    ).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /^Ajouter Plains au lot/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Ajouter Plaine au lot' })).toHaveLength(2);
+  });
+
+  it('ne montre qu’une illustration par version pour étoiler, sauf une favorite déjà étoilée', async () => {
+    // Une favorite étoilée avant que les doubles ne soient masqués : son étoile reste à portée.
+    storeFavorites({ tst: ['tst/482'] });
+    reloadFavorites();
+    const user = userEvent.setup();
+    await renderVersions();
+    await screen.findByText('4 cartes sur 4');
+    await ouvrirFavorites(user);
+
+    expect(screen.getByText(/1 favorite\b/)).toBeVisible();
+    expect(screen.getByText('5 cartes sur 5')).toBeVisible();
+    const grille = screen.getByRole('list', { name: 'Illustrations de Terres de Test' });
+    expect(within(grille).getAllByRole('button', { name: 'Favorite : Plaine' })).toHaveLength(2);
+    const etoilee = within(grille).getByRole('button', { name: 'Favorite : Plains' });
+    expect(etoilee).toHaveAttribute('aria-pressed', 'true');
+    expect(etoilee.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/art_crop/plains-482.jpg',
+    );
+
+    // Son étoile retirée, la tuile reste sous le doigt : un toucher de trop se rattrape.
+    await user.click(etoilee);
+    expect(screen.getByText(/0 favorite\b/)).toBeVisible();
+    expect(within(grille).getByRole('button', { name: 'Favorite : Plains' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByText('5 cartes sur 5')).toBeVisible();
+
+    // À la prochaine ouverture du mode, elle n'est plus qu'une version masquée comme une autre.
+    await user.click(screen.getByRole('button', { name: 'Terminé' }));
+    expect(await screen.findByText('4 cartes sur 4')).toBeVisible();
+    await ouvrirFavorites(user);
+    expect(screen.getByText('4 cartes sur 4')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Favorite : Plains' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Favorite : Plaine' })).toHaveLength(2);
+  });
+
+  it('entoure la carte choisie pour le bandeau, même si c’est une version masquée', async () => {
+    storeBannerPrefs({ tst: { ...defaultBannerPrefs(0), source: 'chosen', card: 'tst/559' } });
+    const user = userEvent.setup();
+    await renderVersions();
+    await screen.findByText('4 cartes sur 4');
+    await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Choisir une autre carte dans la galerie' }),
+    );
+    const grille = screen.getByRole('list', { name: 'Illustrations de Terres de Test' });
+    expect(
+      within(grille).getByRole('button', { name: 'Mettre dans le bandeau : Plains' }),
+    ).toHaveAttribute('aria-current', 'true');
+    expect(
+      within(grille).getAllByRole('button', { name: 'Mettre dans le bandeau : Plaine' }),
+    ).toHaveLength(2);
   });
 });

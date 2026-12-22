@@ -57,30 +57,66 @@ function byId(a: Card, b: Card): number {
 }
 
 /**
+ * Extensions dont Scryfall marque au moins une carte (hors jetons) « dans les boosters », parmi
+ * les cartes chargées. Dans ces extensions, la marque fait foi. Dans les autres, elle ne dit
+ * rien : pour une extension récente, ou pour ses impressions françaises, Scryfall peut laisser
+ * toutes les cartes à `booster: false`. Plutôt que d'ouvrir des boosters vides, toutes les
+ * cartes (hors jetons) d'une telle extension comptent alors, cartes réservées aux Collector
+ * Boosters comprises (comme le repli de `recurringNames`).
+ */
+export function boosterMarkedSets(cards: readonly Card[]): Set<string> {
+  const marked = new Set<string>();
+  for (const card of cards) {
+    if (card.booster && !isToken(card)) marked.add(card.set.toLowerCase());
+  }
+  return marked;
+}
+
+/**
+ * Ce qui se calcule une seule fois sur les cartes chargées, pour toutes les possibilités d'un
+ * tirage : l'impression (principale ou variante) de chaque carte, et les extensions où la
+ * marque « dans les boosters » de Scryfall fait foi.
+ */
+export interface CardIndex {
+  printings: ReadonlyMap<string, SlotPrinting>;
+  markedSets: ReadonlySet<string>;
+}
+
+/** Prépare l'index des cartes chargées (voir `CardIndex`). */
+export function indexCards(cards: readonly Card[]): CardIndex {
+  return { printings: printingsOf(cards), markedSets: boosterMarkedSets(cards) };
+}
+
+/**
  * Cartes qui peuvent sortir pour une possibilité d'emplacement : celles de la bonne extension
  * que Scryfall marque « dans les boosters », de la rareté, de la sorte, de l'impression
  * (principale ou variante), de la bordure, de l'illustration (intégrale ou non) et des numéros
- * demandés. Les jetons et cartes d'illustration ne comptent jamais. Elles sont rangées dans un
- * ordre fixe : la même graine tire les mêmes cartes, que l'extension vienne du réseau ou du
- * cache.
- * `printings` (calculé par `printingsOf` sur les mêmes cartes) évite de refaire ce calcul pour
- * chaque possibilité ; il est calculé ici s'il manque et que la possibilité en a besoin.
+ * demandés. Les jetons et cartes d'illustration ne comptent jamais. Si aucune carte de
+ * l'extension n'est marquée « dans les boosters », toutes ses cartes comptent (voir
+ * `boosterMarkedSets`). Elles sont rangées dans un ordre fixe : la même graine tire les mêmes
+ * cartes, que l'extension vienne du réseau ou du cache.
+ * `index` (calculé par `indexCards` sur les mêmes cartes) évite de refaire ses calculs pour
+ * chaque possibilité ; il est calculé ici s'il manque.
  */
 export function optionCandidates(
   option: SlotOption,
   profileSet: string,
   cards: readonly Card[],
-  printings?: ReadonlyMap<string, SlotPrinting>,
+  index: CardIndex = indexCards(cards),
 ): Card[] {
   const set = (option.set ?? profileSet).toLowerCase();
   const range = option.collectorNumbers;
-  const printingOf = option.printing === undefined ? undefined : (printings ?? printingsOf(cards));
+  // Sans aucune carte marquée dans cette extension, la marque ne trie rien.
+  const marked = index.markedSets.has(set);
   return cards
     .filter((card) => {
-      if (!card.booster || card.set.toLowerCase() !== set || isToken(card)) return false;
+      if (card.set.toLowerCase() !== set || isToken(card)) return false;
+      if (marked && !card.booster) return false;
       if (option.rarity !== undefined && !option.rarity.includes(card.rarity)) return false;
       if (option.filter !== undefined && !matchesFilter(card, option.filter)) return false;
-      if (printingOf !== undefined && printingOf.get(card.id) !== option.printing) return false;
+      if (option.printing !== undefined && index.printings.get(card.id) !== option.printing) {
+        return false;
+      }
       if (option.border !== undefined && !matchesBorder(card, option.border)) return false;
       if (option.fullArt !== undefined && (card.fullArt === true) !== option.fullArt) return false;
       if (range === undefined) return true;
@@ -107,10 +143,10 @@ export interface EmptyOption {
  * Elles sont ignorées à l'ouverture ; l'appli peut le signaler.
  */
 export function emptyOptions(profile: BoosterProfile, cards: readonly Card[]): EmptyOption[] {
-  const printings = printingsOf(cards);
+  const index = indexCards(cards);
   return profile.slots.flatMap((slot) =>
     slot.options
-      .filter((option) => optionCandidates(option, profile.set, cards, printings).length === 0)
+      .filter((option) => optionCandidates(option, profile.set, cards, index).length === 0)
       .map((option) => ({ slot: slot.label, option })),
   );
 }
@@ -138,10 +174,11 @@ interface PreparedSlot {
 
 /**
  * Prépare un tirage : les cartes de chaque possibilité, calculées une seule fois (impressions
- * principales et variantes comprises) pour tous les boosters ouverts d'un coup.
+ * principales et variantes, extensions sans marque « dans les boosters » comprises) pour tous
+ * les boosters ouverts d'un coup.
  */
 function prepareSlots(profile: BoosterProfile, cards: readonly Card[]): PreparedSlot[] {
-  const printings = printingsOf(cards);
+  const index = indexCards(cards);
   return profile.slots.map((slot) => ({
     label: slot.label,
     count: slot.count,
@@ -149,7 +186,7 @@ function prepareSlots(profile: BoosterProfile, cards: readonly Card[]): Prepared
       .map((option) => ({
         option,
         weight: option.weight,
-        cards: optionCandidates(option, profile.set, cards, printings),
+        cards: optionCandidates(option, profile.set, cards, index),
       }))
       .filter((o) => o.weight > 0 && o.cards.length > 0),
   }));

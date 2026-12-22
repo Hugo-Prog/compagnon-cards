@@ -19,7 +19,8 @@ import { SKIP_DELAY_MS } from './SealedOpeningPage';
 import { hasSeenGestureGuide, markGestureGuideSeen } from './gesture-guide';
 import { hasOpenedBooster, markBoosterOpened } from './opened-sets';
 import { CHARGE_FULL_MS, CHARGE_SHOW_MS } from './use-sachet-gestures';
-import { forgetSealedSessions } from './sealed-session';
+import { forgetSealedSessions, markOpened } from './sealed-session';
+import { EMPTY_BOOSTERS_MESSAGE } from './use-start-sealed';
 
 /*
  * Le scellé simulé, de « Mes cartes » à l'écran d'ouverture : une extension fictive « tst »
@@ -61,16 +62,18 @@ const cartes: Card[] = [
   ...[4, 5, 6, 7, 8, 9].map((n) => carte(n, 'common')),
 ];
 
-function preparer(options: { profile?: boolean; seed?: string } = {}) {
+function preparer(options: { profile?: boolean; seed?: string; cards?: Card[] } = {}) {
   const store = new MemoryPoolStore();
   const clock = { now: () => new Date(2026, 11, 21, 18, 30) };
   const pools = createPoolUseCases({ store, clock, ids: sequentialIds() });
   const hasProfile = options.profile !== false;
   let graines = 0;
+  // Les cartes chargées à chaque ouverture : un test peut les changer entre deux.
+  const chargees = { cartes: options.cards ?? cartes };
   const sealed: SealedUseCases = createSealedUseCases({
     openSealed: createOpenSealed({
       profileOf: (code) => (hasProfile && code === 'tst' ? profil : undefined),
-      loadCards: () => Promise.resolve(cartes),
+      loadCards: () => Promise.resolve(chargees.cartes),
       newSeed: () => {
         graines += 1;
         return options.seed ?? `graine-${String(graines)}`;
@@ -95,7 +98,7 @@ function preparer(options: { profile?: boolean; seed?: string } = {}) {
       }),
     ),
   });
-  return { services, pools, store, sealed };
+  return { services, pools, store, sealed, chargees };
 }
 
 beforeEach(() => {
@@ -193,6 +196,86 @@ describe('Nouveau lot dans Mes cartes', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Impossible d’ouvrir les boosters : les cartes de l’extension n’ont pas pu être chargées.',
     );
+  });
+});
+
+describe('boosters sans aucune carte', () => {
+  /** Des cartes auxquelles le profil ne répond pas : ni rare, ni mythique, ni commune. */
+  const sansReponse = [10, 11, 12].map((n) => carte(n, 'uncommon'));
+
+  it('ne crée pas de lot vide et dit pourquoi, sans quitter « Mes cartes »', async () => {
+    const { services, store } = preparer({ cards: sansReponse });
+    const user = userEvent.setup();
+    const { router } = renderRoute('/extensions/tst/mes-cartes', services);
+
+    await user.click(await screen.findByRole('button', { name: /Scellé simulé/ }));
+
+    const alerte = await screen.findByRole('alert');
+    expect(alerte).toHaveTextContent(EMPTY_BOOSTERS_MESSAGE);
+    expect(alerte).toHaveTextContent('Les boosters sont sortis vides');
+    expect(alerte).toHaveTextContent('Aucun lot n’a été créé.');
+    expect(store.pools.size).toBe(0);
+    expect(services.collectionStore.getState().pools).toEqual([]);
+    expect(router.state.location.pathname).toBe('/extensions/tst/mes-cartes');
+    // Le bouton reste utilisable pour réessayer.
+    expect(screen.getByRole('button', { name: /Scellé simulé/ })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+  });
+
+  it('ouvre des sachets pleins quand aucune carte n’est marquée « dans les boosters »', async () => {
+    // Extension récente vue en français : toutes ses impressions à `booster: false`.
+    const { services, store } = preparer({
+      cards: cartes.map((c) => ({ ...c, lang: 'fr', booster: false })),
+    });
+    const user = userEvent.setup();
+    renderRoute('/extensions/tst/mes-cartes', services);
+
+    await user.click(await screen.findByRole('button', { name: /Scellé simulé/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    expect(within(boosterActif()).getByText('Booster simulé · 4 cartes')).toBeVisible();
+    expect(store.pools.get('lot-1')?.cards.reduce((n, e) => n + e.qty, 0)).toBe(24);
+  });
+
+  it.each([
+    ['rien ne répond toujours au profil', sansReponse],
+    ['les cartes répondent maintenant au profil', cartes],
+  ])(
+    'ne montre aucun sachet pour un lot vide créé avant le garde-fou (%s)',
+    async (_cas, chargeesMaintenant) => {
+      const { services, pools } = preparer({ cards: chargeesMaintenant });
+      const vide = await pools.createSimulated({ set: 'tst', name: 'Vide', cards: [], seed: 'g' });
+      renderRoute(`/extensions/tst/scelle/${vide.id}`, services);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Ce lot simulé est vide : il n’y a pas de boosters à rouvrir. Tu peux le supprimer, puis lancer un nouveau scellé simulé depuis « Mes cartes ».',
+      );
+      expect(document.querySelectorAll('.sachet')).toHaveLength(0);
+      expect(screen.queryByRole('button', { name: 'Ouvrir' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Retour au lot' })).toHaveAttribute(
+        'href',
+        `/extensions/tst/mes-cartes/${vide.id}`,
+      );
+    },
+  );
+
+  it('dit, depuis le bilan, qu’une nouvelle ouverture sort vide, sans créer de lot', async () => {
+    const { services, store, sealed, chargees } = preparer();
+    const started = await sealed.start('tst');
+    if (started.kind !== 'started') throw new Error('scellé non commencé');
+    // Les 6 boosters sont déjà ouverts : l'écran montre le bilan.
+    for (let i = 0; i < 6; i += 1) markOpened(started.poolId, i);
+    const user = userEvent.setup();
+    const { router } = renderRoute(`/extensions/tst/scelle/${started.poolId}`, services);
+    const nouvelle = await screen.findByRole('button', { name: 'Nouvelle ouverture' });
+
+    chargees.cartes = sansReponse;
+    await user.click(nouvelle);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(EMPTY_BOOSTERS_MESSAGE);
+    expect(store.pools.size).toBe(1);
+    expect(router.state.location.pathname).toBe(`/extensions/tst/scelle/${started.poolId}`);
   });
 });
 

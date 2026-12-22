@@ -4,7 +4,9 @@ import { makeCard } from '../../test/fixtures';
 import { seededRandom } from '../recommendation/random';
 import { boosterSize, type BoosterProfile } from './booster-profile';
 import {
+  boosterMarkedSets,
   emptyOptions,
+  indexCards,
   matchesBorder,
   matchesFilter,
   openBooster,
@@ -343,6 +345,84 @@ describe('ouverture d’un booster', () => {
       'bonus2',
       'bonus3',
     ]);
+  });
+});
+
+describe('extension sans aucune carte marquée « dans les boosters »', () => {
+  /*
+   * Une extension récente vue en français : Scryfall a laissé toutes ses impressions à
+   * `booster: false`. La marque ne dit alors rien, et toutes ses cartes (hors jetons) comptent.
+   */
+  const SANS_MARQUE = CARTES.map((c) => ({ ...c, lang: 'fr', booster: false }));
+
+  it('reconnaît les extensions où la marque fait foi, sans compter les jetons', () => {
+    expect([...boosterMarkedSets(CARTES)].sort()).toEqual(['bon', 'tst']);
+    expect(boosterMarkedSets(SANS_MARQUE).size).toBe(0);
+    // Un jeton marqué « booster » ne suffit pas : il ne sort jamais d'un emplacement.
+    const jetonMarque = [...SANS_MARQUE, { ...jeton, id: 'jeton-marque', booster: true }];
+    expect(boosterMarkedSets(jetonMarque).size).toBe(0);
+    // Le code de l'extension se compare sans tenir compte de la casse.
+    expect([...boosterMarkedSets([carte('x', 'common', { set: 'TST' })])]).toEqual(['tst']);
+  });
+
+  it('remplit quand même chaque emplacement, au lieu d’ouvrir des boosters vides', () => {
+    expect(emptyOptions(PROFIL, SANS_MARQUE)).toEqual([]);
+    for (const booster of openBoosters(PROFIL, SANS_MARQUE, 'vf', 6)) {
+      expect(booster).toHaveLength(boosterSize(PROFIL));
+      expect(booster.filter((c) => c.slot === 'Communes')).toHaveLength(6);
+      // Les jetons restent exclus.
+      expect(booster.map((c) => c.cardId)).not.toContain('jeton');
+    }
+  });
+
+  it('prend alors toutes les cartes de l’extension, hors jetons, avec les filtres habituels', () => {
+    const ids = (option: { weight: number; rarity?: Rarity[] }) =>
+      optionCandidates(option, 'tst', SANS_MARQUE).map((c) => c.id);
+    // La carte « promo » compte aussi : rien ne la distingue plus des autres rares.
+    expect(ids({ weight: 1, rarity: ['rare'] })).toEqual(['promo', 'r1', 'r2', 'r3', 'r4']);
+    expect(ids({ weight: 1, rarity: ['mythic'] })).toEqual(['m1', 'm2']);
+    expect(ids({ weight: 1 })).not.toContain('jeton');
+  });
+
+  it('se décide extension par extension : la feuille bonus sans marque, pas l’extension', () => {
+    // L'extension principale est marquée ; sa feuille bonus (« bon ») ne l'est pas du tout.
+    const cartes = CARTES.map((c) => (c.set === 'bon' ? { ...c, booster: false } : c));
+    expect([...boosterMarkedSets(cartes)]).toEqual(['tst']);
+    expect(optionCandidates({ weight: 1, set: 'bon' }, 'tst', cartes).map((c) => c.id)).toEqual([
+      'bonus1',
+      'bonus2',
+      'bonus3',
+    ]);
+    // Dans l'extension principale, la marque fait toujours foi : « promo » ne sort pas.
+    expect(
+      optionCandidates({ weight: 1, rarity: ['rare'] }, 'tst', cartes).map((c) => c.id),
+    ).toEqual(['r1', 'r2', 'r3', 'r4']);
+    expect(emptyOptions(PROFIL, cartes)).toEqual([]);
+  });
+
+  it('garde la marque dès qu’une seule carte de l’extension la porte', () => {
+    // Impressions françaises sans marque, une seule carte restée en anglais et marquée :
+    // la marque fait foi, seule cette carte sort (le cache se renouvelle ensuite en ligne).
+    const cartes = SANS_MARQUE.map((c) =>
+      c.id === 'r1' ? { ...c, lang: 'en', booster: true } : c,
+    );
+    expect(
+      optionCandidates({ weight: 1, rarity: ['rare'] }, 'tst', cartes).map((c) => c.id),
+    ).toEqual(['r1']);
+    expect(optionCandidates({ weight: 1, rarity: ['common'] }, 'tst', cartes)).toEqual([]);
+  });
+
+  it('rejoue la même ouverture avec la même graine, et accepte un index déjà calculé', () => {
+    expect(openBoosters(PROFIL, SANS_MARQUE, 'vf', 2)).toEqual(
+      openBoosters(PROFIL, [...SANS_MARQUE].reverse(), 'vf', 2),
+    );
+    const index = indexCards(SANS_MARQUE);
+    expect(index.markedSets.size).toBe(0);
+    expect(index.printings.get('r1')).toBe('main');
+    const option = { weight: 1, rarity: ['uncommon' as const] };
+    expect(optionCandidates(option, 'tst', SANS_MARQUE, index)).toEqual(
+      optionCandidates(option, 'tst', SANS_MARQUE),
+    );
   });
 });
 

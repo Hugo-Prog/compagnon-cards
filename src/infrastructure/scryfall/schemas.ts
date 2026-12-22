@@ -101,6 +101,15 @@ export const scryfallCardSchema = z.object({
   border_color: z.string().optional(),
   full_art: z.boolean().optional(),
   illustration_id: z.string().optional(),
+  /*
+   * Ce qui distingue les versions d'une même carte : cadre (« 2015 », « 1997 »…), effets du
+   * cadre (« showcase », « extendedart »…), carte sans texte, numéros allumés d'une attraction.
+   * Une valeur inattendue est ignorée (`catch`) : elle ne doit pas écarter la carte entière.
+   */
+  frame: z.string().optional().catch(undefined),
+  frame_effects: z.array(z.string()).optional().catch(undefined),
+  textless: z.boolean().optional().catch(undefined),
+  attraction_lights: z.array(z.number()).optional().catch(undefined),
   layout: z.string(),
   /** « highres_scan », « lowres », « placeholder » ou « missing ». */
   image_status: z.string().optional(),

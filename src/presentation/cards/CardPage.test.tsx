@@ -1,10 +1,11 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Card } from '../../domain/cards/card';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import { makeCard } from '../../test/fixtures';
 import { makeServices, never, renderRoute } from '../../test/render-app';
+import { reloadAllVersions } from './all-versions';
 import { createCardsStore } from './cards-store';
 
 const vol: KeywordDefinition = {
@@ -211,6 +212,70 @@ describe('CardPage', () => {
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(await screen.findByText('Loyauté : 4')).toBeInTheDocument();
+  });
+
+  describe('parmi les versions d’une carte', () => {
+    afterEach(() => {
+      localStorage.clear();
+      reloadAllVersions();
+    });
+
+    // La plaine n° 2, en français, a un double brillant en anglais : le n° 3, que la galerie
+    // masque. Le n° 4 est une autre carte.
+    const courante = {
+      oracleId: 'oracle-plaine',
+      illustrationId: 'pics',
+      frame: '2015',
+      borderColor: 'black',
+      fullArt: false,
+    };
+    const avecDouble: Card[] = [
+      ours,
+      makeCard({
+        ...courante,
+        id: 'p2',
+        collectorNumber: '2',
+        lang: 'fr',
+        name: 'Plains',
+        printedName: 'Plaine',
+      }),
+      makeCard({ ...courante, id: 'p3', collectorNumber: '3', name: 'Plains' }),
+      makeCard({ id: 'c4', collectorNumber: '4', name: 'Walker', oracleId: 'oracle-walker' }),
+    ];
+    const voisines = () =>
+      within(screen.getByRole('navigation', { name: 'Cartes voisines' }))
+        .getAllByRole('link')
+        .map((lien) => lien.getAttribute('href'));
+
+    it('saute les versions que la galerie masque', async () => {
+      const { router } = renderCard('2', avecDouble);
+      expect(await screen.findByRole('heading', { level: 2, name: 'Plaine' })).toBeVisible();
+      expect(voisines()).toEqual(['/extensions/tst/cartes/1', '/extensions/tst/cartes/4']);
+
+      // Les flèches du clavier suivent les mêmes voisines.
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Walker, en anglais' }),
+      ).toBeVisible();
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/4');
+      expect(voisines()).toEqual(['/extensions/tst/cartes/2']);
+    });
+
+    it('garde ses voisines à une version masquée, ouverte par son adresse', async () => {
+      renderCard('3', avecDouble);
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Plains, en anglais' }),
+      ).toBeVisible();
+      expect(voisines()).toEqual(['/extensions/tst/cartes/2', '/extensions/tst/cartes/4']);
+    });
+
+    it('passe par toutes les versions quand la galerie les montre toutes', async () => {
+      localStorage.setItem('compagnon-cards.toutes-versions', 'oui');
+      reloadAllVersions();
+      renderCard('2', avecDouble);
+      expect(await screen.findByRole('heading', { level: 2, name: 'Plaine' })).toBeVisible();
+      expect(voisines()).toEqual(['/extensions/tst/cartes/1', '/extensions/tst/cartes/3']);
+    });
   });
 
   it('signale une carte introuvable', async () => {
