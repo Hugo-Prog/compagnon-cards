@@ -9816,72 +9816,66 @@ html:has(.fond-ecran) {
 }
 
 /* --- Suppression avec « Annuler » : le message reste 8 secondes en bas au centre de la fenêtre
-   (choix de Hugo, 22 décembre 2026), sur téléphone comme sur ordinateur --- */
-.annulation {
-  position: sticky;
-  /* Sur téléphone, juste au-dessus de la barre d'onglets fixée en bas. */
-  bottom: calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+   (choix de Hugo, 22 décembre 2026), sur téléphone comme sur ordinateur.
+
+   Pour ne rien cacher à moitié, il a sa propre bande au bas de la fenêtre, opaque comme le menu
+   du téléphone : la page défile dessous et y est coupée net, aucun bouton ne dépasse de sous une
+   bulle. `useDeletion` pose `annulation--bande` tant que le message est là (sans lui, la zone
+   d'annonce est vide et ne prend aucune place) et mesure la hauteur de la bande, donnée ici par
+   `--hauteur-annulation`. --- */
+.annulation--bande {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 5;
   display: grid;
   gap: 0.5rem;
-  /* À la taille de son texte, au centre : jamais étiré sur la largeur d'une colonne. */
+  /* Le message a la taille de son texte, au centre : jamais étiré sur la largeur de la bande. */
   justify-items: center;
-  /* Autour du message, sa rangée ne prend aucun clic : ce qui passe dessous reste cliquable. */
-  pointer-events: none;
+  /* Sur téléphone, la bande descend derrière la barre d'onglets fixée en bas, qui passe devant
+     elle : aucun jour entre les deux, quelle que soit la hauteur réelle de la barre. Le message,
+     lui, reste 12 px au-dessus de la barre. */
+  padding: 0.75rem 1rem calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  background: var(--fond);
+  border-top: 1px solid var(--bordure);
 }
 
 /* Un nom très long passe à la ligne au lieu d'élargir le message (576 px au plus). */
-.annulation > * {
+.annulation--bande > * {
   max-width: min(100%, 36rem);
 }
 
-.annulation__boite,
-.annulation__echec {
-  pointer-events: auto;
+/* Tant que la bande est là, le contenu de la page s'allonge de sa hauteur : la fin de l'écran et
+   le pied de page (la mention « contenu de fan non officiel ») remontent au-dessus d'elle en
+   défilant. Une page qui tient au-dessus de la bande ne se met pas à défiler pour autant. Sur
+   téléphone, la hauteur mesurée va jusqu'au bas de la fenêtre : on en retire la place du menu,
+   que la page réserve déjà. */
+html:has(.annulation--bande) .layout__content {
+  padding-bottom: calc(
+    var(--hauteur-annulation, 0px) - var(--hauteur-menu) - env(safe-area-inset-bottom, 0px)
+  );
 }
 
-/* Collé au bas de la fenêtre, le message reste dans son écran : il s'arrête à la fin de celui-ci,
-   sur sa propre rangée, au-dessus du pied de page (la mention « contenu de fan non officiel »
-   reste lisible). Quand la page est plus courte que la fenêtre, cette rangée serait au milieu de
-   l'écran : `useDeletion` le fixe alors au bas de la fenêtre, sous le pied de page, où rien d'autre
-   ne se trouve. Les marges de l'écran (16 px) valent des deux côtés : il est au centre. */
-.annulation--fenetre {
-  position: fixed;
-  right: 1rem;
-  left: 1rem;
+/* Au clavier, un bouton, un lien ou un champ qui prend le focus s'arrête au-dessus de la bande :
+   sa hauteur est mesurée, un nom sur six lignes compte autant qu'un nom court. Les boutons du
+   message, fixés avec lui, ne font rien défiler. */
+html:has(.annulation--bande) {
+  scroll-padding-bottom: var(--hauteur-annulation, 0px);
 }
 
-/* Sur une page plus longue que la fenêtre, le message flotte au-dessus de ce qui défile dessous.
-   Au clavier, un bouton, un lien ou un champ qui prend le focus n'y reste pas caché : tant que le
-   message est là, la page défile pour l'amener au-dessus de lui : sa distance au bas de la fenêtre
-   et sa hauteur (quatre lignes au plus sur téléphone, où un long nom passe à la ligne), le menu
-   du téléphone en plus. */
-html:has(.annulation__boite) :where(a, button, input, select, textarea, summary, [tabindex]) {
-  scroll-margin-bottom: calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 10rem);
-}
-
-/* Ses propres boutons ne font rien défiler : le message est déjà à sa place. */
-html .annulation__boite button {
-  scroll-margin-bottom: 0;
-}
-
-/* Sur ordinateur, le menu de gauche (16rem) décale l'écran : le message se centre sur la fenêtre,
-   pas sur l'écran. Sa place va de 8 px après le menu à la même distance du bord droit (la marge
-   de l'écran fait 2.5rem), si bien qu'il ne passe jamais sur le menu. */
+/* Sur ordinateur, la bande va du menu de gauche (16rem) au bord droit, tout en bas. Le message
+   se centre sur la fenêtre, pas sur l'écran que le menu décale : sa place va de 8 px après le
+   menu à la même distance du bord droit, si bien qu'il ne passe jamais sur le menu. Dessous,
+   18 px jusqu'au bas de la fenêtre. */
 @media (min-width: 64rem) {
-  .annulation {
-    bottom: 1.125rem;
-    margin-inline: calc(0.5rem - 2.5rem) calc(16rem + 0.5rem - 2.5rem);
+  .annulation--bande {
+    left: 16rem;
+    padding: 0.75rem calc(16rem + 0.5rem) 1.125rem 0.5rem;
   }
 
-  .annulation--fenetre {
-    right: calc(16rem + 0.5rem);
-    left: calc(16rem + 0.5rem);
-    margin-inline: 0;
-  }
-
-  html:has(.annulation__boite) :where(a, button, input, select, textarea, summary, [tabindex]) {
-    scroll-margin-bottom: 8rem;
+  html:has(.annulation--bande) .layout__content {
+    padding-bottom: var(--hauteur-annulation, 0px);
   }
 }
 
@@ -9891,7 +9885,6 @@ html .annulation__boite button {
   gap: 0.75rem;
   align-items: center;
   padding: 0.75rem 0.75rem 0.75rem 1rem;
-  margin-top: 1rem;
   overflow: hidden;
   color: var(--texte);
   background: var(--surface-pleine);
@@ -9909,6 +9902,20 @@ html .annulation__boite button {
 
 .annulation__detail {
   color: var(--texte-doux);
+}
+
+/* Écran très étroit (moins de 360 px) : « Annuler » et la croix passent sous le texte, qui garde
+   toute la largeur. Un nom de 80 caractères tient alors sur quatre lignes au lieu de dix. */
+@media (max-width: 22.49rem) {
+  .annulation__boite {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+    justify-content: flex-end;
+  }
+
+  .annulation__texte {
+    flex-basis: 100%;
+  }
 }
 
 .annulation__annuler {

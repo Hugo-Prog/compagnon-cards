@@ -56,23 +56,10 @@ function rowOf(zone: HTMLElement | null, id: string | undefined): HTMLElement | 
 }
 
 /**
- * Vrai si la page finit au-dessus de la place du message, au bas de la fenêtre : l'écran et le
- * pied de page tiennent plus haut, sans défilement. Le message peut alors être fixé là, sous le
- * pied de page, sans rien recouvrir. Sinon il reste dans son écran, collé au bas de la fenêtre
- * tant que l'écran continue, puis sur sa propre rangée, au-dessus du pied de page.
+ * La propriété posée sur `<html>` tant que le message est là : la hauteur de sa bande, dont la
+ * feuille de style se sert pour allonger la page et arrêter le focus au-dessus d'elle.
  */
-function pageEndsAboveNotice(notice: HTMLElement): boolean {
-  const footer = document.querySelector('.layout__footer');
-  if (!footer) return false;
-  const styles = getComputedStyle(notice);
-  // Sa distance au bas de la fenêtre (le menu du téléphone compris) : la feuille de style la donne.
-  const fromBottom = Number.parseFloat(styles.bottom);
-  if (Number.isNaN(fromBottom)) return false;
-  // Dans son écran, le message occupe une rangée qui repousse le pied de page : on la retire.
-  const row = styles.position === 'fixed' ? 0 : notice.offsetHeight;
-  const pageEnd = footer.getBoundingClientRect().bottom + window.scrollY - row;
-  return pageEnd <= window.innerHeight - fromBottom - notice.offsetHeight;
-}
+export const NOTICE_HEIGHT_PROPERTY = '--hauteur-annulation';
 
 /**
  * Suppression d'une ligne avec « Annuler » (choix de Hugo, 21 décembre 2026) : la poubelle
@@ -90,10 +77,12 @@ function pageEndsAboveNotice(notice: HTMLElement): boolean {
  * cette zone.
  *
  * Sa place (choix de Hugo, 22 décembre 2026) : toujours en bas au centre de la fenêtre, à la
- * taille de son texte, sur téléphone comme sur ordinateur. La feuille de style le colle au bas de
- * la fenêtre sans le laisser sortir de son écran : il ne passe jamais sur le pied de page. Quand
- * la page est plus courte que la fenêtre, la fin de l'écran est au milieu de celle-ci : le hook
- * le mesure, et le message est alors fixé au bas de la fenêtre (`annulation--fenetre`).
+ * taille de son texte, sur téléphone comme sur ordinateur. Pour ne rien cacher à moitié, il a sa
+ * propre bande au bas de la fenêtre (`annulation--bande`), opaque comme le menu du téléphone : la
+ * page défile dessous et y est coupée net. Le hook mesure la hauteur de cette bande et la donne à
+ * la feuille de style (`--hauteur-annulation` sur `<html>`) : la page s'allonge d'autant, pour
+ * que sa fin et le pied de page remontent au-dessus de la bande, et un bouton qui prend le focus
+ * au clavier s'arrête au-dessus d'elle, quelle que soit la longueur du nom affiché.
  */
 export function useDeletion(zone: RefObject<HTMLElement | null>): {
   remove: (request: DeletionRequest) => Promise<void>;
@@ -112,8 +101,6 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
   const neighbour = useRef<string | undefined>(undefined);
   const undoButton = useRef<HTMLButtonElement>(null);
   const noticeBox = useRef<HTMLDivElement>(null);
-  // La page finit au-dessus de la place du message : il est fixé au bas de la fenêtre.
-  const [atWindowBottom, setAtWindowBottom] = useState(false);
   const messageId = useId();
 
   const remove = useCallback(
@@ -186,10 +173,11 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
     }
   }, [pending]);
 
-  // Le focus va sur « Annuler » : Entrée remet tout de suite.
+  // Le focus va sur « Annuler » : Entrée remet tout de suite. Sans faire défiler la page : la
+  // bande du message est fixée au bas de la fenêtre, il est déjà à l'écran.
   const shown = pending?.serial;
   useEffect(() => {
-    if (shown !== undefined) undoButton.current?.focus();
+    if (shown !== undefined) undoButton.current?.focus({ preventScroll: true });
   }, [shown]);
 
   // Au bout de 8 secondes, le bandeau part : la suppression est définitive.
@@ -202,24 +190,24 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
     };
   }, [counting, shown, close]);
 
-  // Où poser le message : mesuré avant qu'il soit peint, puis à chaque fois que la fenêtre ou la
-  // page change de taille pendant qu'il est là (une ligne supprimée de plus, une liste dépliée).
+  // La hauteur de la bande, donnée à la feuille de style avant que le message soit peint, puis
+  // chaque fois qu'elle change pendant qu'il est là (un nom qui passe à la ligne dans une fenêtre
+  // plus étroite, « 2 lots supprimés », un message d'échec en plus). Elle est retirée avec lui.
   const visible = pending !== null || failure !== null;
   useLayoutEffect(() => {
-    const box = noticeBox.current;
-    if (!visible || !box) return;
-    const place = () => {
-      setAtWindowBottom(pageEndsAboveNotice(box));
+    const band = noticeBox.current;
+    if (!visible || !band) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const height = Math.ceil(band.getBoundingClientRect().height);
+      root.style.setProperty(NOTICE_HEIGHT_PROPERTY, `${String(height)}px`);
     };
-    place();
-    window.addEventListener('resize', place);
-    const page = document.querySelector('.layout__main');
-    const observer =
-      page && typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
-    if (page) observer?.observe(page);
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(band);
     return () => {
-      window.removeEventListener('resize', place);
       observer?.disconnect();
+      root.style.removeProperty(NOTICE_HEIGHT_PROPERTY);
     };
   }, [visible, shown, failure]);
 
@@ -243,7 +231,7 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
     <div
       key="annulation"
       ref={noticeBox}
-      className={atWindowBottom ? 'annulation annulation--fenetre' : 'annulation'}
+      className={visible ? 'annulation annulation--bande' : 'annulation'}
     >
       {/* La zone d'annonce reste en place, vide : les lecteurs d'écran lisent ce qui y arrive. */}
       <div role="status">

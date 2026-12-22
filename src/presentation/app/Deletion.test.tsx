@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { REPEAT_GUARD_MS, UNDO_DELAY_MS, useDeletion } from './Deletion';
+import { NOTICE_HEIGHT_PROPERTY, REPEAT_GUARD_MS, UNDO_DELAY_MS, useDeletion } from './Deletion';
 import { RowChevron, TrashButton } from './ListRow';
 
 interface Ligne {
@@ -492,36 +492,19 @@ describe('suppression avec « Annuler »', () => {
 });
 
 /*
- * La place du message : au bas de la fenêtre, sans jamais passer sur le pied de page. jsdom ne
- * met rien en page : la feuille de style et les mesures sont données à la main.
+ * La bande du message : fixée au bas de la fenêtre tant qu'il est là, sa hauteur mesurée et donnée
+ * à la feuille de style. jsdom ne met rien en page : les mesures sont données à la main.
  */
-describe('place du message « Annuler »', () => {
-  /** Hauteur de la rangée du message, et sa distance au bas de la fenêtre (ordinateur). */
-  const RANGEE = 82;
-  const DU_BAS = 18;
-  let feuille: HTMLStyleElement;
-  /** Le bas du pied de page quand le message n'occupe pas de rangée dans son écran. */
-  let finDePage = 0;
-  const hauteurDeFenetre = window.innerHeight;
+describe('bande du message « Annuler »', () => {
+  /** La hauteur de la bande à l'écran, telle que le navigateur la mesurerait. */
+  let hauteur = 0;
 
-  /** L'écran dans sa page : le contenu, puis le pied de page. */
-  function Page() {
-    return (
-      <>
-        <main className="layout__main">
-          <Ecran />
-        </main>
-        <footer className="layout__footer">Contenu de fan non officiel.</footer>
-      </>
-    );
-  }
-
-  const message = () => {
+  const zone = () => {
     const element = document.querySelector<HTMLElement>('.annulation');
-    if (!element) throw new Error('message absent');
+    if (!element) throw new Error('zone du message absente');
     return element;
   };
-  const fixe = () => message().classList.contains('annulation--fenetre');
+  const reserve = () => document.documentElement.style.getPropertyValue(NOTICE_HEIGHT_PROPERTY);
   const supprimer = async (nom: string) => {
     await act(async () => {
       fireEvent.click(poubelle(nom));
@@ -530,92 +513,52 @@ describe('place du message « Annuler »', () => {
   };
 
   beforeEach(() => {
-    feuille = document.createElement('style');
-    feuille.textContent = `.annulation { position: sticky; bottom: ${DU_BAS}px; }
-      .annulation--fenetre { position: fixed; }`;
-    document.head.append(feuille);
-    window.innerHeight = 900;
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      return this.classList.contains('annulation') ? RANGEE : 0;
-    });
-    // Collé dans son écran, le message occupe une rangée qui repousse le pied de page ; fixé à
-    // la fenêtre, il n'en occupe plus.
+    hauteur = 90.4;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
-      const bas = this.classList.contains('layout__footer')
-        ? finDePage + (fixe() ? 0 : RANGEE) - window.scrollY
-        : 0;
-      return new DOMRect(0, bas - 100, 1000, 100);
+      return new DOMRect(0, 0, 1000, this.classList.contains('annulation--bande') ? hauteur : 0);
     });
   });
 
   afterEach(() => {
-    feuille.remove();
-    window.innerHeight = hauteurDeFenetre;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('page plus courte que la fenêtre : fixé au bas de la fenêtre, sous le pied de page', async () => {
-    // Le pied de page finit à 750 px : la place du message (800 à 882 px) est libre, même si
-    // sa rangée, tant qu'il est dans son écran, repousse le pied de page jusqu'à 832 px.
-    finDePage = 750;
-    render(<Page />);
-    expect(fixe()).toBe(false);
-    await supprimer('Boosters');
-    expect(fixe()).toBe(true);
-    // Une fois fixé, il n'occupe plus de rangée : la mesure reste la même, il ne clignote pas.
-    await supprimer('Scellé');
-    expect(fixe()).toBe(true);
-    // Le pied de page peut finir juste au-dessus de lui (900 − 18 − 82 = 800 px).
-    finDePage = 800;
-    act(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    expect(fixe()).toBe(true);
+  it('sans message, la zone d’annonce est là, vide, sans bande ni place réservée', () => {
+    render(<Ecran />);
+    expect(NOTICE_HEIGHT_PROPERTY).toBe('--hauteur-annulation');
+    expect(zone()).toHaveClass('annulation');
+    expect(zone()).not.toHaveClass('annulation--bande');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(reserve()).toBe('');
   });
 
-  it('page plus longue : il reste dans son écran, au-dessus du pied de page', async () => {
-    finDePage = 1400;
-    render(<Page />);
+  it('donne sa bande au message et la hauteur de celle-ci à la feuille de style, puis les retire', async () => {
+    render(<Ecran />);
     await supprimer('Boosters');
-    expect(fixe()).toBe(false);
-    expect(annuler()).toHaveFocus();
-  });
+    expect(zone()).toHaveClass('annulation', 'annulation--bande');
+    // Arrondie au pixel du dessus : la page réserve au moins la hauteur de la bande.
+    expect(reserve()).toBe('91px');
+    // La zone d'annonce n'a pas été refaite : les lecteurs d'écran la suivent toujours.
+    expect(zone()).toContainElement(screen.getByRole('status'));
 
-  it('pied de page à la place du message : il reste au-dessus, d’un pixel près', async () => {
-    finDePage = 801;
-    render(<Page />);
-    await supprimer('Boosters');
-    expect(fixe()).toBe(false);
-  });
-
-  it('suit la fenêtre qu’on agrandit ou qu’on réduit pendant qu’il est là', async () => {
-    finDePage = 1000;
-    render(<Page />);
-    await supprimer('Boosters');
-    expect(fixe()).toBe(false);
-    // La fenêtre grandit : la page tient dedans, la place du message se libère.
-    window.innerHeight = 1300;
-    act(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    expect(fixe()).toBe(true);
-    window.innerHeight = 900;
-    act(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    expect(fixe()).toBe(false);
-    // Le message parti, plus rien n'écoute la fenêtre.
-    const retire = vi.spyOn(window, 'removeEventListener');
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
-    expect(retire).toHaveBeenCalledWith('resize', expect.any(Function));
+    expect(zone()).not.toHaveClass('annulation--bande');
+    expect(reserve()).toBe('');
   });
 
-  it('suit la page qui s’allonge pendant qu’il est là', async () => {
+  it('met le focus sur « Annuler » sans faire défiler la page : sa bande est déjà à l’écran', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    render(<Ecran />);
+    await supprimer('Boosters');
+    expect(annuler()).toHaveFocus();
+    expect(focus.mock.contexts).toEqual([annuler()]);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it('suit la bande qui change de hauteur pendant que le message est là', async () => {
     const observes: Element[] = [];
     let prevenir: () => void = () => undefined;
     const arreter = vi.fn();
@@ -631,43 +574,52 @@ describe('place du message « Annuler »', () => {
         disconnect = arreter;
       },
     );
-    finDePage = 600;
-    render(<Page />);
+    render(<Ecran />);
     await supprimer('Boosters');
-    expect(fixe()).toBe(true);
-    // C'est le contenu de la page qui est surveillé : c'est lui qui pousse le pied de page.
-    expect(observes).toEqual([document.querySelector('.layout__main')]);
-    // Une liste se déplie : le pied de page descend jusqu'à la place du message.
-    finDePage = 850;
+    expect(reserve()).toBe('91px');
+    // C'est la bande elle-même qui est surveillée.
+    expect(observes).toEqual([zone()]);
+    // La fenêtre rétrécit : le nom passe sur quatre lignes, la bande grandit.
+    hauteur = 156;
     act(() => {
       prevenir();
     });
-    expect(fixe()).toBe(false);
+    expect(reserve()).toBe('156px');
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
     expect(arreter).toHaveBeenCalled();
+    expect(reserve()).toBe('');
   });
 
-  it('page défilée : elle est plus longue que la fenêtre, il reste dans son écran', async () => {
-    // Le pied de page finit au bas de la fenêtre, mais la page a défilé de 500 px.
-    finDePage = 1300;
-    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(500);
-    render(<Page />);
-    await supprimer('Boosters');
-    expect(fixe()).toBe(false);
-  });
-
-  it('sans pied de page ni feuille de style, il reste dans son écran', async () => {
-    finDePage = 600;
-    // Pas de distance au bas de la fenêtre : la feuille de style manque.
-    feuille.remove();
-    const { unmount } = render(<Page />);
-    await supprimer('Boosters');
-    expect(fixe()).toBe(false);
-    unmount();
-    // Pas de pied de page : l'écran seul.
-    document.head.append(feuille);
+  it('sans ResizeObserver, la mesure est refaite à chaque suppression', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('ResizeObserver', undefined);
     render(<Ecran />);
+    await supprimer('Avant-première');
+    expect(reserve()).toBe('91px');
+    // « 2 lots supprimés » est plus court que le nom du lot : une ligne de moins.
+    hauteur = 69;
+    act(() => {
+      vi.advanceTimersByTime(REPEAT_GUARD_MS);
+    });
     await supprimer('Boosters');
-    expect(fixe()).toBe(false);
+    expect(screen.getByRole('status')).toHaveTextContent(/^2 lots supprimés/);
+    expect(reserve()).toBe('69px');
+    vi.useRealTimers();
+  });
+
+  it('donne aussi sa bande au message d’échec, quand la suppression n’a pas pu se faire', async () => {
+    render(<Ecran remove={() => Promise.reject(new Error('IndexedDB'))} />);
+    await supprimer('Boosters');
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(zone()).toHaveClass('annulation--bande');
+    expect(reserve()).toBe('91px');
+  });
+
+  it('rend la place réservée quand on quitte l’écran avec le message encore là', async () => {
+    const { unmount } = render(<Ecran />);
+    await supprimer('Boosters');
+    expect(reserve()).toBe('91px');
+    unmount();
+    expect(reserve()).toBe('');
   });
 });

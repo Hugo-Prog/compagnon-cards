@@ -76,84 +76,113 @@ describe('lignes de lots et de decks', () => {
     expect(regle(partout, '.poubelle')).toContain('--bouton-texte: var(--texte-doux);');
   });
 
-  it('colle le message « Annuler » au bas de la fenêtre, au-dessus du menu du téléphone', () => {
-    const message = regle(partout, '.annulation');
-    // Collé au bas de la fenêtre, mais dans son écran : il s'arrête au-dessus du pied de page.
-    expect(message).toContain('position: sticky;');
-    expect(message).toContain('var(--hauteur-menu)');
-    expect(regle(ordinateur, '.annulation')).toMatch(/bottom: [\d.]+rem;/);
+  it('donne au message « Annuler » sa bande, fixée au bas de la fenêtre, jusque derrière le menu du téléphone', () => {
+    const bande = regle(partout, '.annulation--bande');
+    expect(bande).toContain('position: fixed;');
+    // D'un bord à l'autre, jusqu'au bas de la fenêtre : la barre d'onglets du téléphone passe
+    // devant elle (aucun jour entre les deux), et le message reste 12 px au-dessus de la barre.
+    expect(bande).toMatch(/(?:^|\s)right: 0;/);
+    expect(bande).toMatch(/(?:^|\s)bottom: 0;/);
+    expect(bande).toMatch(/(?:^|\s)left: 0;/);
+    expect(bande).toContain(
+      'padding: 0.75rem 1rem calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 0.75rem);',
+    );
+    const zIndex = (declarations: string) => Number(/z-index: (\d+);/.exec(declarations)?.[1]);
+    expect(zIndex(regle(partout, '.main-nav'))).toBeGreaterThan(zIndex(bande));
+    // Opaque, avec un filet en haut : la page qui défile dessous est coupée net.
+    expect(bande).toContain('background: var(--fond);');
+    expect(bande).toContain('border-top: 1px solid var(--bordure);');
+    // Plus de message collé dans son écran, qui flottait au-dessus des boutons, ni de rangée
+    // qui laissait passer les clics autour de lui.
+    expect(css).not.toMatch(/\.annulation[^{}]*\{[^}]*position: sticky/);
+    expect(css).not.toMatch(/\.annulation[^{}]*\{[^}]*pointer-events/);
+    expect(css).not.toContain('annulation--fenetre');
+    // Sans message, la zone d'annonce n'a aucune règle : vide, elle ne prend aucune place.
+    expect(css).not.toMatch(/\.annulation(?![\w-])/);
   });
 
   it('le pose au centre, à la taille de son texte, sur téléphone comme sur ordinateur', () => {
-    const message = regle(partout, '.annulation');
-    // Ses éléments ont la taille de leur contenu, centrés dans la rangée.
-    expect(message).toContain('display: grid;');
-    expect(message).toContain('justify-items: center;');
+    const bande = regle(partout, '.annulation--bande');
+    // Ses éléments ont la taille de leur contenu, centrés dans la bande.
+    expect(bande).toContain('display: grid;');
+    expect(bande).toContain('justify-items: center;');
     // Jamais étiré sur une colonne : aucune largeur, ni la borne des listes (720 px).
-    expect(message).not.toMatch(/(?:^|\s)(?:max-)?width:/);
+    expect(bande).not.toMatch(/(?:^|\s)(?:max-)?width:/);
     expect(css).not.toMatch(/\.annulation[^{}]*\{[^}]*var\(--largeur-liste\)/);
     // Un nom très long passe à la ligne : 576 px au plus, et jamais plus que la place.
-    expect(regle(partout, '.annulation > *')).toContain('max-width: min(100%, 36rem);');
-    // Autour du message, sa rangée laisse passer les clics ; le message, lui, les prend.
-    expect(message).toContain('pointer-events: none;');
-    expect(regle(partout, '.annulation__boite')).toContain('pointer-events: auto;');
+    expect(regle(partout, '.annulation--bande > *')).toContain('max-width: min(100%, 36rem);');
   });
 
-  it('sur ordinateur, le centre sur la fenêtre et non sur l’écran, sans passer sur le menu', () => {
-    // Le menu de gauche fait 16rem et la marge de l'écran 2.5rem.
+  it('sur ordinateur, la bande part du menu de gauche et le message se centre sur la fenêtre', () => {
+    // Le menu de gauche fait 16rem.
     expect(regle(ordinateur, '.layout')).toContain('grid-template-columns: 16rem minmax(0, 1fr);');
-    expect(regle(ordinateur, '.layout--bandeau .layout__main')).toContain(
-      'padding: 0 2.5rem 1.5rem;',
-    );
-    // Sa place commence 8 px après le menu et finit aussi loin du bord droit de la fenêtre :
-    // son milieu est celui de la fenêtre.
-    expect(regle(ordinateur, '.annulation')).toContain(
-      'margin-inline: calc(0.5rem - 2.5rem) calc(16rem + 0.5rem - 2.5rem);',
-    );
+    const bande = regle(ordinateur, '.annulation--bande');
+    expect(bande).toMatch(/(?:^|\s)left: 16rem;/);
+    // La place du message commence 8 px après le menu et finit aussi loin du bord droit de la
+    // fenêtre : son milieu est celui de la fenêtre. Dessous, 18 px jusqu'au bas de la fenêtre.
+    expect(bande).toContain('padding: 0.75rem calc(16rem + 0.5rem) 1.125rem 0.5rem;');
+    // Le menu n'est plus en bas : la bande reste collée au bas de la fenêtre.
+    expect(bande).not.toMatch(/(?:^|\s)bottom:/);
   });
 
-  it('le fixe au bas de la fenêtre quand la page est plus courte qu’elle', () => {
-    // La classe est posée par `useDeletion`, qui mesure la page.
-    const fixe = regle(partout, '.annulation--fenetre');
-    expect(fixe).toContain('position: fixed;');
-    // Les mêmes bords que l'écran : 16 px de chaque côté sur téléphone…
-    expect(fixe).toContain('right: 1rem;');
-    expect(fixe).toContain('left: 1rem;');
-    // … et, sur ordinateur, 8 px après le menu, autant de l'autre côté.
-    const large = regle(ordinateur, '.annulation--fenetre');
-    expect(large).toContain('right: calc(16rem + 0.5rem);');
-    expect(large).toContain('left: calc(16rem + 0.5rem);');
-    expect(large).toContain('margin-inline: 0;');
-    // Sa distance au bas de la fenêtre reste celle du message collé.
-    expect(fixe).not.toContain('bottom');
-    expect(large).not.toContain('bottom');
-  });
-
-  it('ne le pose plus en bas à droite, à aucune largeur', () => {
-    // Une seule règle par largeur : aucun écran n'a la sienne, aucun autre seuil que 1024 px.
-    const selecteurs = [...css.matchAll(/([^{}]*\.annulation(?![\w-])[^{}]*)\{/g)].map((m) =>
-      (m[1] ?? '').trim(),
+  it('une seule bande par largeur : aucun écran n’a la sienne, plus rien en bas à droite', () => {
+    const selecteurs = [...css.matchAll(/([^{}]*\.annulation--bande[^{}]*)\{/g)].map((m) =>
+      (m[1] ?? '').trim().replace(/\s+/g, ' '),
     );
-    expect(selecteurs).toEqual(['.annulation', '.annulation > *', '.annulation']);
+    expect(selecteurs).toEqual([
+      '.annulation--bande',
+      '.annulation--bande > *',
+      'html:has(.annulation--bande) .layout__content',
+      'html:has(.annulation--bande)',
+      '.annulation--bande',
+      'html:has(.annulation--bande) .layout__content',
+    ]);
     const seuils = [...css.matchAll(/@media \(min-width: ([\d.]+)rem\) \{/g)]
       .filter((m) => bloc(m.index).includes('.annulation'))
       .map((m) => m[1]);
     expect(seuils).toEqual(['64']);
   });
 
-  it('au clavier, sort de sous le message le bouton ou le lien qui prend le focus', () => {
-    // Tant que le message est là, la page défile pour amener au-dessus de lui ce qui prend le
-    // focus : sa distance au bas de la fenêtre et sa hauteur, le menu du téléphone en plus.
-    const cibles =
-      'html:has(.annulation__boite) :where(a, button, input, select, textarea, summary, [tabindex])';
-    expect(regle(partout, cibles)).toMatch(
-      /scroll-margin-bottom: calc\(var\(--hauteur-menu\) \+ [^;]* \+ 10rem\);/,
+  it('allonge la page de la hauteur de la bande, tant que le message est là', () => {
+    // La fin de l'écran et le pied de page remontent au-dessus de la bande en défilant. C'est
+    // le contenu qui s'allonge, pas la page entière : sur ordinateur, le menu de gauche fait
+    // déjà la hauteur de la fenêtre, et une page courte se mettrait à défiler.
+    const contenu = 'html:has(.annulation--bande) .layout__content';
+    expect(regle(ordinateur, contenu)).toContain('padding-bottom: var(--hauteur-annulation, 0px);');
+    expect(css).not.toMatch(/\.annulation--bande\) \.layout\s*\{/);
+    // Sur téléphone, la hauteur mesurée par `useDeletion` va jusqu'au bas de la fenêtre : on en
+    // retire la place du menu, que la page réserve déjà sans message.
+    expect(regle(partout, contenu)).toMatch(
+      /padding-bottom: calc\(\s*var\(--hauteur-annulation, 0px\) - var\(--hauteur-menu\) - env\(safe-area-inset-bottom, 0px\)\s*\);/,
     );
-    expect(regle(ordinateur, cibles)).toContain('scroll-margin-bottom: 8rem;');
-    // Ses propres boutons ne font rien défiler : « Annuler » prend le focus sans que la page bouge.
-    expect(regle(partout, 'html .annulation__boite button')).toContain('scroll-margin-bottom: 0;');
-    // Rien sur la page entière : c'est le message lui-même qui serait poussé hors de la fenêtre.
-    expect(css).not.toMatch(/scroll-padding-bottom/);
+    expect(regle(partout, '.layout')).toContain(
+      'padding-bottom: calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px));',
+    );
+    expect(regle(ordinateur, '.layout')).toMatch(/(?:^|\s)padding-bottom: 0;/);
+  });
+
+  it('au clavier, arrête au-dessus de la bande ce qui prend le focus, à sa hauteur mesurée', () => {
+    // Tant que le message est là, la page défile pour amener au-dessus de sa bande (et du menu
+    // du téléphone, devant elle) le bouton, le lien ou le champ qui prend le focus.
+    expect(regle(partout, 'html:has(.annulation--bande)')).toContain(
+      'scroll-padding-bottom: var(--hauteur-annulation, 0px);',
+    );
+    // Plus de hauteur devinée (10rem, 8rem) posée sur chaque bouton : elle était trop courte
+    // pour un long nom sur un téléphone étroit.
+    expect(css).not.toMatch(/scroll-margin-bottom/);
+  });
+
+  it('sous 360 px, passe « Annuler » et la croix sous le texte, qui garde toute la largeur', () => {
+    const etroit = [...css.matchAll(/@media \(max-width: 22\.49rem\) \{/g)]
+      .map((m) => bloc(m.index))
+      .join('\n');
+    const message = regle(etroit, '.annulation__boite');
+    expect(message).toContain('flex-wrap: wrap;');
+    expect(message).toContain('justify-content: flex-end;');
+    expect(regle(etroit, '.annulation__texte')).toContain('flex-basis: 100%;');
+    // Ailleurs, le texte et ses boutons restent côte à côte.
+    expect(regle(partout, '.annulation__boite')).not.toContain('flex-wrap');
+    expect(regle(partout, '.annulation__texte')).toContain('overflow-wrap: anywhere;');
   });
 
   it('étend le lien du nom à toute la ligne, poubelle exceptée', () => {
