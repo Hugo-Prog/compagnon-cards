@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { displayName, frontImages, type Card, type CardImages } from '../../domain/cards/card';
+import { displayName, frontImages, type Card } from '../../domain/cards/card';
 import {
   backdropKey,
   cardCopyright,
@@ -26,7 +26,7 @@ import {
 } from '../backdrop/IllustrationTile';
 import { ImageQueueProvider } from '../backdrop/ImageQueueProvider';
 import { measureGallery, useCardZoom } from './card-zoom';
-import { currentGalleryScreen, galleryImageCandidates, galleryImageSize } from './gallery-image';
+import { GalleryImage } from './GalleryImage';
 
 /**
  * Onglet « Galerie » d'une extension : ses cartes, filtrables, une seule impression par version
@@ -244,37 +244,6 @@ export function GalleryPage() {
   );
 }
 
-/**
- * L'image d'une tuile, à la taille que demande le cran du zoom : la petite de Scryfall (146
- * pixels de large) aux crans serrés, la normale dès que les cartes grandissent, la grande aux
- * plus grands crans et sur les écrans denses, pour rester nette. L'image est affichée telle
- * quelle, sans retouche.
- *
- * Hors ligne, la taille demandée n'est pas toujours en cache : une extension gardée hors ligne
- * garde la petite et la normale, une galerie parcourue en grand n'a que la grande. À chaque
- * échec, la taille suivante prend sa place (grande ↔ normale, puis petite) ; les adresses déjà
- * échouées ne sont pas redemandées.
- */
-function GalleryImage({ images, name }: { images: CardImages; name: string }) {
-  const zoom = useCardZoom();
-  const candidates = galleryImageCandidates(images, galleryImageSize(zoom, currentGalleryScreen()));
-  const [failed, setFailed] = useState<readonly string[]>([]);
-  // Toutes ont échoué : la dernière reste (son texte de remplacement donne le nom de la carte).
-  const src = candidates.find((url) => !failed.includes(url)) ?? candidates.at(-1);
-  return (
-    <img
-      src={src}
-      alt={name}
-      width={146}
-      height={204}
-      loading="lazy"
-      onError={() => {
-        if (src !== undefined && !failed.includes(src)) setFailed([...failed, src]);
-      }}
-    />
-  );
-}
-
 function GalleryItem({
   card,
   addingTo,
@@ -290,7 +259,7 @@ function GalleryItem({
   const content = (
     <>
       {images ? (
-        <GalleryImage images={images} name={name} />
+        <GalleryImage images={images} alt={name} />
       ) : (
         <span className="gallery__placeholder">{name}</span>
       )}

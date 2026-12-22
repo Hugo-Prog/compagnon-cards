@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ownedPools, poolSize } from '../../domain/collection/pool';
 import { useDeletion } from '../app/Deletion';
@@ -25,8 +25,21 @@ export function MyCardsPage() {
   const owned = ownedPools(pools).length;
   const simulated = pools.length - owned;
   const navigate = useNavigate();
-  // Arrivée par « + Nouveau lot » (Mes cartes, toutes extensions) : le champ du nom est prêt.
+  // Arrivée par « + Nouveau lot » (Mes cartes, toutes extensions) : le champ du nom est prêt,
+  // et à l'écran. Un simple `autoFocus` ne suffit pas : le routeur remet la page en haut juste
+  // après (`ScrollRestoration`), et le champ, sous la liste des lots et l'en-tête de sa tuile,
+  // reste sous le bas de l'écran (toujours sur téléphone, dès deux lots sur un ordinateur de
+  // 900 px de haut). On le fait donc après lui (un effet passe après la remise en haut), et de
+  // nouveau quand les lots arrivent (page rechargée : la liste pousse le champ).
   const newPool = wantsNewPool(useLocation().state);
+  const nameField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const field = nameField.current;
+    if (!newPool || !field) return;
+    field.focus({ preventScroll: true });
+    // Au milieu de l'écran : ni sous le bandeau, ni sous le menu du bas du téléphone.
+    field.scrollIntoView({ block: 'center' });
+  }, [newPool, status]);
   const zone = useRef<HTMLElement>(null);
   const deletion = useDeletion(zone);
   const [name, setName] = useState('');
@@ -190,8 +203,8 @@ export function MyCardsPage() {
                 value={name}
                 maxLength={80}
                 placeholder="Avant-première, boosters du samedi…"
-                // « + Nouveau lot » y mène : on peut taper le nom tout de suite.
-                autoFocus={newPool}
+                // « + Nouveau lot » y mène : on peut taper le nom tout de suite (effet plus haut).
+                ref={nameField}
                 onChange={(e) => {
                   setName(e.target.value);
                 }}

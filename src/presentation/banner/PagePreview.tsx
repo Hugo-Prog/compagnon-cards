@@ -3,11 +3,7 @@ import { displayName, frontImages, type Card } from '../../domain/cards/card';
 import type { SetStyle } from '../../domain/sets/set-style';
 import { MainNav } from '../app/Layout';
 import { useCardZoom, useMaxZoom } from '../cards/card-zoom';
-import {
-  currentGalleryScreen,
-  galleryImageCandidates,
-  galleryImageSize,
-} from '../cards/gallery-image';
+import { GalleryImage } from '../cards/GalleryImage';
 import type { ImageFrame } from './banner-prefs';
 import { BannerImage } from './FramedImage';
 import { cardsToFill, moveFrame, type Size } from './image-framing';
@@ -346,7 +342,7 @@ export function PagePreview({
                           </span>
                         </li>
                       ))
-                    : cards?.map((card) => <PreviewCard key={card.id} card={card} zoom={zoom} />)}
+                    : cards?.map((card) => <PreviewCard key={card.id} card={card} />)}
                 </ul>
               ) : (
                 // Mes cartes, Decks : des listes et des panneaux, figurés sans rien en dire.
@@ -371,19 +367,18 @@ export function PagePreview({
 }
 
 /**
- * Une carte de l'aperçu : l'image entière de la carte, jamais recadrée, à la taille que la galerie
- * charge à ce cran du zoom (la même adresse : elle vient du cache, sans nouvelle requête).
+ * Une carte de l'aperçu : l'image entière de la carte, jamais recadrée, par le composant de la
+ * galerie. Même taille à ce cran du zoom (la même adresse : elle vient du cache, sans nouvelle
+ * requête) et même repli si elle ne vient pas (grande, puis normale, puis petite) : l'aperçu ne
+ * montre pas d'image cassée là où la galerie montre la carte.
  */
-function PreviewCard({ card, zoom }: { card: Card; zoom: number }) {
+function PreviewCard({ card }: { card: Card }) {
   const images = frontImages(card);
-  const src = images
-    ? galleryImageCandidates(images, galleryImageSize(zoom, currentGalleryScreen()))[0]
-    : undefined;
   return (
     <li className="gallery__item">
       <span className="gallery__link">
-        {src !== undefined ? (
-          <img src={src} alt="" width={146} height={204} loading="lazy" draggable={false} />
+        {images ? (
+          <GalleryImage images={images} alt="" draggable={false} />
         ) : (
           <span className="gallery__placeholder">{displayName(card)}</span>
         )}

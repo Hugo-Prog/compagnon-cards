@@ -272,11 +272,37 @@ describe('Mes cartes', () => {
     expect(champ).not.toHaveFocus();
   });
 
+  it('ne fait pas défiler la page quand on ouvre l’onglet', async () => {
+    const defiler = vi.spyOn(Element.prototype, 'scrollIntoView');
+    await setup('/extensions/tst/mes-cartes');
+    await screen.findByRole('region', { name: 'Nouveau lot' });
+    expect(defiler).not.toHaveBeenCalled();
+  });
+
   it('arrive le curseur dans le nom du nouveau lot depuis un lien « + Nouveau lot »', async () => {
+    // Ce que fait le routeur à chaque changement de page : il la remet en haut.
+    const ordre: string[] = [];
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {
+      ordre.push('page en haut');
+    });
+    const focus = vi.spyOn(HTMLInputElement.prototype, 'focus');
+    const defiler = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+      this: Element,
+    ) {
+      ordre.push(`champ à l’écran : ${this.id}`);
+    });
     const { router } = await setup('/');
+    ordre.length = 0;
     await act(() => router.navigate('/extensions/tst/mes-cartes', { state: NEW_POOL_STATE }));
     const section = await screen.findByRole('region', { name: 'Nouveau lot' });
-    expect(within(section).getByLabelText('Nom du lot')).toHaveFocus();
+    const champ = within(section).getByLabelText('Nom du lot');
+    expect(champ).toHaveFocus();
+    // Le focus ne fait pas défiler lui-même : le champ est amené au milieu de l'écran, après la
+    // remise en haut du routeur (sinon il resterait sous le bas de l'écran, caché).
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(defiler).toHaveBeenCalledWith({ block: 'center' });
+    expect(defiler.mock.contexts[0]).toBe(champ);
+    expect(ordre).toEqual(['page en haut', 'champ à l’écran : nom-lot']);
   });
 
   describe('poubelle d’un lot', () => {

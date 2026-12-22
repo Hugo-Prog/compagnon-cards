@@ -67,6 +67,8 @@ test('Mes cartes : les deux boutons prennent exactement la largeur des lots', as
   const nouveau = page.getByRole('region', { name: 'Nouveau lot' });
   const champ = nouveau.getByLabel('Nom du lot');
   await expect(champ).toBeFocused();
+  // Et il est à l'écran, en entier : la page ne reste pas en haut, le champ sous son bord.
+  await expect(champ).toBeInViewport({ ratio: 1 });
 
   // Dans l'onglet : la liste des lots fait 720 px au plus, alignée à gauche ; le champ fait
   // 360 px et son bouton, à côté, a la taille de son texte.
