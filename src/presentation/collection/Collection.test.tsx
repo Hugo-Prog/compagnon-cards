@@ -259,4 +259,133 @@ describe('Mes cartes : toute la collection', () => {
       within(aube).queryByRole('button', { name: /Aube des Cendres/ }),
     ).not.toBeInTheDocument();
   });
+
+  describe('sous les lots d’une extension', () => {
+    it('n’a que deux boutons sur ordinateur : « Decks proposés » et « + Nouveau lot »', async () => {
+      ecran(true);
+      await setup();
+      const brumes = await screen.findByRole('region', { name: 'Brumes de Test' });
+      const proposes = within(brumes).getByRole('link', { name: 'Decks proposés · 1 gardé' });
+      const actions = proposes.parentElement;
+      if (!actions) throw new Error('boutons absents');
+      // Les deux boutons, à eux deux, prennent la largeur des lots (la feuille de style les y
+      // étire) : rien d'autre ne partage leur rangée.
+      expect(actions).toHaveClass('collection__actions');
+      expect(
+        within(actions)
+          .getAllByRole('link')
+          .map((l) => l.textContent),
+      ).toEqual(['Decks proposés · 1 gardé', '+ Nouveau lot']);
+      expect(actions.previousElementSibling).toHaveClass('collection__lots');
+      // Une extension sans deck gardé ne l'annonce pas.
+      const aube = screen.getByRole('region', { name: 'Aube des Cendres' });
+      expect(within(aube).getByRole('link', { name: 'Decks proposés' })).toBeVisible();
+    });
+
+    it('crée un lot dans cette extension avec « + Nouveau lot »', async () => {
+      ecran(true);
+      const { user, router } = await setup();
+      const aube = await screen.findByRole('region', { name: 'Aube des Cendres' });
+      await user.click(within(aube).getByRole('link', { name: '+ Nouveau lot' }));
+      expect(router.state.location.pathname).toBe('/extensions/aaa/mes-cartes');
+      // On arrive le curseur dans le champ du nom : il n'y a plus qu'à taper.
+      const champ = await screen.findByLabelText('Nouveau lot');
+      expect(champ).toHaveFocus();
+      await user.keyboard('Boosters du dimanche{Enter}');
+      expect(await screen.findByRole('heading', { name: 'Boosters du dimanche' })).toBeVisible();
+      expect(router.state.location.pathname).toMatch(/^\/extensions\/aaa\/mes-cartes\/lot-\d+$/);
+    });
+  });
+
+  describe('poubelle d’un lot', () => {
+    it('met une poubelle au bout de chaque lot, sur ordinateur comme sur téléphone', async () => {
+      for (const large of [true, false]) {
+        ecran(large);
+        const { unmount } = await setup();
+        const brumes = await screen.findByRole('region', { name: 'Brumes de Test' });
+        const avp = within(brumes).getByRole('link', { name: /Avant-première/ });
+        // La ligne dit le nombre de cartes et la date, puis le chevron.
+        expect(await within(avp).findByText('2 cartes + 1 jeton')).toBeVisible();
+        expect(avp).toHaveTextContent(/· créé le \d\d\/12\/2026/);
+        expect(avp.querySelector('.ligne__chevron')).not.toBeNull();
+        const ligne = avp.closest('li');
+        const poubelle = within(brumes).getByRole('button', {
+          name: 'Supprimer le lot « Avant-première »',
+        });
+        expect(ligne?.lastElementChild).toBe(poubelle);
+        expect(avp).not.toContainElement(poubelle);
+        expect(within(brumes).getAllByRole('button', { name: /^Supprimer le lot/ })).toHaveLength(
+          2,
+        );
+        unmount();
+      }
+    });
+
+    it('supprime le lot sans l’ouvrir, puis « Annuler » le remet avec ses decks gardés', async () => {
+      ecran(true);
+      const { user, router, services } = await setup();
+      // Un deck gardé construit avec ce lot : la suppression puis la remise n'y touchent pas.
+      const deck = await services.decksStore.getState().create({
+        set: 'bbb',
+        name: 'Deck du lot',
+        poolIds: ['lot-2'],
+        cards: [{ cardId: 'loup', qty: 2 }],
+      });
+      const lots = () => services.collectionStore.getState().pools;
+      const avant = structuredClone(lots());
+      const decksAvant = structuredClone(services.decksStore.getState().decks);
+      const brumes = await screen.findByRole('region', { name: 'Brumes de Test' });
+
+      await user.click(
+        within(brumes).getByRole('button', { name: 'Supprimer le lot « Avant-première »' }),
+      );
+      expect(router.state.location.pathname).toBe('/mes-cartes');
+      expect(within(brumes).queryByRole('link', { name: /Avant-première/ })).toBeNull();
+      expect(lots().map((p) => p.id)).toEqual(['lot-3', 'lot-1']);
+      expect(screen.getByText('5 cartes · 2 lots · 2 extensions')).toBeVisible();
+      // Le bandeau compte les cartes à jouer du lot, jeton compris dans le total du lot.
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Lot « Avant-première » supprimé (3 cartes)',
+      );
+      expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+      expect(services.decksStore.getState().decks).toEqual(decksAvant);
+
+      await user.keyboard('{Enter}');
+      // Exactement comme avant : identifiants, cartes, dates, ordre ; les decks aussi.
+      expect(lots()).toEqual(avant);
+      expect(services.decksStore.getState().decks).toEqual(decksAvant);
+      expect(services.decksStore.getState().decks.find((d) => d.id === deck.id)?.poolIds).toEqual([
+        'lot-2',
+      ]);
+      const remis = await within(brumes).findByRole('link', { name: /Avant-première/ });
+      expect(remis).toHaveAttribute('href', '/extensions/bbb/mes-cartes/lot-2');
+      expect(remis).toHaveFocus();
+      expect(screen.getByText('8 cartes · 3 lots · 2 extensions')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    });
+
+    it('propose encore « Annuler » quand le dernier lot vient d’être supprimé', async () => {
+      ecran(true);
+      const { user, services } = await setup();
+      const supprimer = async (nom: string) => {
+        await user.click(
+          await screen.findByRole('button', { name: `Supprimer le lot « ${nom} »` }),
+        );
+      };
+      await supprimer('Scellé entre amis');
+      await supprimer('Avant-première');
+      await supprimer('Boosters du samedi');
+      // Plus aucune carte : l'écran d'accueil de Mes cartes, avec le bandeau du dernier lot.
+      expect(await screen.findByText(/Tu n'as encore saisi aucune carte/)).toBeVisible();
+      expect(services.collectionStore.getState().pools).toEqual([]);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Lot « Boosters du samedi » supprimé (2 cartes)',
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Annuler' }));
+      const brumes = await screen.findByRole('region', { name: 'Brumes de Test' });
+      expect(within(brumes).getByRole('link', { name: /Boosters du samedi/ })).toBeVisible();
+      expect(services.collectionStore.getState().pools.map((p) => p.id)).toEqual(['lot-3']);
+    });
+  });
 });

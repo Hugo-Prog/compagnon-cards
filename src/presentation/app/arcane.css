@@ -98,7 +98,7 @@ h3,
 :is(
   .panel,
   .set-item,
-  .my-cards__item,
+  .my-cards__list > .ligne,
   .decks__proposal,
   .key-figure,
   .guide-card,

@@ -177,6 +177,45 @@ describe('tous les decks gardés', () => {
     expect(within(brume).getByText(/gardé le 13\/12\/2026/)).toBeVisible();
   });
 
+  it('met une poubelle au bout de chaque deck ; « Annuler » le remet exactement', async () => {
+    const { user, services: s, router } = await avecTroisDecks();
+    const decks = () => s.decksStore.getState().decks;
+    const terres = await screen.findByRole('region', { name: 'Terres de Test' });
+    const cendre = within(terres).getByRole('link', { name: /^Cendre/ });
+    // La ligne d'une tuile : pastilles et petite courbe, cartes et date, chevron, poubelle.
+    expect(await within(cendre).findByRole('img', { name: /^Courbe de mana/ })).toHaveClass(
+      'mana-curve--mini',
+    );
+    expect(cendre.querySelector('.ligne__chevron')).not.toBeNull();
+    const poubelle = within(terres).getByRole('button', { name: 'Supprimer le deck « Cendre »' });
+    expect(cendre.closest('li')?.lastElementChild).toBe(poubelle);
+    expect(cendre).not.toContainElement(poubelle);
+    expect(screen.getAllByRole('button', { name: /^Supprimer le deck « / })).toHaveLength(3);
+    const avant = structuredClone(decks());
+
+    await user.click(poubelle);
+    expect(router.state.location.pathname).toBe('/decks');
+    expect(decks().map((d) => d.name)).toEqual(['Brume', 'Braise']);
+    expect(within(terres).queryByRole('link', { name: /^Cendre/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Deck « Cendre » supprimé');
+    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(decks()).toEqual(avant);
+    expect(await within(terres).findByRole('link', { name: /^Cendre/ })).toHaveFocus();
+  });
+
+  it('supprime aussi depuis « Tous mes decks », et ferme le bandeau avec ×', async () => {
+    const { user, services: s } = await avecTroisDecks('/decks?vue=tous');
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le deck « Brume »' }));
+    expect(s.decksStore.getState().decks.map((d) => d.name)).toEqual(['Cendre', 'Braise']);
+    await user.click(screen.getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    // Le focus passe au deck qui suivait, la suppression reste.
+    expect(screen.getByRole('link', { name: /^Braise/ })).toHaveFocus();
+    expect(s.decksStore.getState().decks.map((d) => d.name)).toEqual(['Cendre', 'Braise']);
+  });
+
   it('ne propose pas de vues sans aucun deck gardé', async () => {
     renderRoute('/decks?vue=tous', services());
     expect(await screen.findByText(/Aucun deck gardé pour l'instant/)).toBeVisible();

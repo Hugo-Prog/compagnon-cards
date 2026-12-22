@@ -1,11 +1,13 @@
-import { useMemo, useState, type ChangeEvent, type SubmitEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useMemo, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { poolSize } from '../../domain/collection/pool';
+import { useDeletion } from '../app/Deletion';
+import { RowChevron, TrashButton } from '../app/ListRow';
 import { useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { useSetCards } from '../cards/use-set-cards';
 import { collectionOfSet, poolsOfSet } from './collection-store';
-import { poolPath, proposalsPath } from '../app/paths';
+import { poolPath, proposalsPath, wantsNewPool } from '../app/paths';
 
 /** Écran « Mes cartes » d'une extension : ses lots et le total possédé. */
 export function MyCardsPage() {
@@ -19,6 +21,10 @@ export function MyCardsPage() {
   const pools = useMemo(() => poolsOfSet({ pools: allPools }, setCode), [allPools, setCode]);
   const total = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
   const navigate = useNavigate();
+  // Arrivée par « + Nouveau lot » (Mes cartes, toutes extensions) : le champ du nom est prêt.
+  const newPool = wantsNewPool(useLocation().state);
+  const zone = useRef<HTMLElement>(null);
+  const deletion = useDeletion(zone);
   const [name, setName] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const title = setInfo?.name ?? setCode.toUpperCase();
@@ -67,7 +73,7 @@ export function MyCardsPage() {
   }
 
   return (
-    <section className="my-cards" aria-labelledby="titre-mes-cartes">
+    <section ref={zone} tabIndex={-1} className="my-cards" aria-labelledby="titre-mes-cartes">
       <h3 id="titre-mes-cartes">Mes cartes de {title}</h3>
       <p>
         Les cartes que tu possèdes vraiment, rangées par lot : une avant-première, des boosters
@@ -79,60 +85,134 @@ export function MyCardsPage() {
           Impossible de lire tes cartes enregistrées.
         </p>
       )}
-      {status === 'ready' && (
-        <p className="my-cards__total">
-          <strong>{formatCardCount(total)}</strong> dans{' '}
-          {pools.length > 1 ? `${String(pools.length)} lots` : `${String(pools.length)} lot`}.
-        </p>
-      )}
-
-      {total > 0 && (
-        <p className="my-cards__decks">
-          <Link to={proposalsPath(setCode)} className="button-like">
-            Decks proposés
-          </Link>
-        </p>
-      )}
+      {/* Le total et, à sa droite sur ordinateur, le raccourci vers les decks proposés. */}
+      <div className="my-cards__entete">
+        {status === 'ready' && (
+          <p className="my-cards__total">
+            <strong>{formatCardCount(total)}</strong> dans{' '}
+            {pools.length > 1 ? `${String(pools.length)} lots` : `${String(pools.length)} lot`}.
+          </p>
+        )}
+        {total > 0 && (
+          <p className="my-cards__decks">
+            <Link to={proposalsPath(setCode)} className="button-like">
+              Decks proposés
+            </Link>
+          </p>
+        )}
+      </div>
 
       {pools.length > 0 && (
         <ul className="my-cards__list">
-          {pools.map((pool) => (
-            <li key={pool.id} className="my-cards__item">
-              <Link to={poolPath(setCode, pool.id)}>{pool.name}</Link>
-              <span className="my-cards__meta">
-                {formatCardCount(poolSize(pool.cards))} · créé le {formatShortDate(pool.createdAt)}
-              </span>
-            </li>
-          ))}
+          {pools.map((pool) => {
+            const count = formatCardCount(poolSize(pool.cards));
+            return (
+              <li key={pool.id} className="ligne">
+                {/* Le lien ne porte que le nom, mais toute la ligne (hors poubelle) y mène. */}
+                <div className="ligne__corps">
+                  <span className="ligne__texte">
+                    <Link
+                      to={poolPath(setCode, pool.id)}
+                      className="ligne__lien ligne__nom"
+                      data-ligne={pool.id}
+                    >
+                      {pool.name}
+                    </Link>
+                    <span className="ligne__meta">
+                      {count} · créé le {formatShortDate(pool.createdAt)}
+                    </span>
+                  </span>
+                  <RowChevron />
+                </div>
+                <TrashButton
+                  label={`Supprimer le lot « ${pool.name} »`}
+                  hint="Supprimer le lot"
+                  onClick={() => {
+                    void deletion.remove({
+                      id: pool.id,
+                      message: `Lot « ${pool.name} » supprimé`,
+                      detail: `(${count})`,
+                      remove: () => collectionStore.getState().remove(pool.id),
+                      restore: () => collectionStore.getState().restore(pool),
+                    });
+                  }}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
 
       <form className="my-cards__new" onSubmit={(e) => void create(e)}>
         <label htmlFor="nom-lot">Nouveau lot</label>
-        <input
-          id="nom-lot"
-          type="text"
-          value={name}
-          maxLength={80}
-          placeholder="Avant-première, boosters du samedi…"
-          onChange={(e) => {
-            setName(e.target.value);
-          }}
-        />
-        <button type="submit">Créer le lot</button>
+        <div className="my-cards__saisie">
+          <input
+            id="nom-lot"
+            type="text"
+            value={name}
+            maxLength={80}
+            placeholder="Avant-première, boosters du samedi…"
+            // « + Nouveau lot » y mène : on peut taper le nom tout de suite.
+            autoFocus={newPool}
+            onChange={(e) => {
+              setName(e.target.value);
+            }}
+          />
+          {/* Sans classe : il reste un bouton principal (reflet, lueur), avec son « + ». */}
+          <button type="submit">
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Créer le lot
+          </button>
+        </div>
       </form>
 
       <p className="my-cards__import">
-        <label>
-          Importer un lot (fichier .json exporté depuis l'appli)
-          <input type="file" accept="application/json,.json" onChange={(e) => void importFile(e)} />
+        {/* Un vrai bouton : le champ fichier du navigateur est caché, mais c'est lui qui reçoit
+            le focus et que lisent les lecteurs d'écran (« Importer un lot »). */}
+        <label className="button-like button-secondary my-cards__importer">
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 16V5M7 10l5-5 5 5M5 20h14" />
+          </svg>
+          Importer un lot
+          <input
+            className="visually-hidden"
+            type="file"
+            accept="application/json,.json"
+            aria-describedby="aide-import-lot"
+            onChange={(e) => void importFile(e)}
+          />
         </label>
+        <span id="aide-import-lot" className="my-cards__import-aide">
+          un fichier .json exporté depuis l'appli
+        </span>
       </p>
       {importError && (
         <p role="alert" className="notice notice--error">
           {importError}
         </p>
       )}
+      {deletion.notice}
     </section>
   );
 }

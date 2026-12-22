@@ -810,20 +810,9 @@ a {
   list-style: none;
 }
 
-.my-cards__item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.4rem;
-  background: var(--surface);
-  border: 1px solid var(--bordure);
-  border-radius: 0.5rem;
-}
-
-.my-cards__meta {
-  color: var(--texte-doux);
+.my-cards__list {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .my-cards__new,
@@ -1552,8 +1541,7 @@ a {
 }
 
 .decks__proposal,
-.set-item,
-.my-cards__item {
+.set-item {
   border-radius: var(--rayon);
 }
 
@@ -2138,25 +2126,15 @@ button.collection__toggle {
   list-style: none;
 }
 
-.collection__lot {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 3rem;
-  padding: 0.4rem 0.75rem;
-  color: var(--texte);
-  text-decoration: none;
+/* Le lot d'une extension : une ligne (`.ligne`, plus bas), dont voici le fond dans une tuile. */
+.collection__lots > .ligne {
   background: var(--champ);
   border-radius: 0.5rem;
 }
 
-.collection__lot:hover {
-  box-shadow: var(--lueur);
-}
-
 .collection__lot-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -4898,13 +4876,6 @@ button.collection__toggle {
   }
 }
 
-.all-decks__liste .collection__lot {
-  height: 100%;
-  padding: 0.6rem 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--bordure);
-}
-
 /* L'extension du deck, rappelée sous son nom : son symbole et son nom. */
 .all-decks__extension {
   display: flex;
@@ -5090,20 +5061,16 @@ button.collection__toggle {
   border-radius: 50%;
 }
 
-.all-decks__courbe {
+/* La courbe de mana en petit, au bout de la ligne d'un deck. */
+.mana-curve--mini {
   flex: none;
-  width: 5.5rem;
-}
-
-.all-decks__courbe .mana-curve {
-  width: 100%;
-  height: auto;
+  width: 3.3rem;
 }
 
 /* Les lots d'une extension se détachent de sa carte, quelles que soient ses couleurs. */
-.ext-carte .collection__lot {
+.ext-carte .collection__lots > .ligne {
   background: color-mix(in srgb, var(--texte) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--texte) 9%, transparent);
+  border-color: color-mix(in srgb, var(--texte) 9%, transparent);
 }
 
 /* --- Zoom des cartes de la galerie : moins de cartes par ligne en grossissant --- */
@@ -6023,4 +5990,325 @@ html:has(.fond-ecran) {
     linear-gradient(90deg, transparent, black 18%, black 82%, transparent),
     linear-gradient(180deg, transparent, black 12%, black 88%, transparent);
   mask-composite: intersect;
+}
+
+/* --- Lignes de lots et de decks : le lien, le chevron, un filet et la poubelle ---
+ * Une ligne mène à un écran (son corps) et se supprime (sa poubelle, un bouton à part, au bout).
+ * Deux formes de corps : un lien qui enveloppe tout (tuiles de Mes cartes et de Decks), ou un
+ * bloc dont le lien ne porte que le nom et s'étend à toute la ligne (onglets d'une extension). */
+.ligne {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0.25rem 0.4rem 0.25rem 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.ligne:has(.ligne__corps:hover) {
+  border-color: var(--bordure-forte);
+  box-shadow: var(--lueur);
+}
+
+.ligne__corps {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  align-items: center;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.6rem;
+  color: var(--texte);
+  text-decoration: none;
+  border-radius: 0.4rem;
+}
+
+.ligne__texte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.ligne__nom {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Le lien ne porte que le nom, mais toute la ligne y mène (sauf la poubelle, posée à côté). */
+.ligne__lien {
+  text-decoration: none;
+}
+
+.ligne__lien::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: 0.4rem;
+}
+
+/* Le cadre du focus entoure toute la ligne cliquable, pas le seul nom. */
+.ligne__lien:focus-visible {
+  outline: none;
+}
+
+.ligne__lien:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ligne__meta {
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+.ligne__chevron {
+  flex: none;
+  color: var(--texte-doux);
+}
+
+.ligne__separateur {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: 0.25rem 0.125rem;
+  background: color-mix(in srgb, var(--texte) 12%, transparent);
+}
+
+/* La poubelle : discrète au repos, rouge au survol et au focus (elle dit ce qu'elle fait).
+   Une cible d'au moins 40 px, 44 px sur téléphone. */
+.poubelle {
+  --bouton-fond: transparent;
+  --bouton-reflet: transparent;
+  --bouton-texte: var(--texte-doux);
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--texte) 14%, transparent);
+  border-radius: 0.5rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.poubelle:hover,
+.poubelle:focus-visible {
+  --bouton-fond: color-mix(in srgb, var(--texte-erreur) 16%, transparent);
+  --bouton-texte: var(--texte-erreur);
+
+  border-color: var(--texte-erreur);
+}
+
+.ligne:has(.poubelle:hover, .poubelle:focus-visible) {
+  border-color: color-mix(in srgb, var(--texte-erreur) 45%, transparent);
+}
+
+@media (min-width: 64rem) {
+  .poubelle {
+    width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
+
+/* Ce qu'une ligne dit d'un deck : ses pastilles de couleur et, au bout de la même ligne, sa
+   courbe de mana en petit ; dessous, ses cartes et sa date sur toute la largeur. */
+.deck-faits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.deck-faits > .mana-curve--mini {
+  grid-column: 2;
+}
+
+.deck-faits > .collection__meta {
+  grid-column: 1 / -1;
+}
+
+/* Dans l'onglet d'une extension, la ligne est large : pastilles et date côte à côte (la courbe
+   est alors à part, au bout de la ligne). */
+.my-cards__list .deck-faits {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0 0.6rem;
+}
+
+/* Le nom d'un deck se lit comme un titre ; celui d'un lot garde la couleur des liens. */
+.decks .ligne__nom {
+  color: var(--texte);
+}
+
+/* --- Suppression avec « Annuler » : le bandeau reste 8 secondes au bas de l'écran --- */
+.annulation {
+  position: sticky;
+  /* Sur téléphone, juste au-dessus de la barre d'onglets fixée en bas. */
+  bottom: calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  z-index: 5;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 45rem;
+}
+
+@media (min-width: 64rem) {
+  .annulation {
+    bottom: 1.125rem;
+  }
+}
+
+.annulation__boite {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  margin-top: 1rem;
+  overflow: hidden;
+  color: var(--texte);
+  background: var(--surface-pleine);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: var(--rayon);
+  box-shadow: var(--image-ombre);
+}
+
+.annulation__texte {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.annulation__detail {
+  color: var(--texte-doux);
+}
+
+.annulation__annuler {
+  flex: none;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border-radius: 999px;
+}
+
+.annulation__fermer {
+  --bouton-fond: transparent;
+  --bouton-texte: var(--texte-doux);
+
+  flex: none;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.annulation__fermer:hover {
+  --bouton-texte: var(--texte);
+}
+
+/* Le temps qui reste : un trait qui se vide (immobile si les animations sont réduites). */
+.annulation__duree {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: annulation-duree linear forwards;
+}
+
+@keyframes annulation-duree {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.annulation__echec {
+  margin: 0;
+}
+
+/* L'écran reprend le focus quand le bandeau part : pas de cadre autour de tout l'écran. */
+section[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* --- Onglet « Mes cartes » d'une extension : nouveau lot, import --- */
+.my-cards__saisie {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.my-cards__saisie > button {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Le « + » du bouton : sur ordinateur seulement (sur téléphone, le bouton ne change pas). */
+.my-cards__saisie > button svg {
+  display: none;
+}
+
+/* « Importer un lot » : un vrai bouton, qui habille le champ fichier du navigateur. */
+.my-cards__import {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.my-cards__importer {
+  position: relative;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+/* Le champ caché reçoit le focus : le bouton qui l'habille le montre. */
+.my-cards__importer:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.my-cards__import-aide {
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+/* --- Onglet « Decks » d'une extension : le bouton vers les decks proposés --- */
+.decks__vers-proposes {
+  margin-top: 1.5rem;
+}
+
+.decks__proposes {
+  gap: 0.9rem;
+  padding: 0.6rem 1.1rem;
+}
+
+.decks__proposes-texte {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.decks__proposes-texte small {
+  font-size: 0.8rem;
+  font-weight: 400;
 }

@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import styles from './styles.css?raw';
+
+/*
+ * Les lignes de lots et de decks : le lien, le chevron, la poubelle au bout, et le bandeau
+ * « Annuler ». jsdom ne met rien en page : on lit la feuille de style.
+ */
+const sansCommentaires = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const css = sansCommentaires(styles);
+
+/** Le contenu d'un bloc `@media (…) { … }` qui commence à cet endroit. */
+function bloc(debut: number): string {
+  const ouverture = css.indexOf('{', debut);
+  let niveau = 0;
+  for (let i = ouverture; i < css.length; i += 1) {
+    if (css[i] === '{') niveau += 1;
+    if (css[i] === '}') niveau -= 1;
+    if (niveau === 0) return css.slice(ouverture + 1, i);
+  }
+  throw new Error('bloc non fermé');
+}
+
+/** Tous les blocs « à partir de 1024 px », bout à bout. */
+const ordinateur = [...css.matchAll(/@media \(min-width: 64rem\) \{/g)]
+  .map((m) => bloc(m.index))
+  .join('\n');
+/** Ce qui vaut partout, téléphone compris : la feuille sans aucun bloc `@media`. */
+const partout = (() => {
+  let reste = css;
+  for (;;) {
+    const debut = reste.search(/@media[^{]*\{/);
+    if (debut < 0) return reste;
+    const ouverture = reste.indexOf('{', debut);
+    let niveau = 0;
+    let fin = ouverture;
+    for (let i = ouverture; i < reste.length; i += 1) {
+      if (reste[i] === '{') niveau += 1;
+      if (reste[i] === '}') niveau -= 1;
+      if (niveau === 0) {
+        fin = i;
+        break;
+      }
+    }
+    reste = reste.slice(0, debut) + reste.slice(fin + 1);
+  }
+})();
+
+/** Les déclarations de la règle dont la liste de sélecteurs contient celui-ci. */
+function regle(source: string, selecteur: string): string {
+  const echappe = selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const trouve = new RegExp(`(?:^|[},])\\s*${echappe}\\s*(?:,[^{}]*)?\\{([^}]*)\\}`, 'm').exec(
+    source,
+  );
+  if (!trouve) throw new Error(`règle absente : ${selecteur}`);
+  return trouve[1] ?? '';
+}
+
+describe('lignes de lots et de decks', () => {
+  it('donne à la poubelle une cible d’au moins 40 px, 44 px sur téléphone', () => {
+    const taille = (source: string, propriete: string) =>
+      Number(
+        new RegExp(`(?:^|\\s)${propriete}: ([\\d.]+)rem;`).exec(regle(source, '.poubelle'))?.[1],
+      ) * 16;
+    expect(taille(partout, 'width')).toBe(44);
+    expect(taille(partout, 'min-height')).toBe(44);
+    expect(taille(ordinateur, 'width')).toBeGreaterThanOrEqual(40);
+    expect(taille(ordinateur, 'min-height')).toBeGreaterThanOrEqual(40);
+    expect(regle(partout, '.poubelle')).toContain('flex: none;');
+  });
+
+  it('fait rougir la poubelle au survol et au focus', () => {
+    const rouge = /\.poubelle:hover,\s*\.poubelle:focus-visible\s*\{([^}]*)\}/.exec(partout)?.[1];
+    expect(rouge).toContain('--bouton-texte: var(--texte-erreur);');
+    expect(rouge).toContain('border-color: var(--texte-erreur);');
+    // Au repos, elle reste discrète.
+    expect(regle(partout, '.poubelle')).toContain('--bouton-texte: var(--texte-doux);');
+  });
+
+  it('pose le bandeau « Annuler » au bas de l’écran, au-dessus du menu du téléphone', () => {
+    const bandeau = regle(partout, '.annulation');
+    expect(bandeau).toContain('position: sticky;');
+    expect(bandeau).toContain('var(--hauteur-menu)');
+    // Il ne dépasse pas la liste qu'il accompagne (720 px).
+    expect(bandeau).toMatch(/max-width: (45rem|var\(--largeur-liste\));/);
+    expect(regle(ordinateur, '.annulation')).toMatch(/bottom: [\d.]+rem;/);
+  });
+
+  it('étend le lien du nom à toute la ligne, poubelle exceptée', () => {
+    expect(regle(partout, '.ligne__corps')).toContain('position: relative;');
+    const zone = regle(partout, '.ligne__lien::after');
+    expect(zone).toContain('position: absolute;');
+    expect(zone).toContain('inset: 0;');
+    // La poubelle est hors du corps de la ligne : le lien étendu ne la recouvre pas.
+    expect(regle(partout, '.ligne')).toContain('display: flex;');
+  });
+});

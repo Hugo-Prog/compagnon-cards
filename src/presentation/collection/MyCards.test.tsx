@@ -1,5 +1,5 @@
 import { looksLikeNumber } from './PoolPage';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
@@ -8,6 +8,7 @@ import type { Card } from '../../domain/cards/card';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
 import { makeServices, renderRoute } from '../../test/render-app';
+import { NEW_POOL_STATE } from '../app/paths';
 import { createCardsStore } from '../cards/cards-store';
 import { createSetsStore } from '../sets/sets-store';
 import { createCollectionStore } from './collection-store';
@@ -235,6 +236,117 @@ describe('Mes cartes', () => {
     await setup('/extensions/tst/mes-cartes');
     fireEvent.change(await screen.findByLabelText(/Importer un lot/), { target: { files: [] } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('fait d’« Importer un lot » un vrai bouton, le champ fichier restant accessible', async () => {
+    await setup('/extensions/tst/mes-cartes');
+    const champ = await screen.findByLabelText('Importer un lot');
+    expect(champ).toHaveAttribute('type', 'file');
+    expect(champ).toHaveAttribute('accept', 'application/json,.json');
+    // Le champ natif est masqué à l'œil, pas aux lecteurs d'écran ni au clavier.
+    expect(champ).toHaveClass('visually-hidden');
+    expect(champ).not.toHaveAttribute('hidden');
+    expect(champ).not.toHaveAttribute('tabindex');
+    expect(champ).not.toHaveAttribute('aria-hidden');
+    expect(champ).toHaveAccessibleDescription("un fichier .json exporté depuis l'appli");
+    // Ce qu'on voit : un bouton, et la précision à côté.
+    const bouton = champ.closest('label');
+    expect(bouton).toHaveClass('button-like', 'button-secondary');
+    expect(bouton).toHaveTextContent(/^Importer un lot$/);
+    expect(screen.getByText("un fichier .json exporté depuis l'appli")).toBeVisible();
+  });
+
+  it('pose le champ « Nouveau lot » et son bouton côte à côte', async () => {
+    await setup('/extensions/tst/mes-cartes');
+    const champ = await screen.findByLabelText('Nouveau lot');
+    const bouton = screen.getByRole('button', { name: 'Créer le lot' });
+    expect(champ.parentElement).toHaveClass('my-cards__saisie');
+    expect(bouton.parentElement).toBe(champ.parentElement);
+    // Ouvert par l'onglet, l'écran ne vole pas le focus.
+    expect(champ).not.toHaveFocus();
+  });
+
+  it('arrive le curseur dans « Nouveau lot » depuis un lien « + Nouveau lot »', async () => {
+    const { router } = await setup('/');
+    await act(() => router.navigate('/extensions/tst/mes-cartes', { state: NEW_POOL_STATE }));
+    expect(await screen.findByLabelText('Nouveau lot')).toHaveFocus();
+  });
+
+  describe('poubelle d’un lot', () => {
+    const deuxLots = () =>
+      setup('/extensions/tst/mes-cartes', async (pools) => {
+        const avp = await pools.create({ set: 'tst', name: 'Avant-première' });
+        await pools.add(avp.id, 'ours', 3);
+        await pools.addExtraSet(avp.id, 'inv');
+        await pools.add(avp.id, 'invitee', 1);
+        const samedi = await pools.create({ set: 'tst', name: 'Boosters du samedi' });
+        await pools.add(samedi.id, 'eclair', 2);
+      });
+
+    it('montre chaque lot en ligne : nom, cartes et date, chevron, poubelle au bout', async () => {
+      await deuxLots();
+      const lien = await screen.findByRole('link', { name: 'Avant-première' });
+      const ligne = lien.closest('li');
+      if (!ligne) throw new Error('ligne absente');
+      expect(ligne).toHaveClass('ligne');
+      expect(within(ligne).getByText('4 cartes · créé le 11/12/2026')).toBeVisible();
+      expect(ligne.querySelector('.ligne__chevron')).toHaveAttribute('aria-hidden', 'true');
+      const poubelle = within(ligne).getByRole('button', {
+        name: 'Supprimer le lot « Avant-première »',
+      });
+      expect(poubelle).toHaveAttribute('title', 'Supprimer le lot');
+      // Au bout de la ligne, hors du lien : la toucher n'ouvre pas le lot.
+      expect(ligne.lastElementChild).toBe(poubelle);
+      expect(lien).not.toContainElement(poubelle);
+    });
+
+    it('supprime tout de suite, sans ouvrir le lot, puis « Annuler » le remet tel quel', async () => {
+      const { user, memoire, router } = await deuxLots();
+      await screen.findByRole('link', { name: 'Avant-première' });
+      const avant = structuredClone(memoire.pools.get('lot-1'));
+      expect(avant?.cards).toEqual([
+        { cardId: 'ours', qty: 3 },
+        { cardId: 'invitee', qty: 1 },
+      ]);
+
+      await user.click(screen.getByRole('button', { name: 'Supprimer le lot « Avant-première »' }));
+      expect(router.state.location.pathname).toBe('/extensions/tst/mes-cartes');
+      expect(screen.queryByRole('link', { name: 'Avant-première' })).not.toBeInTheDocument();
+      expect(memoire.pools.has('lot-1')).toBe(false);
+      expect(screen.getByText('2 cartes', { selector: 'strong' })).toBeVisible();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Lot « Avant-première » supprimé (4 cartes)',
+      );
+      const annuler = screen.getByRole('button', { name: 'Annuler' });
+      expect(annuler).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+      const remis = await screen.findByRole('link', { name: 'Avant-première' });
+      expect(remis).toHaveFocus();
+      // Même identifiant, mêmes cartes, mêmes dates, même extension complémentaire.
+      expect(memoire.pools.get('lot-1')).toEqual(avant);
+      expect(remis).toHaveAttribute('href', '/extensions/tst/mes-cartes/lot-1');
+      expect(screen.getByText('6 cartes', { selector: 'strong' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+      // L'autre lot n'a pas bougé (la place du lot remis est vérifiée avec le store).
+      expect(screen.getByRole('link', { name: 'Boosters du samedi' })).toBeVisible();
+    });
+
+    it('rend la suppression définitive quand on quitte l’écran', async () => {
+      const { user, memoire, router } = await deuxLots();
+      await user.click(
+        await screen.findByRole('button', { name: 'Supprimer le lot « Boosters du samedi »' }),
+      );
+      expect(screen.getByRole('button', { name: 'Annuler' })).toBeVisible();
+      await act(() => router.navigate('/extensions/tst/decks'));
+      expect(await screen.findByRole('heading', { name: 'Mes decks gardés' })).toBeVisible();
+      // Le bandeau est parti avec l'écran, et il ne revient pas avec lui.
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+      await act(() => router.navigate('/extensions/tst/mes-cartes'));
+      await screen.findByRole('link', { name: 'Avant-première' });
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+      expect(memoire.pools.has('lot-2')).toBe(false);
+    });
   });
 });
 

@@ -1,15 +1,17 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 import type { Card } from '../../domain/cards/card';
 import { deckSummary, type Deck } from '../../domain/deck/deck';
+import { useDeletion } from '../app/Deletion';
+import { RowChevron, TrashButton } from '../app/ListRow';
 import { useCardsStore, useDecksStore, useServices, useSetsStore } from '../app/services';
-import { formatShortDate } from '../format';
 import { COLLECTION_PATH, decksPath, savedDeckPath } from '../app/paths';
 import { useFlatView } from '../app/use-flat-view';
 import { DecksIcon, MosaicBanner } from '../banner/MosaicBanner';
 import { SetStrip } from '../banner/SetStrip';
 import { useSetLooks, type SetLook } from '../banner/set-look';
 import { ficheVariables } from '../banner/use-fiche-theme';
+import { DeckFacts } from './DeckFacts';
 import { ManaCurve } from './ManaCurve';
 
 /** Decks gardés rangés par extension, dans l'ordre du deck le plus récent de chacune. */
@@ -29,7 +31,6 @@ export function decksByDate(decks: readonly Deck[]): Deck[] {
   return [...decks].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
 
-const COLOR_NAMES = { W: 'blanc', U: 'bleu', B: 'noir', R: 'rouge', G: 'vert' } as const;
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
 
 /**
@@ -39,7 +40,7 @@ const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' :
  * proposés, eux, se calculent dans l'onglet « Mes cartes » de chaque extension.
  */
 export function AllDecksPage() {
-  const { cardsStore } = useServices();
+  const { cardsStore, decksStore } = useServices();
   const status = useDecksStore((s) => s.status);
   const decks = useDecksStore((s) => s.decks);
   const sets = useSetsStore((s) => s.sets);
@@ -49,6 +50,17 @@ export function AllDecksPage() {
   const groups = useMemo(() => groupDecksBySet(decks), [decks]);
   // La vue choisie est gardée dans l'adresse (« ?vue=tous »), comme celle de Mes cartes.
   const [flat, setFlat] = useFlatView('tous');
+  const zone = useRef<HTMLElement>(null);
+  const deletion = useDeletion(zone);
+  // La poubelle d'un deck : il part tout de suite, et « Annuler » le remet tel quel.
+  const removeDeck = (deck: Deck) => {
+    void deletion.remove({
+      id: deck.id,
+      message: `Deck « ${deck.name} » supprimé`,
+      remove: () => decksStore.getState().remove(deck.id),
+      restore: () => decksStore.getState().restore(deck),
+    });
+  };
 
   // Noms et symboles des extensions, et leurs cartes (couleurs des decks, illustrations).
   useEffect(() => {
@@ -96,7 +108,7 @@ export function AllDecksPage() {
   if (status !== 'ready') return <p role="status">Chargement de tes decks…</p>;
 
   return (
-    <section className="all-decks" aria-labelledby="titre-decks">
+    <section ref={zone} tabIndex={-1} className="all-decks" aria-labelledby="titre-decks">
       <MosaicBanner
         looks={bannerLooks}
         icon={<DecksIcon />}
@@ -150,13 +162,13 @@ export function AllDecksPage() {
           {flat ? (
             <ul className="all-decks__liste">
               {decksByDate(decks).map((d) => (
-                <li key={d.id}>
-                  <DeckRow
-                    deck={d}
-                    cards={cardsOf(d.set) ?? []}
-                    set={{ name: nameOf(d.set), icon: iconOf(d.set) }}
-                  />
-                </li>
+                <DeckRow
+                  key={d.id}
+                  deck={d}
+                  cards={cardsOf(d.set) ?? []}
+                  set={{ name: nameOf(d.set), icon: iconOf(d.set) }}
+                  onRemove={removeDeck}
+                />
               ))}
             </ul>
           ) : (
@@ -187,9 +199,7 @@ export function AllDecksPage() {
                     </Link>
                     <ul className="collection__body collection__lots">
                       {group.decks.map((d) => (
-                        <li key={d.id}>
-                          <DeckRow deck={d} cards={cards} />
-                        </li>
+                        <DeckRow key={d.id} deck={d} cards={cards} onRemove={removeDeck} />
                       ))}
                     </ul>
                   </section>
@@ -199,66 +209,65 @@ export function AllDecksPage() {
           )}
         </>
       )}
+      {deletion.notice}
     </section>
   );
 }
 
 /**
- * Un deck gardé, qui mène à son écran : son nom, ses couleurs, son nombre de cartes, sa date et
- * sa courbe de mana. Dans la liste à plat, son extension est rappelée (symbole et nom).
+ * La ligne d'un deck gardé. Son lien mène à son écran : son nom, ses couleurs, son nombre de
+ * cartes, sa date et sa courbe de mana ; dans la liste à plat, son extension est rappelée
+ * (symbole et nom). Au bout de la ligne, sa poubelle.
  */
 function DeckRow({
   deck,
   cards,
   set,
+  onRemove,
 }: {
   deck: Deck;
   /** Les cartes de son extension, une fois chargées (couleurs et courbe). */
   cards: readonly Card[];
   /** L'extension à rappeler, hors de sa section. */
   set?: { name: string; icon: string | undefined };
+  onRemove: (deck: Deck) => void;
 }) {
   const summary = deckSummary(deck.cards, cards);
   return (
-    <Link to={savedDeckPath(deck.set, deck.id)} className="collection__lot">
-      <span className="collection__lot-text">
-        <span className="collection__lot-name">{deck.name}</span>
-        {set && (
-          <span className="all-decks__extension">
-            {set.icon && (
-              <span className="bandeau__symbole ext-bandeau__symbole">
-                {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
-                <img src={set.icon} alt="" width={16} height={16} loading="lazy" />
-              </span>
-            )}
-            {set.name}
-          </span>
-        )}
-        {summary.colors.length > 0 && (
-          <span className="all-decks__couleurs">
-            {summary.colors.map((c) => (
-              <span
-                key={c}
-                className="all-decks__pastille"
-                style={{ background: `var(--mana-${c})` }}
-                aria-hidden="true"
-              />
-            ))}
-            <span className="visually-hidden">
-              {summary.colors.map((c) => COLOR_NAMES[c]).join(', ')}
+    <li className="ligne">
+      <Link
+        to={savedDeckPath(deck.set, deck.id)}
+        className="ligne__corps collection__lot"
+        data-ligne={deck.id}
+      >
+        <span className="collection__lot-text">
+          <span className="collection__lot-name">{deck.name}</span>
+          {set && (
+            <span className="all-decks__extension">
+              {set.icon && (
+                <span className="bandeau__symbole ext-bandeau__symbole">
+                  {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
+                  <img src={set.icon} alt="" width={16} height={16} loading="lazy" />
+                </span>
+              )}
+              {set.name}
             </span>
-          </span>
-        )}
-        <span className="collection__meta">
-          {plural(summary.total, 'carte')} hors terrains de base · gardé le{' '}
-          {formatShortDate(deck.createdAt)}
+          )}
+          <DeckFacts
+            deck={deck}
+            summary={summary}
+            curve={cards.length > 0 ? <ManaCurve curve={summary.curve} compact /> : undefined}
+          />
         </span>
-      </span>
-      {cards.length > 0 && (
-        <span className="all-decks__courbe">
-          <ManaCurve curve={summary.curve} />
-        </span>
-      )}
-    </Link>
+        <RowChevron />
+      </Link>
+      <TrashButton
+        label={`Supprimer le deck « ${deck.name} »`}
+        hint="Supprimer le deck"
+        onClick={() => {
+          onRemove(deck);
+        }}
+      />
+    </li>
   );
 }

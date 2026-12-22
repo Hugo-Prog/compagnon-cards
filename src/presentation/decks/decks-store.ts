@@ -22,6 +22,8 @@ export interface DecksState {
   setGatheredBasic: (id: string, color: Color, done: boolean) => Promise<void>;
   resetGathered: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  /** Remet un deck supprimé tel qu'il était (« Annuler »). */
+  restore: (deck: Deck) => Promise<void>;
 }
 
 /** Store des decks gardés ; il reçoit les cas d'usage en paramètre. */
@@ -83,6 +85,9 @@ export function createDecksStore(decks: DeckUseCases) {
       async remove(id) {
         await decks.remove(id);
         set((s) => ({ decks: s.decks.filter((d) => d.id !== id) }));
+      },
+      async restore(deck) {
+        put(await decks.restore(deck));
       },
     };
   });

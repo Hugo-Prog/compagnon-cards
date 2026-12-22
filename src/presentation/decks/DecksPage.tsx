@@ -1,12 +1,15 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router';
 import { poolSize } from '../../domain/collection/pool';
-import { findSameDeck } from '../../domain/deck/deck';
+import { deckSummary, findSameDeck } from '../../domain/deck/deck';
 import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
-import { useDecksStore } from '../app/services';
-import { formatCardCount, formatShortDate } from '../format';
+import { useDeletion } from '../app/Deletion';
+import { RowChevron, TrashButton } from '../app/ListRow';
+import { useDecksStore, useServices } from '../app/services';
+import { formatCardCount } from '../format';
 import { CardsLoadError } from '../cards/CardsLoadError';
 import { deckAuraStyle } from './aura';
+import { DeckFacts } from './DeckFacts';
 import { ManaCurve } from './ManaCurve';
 import { useProposals, useReserve } from './use-reserve';
 import { myCardsPath, proposalPath, proposalsPath, savedDeckPath } from '../app/paths';
@@ -27,14 +30,22 @@ function useKeptDecks(setCode: string) {
 
 /**
  * Onglet « Decks » d'une extension : les decks gardés. Le bandeau de l'extension, au-dessus,
- * porte déjà son nom.
+ * porte déjà son nom. Chaque deck a sa ligne (couleurs, cartes, date, courbe de mana) et, au
+ * bout, sa poubelle.
  */
 export function KeptDecksPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
+  const { decksStore } = useServices();
   const saved = useKeptDecks(setCode);
+  // Les cartes de l'extension, pour les couleurs et la courbe de chaque deck ; la réserve, pour
+  // dire avec combien de cartes les decks proposés sont construits.
+  const { cards, reserve, ready } = useReserve(setCode);
+  const owned = poolSize(reserve.map(({ card, qty }) => ({ cardId: card.id, qty })));
+  const zone = useRef<HTMLElement>(null);
+  const deletion = useDeletion(zone);
 
   return (
-    <section className="decks" aria-labelledby="titre-decks">
+    <section ref={zone} tabIndex={-1} className="decks" aria-labelledby="titre-decks">
       <h3 id="titre-decks">Mes decks gardés</h3>
       {saved.length === 0 ? (
         <p>
@@ -45,18 +56,56 @@ export function KeptDecksPage() {
       ) : (
         <>
           <ul className="my-cards__list">
-            {saved.map((d) => (
-              <li key={d.id} className="my-cards__item">
-                <Link to={savedDeckPath(setCode, d.id)}>{d.name}</Link>
-                <span className="my-cards__meta">gardé le {formatShortDate(d.createdAt)}</span>
-              </li>
-            ))}
+            {saved.map((d) => {
+              const summary = deckSummary(d.cards, cards ?? []);
+              return (
+                <li key={d.id} className="ligne">
+                  {/* Le lien ne porte que le nom, mais toute la ligne (hors poubelle) y mène. */}
+                  <div className="ligne__corps">
+                    <span className="ligne__texte">
+                      <Link
+                        to={savedDeckPath(setCode, d.id)}
+                        className="ligne__lien ligne__nom"
+                        data-ligne={d.id}
+                      >
+                        {d.name}
+                      </Link>
+                      <DeckFacts deck={d} summary={summary} />
+                    </span>
+                    {cards && <ManaCurve curve={summary.curve} compact />}
+                    <RowChevron />
+                  </div>
+                  <TrashButton
+                    label={`Supprimer le deck « ${d.name} »`}
+                    hint="Supprimer le deck"
+                    onClick={() => {
+                      void deletion.remove({
+                        id: d.id,
+                        message: `Deck « ${d.name} » supprimé`,
+                        remove: () => decksStore.getState().remove(d.id),
+                        restore: () => decksStore.getState().restore(d),
+                      });
+                    }}
+                  />
+                </li>
+              );
+            })}
           </ul>
-          <p>
-            <Link to={proposalsPath(setCode)}>Voir les decks proposés</Link>
+          <p className="decks__vers-proposes">
+            <Link to={proposalsPath(setCode)} className="button-like decks__proposes">
+              <span className="decks__proposes-texte">
+                <strong>Voir les decks proposés</strong>
+                <small>
+                  trois decks de 40 cartes{' '}
+                  {ready && owned > 1 ? `avec tes ${formatCardCount(owned)}` : 'avec tes cartes'}
+                </small>
+              </span>
+              <span aria-hidden="true">→</span>
+            </Link>
           </p>
         </>
       )}
+      {deletion.notice}
     </section>
   );
 }

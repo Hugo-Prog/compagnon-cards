@@ -56,6 +56,35 @@ describe('collection-store', () => {
     expect(importe.cards).toEqual([{ cardId: 'x', qty: 1 }]);
   });
 
+  it('remet un lot supprimé à sa place, tel qu’il était', async () => {
+    const memoire = new MemoryPoolStore();
+    const store = setup(memoire);
+    const ancien = await store.getState().create('spm', 'Ancien');
+    const lot = await store.getState().create('spm', 'Avant-première');
+    await store.getState().create('spm', 'Récent');
+    await store.getState().addExtraSet(lot.id, 'mar');
+    await store.getState().add(lot.id, 'ours', 2);
+    const avant = store.getState().pools.find((p) => p.id === lot.id);
+    if (!avant) throw new Error('lot absent');
+    const copie = structuredClone(avant);
+
+    await store.getState().remove(lot.id);
+    expect(store.getState().pools.map((p) => p.name)).toEqual(['Récent', 'Ancien']);
+    expect(memoire.pools.has(lot.id)).toBe(false);
+
+    await store.getState().restore(avant);
+    // Même place dans la liste (par date de création), mêmes cartes, mêmes dates.
+    expect(store.getState().pools.map((p) => p.name)).toEqual([
+      'Récent',
+      'Avant-première',
+      'Ancien',
+    ]);
+    expect(store.getState().pools.find((p) => p.id === lot.id)).toEqual(copie);
+    expect(memoire.pools.get(lot.id)).toEqual(copie);
+    expect(collectionOfSet(store.getState(), 'spm')).toEqual([{ cardId: 'ours', qty: 2 }]);
+    expect(ancien.id).not.toBe(lot.id);
+  });
+
   it('charge les lots déjà enregistrés une seule fois, et signale une erreur', async () => {
     const memoire = new MemoryPoolStore();
     await setup(memoire).getState().create('spm', 'Ancien');
