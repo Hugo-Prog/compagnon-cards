@@ -35,8 +35,8 @@ Hugo : ancien développeur web (React, PHP/Symfony), aujourd'hui chef de projet,
 
 **API Scryfall**
 
-- Débit, une seule requête à la fois : au plus 2 requêtes par seconde sur la recherche de cartes (`/cards/search`, et aussi `/cards/named`, `/cards/random`, `/cards/collection` : 500 ms entre deux appels), au plus 10 par seconde sur les autres méthodes (100 ms). Les fichiers de `*.scryfall.io` (images) n'ont pas de limite. Source : https://scryfall.com/docs/api/rate-limits
-- Une réponse 429 ne s'ignore jamais : arrêt de tous les appels à l'API pendant au moins 30 secondes, et au moins le délai de l'en-tête `Retry-After` (60 secondes s'il est illisible), puis un seul nouvel essai.
+- Débit, une seule requête à la fois : au plus 2 requêtes par seconde sur la recherche de cartes (`/cards/search`, et aussi `/cards/named`, `/cards/random`, `/cards/collection` : 500 ms entre deux appels, l'appli en garde 600 par marge), au plus 10 par seconde sur les autres méthodes (100 ms). Les fichiers de `*.scryfall.io` (images) n'ont pas de limite. Source : https://scryfall.com/docs/api/rate-limits
+- Une réponse 429 ne s'ignore jamais : tous les appels à l'API s'arrêtent au moins 30 secondes, et au moins le délai de l'en-tête `Retry-After` (60 secondes s'il est illisible, 10 minutes au plus), sans nouvel essai automatique. Une requête restée sans réponse alors que l'appareil est connecté déclenche le même arrêt, 60 secondes. La fin de l'arrêt est gardée dans `localStorage` : elle vaut après un rechargement et dans tous les onglets.
 - Images WebP : les adresses se lisent dans `image_uris`, jamais fabriquées à la main : `thumb` (vignette), `grid` (carte), `display` (grande carte) et `art` (illustration seule). Les anciennes images JPEG `small`, `large`, `border_crop` et `art_crop` ne sont plus disponibles après le 1er janvier 2027 ; `normal` devient `jpeg`, seul JPEG gardé, et le PNG ne s'affiche plus directement. Source : https://scryfall.com/blog/new-webp-images-jpeg-deprecations-237
 - En-têtes `User-Agent` et `Accept` obligatoires.
 - Cache d'au moins 24 h.

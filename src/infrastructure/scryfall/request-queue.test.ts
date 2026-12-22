@@ -27,7 +27,7 @@ describe('RequestQueue', () => {
     expect(SCRYFALL_SEARCH_INTERVAL_MS).toBeGreaterThanOrEqual(500);
   });
 
-  it('espace les recherches d’au moins 500 ms, jamais plus de 2 par seconde', async () => {
+  it('espace les recherches d’au moins 600 ms, jamais plus de 2 par seconde', async () => {
     const scheduler = virtualScheduler(1_000);
     const queue = new RequestQueue(100, scheduler);
     const departs: number[] = [];
@@ -49,7 +49,7 @@ describe('RequestQueue', () => {
     }
   });
 
-  it('garde 500 ms entre deux recherches même si une autre requête passe entre elles', async () => {
+  it('garde l’écart demandé entre deux recherches même si une autre requête passe entre elles', async () => {
     const { queue, departs, tache } = timedQueue();
 
     await Promise.all([

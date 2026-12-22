@@ -102,7 +102,7 @@ describe('ScryfallClient', () => {
   });
 
   describe('débit par méthode', () => {
-    it('espace les recherches de cartes de 500 ms, pagination comprise', async () => {
+    it('espace les recherches de cartes de 600 ms, pagination comprise', async () => {
       const { client, departs } = timedSetup([
         jsonResponse({}),
         jsonResponse({}),
@@ -113,10 +113,10 @@ describe('ScryfallClient', () => {
       await client.getJson('https://api.scryfall.com/cards/search?q=set%3Atst&page=2');
       await client.getJson('/cards/search?q=set%3Atst+lang%3Afr');
 
-      expect(departs.map((d) => d.at)).toEqual([0, 500, 1_000]);
+      expect(departs.map((d) => d.at)).toEqual([0, 600, 1_200]);
     });
 
-    it('applique aussi 500 ms à named, random et collection', async () => {
+    it('applique aussi 600 ms à named, random et collection', async () => {
       const { client, departs } = timedSetup([
         jsonResponse({}),
         jsonResponse({}),
@@ -127,7 +127,7 @@ describe('ScryfallClient', () => {
       await client.getJson('/cards/random');
       await client.getJson('/cards/collection');
 
-      expect(departs.map((d) => d.at)).toEqual([0, 500, 1_000]);
+      expect(departs.map((d) => d.at)).toEqual([0, 600, 1_200]);
     });
 
     it('laisse les autres méthodes à 100 ms', async () => {
@@ -146,7 +146,7 @@ describe('ScryfallClient', () => {
       expect(departs).toEqual([
         { at: 0, path: '/sets' },
         { at: 100, path: '/symbology' },
-        { at: 600, path: '/cards/search' },
+        { at: 700, path: '/cards/search' },
       ]);
     });
   });

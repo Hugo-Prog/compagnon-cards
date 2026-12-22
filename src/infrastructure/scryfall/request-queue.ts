@@ -8,10 +8,12 @@ import { realScheduler, type Scheduler } from './scheduler';
 export const SCRYFALL_MIN_INTERVAL_MS = 100;
 
 /**
- * Écart minimal avant une recherche de cartes : 500 ms, soit 2 requêtes par seconde au plus.
- * Scryfall l'impose à `/cards/search`, `/cards/named`, `/cards/random` et `/cards/collection`.
+ * Écart minimal avant une recherche de cartes : 600 ms. Scryfall impose au plus 2 requêtes
+ * par seconde (500 ms) à `/cards/search`, `/cards/named`, `/cards/random` et
+ * `/cards/collection`. Les 100 ms de plus sont une marge : l'écart est mesuré au départ des
+ * requêtes, et le réseau peut en rapprocher deux à l'arrivée chez Scryfall.
  */
-export const SCRYFALL_SEARCH_INTERVAL_MS = 500;
+export const SCRYFALL_SEARCH_INTERVAL_MS = 600;
 
 /**
  * Durée maximale d'une pause : 10 minutes. Au-delà, un délai mal lu ou mal enregistré
@@ -71,8 +73,8 @@ export class RequestQueue {
   /**
    * Ajoute une tâche à la file ; la promesse renvoyée suit le résultat de la tâche.
    * `minIntervalMs` : écart à respecter depuis le départ précédent, quel qu'il soit
-   * (par défaut, celui de la file). Deux tâches qui demandent 500 ms sont donc toujours
-   * séparées d'au moins 500 ms, même si une autre tâche passe entre elles.
+   * (par défaut, celui de la file). Deux tâches qui demandent 600 ms sont donc toujours
+   * séparées d'au moins 600 ms, même si une autre tâche passe entre elles.
    */
   enqueue<T>(task: () => Promise<T>, minIntervalMs = this.minIntervalMs): Promise<T> {
     // File suspendue : refus immédiat, sans attendre son tour.
