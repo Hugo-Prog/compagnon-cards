@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import type { Card } from '../../domain/cards/card';
 import { estimateOfflineBytes } from '../../domain/offline/offline-set';
+import { settingsTabPath } from '../app/paths';
 import { useOfflineStore, useServices } from '../app/services';
 import { formatBytes, formatShortDate } from '../format';
 import { offlineSetOf } from './offline-store';
@@ -40,7 +41,7 @@ export function KeepOffline({ setCode, cards }: { setCode: string; cards: readon
       <div className="offline offline--kept">
         <p>
           ✓ Gardée hors ligne le {formatShortDate(kept.downloadedAt)} ({formatBytes(kept.bytes)}).{' '}
-          <Link to="/reglages">Gérer dans les réglages</Link>
+          <Link to={settingsTabPath('hors-ligne')}>Gérer dans les réglages</Link>
         </p>
       </div>
     );

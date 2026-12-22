@@ -156,8 +156,10 @@ test('garder une extension hors ligne, puis la consulter en mode avion', async (
   expect(imagesFiche.every(Boolean)).toBe(true);
   expect(imagesServies).toHaveLength(imagesAvantCoupure);
 
-  // Réglages : l'extension apparaît, et on peut la supprimer.
+  // Réglages, onglet « Hors ligne » : l'extension apparaît, et on peut la retirer.
   await page.getByRole('link', { name: 'Réglages' }).click();
-  await page.getByRole('button', { name: `Supprimer ${EXTENSION.nom}` }).click();
+  await page.getByRole('tab', { name: 'Hors ligne' }).click();
+  await expect(page.getByRole('link', { name: EXTENSION.nom })).toBeVisible();
+  await page.getByRole('button', { name: `Retirer ${EXTENSION.nom} du hors ligne` }).click();
   await expect(page.getByText(/Aucune extension gardée hors ligne/)).toBeVisible();
 });

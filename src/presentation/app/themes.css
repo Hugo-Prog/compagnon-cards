@@ -153,7 +153,14 @@
   --apercu-parchemin:
     radial-gradient(circle at 70% 30%, #b7862f 0 12%, transparent 13%),
     linear-gradient(135deg, #fffdf6, #efeadf);
-  --apercu-extension: linear-gradient(135deg, #1e4822 0 33%, #0a1340 33% 66%, #03061a 66%);
+  /* Petits écrans d'aperçu de l'onglet Ambiance : la charte classique, dans le mode affiché. */
+  --apercu-classique-fond: #0b0e1a;
+  --apercu-classique-surface: #1b2036;
+  --apercu-classique-titre: #f1d08a;
+  --apercu-classique-accent: #e2b75c;
+  --apercu-classique-bandeau: 27 32 54;
+  --apercu-classique-nom: #f3ead5;
+  --apercu-carte-bord: #151515;
 
   color-scheme: dark;
 }
@@ -227,6 +234,12 @@
   --chiffre-cle-lueur: none;
   --aura-intensite: 8%;
   --aura-intensite-deck: 5%;
+
+  --apercu-classique-fond: #f4f1ea;
+  --apercu-classique-surface: #ffffff;
+  --apercu-classique-titre: #1b2230;
+  --apercu-classique-accent: #1f2a44;
+  --apercu-classique-bandeau: 31 42 68;
 
   --mana-W: #e9ddb0;
   --mana-U: #2f6db5;

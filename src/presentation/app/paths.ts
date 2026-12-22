@@ -18,6 +18,25 @@ export const BUILD_GUIDE_PATH = '/guides/construire';
 export const TURN_GUIDE_PATH = '/guides/tour-de-jeu';
 export const LEXICON_PATH = '/guides/capacites';
 
+/**
+ * Réglages : un onglet par sujet, gardé dans l'adresse (`?onglet=ambiance`) pour que le retour
+ * arrière et les liens y mènent. « Apparence » est l'onglet par défaut, sans paramètre.
+ */
+export const SETTINGS_PATH = '/reglages';
+export const SETTINGS_TAB_PARAM = 'onglet';
+export const SETTINGS_TABS = ['apparence', 'ambiance', 'cartes', 'hors-ligne'] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+export const DEFAULT_SETTINGS_TAB: SettingsTab = 'apparence';
+
+/** L'onglet que désigne l'adresse ; absent ou inconnu : « Apparence ». */
+export function settingsTabOf(value: string | null): SettingsTab {
+  return SETTINGS_TABS.find((tab) => tab === value) ?? DEFAULT_SETTINGS_TAB;
+}
+
+/** Adresse d'un onglet des Réglages. */
+export const settingsTabPath = (tab: SettingsTab) =>
+  tab === DEFAULT_SETTINGS_TAB ? SETTINGS_PATH : `${SETTINGS_PATH}?${SETTINGS_TAB_PARAM}=${tab}`;
+
 /** Adresse du lexique, avec un terme déjà cherché. */
 export const lexiconSearchPath = (term: string) => `${LEXICON_PATH}?q=${encodeURIComponent(term)}`;
 
