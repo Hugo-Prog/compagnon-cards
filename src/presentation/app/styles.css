@@ -2030,17 +2030,11 @@ label.gather__card {
   gap: 0.4rem;
 }
 
+/* Sur ordinateur, des tuiles de largeur fixe : voir « Largeurs sur ordinateur », plus bas. */
 .collection__sets {
   display: grid;
   gap: 0.75rem;
   align-items: start;
-}
-
-@media (min-width: 64rem) {
-  .collection__sets {
-    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
-    gap: 1rem;
-  }
 }
 
 .collection__set {
@@ -4860,20 +4854,14 @@ button.collection__toggle {
   max-width: 40rem;
 }
 
-/* Menu « Decks », vue « Tous mes decks » : la liste à plat, en colonnes sur grand écran. */
+/* Menu « Decks », vue « Tous mes decks » : la liste à plat, en colonnes de largeur fixe sur
+   grand écran (voir « Largeurs sur ordinateur », plus bas). */
 .all-decks__liste {
   display: grid;
   gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-@media (min-width: 64rem) {
-  .all-decks__liste {
-    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
-    gap: 0.75rem 1rem;
-  }
 }
 
 /* L'extension du deck, rappelée sous son nom : son symbole et son nom. */
@@ -6161,7 +6149,7 @@ html:has(.fond-ecran) {
   z-index: 5;
   display: grid;
   gap: 0.5rem;
-  max-width: 45rem;
+  max-width: var(--largeur-liste);
 }
 
 @media (min-width: 64rem) {
@@ -6311,4 +6299,121 @@ section[tabindex='-1']:focus {
 .decks__proposes-texte small {
   font-size: 0.8rem;
   font-weight: 400;
+}
+
+/* --- Largeurs sur ordinateur (maquette « Largeurs », validée le 21 décembre 2026) ---
+ * À partir de 1024 px, plus rien ne court jusqu'au bord droit : les textes, les listes de
+ * lignes, les champs et les tuiles prennent les largeurs communes (variables --largeur-…,
+ * dans themes.css), alignés à gauche ; les boutons ont la taille de leur texte. Les grilles de
+ * cartes et les bandeaux gardent toute la largeur. Sur téléphone, rien ne change. */
+@media (min-width: 64rem) {
+  /* Un texte se lit mieux court. Sans poids (`:where`) : une règle plus précise garde la main.
+     Hors des bandeaux, des fenêtres et de ce qui a déjà son cadre (panneau, ligne de liste). */
+  :where(.layout__main)
+    :where(p, .notice):not(
+      :where(.panel, li, dl, .bandeau, .ext-bandeau, .partie, [aria-modal='true']) *
+    ) {
+    max-width: var(--largeur-texte);
+  }
+
+  /* Les listes de lignes : lots et decks d'une extension, decks proposés, cartes à mettre de
+     côté, lexique, guides, réglages. */
+  .my-cards__list,
+  .my-cards__entete,
+  .my-cards__new,
+  .decks__proposals,
+  .gather__progress,
+  .gather__list,
+  .lexicon__list,
+  .guide,
+  .settings .panel,
+  .settings__list {
+    max-width: var(--largeur-liste);
+  }
+
+  /* Les champs de recherche : 480 px, le bouton d'à côté reste collé au champ. */
+  .sets__filters input[type='search'],
+  .lexicon input[type='search'],
+  .collection__search,
+  .gallery-filters__recherche,
+  .pool__saisie .pool__entree {
+    max-width: var(--largeur-recherche);
+  }
+
+  /* Les champs de saisie (renommer un lot) : 360 px. */
+  .pool__title--edition input {
+    max-width: var(--largeur-champ);
+  }
+
+  /* La liste des extensions : des tuiles de la largeur commune, trois par ligne. */
+  .sets__list {
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  }
+
+  /* Le total des cartes et, au bout de la même ligne, le raccourci vers les decks proposés. */
+  .my-cards__entete {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-block: 0.75rem;
+  }
+
+  .my-cards__entete p {
+    margin: 0;
+  }
+
+  /* Le nom d'un lot ou d'un deck tient sur une ligne ; trop long, il est coupé. */
+  .my-cards__list .ligne__nom {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* « Nouveau lot » : le champ et son bouton côte à côte. */
+  .my-cards__saisie {
+    flex-direction: row;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+
+  .my-cards__saisie > input {
+    flex: none;
+    width: var(--largeur-champ);
+  }
+
+  .my-cards__saisie > button svg {
+    display: block;
+  }
+
+  /* Tuiles d'extension (Mes cartes, Decks) : une largeur fixe, elles ne s'étirent plus. Un
+     espace de 14 px : trois tuiles tiennent à 1440 px, barre de défilement comprise. */
+  .collection__sets,
+  .all-decks__liste {
+    grid-template-columns: repeat(auto-fill, minmax(0, var(--largeur-tuile)));
+    gap: 0.875rem;
+  }
+
+  /* Les deux raccourcis d'une extension se partagent exactement la largeur de ses lots : la
+     fin de « Nouveau lot » s'aligne sur la fin des lignes (demande de Hugo). */
+  .ext-carte .collection__actions {
+    flex-wrap: nowrap;
+  }
+
+  .ext-carte .collection__actions > .button-like {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding-inline: 0.7rem;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+}
+
+/* Entre 1024 et 1056 px, deux tuiles un peu plus étroites tiennent côte à côte. */
+@media (min-width: 64rem) and (max-width: 65.99rem) {
+  .collection__sets,
+  .all-decks__liste {
+    --largeur-tuile: 20rem;
+  }
 }
