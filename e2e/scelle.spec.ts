@@ -16,17 +16,33 @@ async function commencerScelle(page: Page) {
   await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
 }
 
-/** La carte de la révélation, quel que soit son état. */
+/** La pile des cartes face cachée, en grand : c'est elle le bouton qui retourne la première. */
+const pile = (page: Page) =>
+  page.getByRole('button', { name: /cartes face cachée : retourner la première carte$/ });
+
+/** La carte de la révélation : un bouton qui retourne la suivante, ou mène au résumé. */
 const carteRevelee = (page: Page) =>
   page
     .getByRole('region', { name: 'Révélation des cartes' })
-    .getByRole('button', { name: /face cachée : la retourner|Carte suivante|Voir le résumé/ });
+    .getByRole('button', { name: /Carte suivante$|Voir le résumé$/ });
+
+/** La pile des cartes encore face cachée, à côté de la carte révélée. */
+const pileRestante = (page: Page) =>
+  page
+    .getByRole('region', { name: 'Révélation des cartes' })
+    .getByRole('button', { name: /restantes? : retourner la suivante$/ });
+
+/** Ouvre le booster du milieu sans attendre la fin de l'effet : ses cartes attendent en pile. */
+async function ouvrirJusquALaPile(page: Page) {
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.getByRole('button', { name: 'Passer', exact: true }).click();
+  await expect(pile(page)).toBeVisible();
+}
 
 /** Ouvre le booster du milieu sans attendre la fin de l'effet, puis va à son résumé. */
 async function ouvrirJusquAuResume(page: Page) {
-  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-  await page.getByRole('button', { name: 'Passer', exact: true }).click();
-  await page.getByRole('button', { name: 'Révéler les cartes' }).click();
+  await ouvrirJusquALaPile(page);
+  await pile(page).click();
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Raretés du booster' })).toBeVisible();
 }
@@ -69,18 +85,45 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   await expect(page.locator('.ouverture')).toHaveAttribute('data-effet', 'parchemin');
   await expect(page.getByRole('region', { name: 'Comment ouvrir un booster' })).toHaveCount(0);
   await expect(page.getByRole('img', { name: /cartes face cachée/ })).toBeVisible();
+  // L'effet fini, les cartes attendent en une grande pile : c'est elle le bouton, il n'y a plus
+  // de « Révéler les cartes ». Elle prend le focus du clavier, l'indication est écrite dessous.
+  await expect(pile(page)).toBeVisible();
+  await expect(pile(page)).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Révéler les cartes' })).toHaveCount(0);
+  await expect(page.getByText('Touche la pile pour retourner la première carte')).toBeVisible();
+  await expect(page.getByText('Simulation approximative')).toBeVisible();
+  await expect(page.getByText('Contenu de fan non officiel')).toBeVisible();
   if (captures) await page.screenshot({ path: `${captures}/scelle-face-cachee.png` });
-  // Les cartes se révèlent une à une : face cachée, un toucher la retourne, un autre passe.
-  await page.getByRole('button', { name: 'Révéler les cartes' }).click();
+  // Toucher la pile retourne la première carte ; ensuite, chaque toucher retourne la suivante,
+  // que ce soit sur la carte ou sur la pile des cartes restantes.
+  await pile(page).click();
   const revelation = page.getByRole('region', { name: 'Révélation des cartes' });
   await expect(revelation.getByText(/^Carte 1 sur \d+$/)).toBeVisible();
   await expect(carteRevelee(page)).toBeFocused();
+  await expect(revelation.locator('.carte3d--retournee')).toHaveCount(1);
+  const cartesDuBooster = Number(
+    /sur (\d+)$/.exec((await revelation.getByText(/^Carte 1 sur/).textContent()) ?? '')?.[1],
+  );
+  await expect(pileRestante(page)).toHaveText(`${String(cartesDuBooster - 1)} cartes restantes`);
+  await expect(page.getByText('Simulation approximative')).toBeVisible();
+  await expect(page.getByText('Contenu de fan non officiel')).toBeVisible();
+  if (captures) await page.screenshot({ path: `${captures}/scelle-carte-revelee.png` });
   for (let i = 0; i < 3; i += 1) {
-    await carteRevelee(page).click();
+    // Une fois sur la carte, une fois sur la pile (son compte : sur téléphone, la carte la
+    // recouvre en partie), puis au clavier.
+    if (i === 0) await carteRevelee(page).click();
+    else if (i === 1)
+      await pileRestante(page)
+        .getByText(/restantes$/)
+        .click();
+    else await carteRevelee(page).press('Enter');
+    await expect(
+      revelation.getByText(new RegExp(`^Carte ${String(i + 2)} sur \\d+$`)),
+    ).toBeVisible();
     await expect(revelation.locator('.carte3d--retournee')).toHaveCount(1);
-    await carteRevelee(page).click();
   }
   await expect(revelation.getByText(/^Carte 4 sur \d+$/)).toBeVisible();
+  await expect(pileRestante(page)).toHaveText(`${String(cartesDuBooster - 4)} cartes restantes`);
 
   // « Résumé » : toutes les cartes du booster en grille, avec la légende des raretés.
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
@@ -104,7 +147,7 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   await page.mouse.up();
   await expect(page.locator('.ouverture')).toHaveAttribute('data-effet', 'arracher');
   await page.getByRole('button', { name: 'Passer', exact: true }).click();
-  await page.getByRole('button', { name: 'Révéler les cartes' }).click();
+  await pile(page).click();
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
   await page.getByRole('button', { name: 'Booster 3 sur 6', exact: true }).click();
 
@@ -209,13 +252,19 @@ test('Scellé simulé : en animations réduites, des fondus, sans retournement e
   await expect(page.locator('main.scelle')).toHaveClass(/scelle--fondu/);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await expect(page.locator('.ouverture')).toHaveClass(/ouverture--fondu/);
-  await page.getByRole('button', { name: 'Révéler les cartes' }).click();
-  await carteRevelee(page).click();
-  // La carte est révélée par un fondu : aucune rotation.
+  // La pile arrive sans mouvement, et son anneau ne pulse pas : il reste allumé.
+  await expect(pile(page)).toBeVisible();
+  await expect(page.locator('.pile__halo')).toHaveCSS('animation-name', 'none');
+  await pile(page).click();
+  // La carte est révélée par un fondu : aucune rotation, aucune animation de retournement.
   const carte = page.locator('.carte3d--retournee');
   await expect(carte).toHaveCount(1);
   expect(await carte.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  await expect(carte).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.carte3d__recto')).toHaveCSS('opacity', '1');
+  await carteRevelee(page).click();
+  await expect(carte).toHaveCount(1);
+  expect(await carte.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
 });
@@ -230,25 +279,29 @@ test('Scellé simulé : le dos dessiné « CC » quand le dos des cartes ne se c
   await commencerScelle(page);
   await ouvrirJusquAuResume(page);
   await page.getByRole('button', { name: 'Revoir une à une' }).click();
-  await expect(page.locator('.revelation .dos__dessin')).toHaveText('CC');
+  // La carte retournée et la pile des cartes restantes : partout le dos dessiné.
+  await expect(page.locator('.revelation .carte3d__dos .dos__dessin')).toHaveText('CC');
+  await expect(page.locator('.revelation__reste .dos__dessin').first()).toHaveText('CC');
   await expect(page.locator('.revelation .dos__image')).toHaveCount(0);
 });
 
 test('Scellé simulé : le vrai dos des cartes, face cachée', async ({ page, context }) => {
   await simulerScryfall(context);
   await commencerScelle(page);
-  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-  await page.getByRole('button', { name: 'Passer', exact: true }).click();
-  await page.getByRole('button', { name: 'Révéler les cartes' }).click();
-  await expect(page.locator('.revelation .dos__image')).toHaveAttribute(
-    'src',
-    new RegExp(`^https://backs\\.scryfall\\.io/large/d/0/${DOS_SIMULE}\\.jpg$`),
-  );
-  expect(
-    await page
-      .locator('.revelation .dos__image')
-      .evaluate((img) => (img as HTMLImageElement).naturalWidth),
-  ).toBeGreaterThan(0);
+  await ouvrirJusquALaPile(page);
+  const adresse = new RegExp(`^https://backs\\.scryfall\\.io/large/d/0/${DOS_SIMULE}\\.jpg$`);
+  // Sur la grande pile, puis sur la carte qui se retourne et sur la pile des cartes restantes.
+  await expect(page.locator('.pile .dos__image').first()).toHaveAttribute('src', adresse);
+  await pile(page).click();
+  for (const dos of ['.revelation .carte3d__dos .dos__image', '.revelation__reste .dos__image']) {
+    await expect(page.locator(dos).first()).toHaveAttribute('src', adresse);
+    expect(
+      await page
+        .locator(dos)
+        .first()
+        .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    ).toBeGreaterThan(0);
+  }
 });
 
 test('Scellé simulé : désactivé quand la composition des boosters n’est pas décrite', async ({
