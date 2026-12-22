@@ -15,9 +15,9 @@ const vol: KeywordDefinition = {
 };
 
 const image = (nom: string) => ({
-  small: `https://cards.example.test/small/${nom}.jpg`,
-  normal: `https://cards.example.test/normal/${nom}.jpg`,
-  artCrop: `https://cards.example.test/art/${nom}.jpg`,
+  small: `https://cards.example.test/thumb/${nom}.webp`,
+  normal: `https://cards.example.test/grid/${nom}.webp`,
+  artCrop: `https://cards.example.test/art/${nom}.webp`,
 });
 
 const ours = makeCard({

@@ -10,6 +10,12 @@ export interface LoadSetCardsResult {
   cards: Card[];
   fetchedAt: Date;
   source: DataSource;
+  /**
+   * Vrai si ces cartes viennent d'un cache d'un ancien format, servi faute de réseau :
+   * elles s'affichent comme avant, mais leurs adresses d'images ne sont plus celles que
+   * Scryfall sert. Absent quand les cartes sont au format courant.
+   */
+  outdated?: boolean;
 }
 
 export interface LoadSetCardsDependencies {
@@ -26,10 +32,13 @@ export interface LoadSetCardsDependencies {
 
 /**
  * Version du format des cartes gardées en cache. À augmenter quand une carte gagne un
- * champ utile (2 : nom de collection, 14 décembre 2026) : les caches plus anciens sont
- * alors renouvelés au prochain chargement en ligne.
+ * champ utile ou change de contenu : les caches plus anciens sont alors renouvelés au
+ * prochain chargement en ligne, et restent servis tels quels hors ligne.
+ * - 2 : nom de collection (14 décembre 2026) ;
+ * - 3 : adresses des images WebP (`thumb`, `grid`, `art`) à la place des images JPEG que
+ *   Scryfall retire après le 1er janvier 2027 (22 décembre 2026).
  */
-export const CARDS_FORMAT = 2;
+export const CARDS_FORMAT = 3;
 
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {
@@ -56,11 +65,13 @@ export function createLoadSetCards({
     const sets = listSets ? await listSets().catch(() => []) : [];
     const bonus = bonusSetCodes(code, sets);
     let cachedAt: Date | undefined;
+    let cachedFormat: number | undefined;
     const { data, fetchedAt, source } = await cacheFirst({
       read: async () => {
         const entry = await store.read(code);
         if (!entry) return null;
         cachedAt = entry.fetchedAt;
+        cachedFormat = entry.format;
         // Un cache d'un ancien format ou sans les bonus attendus est périmé :
         // il reste servi hors ligne.
         const complete = entry.format === CARDS_FORMAT && sameCodes(entry.bonusSets ?? [], bonus);
@@ -77,6 +88,7 @@ export function createLoadSetCards({
       cards: data,
       fetchedAt: source === 'stale-cache' ? (cachedAt ?? fetchedAt) : fetchedAt,
       source,
+      ...(source === 'stale-cache' && cachedFormat !== CARDS_FORMAT ? { outdated: true } : {}),
     };
   };
 }

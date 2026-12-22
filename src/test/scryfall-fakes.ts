@@ -35,7 +35,35 @@ export function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-/** Carte Scryfall fictive (impression anglaise par défaut). */
+/** Adresse d'image fictive, à la forme de celles de Scryfall (« …/thumb/front/en/1.webp?1700000000 »). */
+const fakeImage = (version: string, lang: string, number: string, extension: string) =>
+  `https://cards.example.test/${version}/front/${lang}/${number}.${extension}?1700000000`;
+
+/** Anciennes images JPEG d'une carte fictive : celles que Scryfall retire après le 1er janvier 2027. */
+export function fakeJpegImageUris(lang = 'en', number = '1') {
+  return {
+    small: fakeImage('small', lang, number, 'jpg'),
+    normal: fakeImage('normal', lang, number, 'jpg'),
+    large: fakeImage('large', lang, number, 'jpg'),
+    art_crop: fakeImage('art_crop', lang, number, 'jpg'),
+  };
+}
+
+/** Images d'une carte fictive après le 1er janvier 2027 : WebP, et `jpeg` (l'ancienne `normal`). */
+export function fakeWebpImageUris(lang = 'en', number = '1') {
+  return {
+    thumb: fakeImage('thumb', lang, number, 'webp'),
+    grid: fakeImage('grid', lang, number, 'webp'),
+    display: fakeImage('display', lang, number, 'webp'),
+    art: fakeImage('art', lang, number, 'webp'),
+    jpeg: fakeImage('normal', lang, number, 'jpg'),
+  };
+}
+
+/**
+ * Carte Scryfall fictive (impression anglaise par défaut). Elle porte les deux jeux
+ * d'images, comme l'API depuis le 14 octobre 2026 : anciennes clés JPEG et nouvelles clés WebP.
+ */
 export function fakeScryfallCard(overrides: Record<string, unknown> = {}) {
   const number = typeof overrides.collector_number === 'string' ? overrides.collector_number : '1';
   const lang = typeof overrides.lang === 'string' ? overrides.lang : 'en';
@@ -61,12 +89,7 @@ export function fakeScryfallCard(overrides: Record<string, unknown> = {}) {
     artist: 'Artiste Fictif',
     layout: 'normal',
     image_status: 'highres_scan',
-    image_uris: {
-      small: `https://cards.example.test/small/${lang}/${number}.jpg`,
-      normal: `https://cards.example.test/normal/${lang}/${number}.jpg`,
-      large: `https://cards.example.test/large/${lang}/${number}.jpg`,
-      art_crop: `https://cards.example.test/art_crop/${lang}/${number}.jpg`,
-    },
+    image_uris: { ...fakeJpegImageUris(lang, number), ...fakeWebpImageUris(lang, number) },
     ...overrides,
   };
 }

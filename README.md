@@ -4,7 +4,7 @@ Appli gratuite, en français, pour apprendre Magic et s'entraîner au format lim
 
 **En ligne** : https://hugo-prog.github.io/compagnon-cards/ (à partir de la v0.1.0), utilisable dans le navigateur sans rien installer.
 
-**État** : préversion 0.4.0-beta.1 de la v0.4 « compagnon de table » (en cours), sur la base de la v0.3.0 :
+**État** : préversion 0.4.0-beta.2 de la v0.4 « compagnon de table » (en cours), sur la base de la v0.3.0 :
 
 - nouvelle charte « Nuit arcane » (sombre, lueurs dorées) et thème clair « Parchemin », animations réglables ; thèmes entièrement en variables ;
 - « Mes cartes » : toute la collection, rangée par extension puis par lot, recherche sur toutes les cartes et vue « Toutes mes cartes » ;
@@ -13,6 +13,8 @@ Appli gratuite, en français, pour apprendre Magic et s'entraîner au format lim
 - fiche d'une carte d'un deck ou d'un lot : carte précédente et suivante, capacités expliquées ;
 - lexique des capacités (73 termes) dans les guides ;
 - corrections de l'audit fonctionnel de la v0.3.0.
+
+La 0.4.0-beta.2 (22 décembre 2026) est un correctif de la beta.1 : l'appli lit les nouvelles images WebP de Scryfall, qui retire ses anciennes images JPEG après le 1er janvier 2027, et respecte les limites de débit de son API. Les cartes sont rechargées à la première ouverture de chaque extension, et les extensions gardées hors ligne retéléchargent alors leurs images toutes seules ; une mise à jour de l'appli s'applique désormais dès la visite en cours. Détail dans `docs/versions/v0.4.0-beta.2.md`.
 
 Déjà là depuis la v0.3.0 : saisie de ses cartes réelles par lot (numéro, nom ou galerie), sans aucun prix, lots multi-extensions et cartes bonus ; trois decks de 40 cartes proposés et expliqués à partir de ses cartes, échange avec la réserve, decks gardés et consultables hors ligne ; guides (construire son deck, tour de jeu, comment jouer chaque deck). Depuis la v0.2.0 : liste des extensions, galerie filtrable, fiche de chaque carte en français, « Garder hors ligne » et Réglages.
 
@@ -72,7 +74,7 @@ content/           textes rédigés par nous (définitions des mots-clés)
 e2e/               tests Playwright, avec une extension fictive
 ```
 
-Toutes les requêtes vers Scryfall passent par `src/infrastructure/scryfall/` : 10 requêtes par seconde au plus, en-tête `Accept`, réponses validées, données gardées 7 jours en cache. Les images gardées hors ligne sont téléchargées au même rythme et servies par le service worker en « cache d'abord » (`images-cache.config.ts`).
+Toutes les requêtes vers Scryfall passent par `src/infrastructure/scryfall/` : une seule à la fois, 2 par seconde au plus pour la recherche de cartes et 10 par seconde au plus pour le reste, arrêt de tous les appels pendant au moins 30 secondes après une réponse 429 (60 secondes quand une requête reste sans réponse alors que l'appareil est connecté : c'est ainsi qu'un navigateur présente ce 429), sans nouvel essai automatique, en-tête `Accept`, réponses validées, données gardées 7 jours en cache. Les images (WebP) gardées hors ligne sont téléchargées à 10 par seconde au plus et servies par le service worker en « cache d'abord » (`images-cache.config.ts`).
 
 ## Licence
 

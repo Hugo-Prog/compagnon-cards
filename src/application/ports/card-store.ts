@@ -18,4 +18,6 @@ export interface CardStore {
   read(setCode: string): Promise<CachedCards | null>;
   /** Remplace toutes les cartes gardées pour cette extension (bonus comprises). */
   write(setCode: string, entry: CachedCards): Promise<void>;
+  /** Toutes les cartes gardées, toutes extensions confondues. */
+  readAll(): Promise<Card[]>;
 }

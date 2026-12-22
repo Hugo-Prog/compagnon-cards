@@ -80,6 +80,9 @@ export default defineConfig({
         // puis il reste en cache pour le hors ligne.
         globIgnores: ['**/ocr/**'],
         runtimeCaching: [...IMAGES_RUNTIME_CACHING, OCR_RUNTIME_CACHING],
+        // Recharge les pages ouvertes quand une mise à jour s'active (fichier de public/) :
+        // sans cela, la nouvelle version ne s'applique qu'à la visite suivante.
+        importScripts: ['recharger-apres-mise-a-jour.js'],
       },
     }),
   ],

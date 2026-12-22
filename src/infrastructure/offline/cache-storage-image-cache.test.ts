@@ -16,13 +16,14 @@ function memoryCaches() {
           return Promise.resolve();
         },
         delete: (url: string) => Promise.resolve(store.delete(url)),
+        keys: () => Promise.resolve([...store.keys()].map((url) => new Request(url))),
       });
     },
   };
   return { caches: caches as unknown as CacheStorage, stores };
 }
 
-const IMAGE = 'https://cards.scryfall.io/small/front/fictive.jpg';
+const IMAGE = 'https://cards.scryfall.io/thumb/front/fictive.webp';
 
 /** File sans attente : les tests ne mesurent pas le débit ici (voir request-queue.test.ts). */
 const instantQueue = () => new RequestQueue(0, { now: () => 0, sleep: () => Promise.resolve() });
@@ -68,7 +69,7 @@ describe('CacheStorageImageCache', () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     const cache = new CacheStorageImageCache({ caches: memoryCaches().caches, fetch });
 
-    await expect(cache.save('https://exemple.test/image.jpg')).rejects.toThrow('refusée');
+    await expect(cache.save('https://exemple.test/image.webp')).rejects.toThrow('refusée');
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -103,6 +104,21 @@ describe('CacheStorageImageCache', () => {
     await cache.save(`${IMAGE}?2`);
 
     expect(sleeps).toEqual([100]);
+  });
+
+  it('liste les adresses des images gardées, sous la forme où le cache les range', async () => {
+    const { caches } = memoryCaches();
+    const fetch = vi.fn(() => Promise.resolve(new Response('12345')));
+    const cache = new CacheStorageImageCache({ caches, fetch, queue: instantQueue() });
+    const icone = 'https://svgs.scryfall.io/card-symbols/fictive.svg';
+
+    expect(await cache.keys()).toEqual([]);
+    await cache.save(IMAGE);
+    await cache.save(icone);
+
+    expect(await cache.keys()).toEqual([IMAGE, icone]);
+    // Lister n'appelle pas le réseau.
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('supprime les images demandées', async () => {
