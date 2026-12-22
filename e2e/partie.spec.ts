@@ -36,7 +36,10 @@ test('Partie : l’illustration d’une carte de son extension en fond, choisie 
     .getByRole('combobox', { name: 'Extension de son deck' })
     .selectOption(GRANDE_EXTENSION.code);
   await expect(moi).toHaveAttribute('data-fond', 'illustration');
-  await expect(moi.locator('.partie__illustration img')).toHaveAttribute('src', /art_crop\/bbb-/);
+  await expect(moi.locator('.partie__illustration img')).toHaveAttribute(
+    'src',
+    /\/art\/.+\/bbb-\d+\.webp/,
+  );
   // Le crédit : la carte, l'artiste et le copyright.
   const credit = moi.getByRole('button', {
     name: /^Voir la carte : .+Illustration : Artiste Fictif — ™ & © Wizards of the Coast$/,

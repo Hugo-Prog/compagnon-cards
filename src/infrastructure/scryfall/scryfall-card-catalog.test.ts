@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fakeFrenchCard, fakeList, fakeScryfallCard } from '../../test/scryfall-fakes';
+import {
+  fakeFrenchCard,
+  fakeJpegImageUris,
+  fakeList,
+  fakeScryfallCard,
+  fakeWebpImageUris,
+} from '../../test/scryfall-fakes';
 import type { ScryfallClient } from './scryfall-client';
 import { ScryfallCardCatalog } from './scryfall-card-catalog';
 import { ScryfallError } from './scryfall-error';
@@ -167,6 +173,98 @@ describe('ScryfallCardCatalog', () => {
 
     expect(card?.faces?.[0]?.printedName).toBe('Jour');
     expect(card?.faces?.[0]?.images?.normal).toContain('/en/');
+  });
+
+  describe('images WebP, avec repli sur les anciennes images JPEG', () => {
+    /** Images de la seule carte anglaise renvoyée, telle que l'appli la garde. */
+    async function imagesOf(image_uris: unknown) {
+      const { catalog } = fakeClient(fakeList([fakeScryfallCard({ image_uris })]), introuvable);
+      const cards = await catalog.fetchSetCards('tst');
+      expect(cards).toHaveLength(1);
+      return cards[0]?.images;
+    }
+    const webp = fakeWebpImageUris();
+    const jpeg = fakeJpegImageUris();
+
+    it('préfère les images WebP quand la carte porte les deux jeux de clés', async () => {
+      expect(await imagesOf({ ...jpeg, ...webp })).toEqual({
+        small: webp.thumb,
+        normal: webp.grid,
+        artCrop: webp.art,
+      });
+    });
+
+    it('accepte une carte qui n’a que les nouvelles clés (après le 1er janvier 2027)', async () => {
+      expect(await imagesOf(webp)).toEqual({
+        small: webp.thumb,
+        normal: webp.grid,
+        artCrop: webp.art,
+      });
+    });
+
+    it('accepte une carte qui n’a que les anciennes clés', async () => {
+      expect(await imagesOf(jpeg)).toEqual({
+        small: jpeg.small,
+        normal: jpeg.normal,
+        artCrop: jpeg.art_crop,
+      });
+    });
+
+    it('se replie sur « jpeg », le nouveau nom de « normal », sans image WebP de la carte', async () => {
+      const images = await imagesOf({ thumb: webp.thumb, jpeg: webp.jpeg, normal: jpeg.normal });
+      expect(images).toEqual({ small: webp.thumb, normal: webp.jpeg, artCrop: undefined });
+    });
+
+    it('remplace une taille manquante par l’autre plutôt que de perdre l’image', async () => {
+      expect(await imagesOf({ jpeg: webp.jpeg })).toMatchObject({
+        small: webp.jpeg,
+        normal: webp.jpeg,
+      });
+      expect(await imagesOf({ thumb: webp.thumb })).toMatchObject({
+        small: webp.thumb,
+        normal: webp.thumb,
+      });
+    });
+
+    it('ignore une adresse illisible sans refuser la carte', async () => {
+      const images = await imagesOf({ ...webp, thumb: null, art: 'pas une adresse', png: 12 });
+      expect(images).toEqual({ small: webp.grid, normal: webp.grid, artCrop: undefined });
+    });
+
+    it('garde sans image une carte dont aucune adresse n’est utilisable', async () => {
+      expect(await imagesOf({})).toBeUndefined();
+      expect(await imagesOf({ art: webp.art, png: 'https://cards.example.test/png/1.png' })).toBe(
+        undefined,
+      );
+      expect(await imagesOf(undefined)).toBeUndefined();
+    });
+
+    it('prend les images anglaises quand la française n’a aucune adresse utilisable', async () => {
+      const { catalog } = fakeClient(
+        fakeList([fakeScryfallCard({ image_uris: webp })]),
+        fakeList([fakeFrenchCard({ image_uris: {} })]),
+      );
+      const [card] = await catalog.fetchSetCards('tst');
+
+      expect(card?.printedName).toBe('Ours de test');
+      expect(card?.images?.small).toBe(webp.thumb);
+    });
+
+    it('lit les images WebP de chaque face d’une carte recto verso', async () => {
+      const recto = fakeScryfallCard({
+        layout: 'transform',
+        image_uris: undefined,
+        card_faces: [
+          { name: 'Day', image_uris: fakeWebpImageUris('en', 'day') },
+          { name: 'Night', image_uris: fakeJpegImageUris('en', 'night') },
+        ],
+      });
+      const { catalog } = fakeClient(fakeList([recto]), introuvable);
+      const [card] = await catalog.fetchSetCards('tst');
+
+      expect(card?.faces?.[0]?.images?.small).toBe(fakeWebpImageUris('en', 'day').thumb);
+      expect(card?.faces?.[1]?.images?.normal).toBe(fakeJpegImageUris('en', 'night').normal);
+    });
   });
 
   it('suit la pagination et ignore une carte inattendue', async () => {

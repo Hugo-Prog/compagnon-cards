@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { OfflineOverview } from '../../application/offline/get-offline-overview';
-import type { OfflineSet } from '../../domain/offline/offline-set';
+import { OFFLINE_IMAGE_FORMAT, type OfflineSet } from '../../domain/offline/offline-set';
 import { makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { DEFAULT_APPEARANCE, setAppearance } from '../app/appearance';
@@ -14,6 +14,7 @@ const gardee = (set: string, bytes: number): OfflineSet => ({
   downloadedAt: new Date(2026, 11, 11),
   imageCount: 600,
   bytes,
+  imageFormat: OFFLINE_IMAGE_FORMAT,
 });
 
 function renderSettings(initial: OfflineSet[], extra: Partial<OfflineOverview> = {}) {
@@ -80,6 +81,20 @@ describe('SettingsPage', () => {
     expect(within(liste).getByText('ABC')).toBeInTheDocument();
     expect(within(liste).getByText(/30 Mo · 600 images · le 11\/12\/2026/)).toBeInTheDocument();
     expect(screen.getByText('Place occupée : 42,5 Mo')).toBeInTheDocument();
+  });
+
+  it('signale une extension gardée avant les images WebP, qui reste supprimable', async () => {
+    const user = userEvent.setup();
+    renderSettings([{ ...gardee('tst', 30_000_000), imageFormat: undefined }]);
+
+    const liste = await screen.findByRole('list');
+    expect(
+      within(liste).getByText('Images à retélécharger (ouvre l’extension) · gardée le 11/12/2026'),
+    ).toBeInTheDocument();
+    expect(within(liste).queryByText(/600 images/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Supprimer Terres de Test' }));
+    expect(await screen.findByText(/Aucune extension gardée hors ligne/)).toBeInTheDocument();
   });
 
   it('supprime une extension', async () => {
