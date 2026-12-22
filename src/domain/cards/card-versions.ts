@@ -41,15 +41,19 @@ export type VersionTraits = Pick<
  * même bordure, et sont toutes deux en illustration intégrale ou non, avec ou sans texte.
  *
  * `undefined` : la carte ne se regroupe jamais, faute de savoir. C'est le cas sans `oracleId`
- * (carte réversible), sans illustration connue, et sans cadre : Scryfall donne toujours le
- * cadre, son absence signale une carte gardée avant que l'appli ne le retienne avec ses effets
- * (une variante à cadre étendu y passerait pour la version courante).
+ * (carte réversible), sans illustration connue, sans bordure ou sans « illustration intégrale »
+ * dite, et sans cadre : Scryfall donne toujours le cadre, son absence signale une carte gardée
+ * avant que l'appli ne le retienne avec ses effets (une variante à cadre étendu y passerait pour
+ * la version courante). Seuls les effets du cadre peuvent manquer : une carte sans effet n'en
+ * dit aucun.
  */
 export function versionKey(card: VersionTraits): string | undefined {
   if (
     card.oracleId === undefined ||
     card.illustrationId === undefined ||
-    card.frame === undefined
+    card.frame === undefined ||
+    card.borderColor === undefined ||
+    card.fullArt === undefined
   ) {
     return undefined;
   }
@@ -65,8 +69,8 @@ export function versionKey(card: VersionTraits): string | undefined {
     card.illustrationId,
     card.frame,
     effects,
-    card.borderColor ?? '',
-    card.fullArt === true,
+    card.borderColor,
+    card.fullArt,
     card.textless === true,
     lights,
   ]);

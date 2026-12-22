@@ -222,7 +222,13 @@ describe('CardPage', () => {
 
     // La plaine n° 2, en français, a un double brillant en anglais : le n° 3, que la galerie
     // masque. Le n° 4 est une autre carte.
-    const courante = { oracleId: 'oracle-plaine', illustrationId: 'pics', frame: '2015' };
+    const courante = {
+      oracleId: 'oracle-plaine',
+      illustrationId: 'pics',
+      frame: '2015',
+      borderColor: 'black',
+      fullArt: false,
+    };
     const avecDouble: Card[] = [
       ours,
       makeCard({

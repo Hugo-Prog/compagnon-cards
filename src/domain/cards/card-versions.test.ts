@@ -130,9 +130,35 @@ describe('versions d’une carte dans la galerie', () => {
       // Gardée avant que l'appli ne retienne le cadre : variante ou non, on ne sait pas.
       impression('sans-cadre-1', '5', 'loup', { frame: undefined }),
       impression('sans-cadre-2', '6', 'loup', { frame: undefined }),
+      // Bordure inconnue : avec ou sans bordure, on ne sait pas.
+      impression('sans-bordure-dite-1', '7', 'cerf', { borderColor: undefined }),
+      impression('sans-bordure-dite-2', '8', 'cerf', { borderColor: undefined }),
+      // Illustration intégrale ou non : pas dit.
+      impression('integrale-non-dite-1', '9', 'lynx', { fullArt: undefined }),
+      impression('integrale-non-dite-2', '10', 'lynx', { fullArt: undefined }),
     ];
     expect(cartes.map(versionKey)).toEqual(cartes.map(() => undefined));
     expect(masquees(cartes)).toEqual([]);
+  });
+
+  it('ne regroupe pas une carte dont une clé manque avec celle qui les a toutes', () => {
+    const cartes = [
+      impression('complete', '12', 'ours', { lang: 'fr' }),
+      impression('sans-bordure-dite', '112', 'ours', { borderColor: undefined }),
+      impression('integrale-non-dite', '212', 'ours', { fullArt: undefined }),
+      impression('sans-cadre', '312', 'ours', { frame: undefined }),
+      impression('sans-oeuvre', '412', 'ours', { illustrationId: undefined }),
+      impression('sans-oracle', '512', 'ours', { oracleId: undefined }),
+    ];
+    expect(masquees(cartes)).toEqual([]);
+  });
+
+  it('regroupe des cartes sans effet de cadre : c’est le seul trait qui peut manquer', () => {
+    const cartes = [
+      impression('fr', '12', 'ours', { lang: 'fr', frameEffects: undefined }),
+      impression('en-liste-vide', '212', 'ours', { frameEffects: [] }),
+    ];
+    expect(masquees(cartes)).toEqual(['en-liste-vide']);
   });
 
   it('ne regroupe que dans une même extension', () => {
