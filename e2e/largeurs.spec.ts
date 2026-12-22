@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boite, captures, ORDINATEUR, saisirUnLot } from './outils.ts';
+import { boite, captures, ORDINATEUR, saisirUnLot, semerUnDeck } from './outils.ts';
 import { EXTENSION, GRANDE_EXTENSION, simulerScryfall } from './scryfall-simule.ts';
 
 /**
@@ -106,4 +106,100 @@ test('Mes cartes : les deux boutons prennent exactement la largeur des lots', as
   });
   await expect(page.getByRole('heading', { name: 'Lot importé' })).toBeVisible();
   await expect(page.locator('.pool__resume')).toHaveText(/^2 cartes/);
+});
+
+test('un nom de 80 caractères est coupé : il n’élargit ni la ligne ni la page', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // La longueur que permettent les champs (80 caractères) : avec des espaces, et d'un seul tenant.
+  const LONG =
+    'Avant-première du samedi avec les amis du club, boosters ouverts tard le soir, lot 1';
+  const nomLong = LONG.slice(0, 80);
+  const nomSansEspace = 'Avantpremieredusamedi'.repeat(4).slice(0, 80);
+  expect(nomLong).toHaveLength(80);
+  expect(nomSansEspace).toHaveLength(80);
+  await saisirUnLot(page, EXTENSION, nomLong, ['1', '2']);
+  await saisirUnLot(page, EXTENSION, nomSansEspace, ['3']);
+  await saisirUnLot(page, EXTENSION, 'Booster bonus', ['5']);
+  const cartes = [1, 2, 3, 4].map((n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`);
+  await semerUnDeck(page, { id: 'deck-long', nom: nomLong, extension: EXTENSION.code, cartes });
+  await semerUnDeck(page, {
+    id: 'deck-tenant',
+    nom: nomSansEspace,
+    extension: EXTENSION.code,
+    cartes,
+  });
+  // Les decks écrits dans la mémoire de l'appareil sont lus au démarrage de l'appli.
+  await page.reload();
+
+  /** Aucune ligne ne dépasse sa liste ni 720 px, et chaque poubelle reste dans sa ligne. */
+  const lignesBornees = async (liste: string, attendues: number, borne: number) => {
+    const lignes = page.locator(`${liste} > li.ligne`);
+    await expect(lignes).toHaveCount(attendues);
+    const cadre = await boite(page.locator(liste).first());
+    for (const ligne of await lignes.all()) {
+      const b = await boite(ligne);
+      expect(b.width).toBeLessThanOrEqual(borne + 0.5);
+      expect(b.droite).toBeLessThanOrEqual(cadre.droite + 0.5);
+      const poubelle = await boite(ligne.getByRole('button', { name: /^Supprimer l/ }));
+      expect(poubelle.gauche).toBeGreaterThanOrEqual(b.gauche);
+      expect(poubelle.droite).toBeLessThanOrEqual(b.droite + 0.5);
+      expect(poubelle.width).toBeGreaterThanOrEqual(40);
+    }
+  };
+  const sansDefilementHorizontal = async () => {
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  };
+
+  for (const largeur of [1440, 1024]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+
+    // Onglet « Mes cartes » de l'extension : le nom tient sur une ligne et finit par « … ».
+    await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
+    await lignesBornees('.my-cards__list', 3, 720);
+    expect((await boite(page.locator('.my-cards__list'))).width).toBeLessThanOrEqual(720.5);
+    await sansDefilementHorizontal();
+    const nom = page.locator('.my-cards__list .ligne__nom', { hasText: nomLong });
+    expect(await nom.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(true);
+    expect(await nom.evaluate((n) => getComputedStyle(n).textOverflow)).toBe('ellipsis');
+    // Un nom court garde la même largeur de ligne que les noms longs.
+    const largeurs = await Promise.all(
+      (await page.locator('.my-cards__list > li').all()).map(async (l) => (await boite(l)).width),
+    );
+    expect(Math.max(...largeurs) - Math.min(...largeurs)).toBeLessThan(0.5);
+    if (captures) {
+      await page.screenshot({ path: `${captures}/nom-long-lots-${String(largeur)}.png` });
+    }
+
+    // Onglet « Decks » de l'extension : même règle pour les decks gardés.
+    await page.goto(`./#/extensions/${EXTENSION.code}/decks`);
+    await lignesBornees('.my-cards__list', 2, 720);
+    await sansDefilementHorizontal();
+    if (captures) {
+      await page.screenshot({ path: `${captures}/nom-long-decks-${String(largeur)}.png` });
+    }
+
+    // Mes cartes et Decks, toutes extensions : dans une tuile, le nom passe à la ligne (même
+    // sans espace) et la poubelle reste dans la tuile.
+    for (const [adresse, liste, attendues] of [
+      ['./#/mes-cartes', '.collection__lots', 3],
+      ['./#/decks', '.collection__lots', 2],
+      ['./#/decks?vue=tous', '.all-decks__liste', 2],
+    ] as const) {
+      await page.goto(adresse);
+      await lignesBornees(liste, attendues, 352);
+      await sansDefilementHorizontal();
+      const tenant = page.locator(`${liste} .collection__lot-name`, { hasText: nomSansEspace });
+      expect(await tenant.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+    }
+    if (captures) {
+      await page.screenshot({ path: `${captures}/nom-long-tous-decks-${String(largeur)}.png` });
+    }
+  }
 });

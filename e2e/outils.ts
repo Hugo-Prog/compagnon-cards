@@ -37,3 +37,48 @@ export async function boite(element: Locator) {
   if (!b) throw new Error('élément absent de l’écran');
   return { ...b, gauche: b.x, droite: b.x + b.width };
 }
+
+/**
+ * Un deck gardé, écrit directement dans la mémoire de l'appareil (IndexedDB) : le garder à la
+ * main demande un lot de quarante cartes et le calcul des trois propositions. L'appli doit déjà
+ * être ouverte (sa base existe) ; un rechargement le fait apparaître.
+ */
+export async function semerUnDeck(
+  page: Page,
+  deck: { id: string; nom: string; extension: string; cartes: readonly string[] },
+) {
+  await page.evaluate(async ({ id, nom, extension, cartes }) => {
+    const base = await new Promise<IDBDatabase>((resolve, reject) => {
+      const ouverture = indexedDB.open('compagnon-cards');
+      ouverture.onsuccess = () => {
+        resolve(ouverture.result);
+      };
+      ouverture.onerror = () => {
+        reject(new Error('base de l’appli illisible'));
+      };
+    });
+    await new Promise<void>((resolve, reject) => {
+      const ecriture = base.transaction('decks', 'readwrite');
+      const date = new Date().toISOString();
+      ecriture.objectStore('decks').put({
+        schemaVersion: 2,
+        id,
+        name: nom,
+        set: extension,
+        poolIds: [],
+        createdAt: date,
+        updatedAt: date,
+        cards: cartes.map((cardId) => ({ cardId, qty: 1 })),
+        gathered: [],
+        gatheredBasics: [],
+      });
+      ecriture.oncomplete = () => {
+        resolve();
+      };
+      ecriture.onerror = () => {
+        reject(new Error('deck non écrit'));
+      };
+    });
+    base.close();
+  }, deck);
+}

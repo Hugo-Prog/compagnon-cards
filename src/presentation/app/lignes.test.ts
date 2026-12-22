@@ -93,4 +93,32 @@ describe('lignes de lots et de decks', () => {
     // La poubelle est hors du corps de la ligne : le lien étendu ne la recouvre pas.
     expect(regle(partout, '.ligne')).toContain('display: flex;');
   });
+
+  it('coupe un nom trop long au lieu d’élargir la ligne ou de pousser la poubelle dehors', () => {
+    // Une colonne `minmax(0, …)` : la liste garde sa borne (720 px, ou la largeur de la tuile),
+    // quel que soit le nom le plus long.
+    for (const liste of ['my-cards__list', 'collection__lots', 'all-decks__liste']) {
+      // La règle de cette liste seule (elle partage parfois d'autres règles avec ses voisines).
+      const seule = new RegExp(`(?:^|\\})\\s*\\.${liste} \\{([^}]*)\\}`, 'm').exec(partout)?.[1];
+      expect(seule).toContain('display: grid;');
+      expect(seule).toContain('grid-template-columns: minmax(0, 1fr);');
+    }
+    expect(regle(ordinateur, '.all-decks__liste')).toMatch(
+      /grid-template-columns: repeat\(auto-fill, minmax\(0, var\(--largeur-tuile\)\)\);/,
+    );
+    // La ligne et son corps peuvent rétrécir ; la poubelle, jamais.
+    expect(regle(partout, '.ligne')).toMatch(/(?:^|\s)min-width: 0;/);
+    expect(regle(partout, '.ligne__corps')).toMatch(/(?:^|\s)min-width: 0;/);
+    expect(regle(partout, '.ligne__texte')).toMatch(/(?:^|\s)min-width: 0;/);
+    expect(regle(partout, '.collection__lot-text')).toMatch(/(?:^|\s)min-width: 0;/);
+    expect(regle(partout, '.poubelle')).toContain('flex: none;');
+    // Dans une tuile, le nom passe à la ligne, même d'un seul tenant ; dans un onglet
+    // d'extension, sur ordinateur, il tient sur une ligne et finit par « … ».
+    expect(regle(partout, '.collection__lot-name')).toContain('overflow-wrap: anywhere;');
+    expect(regle(partout, '.ligne__nom')).toContain('overflow-wrap: anywhere;');
+    const nom = regle(ordinateur, '.my-cards__list .ligne__nom');
+    expect(nom).toContain('overflow: hidden;');
+    expect(nom).toContain('text-overflow: ellipsis;');
+    expect(nom).toContain('white-space: nowrap;');
+  });
 });
