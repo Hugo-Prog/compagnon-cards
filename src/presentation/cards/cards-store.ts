@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import type { LoadSetCards } from '../../application/cards/load-set-cards';
 import type { DataSource } from '../../application/shared/cache-first';
+import { isTooManyRequests } from '../../application/shared/too-many-requests';
 import type { Card } from '../../domain/cards/card';
 import { NO_FILTERS, type CardFilters } from '../../domain/cards/card-filters';
 
@@ -29,9 +30,19 @@ export const CARDS_ERROR_MESSAGE =
 export const CARDS_OFFLINE_MESSAGE =
   'Tu es hors ligne, et cette extension n’a pas encore été ouverte sur cet appareil. Ouvre-la une fois avec une connexion (ou garde-la hors ligne) pour la consulter en mode avion.';
 
+/** Scryfall a répondu « trop de requêtes » deux fois de suite : il faut patienter. */
+export const CARDS_BUSY_MESSAGE =
+  'Scryfall, la source des cartes, demande de ralentir. Patiente une minute, puis réessaie.';
+
 /** Le navigateur se sait hors ligne (mode avion, réseau coupé). */
 function isOffline(): boolean {
   return typeof navigator !== 'undefined' && !navigator.onLine;
+}
+
+/** Message d'erreur selon la cause : hors ligne, trop de requêtes, ou autre. */
+function errorMessageFor(error: unknown): string {
+  if (isOffline()) return CARDS_OFFLINE_MESSAGE;
+  return isTooManyRequests(error) ? CARDS_BUSY_MESSAGE : CARDS_ERROR_MESSAGE;
 }
 
 /** Filtres en cours pour une extension (aucun filtre par défaut). */
@@ -56,13 +67,13 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
       try {
         const { cards, fetchedAt, source } = await loadSetCards(setCode);
         update({ status: 'ready', cards, fetchedAt, source, errorMessage: null });
-      } catch {
+      } catch (error) {
         update({
           status: 'error',
           cards: [],
           fetchedAt: null,
           source: null,
-          errorMessage: isOffline() ? CARDS_OFFLINE_MESSAGE : CARDS_ERROR_MESSAGE,
+          errorMessage: errorMessageFor(error),
         });
       }
     },

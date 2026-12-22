@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import { NO_FILTERS } from '../../domain/cards/card-filters';
 import {
+  CARDS_BUSY_MESSAGE,
   CARDS_ERROR_MESSAGE,
   CARDS_OFFLINE_MESSAGE,
   createCardsStore,
@@ -36,6 +37,18 @@ describe('createCardsStore', () => {
     await store.getState().load('tst');
     expect(store.getState().bySet.tst?.errorMessage).toBe(CARDS_OFFLINE_MESSAGE);
     enLigne.mockRestore();
+  });
+
+  it('dit de patienter quand Scryfall répond « trop de requêtes »', async () => {
+    const tropDeRequetes = Object.assign(new Error('Scryfall demande de ralentir'), {
+      status: 429,
+    });
+    const store = createCardsStore(() => Promise.reject(tropDeRequetes));
+    await store.getState().load('tst');
+    expect(store.getState().bySet.tst).toMatchObject({
+      status: 'error',
+      errorMessage: CARDS_BUSY_MESSAGE,
+    });
   });
 
   it('garde des filtres séparés par extension', () => {
