@@ -6,20 +6,14 @@ import type { Card } from './card';
  *
  * Une extension imprime souvent la même carte plusieurs fois : la version courante, puis, plus
  * loin dans la numérotation, des impressions qui n'en diffèrent que par la finition (brillante,
- * gravée, numérotée…) et qui n'existent parfois qu'en anglais. Pour jouer, ce sont les mêmes
+ * numérotée…) et qui n'existent parfois qu'en anglais. Pour jouer, ce sont les mêmes
  * cartes : mêmes règles, même illustration, même cadre. L'appli n'a aucun prix : la finition n'y
  * compte pas. La galerie n'en montre donc qu'une par défaut.
  *
- * Une vraie variante visuelle (cadre étendu, sans bordure, vitrine, ancien cadre, illustration
- * intégrale, sans texte…) reste une carte à part, comme deux terrains de base aux illustrations
+ * Une vraie variante visuelle (cadre étendu, sans bordure, vitrine, gravée, ancien cadre,
+ * illustration intégrale, sans texte…) reste une carte à part, comme deux terrains de base aux illustrations
  * différentes.
  */
-
-/**
- * Effets de cadre qui ne décrivent qu'une finition : « etched » est le traitement brillant gravé
- * d'une carte dont le cadre et l'illustration ne changent pas. Ils ne font pas une autre version.
- */
-const FINISH_EFFECTS: ReadonlySet<string> = new Set(['etched']);
 
 /** Ce qui distingue deux versions d'une même carte. */
 export type VersionTraits = Pick<
@@ -57,9 +51,9 @@ export function versionKey(card: VersionTraits): string | undefined {
   ) {
     return undefined;
   }
-  const effects = [...new Set(card.frameEffects ?? [])]
-    .filter((effect) => !FINISH_EFFECTS.has(effect))
-    .sort();
+  // Tous les effets comptent, « etched » compris : une carte gravée a un cadre visiblement
+  // différent de la version courante.
+  const effects = [...new Set(card.frameEffects ?? [])].sort();
   // Les variantes d'une attraction n'allument pas les mêmes numéros : elles ne se jouent pas
   // pareil, bien qu'elles partagent leur texte et leur illustration.
   const lights = [...(card.attractionLights ?? [])].sort((a, b) => a - b);

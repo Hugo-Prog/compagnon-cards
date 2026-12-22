@@ -106,7 +106,7 @@ describe('versions d’une carte dans la galerie', () => {
     expect(masquees(cartes)).toEqual(['sans-bordure-brillante', 'vitrine-brillante']);
   });
 
-  it('tient la gravure (« etched ») pour une finition, pas pour une autre version', () => {
+  it('tient la gravure (« etched ») pour un effet de cadre : une carte gravée reste à part', () => {
     const cartes = [
       impression('courante', '12', 'ours', { frameEffects: ['legendary'] }),
       impression('gravee', '412', 'ours', { frameEffects: ['legendary', 'etched'] }),
@@ -116,7 +116,18 @@ describe('versions d’une carte dans la galerie', () => {
         frameEffects: ['etched'],
       }),
     ];
-    expect(masquees(cartes)).toEqual(['autre-gravee', 'gravee']);
+    // Les effets de cadre diffèrent : aucune n'est masquée, chacune a sa clé.
+    expect(masquees(cartes)).toEqual([]);
+    expect(new Set(cartes.map(versionKey)).size).toBe(cartes.length);
+  });
+
+  it('regroupe deux impressions gravées entre elles, sans toucher à la version courante', () => {
+    const cartes = [
+      impression('courante', '12', 'ours', { frameEffects: ['legendary'], lang: 'fr' }),
+      impression('gravee', '412', 'ours', { frameEffects: ['legendary', 'etched'] }),
+      impression('gravee-bis', '512', 'ours', { frameEffects: ['etched', 'legendary'] }),
+    ];
+    expect(masquees(cartes)).toEqual(['gravee-bis']);
   });
 
   it('ne regroupe jamais une carte dont une clé manque', () => {
