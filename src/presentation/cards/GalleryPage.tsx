@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { displayName, frontImages, type Card, type CardImages } from '../../domain/cards/card';
 import {
   backdropKey,
   cardCopyright,
@@ -25,6 +25,7 @@ import {
 } from '../backdrop/IllustrationTile';
 import { ImageQueueProvider } from '../backdrop/ImageQueueProvider';
 import { useCardZoom } from './card-zoom';
+import { currentGalleryScreen, galleryImage, galleryImageSize } from './gallery-image';
 
 /**
  * Onglet « Galerie » d'une extension : toutes ses cartes, filtrables. Deux modes changent ce que
@@ -216,13 +217,31 @@ export function GalleryPage() {
 }
 
 /**
- * L'image d'une tuile : la petite de Scryfall (146 pixels de large) pour les crans de zoom
- * serrés, la normale dès que les cartes grandissent, pour rester nette. Une extension gardée
- * hors ligne garde les deux.
+ * L'image d'une tuile, à la taille que demande le cran du zoom : la petite de Scryfall (146
+ * pixels de large) aux crans serrés, la normale dès que les cartes grandissent, la grande aux
+ * plus grands crans et sur les écrans denses, pour rester nette. L'image est affichée telle
+ * quelle, sans retouche.
+ *
+ * Une extension gardée hors ligne garde la petite et la normale : si la grande ne vient pas
+ * (hors ligne, réseau coupé), la normale prend sa place.
  */
-function useGalleryImage(images: ReturnType<typeof frontImages>): string | undefined {
+function GalleryImage({ images, name }: { images: CardImages; name: string }) {
   const zoom = useCardZoom();
-  return zoom >= 2 ? images?.normal : images?.small;
+  const wanted = galleryImage(images, galleryImageSize(zoom, currentGalleryScreen()));
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = wanted === failed ? images.normal : wanted;
+  return (
+    <img
+      src={src}
+      alt={name}
+      width={146}
+      height={204}
+      loading="lazy"
+      onError={() => {
+        if (wanted === images.large) setFailed(wanted);
+      }}
+    />
+  );
 }
 
 function GalleryItem({
@@ -236,13 +255,11 @@ function GalleryItem({
 }) {
   const setCode = (useParams().code ?? card.set).toLowerCase();
   const images = frontImages(card);
-  const src = useGalleryImage(images);
   const name = displayName(card);
   const content = (
     <>
       {images ? (
-        // Image de la carte servie par Scryfall, affichée sans retouche.
-        <img src={src} alt={name} width={146} height={204} loading="lazy" />
+        <GalleryImage images={images} name={name} />
       ) : (
         <span className="gallery__placeholder">{name}</span>
       )}

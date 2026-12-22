@@ -54,6 +54,7 @@ function carte(n: number) {
     image_uris: {
       small: `https://cards.scryfall.io/small/${String(n)}.svg`,
       normal: `https://cards.scryfall.io/normal/${String(n)}.svg`,
+      large: `https://cards.scryfall.io/large/${String(n)}.svg`,
       art_crop: `https://cards.scryfall.io/art_crop/${String(n)}.svg`,
     },
   };
@@ -118,7 +119,12 @@ function carteFabriquee(set: string, n: number) {
     artist: 'Artiste Fictif',
     layout: 'normal',
     image_status: 'highres_scan',
-    image_uris: { small: image('small'), normal: image('normal'), art_crop: image('art_crop') },
+    image_uris: {
+      small: image('small'),
+      normal: image('normal'),
+      large: image('large'),
+      art_crop: image('art_crop'),
+    },
   };
 }
 

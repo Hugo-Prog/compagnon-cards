@@ -1,9 +1,10 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LoadSetCards, LoadSetCardsResult } from '../../application/cards/load-set-cards';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
+import { simulerEcran } from '../../test/screen-width';
 import { createSetsStore } from '../sets/sets-store';
 import { createCardsStore } from './cards-store';
 import { reloadFavorites } from '../backdrop/backdrop-favorites';
@@ -92,7 +93,8 @@ describe('GalleryPage', () => {
   it('affiche les images, un badge pour les cartes en anglais, et mène aux fiches', async () => {
     renderGallery(() => Promise.resolve(result()));
     const ours = await screen.findByRole('img', { name: 'Ours de test' });
-    expect(ours).toHaveAttribute('src', cartes[0]?.images?.small);
+    // jsdom fait 1024 px de large : un ordinateur, dont le cran de départ charge l'image normale.
+    expect(ours).toHaveAttribute('src', cartes[0]?.images?.normal);
     expect(ours.closest('a')).toHaveAttribute('href', '/extensions/tst/cartes/1');
     expect(ours.closest('a')).not.toHaveTextContent('EN');
     expect(screen.getByRole('img', { name: 'Bolt' }).closest('a')).toHaveTextContent('EN');
@@ -218,19 +220,91 @@ describe('GalleryPage', () => {
     );
   });
 
-  it('grossit les cartes au zoom, avec l’image normale pour rester nette', async () => {
-    localStorage.clear();
-    reloadCardZoom();
-    const user = userEvent.setup();
-    renderGallery(() => Promise.resolve(result()));
-    await screen.findByText('3 cartes sur 3');
+  describe('taille des cartes', () => {
     const ours = () => screen.getByRole('img', { name: 'Ours de test' });
-    expect(ours().getAttribute('src')).toMatch(/small/);
-    await user.click(screen.getByRole('button', { name: 'Cartes plus grandes' }));
-    expect(screen.getByRole('list')).toHaveAttribute('data-zoom', '2');
-    expect(ours().getAttribute('src')).toMatch(/normal/);
-    localStorage.clear();
-    reloadCardZoom();
+    const grille = () => screen.getByRole('list');
+    const plusGrandes = () => screen.getByRole('button', { name: 'Cartes plus grandes' });
+
+    beforeEach(() => {
+      localStorage.clear();
+      reloadCardZoom();
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+      reloadCardZoom();
+    });
+
+    it('grossit les cartes au zoom sur téléphone, avec l’image normale pour rester nette', async () => {
+      simulerEcran(false);
+      reloadCardZoom();
+      const user = userEvent.setup();
+      renderGallery(() => Promise.resolve(result()));
+      await screen.findByText('3 cartes sur 3');
+      expect(grille()).toHaveAttribute('data-zoom', '1');
+      expect(ours().getAttribute('src')).toMatch(/small/);
+      await user.click(plusGrandes());
+      expect(grille()).toHaveAttribute('data-zoom', '2');
+      expect(ours().getAttribute('src')).toMatch(/normal/);
+      // Le téléphone s'arrête au cran 4 : une carte par rangée.
+      await user.click(plusGrandes());
+      await user.click(plusGrandes());
+      expect(grille()).toHaveAttribute('data-zoom', '4');
+      expect(plusGrandes()).toBeDisabled();
+    });
+
+    it('part du cran 4 sur ordinateur, et charge la grande image aux crans 5 et 6', async () => {
+      // jsdom fait 1024 px de large : un ordinateur, de densité 1.
+      const user = userEvent.setup();
+      renderGallery(() => Promise.resolve(result()));
+      await screen.findByText('3 cartes sur 3');
+      expect(grille()).toHaveAttribute('data-zoom', '4');
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.normal);
+      // Rien n'est gardé tant que rien n'est choisi.
+      expect(localStorage.getItem('compagnon-cards.taille-cartes')).toBeNull();
+
+      await user.click(plusGrandes());
+      expect(grille()).toHaveAttribute('data-zoom', '5');
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.large);
+      await user.click(plusGrandes());
+      expect(grille()).toHaveAttribute('data-zoom', '6');
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.large);
+      expect(plusGrandes()).toBeDisabled();
+      // L'image n'est jamais retouchée : ni recadrage, ni filtre, ni autre adresse que Scryfall.
+      expect(ours()).not.toHaveAttribute('style');
+      expect(ours()).not.toHaveAttribute('srcset');
+    });
+
+    it('retombe sur l’image normale si la grande ne vient pas (hors ligne)', async () => {
+      localStorage.setItem('compagnon-cards.taille-cartes', '6');
+      reloadCardZoom();
+      renderGallery(() => Promise.resolve(result()));
+      await screen.findByText('3 cartes sur 3');
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.large);
+      // La grande image n'est pas gardée hors ligne : le navigateur échoue à la charger.
+      fireEvent.error(ours());
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.normal);
+      // La normale manque aussi : on n'insiste pas (pas de boucle de chargement).
+      fireEvent.error(ours());
+      expect(ours()).toHaveAttribute('src', cartes[0]?.images?.normal);
+      // Les autres cartes gardent leur grande image.
+      expect(screen.getByRole('img', { name: 'Bolt' })).toHaveAttribute(
+        'src',
+        cartes[1]?.images?.large,
+      );
+    });
+
+    it('charge la normale au plus grand cran pour une carte sans grande image connue', async () => {
+      localStorage.setItem('compagnon-cards.taille-cartes', '6');
+      reloadCardZoom();
+      renderGallery(() => Promise.resolve(result({ cards: illustrees })));
+      await screen.findByText('3 cartes sur 3');
+      expect(screen.getByRole('img', { name: 'Ourse' })).toHaveAttribute(
+        'src',
+        'https://cards.example.test/normal/i1.jpg',
+      );
+    });
   });
 
   it('ouvre la galerie pour étoiler ses favorites, depuis un autre onglet', async () => {

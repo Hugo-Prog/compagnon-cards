@@ -5105,11 +5105,13 @@ button.collection__toggle {
   grid-template-columns: repeat(2, 1fr);
 }
 
-.gallery__grid[data-zoom='4'] {
+/* Les crans 5 et 6 n'existent que sur ordinateur : relus ici, ils valent le cran 4. */
+.gallery__grid:is([data-zoom='4'], [data-zoom='5'], [data-zoom='6']) {
   grid-template-columns: 1fr;
 }
 
-/* Grand écran : une largeur de carte par cran, autant de cartes par ligne que la place le permet. */
+/* Grand écran : une largeur de carte par cran, autant de cartes par ligne que la place le permet.
+   Sur un écran de 2560 px, les crans 4, 5 et 6 donnent 7, 5 et 4 cartes par rangée. */
 @media (min-width: 48rem) {
   .gallery__grid[data-zoom] {
     grid-template-columns: repeat(auto-fill, minmax(var(--taille-carte), 1fr));
@@ -5133,6 +5135,14 @@ button.collection__toggle {
 
   .gallery__grid[data-zoom='4'] {
     --taille-carte: 19rem;
+  }
+
+  .gallery__grid[data-zoom='5'] {
+    --taille-carte: 24rem;
+  }
+
+  .gallery__grid[data-zoom='6'] {
+    --taille-carte: 30rem;
   }
 }
 

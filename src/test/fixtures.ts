@@ -43,6 +43,7 @@ export function makeCard(overrides: Partial<Card> = {}): Card {
     images: {
       small: 'https://cards.example.test/small/c001.jpg',
       normal: 'https://cards.example.test/normal/c001.jpg',
+      large: 'https://cards.example.test/large/c001.jpg',
       artCrop: 'https://cards.example.test/art_crop/c001.jpg',
     },
     ...overrides,

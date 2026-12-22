@@ -1,8 +1,12 @@
-import { MAX_ZOOM, setCardZoom, useCardZoom } from './card-zoom';
+import { setCardZoom, useCardZoom, useMaxZoom } from './card-zoom';
 
-/** Le zoom des cartes : − et + de part et d'autre d'un curseur. */
+/**
+ * Le zoom des cartes : − et + de part et d'autre d'un curseur. Le curseur s'arrête au dernier
+ * cran de l'écran (6 sur ordinateur, 4 sur téléphone).
+ */
 export function CardZoom() {
   const level = useCardZoom();
+  const max = useMaxZoom();
   return (
     <div className="zoom-cartes" role="group" aria-label="Taille des cartes">
       <button
@@ -19,7 +23,7 @@ export function CardZoom() {
       <input
         type="range"
         min={0}
-        max={MAX_ZOOM}
+        max={max}
         step={1}
         value={level}
         aria-label="Taille des cartes"
@@ -31,7 +35,7 @@ export function CardZoom() {
         type="button"
         className="zoom-cartes__bouton"
         aria-label="Cartes plus grandes"
-        disabled={level === MAX_ZOOM}
+        disabled={level >= max}
         onClick={() => {
           setCardZoom(level + 1);
         }}

@@ -48,6 +48,7 @@ const colorSchema = z.enum(['W', 'U', 'B', 'R', 'G']);
 const imageUrisSchema = z.object({
   small: z.url(),
   normal: z.url(),
+  large: z.url().optional(),
   art_crop: z.url(),
 });
 

@@ -92,6 +92,37 @@ describe('ScryfallCardCatalog', () => {
     expect(card?.images?.normal).toContain('/en/');
   });
 
+  it('garde la grande image quand Scryfall la donne, et s’en passe sinon', async () => {
+    const sansGrande = fakeScryfallCard({ collector_number: '2', name: 'Other' });
+    const { catalog } = fakeClient(
+      fakeList([
+        fakeScryfallCard(),
+        {
+          ...sansGrande,
+          image_uris: {
+            small: sansGrande.image_uris.small,
+            normal: sansGrande.image_uris.normal,
+            art_crop: sansGrande.image_uris.art_crop,
+          },
+        },
+      ]),
+      fakeList([]),
+    );
+    const [avec, sans] = await catalog.fetchSetCards('tst');
+
+    expect(avec?.images).toEqual({
+      small: 'https://cards.example.test/small/en/1.jpg',
+      normal: 'https://cards.example.test/normal/en/1.jpg',
+      large: 'https://cards.example.test/large/en/1.jpg',
+      artCrop: 'https://cards.example.test/art_crop/en/1.jpg',
+    });
+    expect(sans?.images).toEqual({
+      small: 'https://cards.example.test/small/en/2.jpg',
+      normal: 'https://cards.example.test/normal/en/2.jpg',
+      artCrop: 'https://cards.example.test/art_crop/en/2.jpg',
+    });
+  });
+
   it('garde la marque de sécurité, la bordure et l’identifiant d’illustration', async () => {
     const carte = fakeScryfallCard({
       security_stamp: 'triangle',

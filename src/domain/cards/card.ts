@@ -13,6 +13,11 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic' | 'special' | 'bo
 export interface CardImages {
   small: string;
   normal: string;
+  /**
+   * La grande image (672 × 936), pour les plus grands crans de la galerie. Absente des cartes
+   * gardées en cache avant le 22 décembre 2026 : on retombe alors sur `normal`.
+   */
+  large?: string | undefined;
   artCrop: string;
 }
 
