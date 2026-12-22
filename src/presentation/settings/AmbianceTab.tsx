@@ -136,7 +136,7 @@ export function AmbianceTab({
 
   return (
     <>
-      <div className="reglages__bloc">
+      <div className="reglages__bloc reglages__bloc--large">
         <fieldset className="choix-groupe ambiance">
           <legend className="reglages__titre">Ambiance</legend>
           <p className="reglages__note">

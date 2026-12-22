@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import reglages from './reglages.css?raw';
 import styles from './styles.css?raw';
 import themes from './themes.css?raw';
 
@@ -82,24 +83,48 @@ describe('largeurs sur ordinateur', () => {
         ordinateur,
       );
     expect(texte?.[2]).toContain('max-width: var(--largeur-texte);');
-    for (const exclu of ['.panel', 'li', '.bandeau', '.ext-bandeau', "[aria-modal='true']"]) {
+    for (const exclu of [
+      '.panel',
+      '.reglages__bloc',
+      'li',
+      '.bandeau',
+      '.ext-bandeau',
+      "[aria-modal='true']",
+    ]) {
       expect(texte?.[1]).toContain(exclu);
     }
   });
 
   it('borne les listes de lignes à 720 px, alignées à gauche', () => {
-    for (const liste of [
-      '.my-cards__list',
-      '.nouveau-lot',
-      '.decks__proposals',
-      '.gather__list',
-      '.settings__list',
-    ]) {
+    for (const liste of ['.my-cards__list', '.nouveau-lot', '.decks__proposals', '.gather__list']) {
       const declarations = regle(ordinateur, liste);
       expect(declarations).toContain('max-width: var(--largeur-liste);');
       // Alignée à gauche : pas de marge automatique qui la centrerait.
       expect(declarations).not.toMatch(/margin[^;]*auto/);
     }
+  });
+
+  it('vaut aussi pour les Réglages à onglets : alignés à gauche, des blocs de 720 px', () => {
+    const feuille = sansCommentaires(reglages);
+    // Les règles « à partir de 1024 px » de la feuille des Réglages, bout à bout.
+    const grand = [...feuille.matchAll(/@media \(min-width: 64rem\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)]
+      .map((m) => m[1] ?? '')
+      .join('\n');
+    // L'écran n'est plus centré : il part du bord gauche, comme les autres.
+    expect(regle(grand, '.reglages')).toContain('margin-inline: 0;');
+    // Les blocs de lignes (mode, animations, extensions gardées, stockage) : 720 px.
+    const blocs = regle(grand, '.reglages__bloc');
+    expect(blocs).toContain('max-width: var(--largeur-liste);');
+    expect(blocs).not.toMatch(/margin[^;]*auto/);
+    // Les trois cartes de l'Ambiance, en colonnes, gardent la largeur de l'écran.
+    expect(regle(grand, '.reglages__bloc--large')).toContain('max-width: none;');
+    // Le champ d'ajout d'un mot et son bouton collé : la largeur d'une recherche.
+    expect(regle(grand, '.mots__champ')).toContain('max-width: var(--largeur-recherche);');
+    // Sur téléphone, rien n'est borné : aucune largeur commune hors de ces règles.
+    const partoutReglages = feuille.replace(/@media[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+    expect(partoutReglages).not.toMatch(/var\(--largeur-[a-z]+\)/);
+    // L'ancien écran des Réglages n'existe plus : la règle commune ne vise plus ses listes.
+    expect(ordinateur).not.toContain('.settings');
   });
 
   it('borne les champs de recherche à 480 px et les champs de saisie à 360 px', () => {

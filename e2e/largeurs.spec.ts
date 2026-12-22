@@ -214,3 +214,62 @@ test('un nom de 80 caractères est coupé : il n’élargit ni la ligne ni la pa
     }
   }
 });
+
+test('Réglages : alignés à gauche, des blocs de 720 px, les colonnes à la largeur de l’écran', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  await page.goto('./#/reglages');
+  const titre = await boite(page.getByRole('heading', { name: 'Réglages', level: 2 }));
+  const pied = await boite(page.locator('.layout__footer p').first());
+  // L'écran part du bord gauche de la page, comme le pied de page : il n'est plus centré.
+  expect(Math.abs(titre.gauche - pied.gauche)).toBeLessThan(1);
+
+  // Apparence : deux blocs de lignes de 720 px, et leurs choix dedans.
+  const blocs = page.locator('.reglages__panneau > .reglages__bloc');
+  await expect(blocs).toHaveCount(2);
+  for (const bloc of await blocs.all()) {
+    const mesure = await boite(bloc);
+    expect(mesure.width).toBeCloseTo(720, 0);
+    expect(Math.abs(mesure.gauche - titre.gauche)).toBeLessThan(1);
+    for (const choix of await bloc.locator('.choix').all()) {
+      const ligne = await boite(choix);
+      expect(ligne.gauche + ligne.width).toBeLessThanOrEqual(mesure.gauche + mesure.width);
+    }
+  }
+  // Le texte hors des blocs : 640 px au plus.
+  const note = await boite(page.locator('.reglages__panneau > .reglages__note'));
+  expect(note.width).toBeLessThanOrEqual(640);
+
+  // Hors ligne : mêmes blocs ; les chiffres du stockage vont jusqu'au bout de leur barre.
+  await page.getByRole('tab', { name: 'Hors ligne' }).click();
+  await expect(blocs).toHaveCount(2);
+  for (const bloc of await blocs.all()) {
+    expect((await boite(bloc)).width).toBeCloseTo(720, 0);
+  }
+  const barre = page.locator('.stockage__barre');
+  await expect(barre).toBeVisible();
+  const chiffres = await boite(page.locator('.stockage__chiffres'));
+  expect(chiffres.width).toBeCloseTo((await boite(barre)).width, 0);
+  const vide = await boite(page.locator('.reglages__vide'));
+  const gardees = await boite(blocs.first());
+  // L'état vide remplit son bloc, à ses marges près (il n'est pas coupé à 640 px).
+  expect(vide.width).toBeGreaterThan(gardees.width - 40);
+
+  // Ambiance : trois cartes côte à côte, à la largeur de l'écran des Réglages (900 px).
+  await page.getByRole('tab', { name: 'Ambiance' }).click();
+  const ambiance = await boite(page.locator('.reglages__bloc--large'));
+  expect(ambiance.width).toBeCloseTo(900, 0);
+  expect(Math.abs(ambiance.gauche - titre.gauche)).toBeLessThan(1);
+  const cartes = await Promise.all(
+    (await page.locator('.ambiance__carte').all()).map((carte) => boite(carte)),
+  );
+  expect(cartes).toHaveLength(3);
+  expect(new Set(cartes.map((carte) => Math.round(carte.y))).size).toBe(1);
+
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  if (captures) await page.screenshot({ path: `${captures}/largeurs-reglages.png` });
+});

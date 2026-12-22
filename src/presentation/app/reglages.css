@@ -1111,3 +1111,28 @@ legend.reglages__titre {
   border: 1px solid color-mix(in srgb, var(--or) 18%, transparent);
   border-radius: 0.5625rem;
 }
+
+/* --- Largeurs sur ordinateur (maquette « Largeurs », validée le 21 décembre 2026) ---
+ * La règle commune de l'appli vaut ici aussi, à partir de 1024 px (variables --largeur-…, dans
+ * themes.css) : l'écran s'aligne à gauche, comme les autres ; ses blocs de lignes (mode,
+ * animations, extensions gardées, stockage) prennent la largeur des listes, et le champ d'ajout
+ * d'un mot, avec son bouton collé, celle d'une recherche. Seuls gardent toute la largeur de
+ * l'écran des Réglages ce qui se lit en colonnes : les trois cartes de l'Ambiance, et la liste
+ * des extensions à côté du détail de leurs mots. Sur téléphone, rien ne change. */
+@media (min-width: 64rem) {
+  .reglages {
+    margin-inline: 0;
+  }
+
+  .reglages__bloc {
+    max-width: var(--largeur-liste);
+  }
+
+  .reglages__bloc--large {
+    max-width: none;
+  }
+
+  .mots__champ {
+    max-width: var(--largeur-recherche);
+  }
+}

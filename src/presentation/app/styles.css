@@ -9982,16 +9982,18 @@ section[tabindex='-1']:focus {
  * cartes et les bandeaux gardent toute la largeur. Sur téléphone, rien ne change. */
 @media (min-width: 64rem) {
   /* Un texte se lit mieux court. Sans poids (`:where`) : une règle plus précise garde la main.
-     Hors des bandeaux, des fenêtres et de ce qui a déjà son cadre (panneau, ligne de liste). */
+     Hors des bandeaux, des fenêtres et de ce qui a déjà son cadre (panneau, bloc des Réglages,
+     ligne de liste). */
   :where(.layout__main)
     :where(p, .notice):not(
-      :where(.panel, li, dl, .bandeau, .ext-bandeau, .partie, [aria-modal='true']) *
+      :where(.panel, .reglages__bloc, li, dl, .bandeau, .ext-bandeau, .partie, [aria-modal='true'])
+        *
     ) {
     max-width: var(--largeur-texte);
   }
 
   /* Les listes de lignes : lots et decks d'une extension, decks proposés, cartes à mettre de
-     côté, lexique, guides, réglages. */
+     côté, lexique, guides. Les blocs des Réglages ont la même largeur (reglages.css). */
   .my-cards__list,
   .my-cards__entete,
   .nouveau-lot,
@@ -9999,9 +10001,7 @@ section[tabindex='-1']:focus {
   .gather__progress,
   .gather__list,
   .lexicon__list,
-  .guide,
-  .settings .panel,
-  .settings__list {
+  .guide {
     max-width: var(--largeur-liste);
   }
 
