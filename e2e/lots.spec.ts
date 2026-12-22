@@ -195,3 +195,38 @@ test('sur téléphone : les poubelles sont là aussi, « Annuler » au-dessus du
   await expect(page.getByRole('link', { name: /Avant-première/ })).toBeVisible();
   await expect(page.getByText('2 cartes · 1 lot · 1 extension')).toBeVisible();
 });
+
+test('sur téléphone : « + Nouveau lot » amène le champ du nom à l’écran, au-dessus du menu', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // Trois lots : sans défilement, le champ du nom serait sous le bas de l'écran.
+  await saisirUnLot(page, EXTENSION, 'Avant-première', ['1']);
+  await saisirUnLot(page, EXTENSION, 'Boosters du samedi', ['2']);
+  await saisirUnLot(page, EXTENSION, 'Booster bonus', ['5']);
+
+  await page.goto('./#/mes-cartes');
+  const aube = page.getByRole('region', { name: EXTENSION.nom });
+  await aube.getByRole('link', { name: '+ Nouveau lot' }).click();
+  await expect(page).toHaveURL(new RegExp(`#/extensions/${EXTENSION.code}/mes-cartes$`));
+  const champ = page.getByLabel('Nouveau lot');
+  await expect(champ).toBeFocused();
+  // Le champ où l'on va taper est à l'écran, en entier, et pas sous le menu du bas.
+  await expect(champ).toBeInViewport({ ratio: 1 });
+  const saisie = await boite(champ);
+  const menu = await boite(page.getByRole('navigation', { name: 'Menu principal' }));
+  expect(saisie.y).toBeGreaterThan(0);
+  expect(saisie.y + saisie.height).toBeLessThanOrEqual(menu.y);
+  if (captures) await page.screenshot({ path: `${captures}/nouveau-lot-telephone.png` });
+  // Il n'y a plus qu'à taper.
+  await page.keyboard.type('Scellé du dimanche');
+  await expect(champ).toHaveValue('Scellé du dimanche');
+
+  // Ouvert par l'onglet, l'écran ne défile pas tout seul : il reste en haut.
+  await page.goto(`./#/extensions/${EXTENSION.code}`);
+  await page.getByRole('main').getByRole('link', { name: 'Mes cartes' }).click();
+  await expect(page.getByRole('heading', { name: /^Mes cartes de / })).toBeVisible();
+  await expect(champ).not.toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
