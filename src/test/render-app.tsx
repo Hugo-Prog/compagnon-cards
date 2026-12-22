@@ -73,6 +73,7 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
       replay: never,
     },
     listDeviceSets: () => Promise.resolve([]),
+    readDeviceCards: () => Promise.resolve(null),
     ...overrides,
   };
 }

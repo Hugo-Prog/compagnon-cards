@@ -58,6 +58,8 @@ function services(overrides: Partial<AppServices> = {}): AppServices {
   const cartes = cartesDeTest();
   return makeServices({
     listDeviceSets: () => Promise.resolve(['val', 'tst']),
+    // Ce qui est gardé sur l'appareil : les mêmes cartes, lues sans réseau.
+    readDeviceCards: (code) => Promise.resolve(cartes[code] ?? null),
     cardsStore: createCardsStore((code) =>
       cartes[code]
         ? Promise.resolve({ cards: cartes[code], fetchedAt: new Date(), source: 'cache' })
@@ -91,8 +93,16 @@ function ecran(large: boolean) {
 /** Les détails dépliés (un par extension ouverte). */
 const details = () => screen.queryAllByRole('region', { name: /^Mots de/ });
 
-/** Les en-têtes des extensions : leur nom, puis « N mots ». */
-const tetes = () => screen.getAllByRole('button', { name: /\d+ mots?$/ });
+/**
+ * Les en-têtes des extensions : leur nom, puis « N mots ». Le compte de chacune arrive quand ses
+ * cartes sont lues sur l'appareil : on attend qu'elles l'aient toutes.
+ */
+const tetes = (nombre = 2) =>
+  waitFor(() => {
+    const boutons = screen.getAllByRole('button', { name: /\d+ mots?$/ });
+    expect(boutons).toHaveLength(nombre);
+    return boutons;
+  });
 
 /** Le détail de « Terres de Test », une fois ses cartes chargées. */
 async function detail(nom = 'Terres de Test') {
@@ -179,13 +189,14 @@ describe('Réglages : onglet « Cartes représentatives »', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(within(panneau).getByRole('status')).toHaveTextContent('Chargement…');
-    expect(screen.queryAllByRole('button', { name: /\d+ mots?$/ })).toEqual([]);
+    // Aucun en-tête d'extension (ce sont les seuls boutons de l'onglet).
+    expect(within(panneau).queryAllByRole('button')).toEqual([]);
 
     act(() => {
       livrer();
     });
     await detail('Abords Fictifs');
-    expect(tetes().map((t) => t.textContent)).toEqual([
+    expect((await tetes()).map((t) => t.textContent)).toEqual([
       'Abords Fictifs2 mots',
       'Zone de Test3 mots',
     ]);
@@ -197,7 +208,7 @@ describe('Réglages : onglet « Cartes représentatives »', () => {
     renderRoute(CARTES, services({ setsStore }));
     await detail('TST');
     // Faute de nom, le code sert de mot ; « Mirelle » revient toujours dans deux cartes.
-    expect(tetes().map((t) => t.textContent)).toEqual(['TST2 mots', 'VAL1 mot']);
+    expect((await tetes()).map((t) => t.textContent)).toEqual(['TST2 mots', 'VAL1 mot']);
   });
 
   it('montre chaque extension de l’appareil, avec le nombre de ses mots', async () => {
@@ -205,7 +216,7 @@ describe('Réglages : onglet « Cartes représentatives »', () => {
     await detail();
 
     // Par ordre alphabétique ; la première est dépliée.
-    const entetes = tetes();
+    const entetes = await tetes();
     expect(entetes.map((t) => t.textContent)).toEqual([
       'Terres de Test3 mots',
       'Vallée Fictive2 mots',
@@ -216,6 +227,82 @@ describe('Réglages : onglet « Cartes représentatives »', () => {
     expect(entetes[0]).toHaveAttribute('aria-controls', zone.id);
     expect(entetes[1]).not.toHaveAttribute('aria-controls');
     expect(details()).toHaveLength(1);
+  });
+
+  it('ne charge que l’extension dépliée, et compte les mots des autres sans réseau', async () => {
+    ecran(true);
+    const cartes = cartesDeTest();
+    cartes.zed = [carte('zed', 'Zèbre de Zed')];
+    // Le chargement « pour de bon » (cache d'abord : il télécharge quand le cache a vieilli).
+    const charger = vi.fn((code: string) =>
+      Promise.resolve({
+        cards: cartes[code] ?? [],
+        fetchedAt: new Date(),
+        source: 'cache' as const,
+      }),
+    );
+    // La lecture de l'appareil, qui ne télécharge jamais rien.
+    const lire = vi.fn((code: string) => Promise.resolve(cartes[code] ?? null));
+    const user = userEvent.setup();
+    renderRoute(
+      CARTES,
+      services({
+        listDeviceSets: () => Promise.resolve(['val', 'zed', 'tst']),
+        cardsStore: createCardsStore(charger),
+        readDeviceCards: lire,
+      }),
+    );
+    await detail();
+
+    // Trois extensions sur l'appareil, chacune avec son compte ; une seule chargée.
+    expect((await tetes(3)).map((t) => t.textContent)).toEqual([
+      'Terres de Test3 mots',
+      'Vallée Fictive2 mots',
+      'ZED1 mot',
+    ]);
+    expect(charger.mock.calls).toEqual([['tst']]);
+    expect(lire.mock.calls.map(([code]) => code).sort()).toEqual(['tst', 'val', 'zed']);
+
+    // En déplier une autre la charge à son tour, et elle seule.
+    await user.click(screen.getByRole('button', { name: /Vallée Fictive/ }));
+    await detail('Vallée Fictive');
+    expect(charger.mock.calls).toEqual([['tst'], ['val']]);
+    expect((await tetes(3)).map((t) => t.textContent)).toEqual([
+      'Terres de Test3 mots',
+      'Vallée Fictive2 mots',
+      'ZED1 mot',
+    ]);
+  });
+
+  it('ne relit pas sur l’appareil une extension déjà en mémoire', async () => {
+    const cartes = cartesDeTest();
+    const cardsStore = createCardsStore((code) =>
+      Promise.resolve({ cards: cartes[code] ?? [], fetchedAt: new Date(), source: 'cache' }),
+    );
+    // « Vallée Fictive » a été ouverte plus tôt dans la visite : ses cartes sont en mémoire.
+    await cardsStore.getState().load('val');
+    const lire = vi.fn((code: string) => Promise.resolve(cartes[code] ?? null));
+    renderRoute(CARTES, services({ cardsStore, readDeviceCards: lire }));
+    await detail();
+
+    expect((await tetes()).map((t) => t.textContent)).toEqual([
+      'Terres de Test3 mots',
+      'Vallée Fictive2 mots',
+    ]);
+    expect(lire.mock.calls.map(([code]) => code)).not.toContain('val');
+  });
+
+  it('compte les mots du nom quand les cartes ne se lisent pas sur l’appareil', async () => {
+    renderRoute(
+      CARTES,
+      services({ readDeviceCards: () => Promise.reject(new Error('base fermée')) }),
+    );
+    await detail();
+    // L'extension dépliée est comptée d'après ses cartes chargées ; l'autre d'après son nom.
+    expect((await tetes()).map((t) => t.textContent)).toEqual([
+      'Terres de Test3 mots',
+      'Vallée Fictive2 mots',
+    ]);
   });
 
   it('range les mots trouvés, et montre les cartes qui les portent', async () => {
@@ -427,7 +514,40 @@ describe('Réglages : onglet « Cartes représentatives »', () => {
     expect(within(zone).queryByRole('heading', { name: 'Ajoutés par toi' })).toBeNull();
     expect(within(zone).queryByRole('heading', { name: 'Retirés' })).toBeNull();
     expect(loadKeywordEdits()).toEqual({});
-    // Rien à remettre : le focus va au champ d'ajout.
+    // Rien à remettre, plus aucun mot ajouté : le focus va au bouton « + », pas au champ (sur
+    // un téléphone, le focus du champ ferait surgir le clavier à chaque mot retiré).
+    expect(within(zone).getByRole('button', { name: 'Ajouter ce mot' })).toHaveFocus();
+  });
+
+  it('passe à la croix du mot ajouté voisin quand on en retire un', async () => {
+    const user = userEvent.setup();
+    storeKeywordEdits('tst', { added: ['Phare', 'Loup', 'Cap'], removed: [] });
+    renderRoute(CARTES, services());
+    const zone = await detail();
+    const croix = (mot: string) => within(zone).getByRole('button', { name: `Retirer « ${mot} »` });
+
+    // Le mot suivant prend sa place sous le doigt…
+    await user.click(croix('Loup'));
+    expect(motsDe(zone, 'Ajoutés par toi')).toEqual(['Phare', 'Cap']);
+    expect(croix('Cap')).toHaveFocus();
+    // … et, pour le dernier de la rangée, le mot d'avant.
+    await user.click(croix('Cap'));
+    expect(motsDe(zone, 'Ajoutés par toi')).toEqual(['Phare']);
+    expect(croix('Phare')).toHaveFocus();
+    expect(within(zone).getByRole('textbox', { name: /Ajouter un mot/ })).not.toHaveFocus();
+  });
+
+  it('rend le focus au champ quand le dernier mot ajouté est retiré au clavier', async () => {
+    const user = userEvent.setup();
+    storeKeywordEdits('tst', { added: ['Phare'], removed: [] });
+    renderRoute(CARTES, services());
+    const zone = await detail();
+
+    within(zone).getByRole('button', { name: 'Retirer « Phare »' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(within(zone).queryByRole('heading', { name: 'Ajoutés par toi' })).toBeNull();
+    // Au clavier, pas de clavier virtuel à craindre : on peut écrire le mot suivant aussitôt.
     expect(within(zone).getByRole('textbox', { name: /Ajouter un mot/ })).toHaveFocus();
   });
 
@@ -530,7 +650,7 @@ describe('Cartes représentatives sur téléphone : un accordéon', () => {
     await user.click(screen.getByRole('button', { name: /Vallée Fictive/ }));
     expect(details()).toEqual([]);
     expect(router.state.location.search).toBe('?onglet=cartes&extension=aucune');
-    expect(tetes().map((t) => t.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+    expect((await tetes()).map((t) => t.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
   });
 
   it('fait de chaque en-tête un titre, au-dessus des intertitres de son détail', async () => {
@@ -543,7 +663,7 @@ describe('Cartes représentatives sur téléphone : un accordéon', () => {
       'Terres de Test3 mots',
       'Vallée Fictive2 mots',
     ]);
-    for (const [i, tete] of tetes().entries()) expect(titres[i]).toContainElement(tete);
+    for (const [i, tete] of (await tetes()).entries()) expect(titres[i]).toContainElement(tete);
     expect(
       within(zone)
         .getAllByRole('heading')
@@ -621,8 +741,7 @@ describe('Cartes représentatives sur ordinateur : la liste à gauche, le détai
     ).toHaveTextContent('+ 2');
     // Les en-têtes sont réunies dans la liste, hors du détail ; le seul titre de niveau 3 est
     // celui du détail.
-    expect(tetes()).toHaveLength(2);
-    for (const tete of tetes()) expect(zone).not.toContainElement(tete);
+    for (const tete of await tetes()) expect(zone).not.toContainElement(tete);
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: /Vallée Fictive/ }));

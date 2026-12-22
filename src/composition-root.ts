@@ -4,6 +4,7 @@
  */
 import { createListDeviceSets } from './application/cards/list-device-sets';
 import { createLoadSetCards } from './application/cards/load-set-cards';
+import { createReadDeviceCards } from './application/cards/read-device-cards';
 import { createOpenSealed } from './application/boosters/open-sealed';
 import { createSealedUseCases } from './application/boosters/sealed';
 import { createPoolUseCases } from './application/collection/pools';
@@ -122,5 +123,6 @@ export function createAppServices(): AppServices {
     setStyles: bundledSetStyleSheets(),
     sealed,
     listDeviceSets: createListDeviceSets({ store: cardStore }),
+    readDeviceCards: createReadDeviceCards({ store: cardStore }),
   };
 }

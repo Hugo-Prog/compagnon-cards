@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type SubmitEvent,
+} from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { displayName, frontImages, type Card } from '../../domain/cards/card';
 import {
@@ -33,7 +41,44 @@ const ROW_NARROW = 5;
 
 const wordCount = (count: number) => `${String(count)} mot${count > 1 ? 's' : ''}`;
 
-/** Les mots d'une extension : trouvés, ajoutés, retirés, effectifs, et les cartes de ses mots. */
+/** Les mots trouvés automatiquement, par code d'extension. */
+type AutoKeywords = Readonly<Record<string, readonly string[]>>;
+
+const NO_SETS: readonly { code: string; name: string }[] = [];
+
+/**
+ * Les mots trouvés automatiquement de chaque extension de la liste, pour le « N mots » de son
+ * en-tête. Ses cartes sont lues sur l'appareil, une extension après l'autre, sans jamais rien
+ * télécharger (ouvrir cet onglet ne renouvelle le cache d'aucune extension), et seuls les mots
+ * sont gardés : les cartes ne restent pas en mémoire.
+ */
+function useDeviceKeywords(sets: readonly { code: string; name: string }[]): AutoKeywords {
+  const { readDeviceCards, setStyles, cardsStore } = useServices();
+  const [words, setWords] = useState<AutoKeywords>({});
+  useEffect(() => {
+    // L'onglet quitté, ou la liste changée : la lecture en cours s'arrête là.
+    const visit = new AbortController();
+    void (async () => {
+      for (const { code, name } of sets) {
+        // Déjà en mémoire (ouverte dans la galerie, ou dépliée ici) : son en-tête la compte là.
+        if (cardsStore.getState().bySet[code]?.status === 'ready') continue;
+        const cards = await readDeviceCards(code).catch(() => null);
+        if (visit.signal.aborted) return;
+        const auto = setKeywords(setStyles[code], name, cards ?? undefined, code);
+        setWords((known) => ({ ...known, [code]: auto }));
+      }
+    })();
+    return () => {
+      visit.abort();
+    };
+  }, [sets, readDeviceCards, setStyles, cardsStore]);
+  return words;
+}
+
+/**
+ * Les mots de l'extension dépliée : trouvés, ajoutés, retirés, effectifs, et ses cartes. Elle
+ * seule est chargée pour de bon (`cardsStore`, cache d'abord), comme quand on l'ouvre.
+ */
 function useKeywordSet(code: string, name: string) {
   const { setStyles, cardsStore } = useServices();
   const entry = useCardsStore((s) => s.bySet[code]);
@@ -107,6 +152,9 @@ export function KeywordsTab({ nameOf }: { nameOf: (code: string) => string }) {
     [codes, nameOf],
   );
 
+  // Le « N mots » des en-têtes, d'après les cartes déjà sur l'appareil (aucun téléchargement).
+  const deviceKeywords = useDeviceKeywords(namesKnown ? sets : NO_SETS);
+
   const wide = useWideScreen();
   const [params, setParams] = useSearchParams();
   const wanted = params.get(KEYWORD_SET_PARAM);
@@ -177,6 +225,7 @@ export function KeywordsTab({ nameOf }: { nameOf: (code: string) => string }) {
               key={set.code}
               code={set.code}
               name={set.name}
+              auto={deviceKeywords[set.code]}
               id={headerId(set.code)}
               controls={panelId(set.code)}
               open={set.code === open}
@@ -209,6 +258,7 @@ export function KeywordsTab({ nameOf }: { nameOf: (code: string) => string }) {
           <KeywordSetHeader
             code={set.code}
             name={set.name}
+            auto={deviceKeywords[set.code]}
             id={headerId(set.code)}
             controls={panelId(set.code)}
             open={set.code === open}
@@ -229,10 +279,15 @@ export function KeywordsTab({ nameOf }: { nameOf: (code: string) => string }) {
   );
 }
 
-/** L'en-tête d'une extension : son symbole, son nom, le nombre de ses mots, un chevron. */
+/**
+ * L'en-tête d'une extension : son symbole, son nom, le nombre de ses mots, un chevron. Il ne
+ * charge rien : il compte les mots des cartes en mémoire quand l'extension y est déjà (dépliée,
+ * ou ouverte plus tôt), sinon ceux qu'on lui donne, lus sur l'appareil.
+ */
 function KeywordSetHeader({
   code,
   name,
+  auto,
   id,
   controls,
   open,
@@ -241,6 +296,8 @@ function KeywordSetHeader({
 }: {
   code: string;
   name: string;
+  /** Les mots trouvés dans ses cartes de l'appareil ; absents tant qu'elles ne sont pas lues. */
+  auto: readonly string[] | undefined;
   id: string;
   controls: string;
   open: boolean;
@@ -249,7 +306,15 @@ function KeywordSetHeader({
   heading?: boolean;
 }) {
   const icon = useSetsStore((s) => s.sets.find((set) => set.code === code)?.iconSvgUri);
-  const { effective } = useKeywordSet(code, name);
+  const { setStyles } = useServices();
+  const entry = useCardsStore((s) => s.bySet[code]);
+  const loaded = entry?.status === 'ready' ? entry.cards : undefined;
+  const sheet = setStyles[code];
+  const edits = useKeywordEdits()[code] ?? NO_KEYWORD_EDITS;
+  const count = useMemo(() => {
+    const found = loaded ? setKeywords(sheet, name, loaded, code) : auto;
+    return found ? effectiveKeywords(found, edits).length : undefined;
+  }, [loaded, sheet, name, code, auto, edits]);
   const button = (
     <button
       type="button"
@@ -263,7 +328,8 @@ function KeywordSetHeader({
     >
       <SetSymbol icon={icon} />
       <strong className="mots__nom">{name}</strong>
-      <small className="mots__compte">{wordCount(effective.length)}</small>
+      {/* Le compte arrive dès que les cartes de l'appareil sont lues. */}
+      {count !== undefined && <small className="mots__compte">{wordCount(count)}</small>}
       <svg
         className="mots__chevron"
         aria-hidden="true"
@@ -309,16 +375,21 @@ function KeywordSetPanel({
   const statusId = useId();
 
   // Retirer ou remettre un mot fait disparaître le bouton qu'on vient d'activer : le focus passe
-  // au bouton qui défait le geste (« Remettre », ou la croix du mot remis), sinon au champ.
+  // au bouton qui défait le geste (« Remettre », ou la croix du mot remis), ou à la croix du mot
+  // voisin pour un mot ajouté (rien ne le remet). Faute d'un tel bouton, il va au bouton « + »,
+  // et au champ seulement quand le geste vient du clavier : sur un téléphone, le focus d'un
+  // champ fait surgir le clavier virtuel, qui masquerait la moitié de l'écran à chaque retrait.
   const zone = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const focusAfter = useRef<string | null>(null);
+  const plus = useRef<HTMLButtonElement>(null);
+  const focusAfter = useRef<{ gesture: string | undefined; keyboard: boolean } | null>(null);
   useEffect(() => {
     const wanted = focusAfter.current;
     if (wanted === null) return;
     focusAfter.current = null;
     const buttons = zone.current?.querySelectorAll<HTMLElement>('[data-geste]') ?? [];
-    ([...buttons].find((button) => button.dataset.geste === wanted) ?? field.current)?.focus();
+    const fallback = wanted.keyboard ? field.current : plus.current;
+    ([...buttons].find((button) => button.dataset.geste === wanted.gesture) ?? fallback)?.focus();
   });
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -344,13 +415,26 @@ function KeywordSetPanel({
       text: result.outcome === 'restored' ? `« ${word} » est remis.` : `« ${word} » est ajouté.`,
     });
   };
-  const remove = (word: string) => {
-    focusAfter.current = `remettre:${keywordKey(word)}`;
+  // Un bouton activé au clavier (Entrée, Espace) donne un clic sans compte de pression.
+  const fromKeyboard = (event: MouseEvent) => event.detail === 0;
+  const remove = (word: string, event: MouseEvent) => {
+    // Un mot trouvé passe dans « Retirés » ; un mot ajouté disparaît : on passe à son voisin.
+    const index = added.indexOf(word);
+    const neighbour = index === -1 ? undefined : (added[index + 1] ?? added[index - 1]);
+    focusAfter.current = {
+      gesture:
+        index === -1
+          ? `remettre:${keywordKey(word)}`
+          : neighbour === undefined
+            ? undefined
+            : `retirer:${keywordKey(neighbour)}`,
+      keyboard: fromKeyboard(event),
+    };
     storeKeywordEdits(code, removeKeyword(auto, edits, word));
     setFeedback({ tone: 'ok', text: `« ${word} » est retiré.` });
   };
-  const restore = (word: string) => {
-    focusAfter.current = `retirer:${keywordKey(word)}`;
+  const restore = (word: string, event: MouseEvent) => {
+    focusAfter.current = { gesture: `retirer:${keywordKey(word)}`, keyboard: fromKeyboard(event) };
     storeKeywordEdits(code, restoreKeyword(edits, word));
     setFeedback({ tone: 'ok', text: `« ${word} » est remis.` });
   };
@@ -371,14 +455,14 @@ function KeywordSetPanel({
           <ul className="mots__puces">
             {kept.map((word) => (
               <li key={word} className="mots__puce">
-                {word}
+                <span className="mots__mot">{word}</span>
                 <button
                   type="button"
                   className="mots__croix"
                   data-geste={`retirer:${keywordKey(word)}`}
                   aria-label={`Retirer « ${word} »`}
-                  onClick={() => {
-                    remove(word);
+                  onClick={(event) => {
+                    remove(word, event);
                   }}
                 >
                   ×
@@ -404,13 +488,14 @@ function KeywordSetPanel({
           <ul className="mots__puces">
             {added.map((word) => (
               <li key={word} className="mots__puce mots__puce--ajoutee">
-                {word}
+                <span className="mots__mot">{word}</span>
                 <button
                   type="button"
                   className="mots__croix"
+                  data-geste={`retirer:${keywordKey(word)}`}
                   aria-label={`Retirer « ${word} »`}
-                  onClick={() => {
-                    remove(word);
+                  onClick={(event) => {
+                    remove(word, event);
                   }}
                 >
                   ×
@@ -427,14 +512,14 @@ function KeywordSetPanel({
           <ul className="mots__puces">
             {removed.map((word) => (
               <li key={word} className="mots__puce mots__puce--retiree">
-                <s>{word}</s>
+                <s className="mots__mot">{word}</s>
                 <button
                   type="button"
                   className="mots__remettre"
                   data-geste={`remettre:${keywordKey(word)}`}
                   aria-label={`Remettre « ${word} »`}
-                  onClick={() => {
-                    restore(word);
+                  onClick={(event) => {
+                    restore(word, event);
                   }}
                 >
                   Remettre
@@ -464,7 +549,12 @@ function KeywordSetPanel({
               setFeedback(null);
             }}
           />
-          <button type="submit" className="button-primary mots__plus" aria-label="Ajouter ce mot">
+          <button
+            ref={plus}
+            type="submit"
+            className="button-primary mots__plus"
+            aria-label="Ajouter ce mot"
+          >
             +
           </button>
         </form>

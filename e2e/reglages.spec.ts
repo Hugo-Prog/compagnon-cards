@@ -166,6 +166,25 @@ test('réglages : quatre onglets, et les mots des cartes représentatives', asyn
 
   // Ajouter un mot : les cartes qui le portent dans leur nom arrivent, avec leur crédit commun.
   const champ = scellee.getByRole('textbox', { name: /Ajouter un mot/ });
+
+  // Un mot très long, d'un seul tenant (le maximum accepté) : il se plie dans sa puce, et la
+  // page ne déborde pas.
+  const long = 'x'.repeat(60);
+  await champ.fill(long);
+  await champ.press('Enter');
+  const puce = scellee.getByRole('listitem').filter({ hasText: long });
+  await expect(puce).toBeVisible();
+  expect(await debordement(page)).toBe(0);
+  const [boitePuce, boiteDetail] = await Promise.all([puce.boundingBox(), scellee.boundingBox()]);
+  if (!boitePuce || !boiteDetail) throw new Error('puce ou détail absent');
+  expect(boitePuce.x + boitePuce.width).toBeLessThanOrEqual(boiteDetail.x + boiteDetail.width);
+  // Le retirer du doigt : le focus ne va pas au champ (le clavier du téléphone surgirait à
+  // chaque retrait), mais au bouton « + » à côté.
+  await scellee.getByRole('button', { name: `Retirer « ${long} »` }).tap();
+  await expect(puce).toHaveCount(0);
+  await expect(scellee.getByRole('button', { name: 'Ajouter ce mot' })).toBeFocused();
+  await expect(champ).not.toBeFocused();
+
   const mots = await tete(page, EXTENSION_SCELLEE.nom).textContent();
   await champ.fill('loup');
   await champ.press('Enter');
@@ -200,6 +219,45 @@ test('réglages : quatre onglets, et les mots des cartes représentatives', asyn
   await page.goBack();
   await expect(onglet('Cartes représentatives')).toHaveAttribute('aria-selected', 'true');
   await expect(scellee.getByText('Cartes trouvées · 4')).toBeVisible();
+  expect(erreurs).toEqual([]);
+});
+
+test('réglages : seule l’extension dépliée est rechargée, les autres sont lues sur l’appareil', async ({
+  page,
+  context,
+}) => {
+  const erreurs: string[] = [];
+  page.on('pageerror', (erreur) => erreurs.push(erreur.message));
+  await simulerScryfall(context);
+  await ouvrirLesExtensions(page);
+
+  // Huit jours plus tard, dans une nouvelle visite : les cartes gardées ont dépassé leurs sept
+  // jours, et chaque extension qu'on ouvre est retéléchargée.
+  await page.clock.setFixedTime(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000));
+  await page.goto('./#/reglages?onglet=cartes');
+  await page.reload();
+  const recherches: string[] = [];
+  page.on('request', (requete) => {
+    const url = new URL(requete.url());
+    if (url.hostname === 'api.scryfall.com' && url.pathname === '/cards/search') {
+      recherches.push(url.searchParams.get('q') ?? '');
+    }
+  });
+  const de = (code: string) => recherches.filter((q) => q.includes(`set:${code}`));
+
+  // L'extension dépliée est chargée comme quand on l'ouvre : ses cartes sont renouvelées.
+  const aube = motsDe(page, EXTENSION.nom);
+  await expect(aube.getByText('Cartes trouvées · 1')).toBeVisible();
+  await expect.poll(() => de(EXTENSION.code).length).toBeGreaterThan(0);
+  // L'autre, repliée, a son compte de mots, lu sur l'appareil : rien n'est téléchargé pour elle.
+  await expect(tete(page, EXTENSION_SCELLEE.nom)).toHaveAttribute('aria-expanded', 'false');
+  await page.waitForTimeout(1000);
+  expect(de(EXTENSION_SCELLEE.code)).toEqual([]);
+
+  // La déplier la charge à son tour.
+  await tete(page, EXTENSION_SCELLEE.nom).click();
+  await expect(motsDe(page, EXTENSION_SCELLEE.nom).getByText('Cartes trouvées · 0')).toBeVisible();
+  await expect.poll(() => de(EXTENSION_SCELLEE.code).length).toBeGreaterThan(0);
   expect(erreurs).toEqual([]);
 });
 
@@ -351,6 +409,24 @@ test.describe('réglages sur ordinateur', () => {
     if (captures) await page.screenshot({ path: `${captures}/reglages-cartes-pc.png` });
     await scellee.getByRole('button', { name: 'Montrer moins de cartes' }).click();
     await expect(trouvees.getByRole('link')).toHaveCount(6);
+    expect(await debordement(page)).toBe(0);
+
+    // Petit portable, tablette en paysage (juste au-dessus de 64rem) : le détail est étroit,
+    // les six cartes et la tuile rétrécissent et restent sur une seule rangée.
+    for (const largeur of [1024, 1100]) {
+      await page.setViewportSize({ width: largeur, height: 768 });
+      await expect(scellee.getByRole('heading', { level: 3 })).toBeVisible();
+      const rangees = await trouvees
+        .getByRole('listitem')
+        .evaluateAll((items) => items.map((el) => Math.round(el.getBoundingClientRect().top)));
+      expect(rangees).toHaveLength(7);
+      expect(new Set(rangees).size, `à ${String(largeur)} px`).toBe(1);
+      expect(await proportionsGardees(trouvees.locator('img').first())).toBe(true);
+    }
+    // Là aussi, un mot très long se plie dans sa puce.
+    await champ.fill('y'.repeat(60));
+    await champ.press('Enter');
+    await expect(scellee.getByRole('button', { name: /^Retirer « y+ »$/ })).toBeVisible();
     expect(await debordement(page)).toBe(0);
     expect(erreurs).toEqual([]);
   });
