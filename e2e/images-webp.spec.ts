@@ -111,8 +111,10 @@ async function appareilMisAJour(page: Page, context: BrowserContext): Promise<vo
 
 /** Coupe tout le réseau, relance l'appli et ouvre la galerie de l'extension. */
 async function ouvrirLaGalerieHorsLigne(page: Page, context: BrowserContext): Promise<void> {
-  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  // Le réseau est coupé avant de retirer Scryfall simulé : entre les deux, aucune requête
+  // ne peut partir vers le vrai Scryfall.
   await context.setOffline(true);
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
   await page.goto('./#/');
   await page.reload();
   await page.getByRole('link', { name: GALERIE }).click();
@@ -172,14 +174,15 @@ test('appareil mis à jour depuis la 0.4.0-beta.1, ouvert sans réseau : images 
   await page.getByRole('button', { name: 'Retélécharger les images' }).click();
   await expect(page.getByRole('alert')).toContainText('Le téléchargement a échoué');
   expect(await imagesGardees(page)).toEqual({ jpg: 16, webp: 0 });
-  await page.getByRole('link', { name: 'Réglages' }).click();
+  await page.getByRole('link', { name: 'Réglages', exact: true }).click();
   await expect(page.getByText(/Images à retélécharger/)).toBeVisible();
   await page.goBack();
   await expect(page.getByText('8 cartes sur 8')).toBeVisible();
 
   // 2. Le réseau revient sans que l'appli soit relancée : le joueur reprend le téléchargement.
-  await context.setOffline(false);
+  // Scryfall simulé est rebranché avant le retour du réseau, pour la même raison.
   const imagesServies = await simulerScryfall(context);
+  await context.setOffline(false);
   await page.getByRole('button', { name: 'Reprendre le téléchargement' }).click();
   await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
   // L'écran ne montre plus d'anciennes adresses : après le 1er janvier, elles n'existeront plus.
@@ -197,7 +200,7 @@ test('appareil mis à jour depuis la 0.4.0-beta.1, ouvert sans réseau : images 
   await toutSAffiche(page);
 
   // 4. Supprimée dans les réglages : il ne reste aucune image de carte sur l'appareil.
-  await page.getByRole('link', { name: 'Réglages' }).click();
+  await page.getByRole('link', { name: 'Réglages', exact: true }).click();
   await page.getByRole('button', { name: /Supprimer/ }).click();
   await expect.poll(() => imagesGardees(page)).toEqual({ jpg: 0, webp: 0 });
 });
