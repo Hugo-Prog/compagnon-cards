@@ -116,6 +116,10 @@ export function ExtensionLayout() {
                 className="bandeau__menu"
                 aria-label="Recherche et filtres"
                 aria-expanded={searchOpen}
+                // Inactive tant que les cartes ne sont pas là, comme « Garder hors ligne » : le
+                // champ n'existe pas encore, et un focus donné après coup n'ouvrirait pas le
+                // clavier d'un téléphone.
+                disabled={entry?.status !== 'ready'}
                 // Ouvre la recherche, le focus dans son champ ; la replie, le focus sur la loupe.
                 onClick={toggleSearch}
               >

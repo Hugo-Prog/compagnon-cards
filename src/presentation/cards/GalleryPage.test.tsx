@@ -166,6 +166,49 @@ describe('GalleryPage', () => {
     expect(loupe).toHaveFocus();
   });
 
+  it('laisse la loupe inactive pendant le chargement des cartes, puis elle met le focus dans le champ', async () => {
+    const user = userEvent.setup();
+    // Première visite sur un réseau lent : les cartes n'arrivent que quand on le décide.
+    let arriver: (cartes: LoadSetCardsResult) => void = () => undefined;
+    renderGallery(
+      () =>
+        new Promise<LoadSetCardsResult>((resolve) => {
+          arriver = resolve;
+        }),
+    );
+    expect(screen.getByText('Chargement des cartes…')).toBeVisible();
+    const loupe = screen.getByRole('button', { name: 'Recherche et filtres' });
+    expect(loupe).toBeDisabled();
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+
+    // La toucher ne déplie rien : pas de recherche ouverte sans champ, que le toucher suivant
+    // replierait au lieu d'y mettre le focus.
+    await user.click(loupe);
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+
+    act(() => {
+      arriver(result());
+    });
+    expect(await screen.findByText('3 cartes sur 3')).toBeVisible();
+    expect(loupe).toBeEnabled();
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+
+    // Les cartes là, le premier toucher ouvre la recherche, le focus dans son champ.
+    await user.click(loupe);
+    expect(screen.getByRole('searchbox', { name: 'Rechercher une carte' })).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('ours');
+    expect(screen.getByText('1 carte sur 3')).toBeVisible();
+  });
+
+  it('laisse la loupe inactive quand les cartes ne se chargent pas', async () => {
+    renderGallery(() => Promise.reject(new Error('hors ligne')));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Recherche et filtres' })).toBeDisabled();
+  });
+
   it('garde la recherche dépliée tant qu’un filtre est en cours : la loupe ramène le focus au champ', async () => {
     const user = userEvent.setup();
     renderGallery(() => Promise.resolve(result()));

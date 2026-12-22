@@ -12,7 +12,9 @@ import { flushSync } from 'react-dom';
  * - `pinned` : une recherche ou un filtre en cours garde le champ à l'écran. La loupe n'a alors
  *   rien à replier : elle ramène le focus dans le champ.
  *
- * `button` va sur la loupe, `field` sur le champ de recherche.
+ * `button` va sur la loupe, `field` sur le champ de recherche. La loupe n'est active que si le
+ * champ peut s'afficher (la galerie la désactive pendant le chargement des cartes) : dépliée sans
+ * champ, la recherche laisserait le focus sur la loupe, et le toucher suivant la replierait.
  */
 export function useSearchToggle(pinned: boolean, initiallyOpen = false) {
   const [opened, setOpened] = useState(initiallyOpen);

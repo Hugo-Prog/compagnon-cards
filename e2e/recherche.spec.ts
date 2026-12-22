@@ -119,6 +119,52 @@ test('recherche sur téléphone : la loupe met le focus dans le champ, puis le r
   expect(erreurs).toEqual([]);
 });
 
+test('recherche pendant le chargement des cartes : la loupe attend, puis met le focus dans le champ', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // Première visite sur un réseau lent : les cartes n'arrivent que quand le test le décide.
+  let liberer = (): void => undefined;
+  const cartesRetenues = new Promise<void>((resolve) => {
+    liberer = resolve;
+  });
+  await context.route('https://api.scryfall.com/cards/search**', async (route) => {
+    await cartesRetenues;
+    await route.fallback();
+  });
+
+  await page.goto('./');
+  await page.getByRole('link', { name: new RegExp(EXTENSION.nom) }).click();
+  await expect(page.getByText('Chargement des cartes…')).toBeVisible();
+  const bouton = page.getByRole('button', { name: 'Recherche et filtres', exact: true });
+  const champ = page.getByRole('searchbox');
+
+  // Le champ n'existe pas encore : la loupe est inactive, la toucher ne déplie rien.
+  await expect(bouton).toBeDisabled();
+  await bouton.tap({ force: true });
+  await expect(bouton).toHaveAttribute('aria-expanded', 'false');
+  await expect(champ).toHaveCount(0);
+
+  liberer();
+  const toutes = String(EXTENSION.cartes);
+  await expect(page.getByText(`${toutes} cartes sur ${toutes}`)).toBeVisible();
+  await expect(bouton).toBeEnabled();
+  await expect(champ).toHaveCount(0);
+
+  // Les cartes là, le premier toucher ouvre le champ, le focus dedans ; le second le replie.
+  await bouton.tap();
+  expect(await focusDe(page)).toEqual({
+    balise: 'input',
+    type: 'search',
+    nom: 'Rechercher une carte',
+  });
+  await expect(bouton).toHaveAttribute('aria-expanded', 'true');
+  await bouton.tap();
+  await expect(champ).toHaveCount(0);
+  await expect(bouton).toBeFocused();
+});
+
 test.describe('sur ordinateur', () => {
   // Grand écran (au-delà de 64rem), souris, sans écran tactile.
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
