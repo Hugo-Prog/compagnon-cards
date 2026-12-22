@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { LoadSetCards } from '../../application/cards/load-set-cards';
 import { makeCard } from '../../test/fixtures';
 import { NO_FILTERS } from '../../domain/cards/card-filters';
 import {
@@ -58,6 +59,64 @@ describe('createCardsStore', () => {
     expect(store.getState().bySet.tst?.errorMessage).toBe(CARDS_BUSY_MESSAGE);
     // Le message ne pousse pas à réessayer tout de suite.
     expect(CARDS_BUSY_MESSAGE).toContain('Patiente une minute');
+  });
+
+  describe('refresh', () => {
+    const anciennes = {
+      ...resultat,
+      cards: [makeCard({ id: 'ancienne' })],
+      source: 'stale-cache' as const,
+    };
+    const nouvelles = { ...resultat, cards: [makeCard({ id: 'nouvelle' })] };
+
+    it('remplace les cartes affichées par celles rechargées ailleurs, sans repasser par « chargement »', async () => {
+      const load = vi
+        .fn<LoadSetCards>()
+        .mockResolvedValueOnce(anciennes)
+        .mockResolvedValueOnce(nouvelles);
+      const store = createCardsStore(load);
+      await store.getState().load('tst');
+      const etats: (string | undefined)[] = [];
+      store.subscribe((s) => etats.push(s.bySet.tst?.status));
+
+      await store.getState().refresh('tst');
+
+      expect(store.getState().bySet.tst).toMatchObject({
+        status: 'ready',
+        source: 'network',
+        cards: [{ id: 'nouvelle' }],
+      });
+      expect(etats).toEqual(['ready']);
+    });
+
+    it('garde les cartes affichées si la relecture échoue', async () => {
+      const load = vi
+        .fn<LoadSetCards>()
+        .mockResolvedValueOnce(anciennes)
+        .mockRejectedValueOnce(new Error('IndexedDB indisponible'));
+      const store = createCardsStore(load);
+      await store.getState().load('tst');
+
+      await store.getState().refresh('tst');
+
+      expect(store.getState().bySet.tst).toMatchObject({
+        status: 'ready',
+        cards: [{ id: 'ancienne' }],
+      });
+    });
+
+    it('ne charge rien pour une extension qui n’est pas affichée, en cours ou en erreur', async () => {
+      const load = vi.fn<LoadSetCards>().mockRejectedValueOnce(new Error('technique'));
+      const store = createCardsStore(load);
+
+      await store.getState().refresh('tst');
+      expect(load).not.toHaveBeenCalled();
+
+      await store.getState().load('tst');
+      await store.getState().refresh('tst');
+      expect(load).toHaveBeenCalledOnce();
+      expect(store.getState().bySet.tst?.status).toBe('error');
+    });
   });
 
   it('garde des filtres séparés par extension', () => {

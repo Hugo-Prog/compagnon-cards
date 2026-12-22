@@ -10,7 +10,8 @@ import { systemClock } from './application/ports/clock';
 import { createGetOfflineOverview } from './application/offline/get-offline-overview';
 import { createKeepSetOffline } from './application/offline/keep-set-offline';
 import { createRemoveOfflineSet } from './application/offline/remove-offline-set';
-import { createRemoveReplacedImages } from './application/offline/remove-replaced-images';
+import { createRemoveUnusedImages } from './application/offline/remove-unused-images';
+import { createRenewOfflineSet, withOfflineRenewal } from './application/offline/renew-offline-set';
 import { createLoadSets } from './application/sets/load-sets';
 import { createLoadSymbols } from './application/symbols/load-symbols';
 import { jsonPoolFiles } from './infrastructure/collection/pool-file';
@@ -22,6 +23,7 @@ import { DexieOfflineSetStore } from './infrastructure/db/dexie-offline-set-stor
 import { DexiePoolStore } from './infrastructure/db/dexie-pool-store';
 import { DexieSetCache } from './infrastructure/db/dexie-set-cache';
 import { DexieSymbolStore } from './infrastructure/db/dexie-symbol-store';
+import { canDownloadNow } from './infrastructure/offline/browser-connection';
 import { createBrowserDeviceStorage } from './infrastructure/offline/browser-device-storage';
 import { CacheStorageImageCache } from './infrastructure/offline/cache-storage-image-cache';
 import {
@@ -62,8 +64,6 @@ export function createAppServices(): AppServices {
     clock,
     // Pour charger avec une extension ses cartes bonus (« Marvel Universe » pour Spider-Man…).
     listSets: async () => (await loadSets()).sets,
-    // Cartes rechargées : les images gardées sous leurs anciennes adresses ne servent plus.
-    onCardsReplaced: createRemoveReplacedImages({ images }),
   });
   const loadSymbols = createLoadSymbols({
     catalog: new ScryfallSymbolCatalog(scryfall),
@@ -74,23 +74,49 @@ export function createAppServices(): AppServices {
   // Hors ligne : liste des extensions gardées dans IndexedDB.
   const offlineSets = new DexieOfflineSetStore(db);
   const storage = createBrowserDeviceStorage(navigator.storage);
+  // Images JPEG d'avant, ou de cartes disparues : supprimées quand plus aucune carte ne les affiche.
+  const removeUnusedImages = createRemoveUnusedImages({ cardStore, images });
+
+  const offlineStore = createOfflineStore({
+    keepSetOffline: createKeepSetOffline({
+      loadSetCards,
+      loadSymbols,
+      images,
+      offlineSets,
+      storage,
+      clock,
+      removeUnusedImages,
+    }),
+    removeOfflineSet: createRemoveOfflineSet({
+      cardStore,
+      images,
+      offlineSets,
+      removeUnusedImages,
+    }),
+    getOfflineOverview: createGetOfflineOverview({ offlineSets, storage }),
+    // Les cartes ont pu être rechargées pendant le téléchargement : les écrans les relisent.
+    onKept: (setCode) => cardsStore.getState().refresh(setCode),
+  });
+  // Les écrans chargent les cartes par ici : une extension gardée hors ligne avec d'anciennes
+  // images (JPEG) est alors remise à jour toute seule, sans attendre que le joueur le demande.
+  const cardsStore = createCardsStore(
+    withOfflineRenewal(
+      loadSetCards,
+      createRenewOfflineSet({
+        offlineSets,
+        canDownload: () => canDownloadNow(navigator),
+        startDownload: (setCode) => {
+          void offlineStore.getState().keep(setCode);
+        },
+      }),
+    ),
+  );
 
   return {
     setsStore: createSetsStore(loadSets),
-    cardsStore: createCardsStore(loadSetCards),
+    cardsStore,
     symbolsStore: createSymbolsStore(loadSymbols),
-    offlineStore: createOfflineStore({
-      keepSetOffline: createKeepSetOffline({
-        loadSetCards,
-        loadSymbols,
-        images,
-        offlineSets,
-        storage,
-        clock,
-      }),
-      removeOfflineSet: createRemoveOfflineSet({ cardStore, images, offlineSets }),
-      getOfflineOverview: createGetOfflineOverview({ offlineSets, storage }),
-    }),
+    offlineStore,
     collectionStore: createCollectionStore(
       createPoolUseCases({ store: new DexiePoolStore(db), clock, ids: randomIds }),
     ),

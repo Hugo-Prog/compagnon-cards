@@ -19,6 +19,13 @@ export interface CardsState {
   /** Filtres de la galerie, par code d'extension. */
   filtersBySet: Partial<Record<string, CardFilters>>;
   load: (setCode: string) => Promise<void>;
+  /**
+   * Relit les cartes d'une extension déjà affichée, sans repasser par « chargement » : à
+   * appeler quand elles ont pu être rechargées en dehors de ce store (téléchargement pour le
+   * hors ligne). Sans effet si l'extension n'est pas affichée ; en cas d'échec, l'écran
+   * garde ce qu'il montre.
+   */
+  refresh: (setCode: string) => Promise<void>;
   setFilters: (setCode: string, patch: Partial<CardFilters>) => void;
   resetFilters: (setCode: string) => void;
 }
@@ -78,6 +85,21 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           source: null,
           errorMessage: errorMessageFor(error),
         });
+      }
+    },
+
+    async refresh(setCode) {
+      if (get().bySet[setCode]?.status !== 'ready') return;
+      try {
+        const { cards, fetchedAt, source } = await loadSetCards(setCode);
+        set((s) => ({
+          bySet: {
+            ...s.bySet,
+            [setCode]: { status: 'ready', cards, fetchedAt, source, errorMessage: null },
+          },
+        }));
+      } catch {
+        // Les cartes affichées restent en place.
       }
     },
 

@@ -11,6 +11,7 @@ import type { DeviceStorage } from '../ports/device-storage';
 import type { ImageCache } from '../ports/image-cache';
 import type { OfflineSetStore } from '../ports/offline-set-store';
 import type { LoadSymbols } from '../symbols/load-symbols';
+import type { RemoveUnusedImages } from './remove-unused-images';
 
 export interface KeepSetOfflineOptions {
   /** Permet d'annuler ; les images déjà gardées le restent, pour reprendre plus tard. */
@@ -41,6 +42,11 @@ export interface KeepSetOfflineDependencies {
   offlineSets: OfflineSetStore;
   storage: DeviceStorage;
   clock: Clock;
+  /**
+   * Appelé une fois l'extension gardée en entier : supprime les images qui ne servent plus
+   * (les images JPEG qu'elle avait avant, notamment). Un échec ici ne change rien au résultat.
+   */
+  removeUnusedImages?: RemoveUnusedImages;
 }
 
 /**
@@ -49,7 +55,9 @@ export interface KeepSetOfflineDependencies {
  * relancer après une annulation ou une coupure reprend le téléchargement.
  *
  * C'est aussi lui qui remet à jour une extension gardée avant le passage aux images WebP :
- * ses nouvelles images sont téléchargées, puis son entrée reçoit la version courante.
+ * ses nouvelles images sont téléchargées, son entrée reçoit la version courante, et alors
+ * seulement ses anciennes images sont supprimées. Tant que le téléchargement n'est pas allé
+ * au bout, rien de ce que l'appareil garde n'est effacé.
  */
 export function createKeepSetOffline(deps: KeepSetOfflineDependencies): KeepSetOffline {
   return async (setCode, { signal, onProgress } = {}) => {
@@ -113,6 +121,7 @@ export function createKeepSetOffline(deps: KeepSetOfflineDependencies): KeepSetO
       imageFormat: OFFLINE_IMAGE_FORMAT,
     };
     await deps.offlineSets.save(entry);
+    await deps.removeUnusedImages?.().catch(() => undefined);
     return entry;
   };
 }

@@ -28,12 +28,6 @@ export interface LoadSetCardsDependencies {
    * (« Marvel Universe » pour Spider-Man…). Sans elle, aucune carte bonus.
    */
   listSets?: () => Promise<readonly SetInfo[]>;
-  /**
-   * Appelé quand des cartes fraîchement téléchargées viennent de remplacer celles du cache,
-   * une fois l'enregistrement réussi : ce qui ne tenait qu'aux anciennes cartes (leurs
-   * images gardées hors ligne) peut alors être nettoyé. Un échec ici ne bloque rien.
-   */
-  onCardsReplaced?: (previous: readonly Card[], next: readonly Card[]) => Promise<void>;
 }
 
 /**
@@ -64,7 +58,6 @@ export function createLoadSetCards({
   clock,
   maxAgeMs,
   listSets,
-  onCardsReplaced,
 }: LoadSetCardsDependencies): LoadSetCards {
   return async (setCode) => {
     const code = setCode.toLowerCase();
@@ -72,30 +65,20 @@ export function createLoadSetCards({
     const sets = listSets ? await listSets().catch(() => []) : [];
     const bonus = bonusSetCodes(code, sets);
     let cachedAt: Date | undefined;
-    let cachedCards: Card[] | undefined;
     let cachedFormat: number | undefined;
     const { data, fetchedAt, source } = await cacheFirst({
       read: async () => {
         const entry = await store.read(code);
         if (!entry) return null;
         cachedAt = entry.fetchedAt;
-        cachedCards = entry.cards;
         cachedFormat = entry.format;
         // Un cache d'un ancien format ou sans les bonus attendus est périmé :
         // il reste servi hors ligne.
         const complete = entry.format === CARDS_FORMAT && sameCodes(entry.bonusSets ?? [], bonus);
         return { data: entry.cards, fetchedAt: complete ? entry.fetchedAt : new Date(0) };
       },
-      write: async ({ data, fetchedAt }) => {
-        await store.write(code, {
-          cards: data,
-          fetchedAt,
-          bonusSets: bonus,
-          format: CARDS_FORMAT,
-        });
-        // Seulement après un enregistrement réussi : sinon l'ancien cache sert encore.
-        if (cachedCards) await onCardsReplaced?.(cachedCards, data);
-      },
+      write: ({ data, fetchedAt }) =>
+        store.write(code, { cards: data, fetchedAt, bonusSets: bonus, format: CARDS_FORMAT }),
       fetch: () => catalog.fetchSetCards(code, bonus),
       clock,
       ...(maxAgeMs === undefined ? {} : { maxAgeMs }),

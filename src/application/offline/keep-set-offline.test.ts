@@ -77,8 +77,9 @@ describe('keepSetOffline', () => {
     expect(entry.bytes).toBe(700 + 3 * 1000);
   });
 
-  it('retélécharge une extension gardée avant les images WebP, sans toucher aux anciennes', async () => {
-    const { keep, images, offlineSets } = setup();
+  it('retélécharge une extension gardée avant les images WebP, puis seulement fait le ménage', async () => {
+    const images = new MemoryImageCache();
+    const offlineSets = new MemoryOfflineSetStore();
     // État laissé par la 0.4.0-beta.1 : entrée sans version, images JPEG dans le cache.
     const avant = new Date('2026-12-01T10:00:00Z');
     await offlineSets.save({ set: 'tst', downloadedAt: avant, imageCount: 4, bytes: 400_000 });
@@ -88,20 +89,75 @@ describe('keepSetOffline', () => {
     ]);
     for (const url of anciennes) images.stored.set(url, { bytes: 100_000 });
     expect(needsRedownload(offlineSets.entries.get('tst') ?? {})).toBe(true);
+    const removeUnusedImages = vi.fn(() => {
+      // Le ménage ne commence qu'une fois tout téléchargé et l'extension enregistrée à jour.
+      expect(images.saved).toHaveLength(4);
+      expect(needsRedownload(offlineSets.entries.get('tst') ?? {})).toBe(false);
+      return images.remove(anciennes);
+    });
+    const keep = createKeepSetOffline({
+      loadSetCards: () =>
+        Promise.resolve({ cards: [card(1), card(2)], fetchedAt: NOW, source: 'network' }),
+      loadSymbols: () => Promise.resolve([]),
+      images,
+      offlineSets,
+      storage: fakeDeviceStorage(),
+      clock: { now: () => NOW },
+      removeUnusedImages,
+    });
 
     const entry = await keep('tst');
 
     // Les quatre nouvelles images sont téléchargées : aucune ancienne ne compte pour elles.
-    expect(images.saved.filter((url) => url.startsWith('https://images.test/'))).toEqual([
+    expect(images.saved).toEqual([
       'https://images.test/thumb/1.webp',
       'https://images.test/grid/1.webp',
       'https://images.test/thumb/2.webp',
       'https://images.test/grid/2.webp',
     ]);
     expect(entry).toMatchObject({ downloadedAt: NOW, imageCount: 4, bytes: 4000 });
-    expect(needsRedownload(offlineSets.entries.get('tst') ?? {})).toBe(false);
-    // Ce cas d'usage ne supprime rien : les anciennes images partent quand les cartes sont rechargées.
-    for (const url of anciennes) expect(images.stored.has(url)).toBe(true);
+    expect(removeUnusedImages).toHaveBeenCalledOnce();
+    expect([...images.stored.keys()]).toEqual(images.saved);
+  });
+
+  it('ne fait pas le ménage tant que le téléchargement n’est pas allé au bout', async () => {
+    const images = new MemoryImageCache();
+    const removeUnusedImages = vi.fn(() => Promise.resolve());
+    const ancienne = 'https://images.test/small/1.jpg';
+    images.stored.set(ancienne, { bytes: 100_000 });
+    images.failing.add('https://images.test/grid/2.webp');
+    const keep = createKeepSetOffline({
+      loadSetCards: () =>
+        Promise.resolve({ cards: [card(1), card(2)], fetchedAt: NOW, source: 'network' }),
+      loadSymbols: () => Promise.resolve([]),
+      images,
+      offlineSets: new MemoryOfflineSetStore(),
+      storage: fakeDeviceStorage(),
+      clock: { now: () => NOW },
+      removeUnusedImages,
+    });
+
+    await expect(keep('tst')).rejects.toBeInstanceOf(IncompleteDownloadError);
+
+    // Rien de ce que l'appareil garde n'est effacé.
+    expect(removeUnusedImages).not.toHaveBeenCalled();
+    expect(images.stored.has(ancienne)).toBe(true);
+  });
+
+  it('un ménage en échec n’empêche pas l’extension d’être gardée', async () => {
+    const offlineSets = new MemoryOfflineSetStore();
+    const keep = createKeepSetOffline({
+      loadSetCards: () => Promise.resolve({ cards: [card(1)], fetchedAt: NOW, source: 'cache' }),
+      loadSymbols: () => Promise.resolve([]),
+      images: new MemoryImageCache(),
+      offlineSets,
+      storage: fakeDeviceStorage(),
+      clock: { now: () => NOW },
+      removeUnusedImages: () => Promise.reject(new Error('Cache Storage indisponible')),
+    });
+
+    await expect(keep('tst')).resolves.toMatchObject({ set: 'tst', imageCount: 2 });
+    expect(offlineSets.entries.has('tst')).toBe(true);
   });
 
   it('laisse l’extension « à retélécharger » si le nouveau téléchargement est incomplet', async () => {

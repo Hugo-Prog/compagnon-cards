@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createLoadSetCards } from '../../application/cards/load-set-cards';
 import { createKeepSetOffline } from '../../application/offline/keep-set-offline';
 import { createRemoveOfflineSet } from '../../application/offline/remove-offline-set';
-import { createRemoveReplacedImages } from '../../application/offline/remove-replaced-images';
+import { createRemoveUnusedImages } from '../../application/offline/remove-unused-images';
+import {
+  createRenewOfflineSet,
+  withOfflineRenewal,
+} from '../../application/offline/renew-offline-set';
 import type { Card } from '../../domain/cards/card';
 import { needsRedownload, OFFLINE_IMAGE_FORMAT } from '../../domain/offline/offline-set';
 import { makeCard } from '../../test/fixtures';
@@ -108,8 +112,8 @@ function ouvrirBeta2(images: MemoryImageCache, scryfall: () => Promise<Card[]>) 
     catalog: { fetchSetCards: scryfall },
     store: cardStore,
     clock,
-    onCardsReplaced: createRemoveReplacedImages({ images }),
   });
+  const removeUnusedImages = createRemoveUnusedImages({ cardStore, images });
   const keepSetOffline = createKeepSetOffline({
     loadSetCards,
     loadSymbols: () => Promise.resolve([]),
@@ -117,9 +121,42 @@ function ouvrirBeta2(images: MemoryImageCache, scryfall: () => Promise<Card[]>) 
     offlineSets,
     storage: fakeDeviceStorage(),
     clock,
+    removeUnusedImages,
   });
-  const removeOfflineSet = createRemoveOfflineSet({ cardStore, images, offlineSets });
-  return { db, offlineSets, loadSetCards, keepSetOffline, removeOfflineSet };
+  const removeOfflineSet = createRemoveOfflineSet({
+    cardStore,
+    images,
+    offlineSets,
+    removeUnusedImages,
+  });
+  // Chargement des cartes par un écran : il relance tout seul le téléchargement d'une
+  // extension gardée avec d'anciennes images. `automatiques` suit ces téléchargements.
+  const automatiques: Promise<unknown>[] = [];
+  const ouvrirUnEcran = withOfflineRenewal(
+    loadSetCards,
+    createRenewOfflineSet({
+      offlineSets,
+      canDownload: () => scryfall !== horsLigne,
+      startDownload: (code) => {
+        automatiques.push(keepSetOffline(code).catch((error: unknown) => error));
+      },
+    }),
+  );
+  return {
+    db,
+    offlineSets,
+    loadSetCards,
+    keepSetOffline,
+    removeOfflineSet,
+    ouvrirUnEcran,
+    automatiques,
+  };
+}
+
+/** Laisse aboutir la remise à jour lancée sans attendre par l'ouverture d'un écran. */
+async function finDesTelechargements(automatiques: Promise<unknown>[]) {
+  await expect.poll(() => automatiques.length).toBeGreaterThan(0);
+  return Promise.all(automatiques);
 }
 
 const horsLigne = () => Promise.reject(new Error('hors ligne'));
@@ -181,7 +218,7 @@ describe('appareil mis à jour depuis la 0.4.0-beta.1 (images JPEG)', () => {
     expect(gardee && needsRedownload(gardee)).toBe(true);
   });
 
-  it('en ligne, recharge les cartes avec les adresses WebP et oublie les images JPEG', async () => {
+  it('en ligne, recharger les cartes n’efface rien de ce que l’appareil garde', async () => {
     const images = await appareilBeta1();
     const appli = ouvrirBeta2(images, enLigne);
     db = appli.db;
@@ -195,11 +232,71 @@ describe('appareil mis à jour depuis la 0.4.0-beta.1 (images JPEG)', () => {
     ]);
     expect((await db.cards.get('carte-1'))?.images?.small).toBe(adresse('thumb', 1, 'webp'));
     expect((await db.meta.get('cards.tst.format'))?.value).toBe('3');
-    // Les images JPEG ne sont plus affichées par aucune carte : elles libèrent la place.
-    expect(gardees(images)).toEqual([]);
-    // L'extension reste « à retélécharger » tant que le joueur ne l'a pas demandé.
+    // Les images JPEG ne partent qu'une fois les images WebP téléchargées.
+    expect(gardees(images)).toEqual(IMAGES_JPEG);
     const [gardee] = await appli.offlineSets.list();
     expect(gardee && needsRedownload(gardee)).toBe(true);
+  });
+
+  it('en ligne, ouvrir un écran suffit : l’extension gardée est remise à jour toute seule', async () => {
+    const images = await appareilBeta1();
+    const appli = ouvrirBeta2(images, enLigne);
+    db = appli.db;
+
+    // Decks, Mes cartes ou la galerie : le joueur ne touche à aucun bouton.
+    const result = await appli.ouvrirUnEcran('tst');
+    expect(result.source).toBe('network');
+    await finDesTelechargements(appli.automatiques);
+
+    // Ses images WebP sont là, ses images JPEG ont libéré la place, et elle est de nouveau complète.
+    expect(gardees(images)).toEqual(IMAGES_WEBP);
+    expect(await db.downloads.get('tst')).toMatchObject({
+      imageCount: 4,
+      imageFormat: OFFLINE_IMAGE_FORMAT,
+    });
+    const [gardee] = await appli.offlineSets.list();
+    expect(gardee && needsRedownload(gardee)).toBe(false);
+  });
+
+  it('une remise à jour interrompue ne perd rien, et reprend à l’ouverture suivante de l’appli', async () => {
+    const images = await appareilBeta1();
+    let appli = ouvrirBeta2(images, enLigne);
+    db = appli.db;
+    images.failing.add(adresse('grid', 2, 'webp'));
+
+    await appli.ouvrirUnEcran('tst');
+    const [echec] = await finDesTelechargements(appli.automatiques);
+
+    expect(echec).toBeInstanceOf(Error);
+    // Rien n'est effacé : les images JPEG et les trois images WebP arrivées restent.
+    expect(gardees(images)).toEqual([...IMAGES_JPEG, ...IMAGES_WEBP.slice(0, 3)]);
+    // Dans la même ouverture de l'appli, pas de seconde tentative automatique.
+    await appli.ouvrirUnEcran('tst');
+    expect(appli.automatiques).toHaveLength(1);
+
+    // L'appli est rouverte, le réseau va mieux : cartes déjà à jour en cache, reprise automatique.
+    db.close();
+    images.failing.clear();
+    appli = ouvrirBeta2(images, enLigne);
+    db = appli.db;
+    expect((await appli.ouvrirUnEcran('tst')).source).toBe('cache');
+    await finDesTelechargements(appli.automatiques);
+
+    expect(gardees(images)).toEqual(IMAGES_WEBP);
+    const [gardee] = await appli.offlineSets.list();
+    expect(gardee && needsRedownload(gardee)).toBe(false);
+  });
+
+  it('sans réseau, ouvrir un écran ne lance aucun téléchargement', async () => {
+    const images = await appareilBeta1();
+    const appli = ouvrirBeta2(images, horsLigne);
+    db = appli.db;
+
+    expect((await appli.ouvrirUnEcran('tst')).source).toBe('stale-cache');
+    await Promise.resolve();
+
+    expect(appli.automatiques).toEqual([]);
+    expect(gardees(images)).toEqual(IMAGES_JPEG);
   });
 
   it('« Retélécharger les images » rend l’extension de nouveau complète', async () => {
@@ -240,6 +337,8 @@ describe('appareil mis à jour depuis la 0.4.0-beta.1 (images JPEG)', () => {
     await expect(appli.keepSetOffline('tst')).rejects.toThrow('non téléchargée');
     const [incomplete] = await appli.offlineSets.list();
     expect(incomplete && needsRedownload(incomplete)).toBe(true);
+    // Les images JPEG ne sont pas supprimées tant que le téléchargement n'est pas allé au bout.
+    expect(gardees(images)).toEqual([...IMAGES_JPEG, ...IMAGES_WEBP.slice(0, 3)]);
 
     images.failing.clear();
     await appli.keepSetOffline('tst');
@@ -257,5 +356,35 @@ describe('appareil mis à jour depuis la 0.4.0-beta.1 (images JPEG)', () => {
 
     expect(gardees(images)).toEqual([]);
     expect(await appli.offlineSets.list()).toEqual([]);
+  });
+
+  it('supprimer l’extension après le rechargement de ses cartes retire aussi ses images JPEG', async () => {
+    const images = await appareilBeta1();
+    const appli = ouvrirBeta2(images, enLigne);
+    db = appli.db;
+    await appli.loadSetCards('tst');
+    expect(gardees(images)).toEqual(IMAGES_JPEG);
+
+    await appli.removeOfflineSet('tst');
+
+    // Plus aucune carte ne désigne ces images : sans le balayage, elles resteraient sans
+    // aucun moyen de les supprimer.
+    expect(gardees(images)).toEqual([]);
+    expect(await appli.offlineSets.list()).toEqual([]);
+  });
+
+  it('retrouve et supprime des images JPEG dont les cartes ont disparu du cache', async () => {
+    // L'ancienne version, ouverte après le 1er janvier, a enregistré une liste de cartes vide :
+    // plus rien ne désigne les images JPEG gardées.
+    const images = await appareilBeta1();
+    const appli = ouvrirBeta2(images, enLigne);
+    db = appli.db;
+    await db.cards.clear();
+
+    await appli.keepSetOffline('tst');
+
+    expect(gardees(images)).toEqual(IMAGES_WEBP);
+    await appli.removeOfflineSet('tst');
+    expect(gardees(images)).toEqual([]);
   });
 });

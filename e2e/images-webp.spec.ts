@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { EXTENSION, imagesAffichees, simulerScryfall } from './scryfall-simule.ts';
 
 /**
@@ -85,36 +85,83 @@ async function imagesGardees(page: Page): Promise<{ jpg: number; webp: number }>
   });
 }
 
+const GALERIE = new RegExp(EXTENSION.nom);
+
 const adressesDeLaGalerie = (page: Page) =>
   page
     .locator('.gallery__grid img')
     .evaluateAll((images: HTMLImageElement[]) => images.map((image) => image.src));
 
-test('appareil mis à jour depuis la 0.4.0-beta.1 : images JPEG gardées, puis retéléchargées en WebP', async ({
-  page,
-  context,
-}) => {
+/**
+ * Appareil sur lequel la 0.4.0-beta.1 a gardé « Aube des Cendres » hors ligne : service worker
+ * en place, extension ouverte une fois, puis état de la beta.1 (16 images JPEG gardées).
+ */
+async function appareilMisAJour(page: Page, context: BrowserContext): Promise<void> {
   await simulerScryfall(context);
-  const galerie = new RegExp(EXTENSION.nom);
-
-  // Le service worker s'installe, puis l'extension est ouverte une première fois.
   await page.goto('./');
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await page.getByRole('link', { name: galerie }).click();
+  await page.getByRole('link', { name: GALERIE }).click();
   await expect(page.getByText('8 cartes sur 8')).toBeVisible();
   await revenirALaBeta1(page, EXTENSION.code);
   expect(await imagesGardees(page)).toEqual({ jpg: 16, webp: 0 });
+}
 
-  // 1. Sans réseau : l'appareil continue d'afficher ce qu'il a, avec ses images JPEG.
+/** Coupe tout le réseau, relance l'appli et ouvre la galerie de l'extension. */
+async function ouvrirLaGalerieHorsLigne(page: Page, context: BrowserContext): Promise<void> {
   await context.unrouteAll({ behavior: 'ignoreErrors' });
   await context.setOffline(true);
   await page.goto('./#/');
   await page.reload();
-  await page.getByRole('link', { name: galerie }).click();
+  await page.getByRole('link', { name: GALERIE }).click();
   await expect(page.getByText('8 cartes sur 8')).toBeVisible();
+}
+
+/** Toutes les images de la galerie et de la fiche d'une carte s'affichent. */
+async function toutSAffiche(page: Page): Promise<void> {
+  expect(await imagesAffichees(page, '.gallery__grid img')).toEqual(Array(8).fill(true));
+  await page.getByRole('img', { name: 'Bête des Cendres' }).click();
+  const imagesFiche = await imagesAffichees(page, 'main img');
+  expect(imagesFiche.length).toBeGreaterThan(0);
+  expect(imagesFiche.every(Boolean)).toBe(true);
+}
+
+test('appareil mis à jour depuis la 0.4.0-beta.1, ouvert en ligne : l’extension gardée est remise à jour sans rien demander', async ({
+  page,
+  context,
+}) => {
+  await appareilMisAJour(page, context);
+
+  // Le joueur rouvre l'appli chez lui et regarde ses cartes, sans toucher à aucun bouton.
+  const imagesServies = await simulerScryfall(context);
+  await page.goto('./#/');
+  await page.reload();
+  await page.getByRole('link', { name: GALERIE }).click();
+  await expect(page.getByText('8 cartes sur 8')).toBeVisible();
+  expect((await adressesDeLaGalerie(page)).every((src) => src.includes('/thumb/'))).toBe(true);
+
+  // Ses images WebP sont téléchargées toutes seules ; les images JPEG ne partent qu'ensuite.
+  await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Retélécharger les images' })).toHaveCount(0);
+  expect(await imagesGardees(page)).toEqual({ jpg: 0, webp: 16 });
+  expect(imagesServies.some((url) => url.includes('.jpg'))).toBe(false);
+
+  // Il part jouer sans réseau : rien ne manque.
+  await ouvrirLaGalerieHorsLigne(page, context);
+  await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible();
+  await toutSAffiche(page);
+});
+
+test('appareil mis à jour depuis la 0.4.0-beta.1, ouvert sans réseau : images JPEG gardées, puis retéléchargées en WebP quand le réseau revient', async ({
+  page,
+  context,
+}) => {
+  await appareilMisAJour(page, context);
+
+  // 1. Sans réseau : l'appareil continue d'afficher ce qu'il a, avec ses images JPEG.
+  await ouvrirLaGalerieHorsLigne(page, context);
   expect(await imagesAffichees(page, '.gallery__grid img')).toEqual(Array(8).fill(true));
   expect((await adressesDeLaGalerie(page)).every((src) => src.includes('/small/'))).toBe(true);
   // L'extension ne s'annonce plus « gardée » : ses images sont à retélécharger.
@@ -127,35 +174,30 @@ test('appareil mis à jour depuis la 0.4.0-beta.1 : images JPEG gardées, puis r
   expect(await imagesGardees(page)).toEqual({ jpg: 16, webp: 0 });
   await page.getByRole('link', { name: 'Réglages' }).click();
   await expect(page.getByText(/Images à retélécharger/)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText('8 cartes sur 8')).toBeVisible();
 
-  // 2. Le réseau revient : les cartes sont rechargées avec leurs images WebP.
+  // 2. Le réseau revient sans que l'appli soit relancée : le joueur reprend le téléchargement.
   await context.setOffline(false);
   const imagesServies = await simulerScryfall(context);
-  await page.goto('./#/');
-  await page.reload();
-  await page.getByRole('link', { name: galerie }).click();
-  await expect(page.getByText('8 cartes sur 8')).toBeVisible();
-  expect((await adressesDeLaGalerie(page)).every((src) => src.includes('/thumb/'))).toBe(true);
+  await page.getByRole('button', { name: 'Reprendre le téléchargement' }).click();
+  await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
+  // L'écran ne montre plus d'anciennes adresses : après le 1er janvier, elles n'existeront plus.
+  await expect
+    .poll(async () => (await adressesDeLaGalerie(page)).every((src) => src.includes('/thumb/')))
+    .toBe(true);
   expect(await imagesAffichees(page, '.gallery__grid img')).toEqual(Array(8).fill(true));
   // Les images JPEG, que plus aucune carte n'affiche, ont libéré la place.
-  await expect.poll(() => imagesGardees(page)).toEqual({ jpg: 0, webp: 0 });
-
-  await page.getByRole('button', { name: 'Retélécharger les images' }).click();
-  await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
   expect(await imagesGardees(page)).toEqual({ jpg: 0, webp: 16 });
   expect(imagesServies.some((url) => url.includes('.jpg'))).toBe(false);
 
-  // 3. De nouveau sans réseau : l'extension s'affiche avec ses images WebP.
-  await context.unrouteAll({ behavior: 'ignoreErrors' });
-  await context.setOffline(true);
-  await page.goto('./#/');
-  await page.reload();
-  await page.getByRole('link', { name: galerie }).click();
-  await expect(page.getByText('8 cartes sur 8')).toBeVisible();
+  // 3. De nouveau sans réseau, appli relancée : l'extension s'affiche avec ses images WebP.
+  await ouvrirLaGalerieHorsLigne(page, context);
   await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible();
-  expect(await imagesAffichees(page, '.gallery__grid img')).toEqual(Array(8).fill(true));
-  await page.getByRole('img', { name: 'Bête des Cendres' }).click();
-  const imagesFiche = await imagesAffichees(page, 'main img');
-  expect(imagesFiche.length).toBeGreaterThan(0);
-  expect(imagesFiche.every(Boolean)).toBe(true);
+  await toutSAffiche(page);
+
+  // 4. Supprimée dans les réglages : il ne reste aucune image de carte sur l'appareil.
+  await page.getByRole('link', { name: 'Réglages' }).click();
+  await page.getByRole('button', { name: /Supprimer/ }).click();
+  await expect.poll(() => imagesGardees(page)).toEqual({ jpg: 0, webp: 0 });
 });

@@ -16,6 +16,7 @@ function memoryCaches() {
           return Promise.resolve();
         },
         delete: (url: string) => Promise.resolve(store.delete(url)),
+        keys: () => Promise.resolve([...store.keys()].map((url) => new Request(url))),
       });
     },
   };
@@ -103,6 +104,21 @@ describe('CacheStorageImageCache', () => {
     await cache.save(`${IMAGE}?2`);
 
     expect(sleeps).toEqual([100]);
+  });
+
+  it('liste les adresses des images gardées, sous la forme où le cache les range', async () => {
+    const { caches } = memoryCaches();
+    const fetch = vi.fn(() => Promise.resolve(new Response('12345')));
+    const cache = new CacheStorageImageCache({ caches, fetch, queue: instantQueue() });
+    const icone = 'https://svgs.scryfall.io/card-symbols/fictive.svg';
+
+    expect(await cache.keys()).toEqual([]);
+    await cache.save(IMAGE);
+    await cache.save(icone);
+
+    expect(await cache.keys()).toEqual([IMAGE, icone]);
+    // Lister n'appelle pas le réseau.
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('supprime les images demandées', async () => {

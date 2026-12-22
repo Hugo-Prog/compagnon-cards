@@ -19,6 +19,9 @@ function memoryStore(initial: Record<string, CachedCards> = {}): CardStore & {
       this.entries[code] = entry;
       return Promise.resolve();
     },
+    readAll() {
+      return Promise.resolve(Object.values(this.entries).flatMap((entry) => entry.cards));
+    },
   };
 }
 
@@ -163,12 +166,10 @@ describe('createLoadSetCards', () => {
 
     it('hors ligne, sert les cartes gardées telles quelles, avec leur vraie date', async () => {
       const store = cacheBeta1();
-      const onCardsReplaced = vi.fn(() => Promise.resolve());
       const load = createLoadSetCards({
         catalog: { fetchSetCards: () => Promise.reject(new Error('hors ligne')) },
         store,
         clock,
-        onCardsReplaced,
       });
       const result = await load('tst');
 
@@ -178,9 +179,8 @@ describe('createLoadSetCards', () => {
         cards: [jpeg],
         outdated: true,
       });
-      // Rien n'est réécrit ni nettoyé : l'appareil garde ce qu'il a.
+      // Rien n'est réécrit : l'appareil garde ce qu'il a.
       expect(store.entries.tst).toMatchObject({ format: 2, cards: [jpeg] });
-      expect(onCardsReplaced).not.toHaveBeenCalled();
     });
 
     it('un cache au format courant servi hors ligne, même vieux, n’est pas « ancien »', async () => {
@@ -209,65 +209,6 @@ describe('createLoadSetCards', () => {
 
       expect(result.source).toBe('cache');
       expect(fetchSetCards).toHaveBeenCalledOnce();
-    });
-
-    it('signale les cartes remplacées, après leur enregistrement', async () => {
-      const store = cacheBeta1();
-      const onCardsReplaced = vi.fn(() => {
-        // Les nouvelles cartes sont déjà enregistrées quand le nettoyage commence.
-        expect(store.entries.tst?.cards).toEqual([webp]);
-        return Promise.resolve();
-      });
-      const load = createLoadSetCards({
-        catalog: { fetchSetCards: () => Promise.resolve([webp]) },
-        store,
-        clock,
-        onCardsReplaced,
-      });
-      await load('tst');
-
-      expect(onCardsReplaced).toHaveBeenCalledExactlyOnceWith([jpeg], [webp]);
-    });
-
-    it('ne signale rien si les nouvelles cartes n’ont pas pu être enregistrées', async () => {
-      const store = cacheBeta1();
-      store.write = () => Promise.reject(new Error('quota dépassé'));
-      const onCardsReplaced = vi.fn(() => Promise.resolve());
-      const load = createLoadSetCards({
-        catalog: { fetchSetCards: () => Promise.resolve([webp]) },
-        store,
-        clock,
-        onCardsReplaced,
-      });
-      const result = await load('tst');
-
-      // L'ancien cache reste celui de l'appareil : ses images doivent rester en place.
-      expect(result.source).toBe('network');
-      expect(onCardsReplaced).not.toHaveBeenCalled();
-    });
-
-    it('un nettoyage en échec ne casse pas le chargement', async () => {
-      const load = createLoadSetCards({
-        catalog: { fetchSetCards: () => Promise.resolve([webp]) },
-        store: cacheBeta1(),
-        clock,
-        onCardsReplaced: () => Promise.reject(new Error('Cache Storage indisponible')),
-      });
-
-      await expect(load('tst')).resolves.toMatchObject({ source: 'network', cards: [webp] });
-    });
-
-    it('ne signale rien au premier téléchargement d’une extension', async () => {
-      const onCardsReplaced = vi.fn(() => Promise.resolve());
-      const load = createLoadSetCards({
-        catalog: { fetchSetCards: () => Promise.resolve([webp]) },
-        store: memoryStore(),
-        clock,
-        onCardsReplaced,
-      });
-      await load('tst');
-
-      expect(onCardsReplaced).not.toHaveBeenCalled();
     });
   });
 });
