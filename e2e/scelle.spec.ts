@@ -146,10 +146,15 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   await expect(page.locator('.my-cards__total')).toHaveText(
     '0 carte dans 0 lot · 1 scellé simulé, à part.',
   );
-  await expect(page.locator('.my-cards__item')).toHaveCount(1);
-  await expect(page.locator('.my-cards__meta')).toContainText(
+  // Sa ligne, comme celle d'un lot réel : le nom, le compte de cartes simulées, la poubelle.
+  const lignes = page.locator('.my-cards__list > li');
+  await expect(lignes).toHaveCount(1);
+  await expect(lignes.locator('.ligne__meta')).toContainText(
     `${String(total)} cartes simulées · créé le`,
   );
+  await expect(
+    lignes.getByRole('button', { name: /^Supprimer le lot « Scellé simulé du / }),
+  ).toBeVisible();
 
   // Les decks proposés du lot simulé viennent de ses seules cartes.
   await page.getByRole('link', { name: /^Scellé simulé du/ }).click();

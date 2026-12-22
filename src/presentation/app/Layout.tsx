@@ -66,7 +66,7 @@ const ICONS: Record<Section, ReactNode> = {
 };
 
 /** Menu principal : barre d'onglets en bas sur téléphone, colonne à gauche sur grand écran. */
-function MainNav({ pathname, search }: { pathname: string; search: string }) {
+export function MainNav({ pathname, search }: { pathname: string; search: string }) {
   const current = sectionOf(pathname, search);
   const items: { id: Section; label: string; to: string }[] = [
     { id: 'extensions', label: 'Extensions', to: '/' },

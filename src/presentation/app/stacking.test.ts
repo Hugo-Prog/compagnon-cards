@@ -16,4 +16,10 @@ describe('empilement des fenêtres', () => {
     expect(zIndexOf('.recadrage')).toBeGreaterThan(zIndexOf('.bandeau-menu'));
     expect(zIndexOf('.recadrage')).toBeGreaterThan(zIndexOf('.fenetre'));
   });
+
+  it('ouvre « Cadrer mon image » au-dessus du menu du bandeau', () => {
+    // La fenêtre s'ouvre depuis le menu, dès l'import : elle doit passer devant lui.
+    expect(zIndexOf('.cadrage-fenetre')).toBeGreaterThan(zIndexOf('.bandeau-menu'));
+    expect(zIndexOf('.cadrage-fenetre')).toBeGreaterThan(zIndexOf('.fenetre'));
+  });
 });

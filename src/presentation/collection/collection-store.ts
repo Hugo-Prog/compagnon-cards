@@ -21,6 +21,8 @@ export interface CollectionState {
   addExtraSet: (id: string, setCode: string) => Promise<void>;
   removeExtraSet: (id: string, setCode: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  /** Remet un lot supprimé tel qu'il était (« Annuler »). */
+  restore: (pool: Pool) => Promise<void>;
   importPool: (file: ImportedPool) => Promise<Pool>;
   /** Range dans la liste un lot créé ailleurs (le lot d'un scellé simulé), ou le remplace. */
   track: (pool: Pool) => void;
@@ -100,6 +102,9 @@ export function createCollectionStore(pools: PoolUseCases) {
       async remove(id) {
         await pools.remove(id);
         set((s) => ({ pools: s.pools.filter((p) => p.id !== id) }));
+      },
+      async restore(pool) {
+        put(await pools.restore(pool));
       },
       async importPool(file) {
         const pool = await pools.importPool(file);

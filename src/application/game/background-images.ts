@@ -12,12 +12,18 @@ export interface BackgroundImages {
   remove(key: string): Promise<void>;
 }
 
+/** Pourquoi une image serait refusée, ou null si elle peut être gardée. */
+export function backgroundRefusal(image: Blob): Exclude<SaveBackgroundResult, 'saved'> | null {
+  if (!image.type.startsWith('image/')) return 'not-an-image';
+  return image.size > MAX_BACKGROUND_BYTES ? 'too-big' : null;
+}
+
 export function createBackgroundImages(store: BackgroundImageStore): BackgroundImages {
   return {
     load: (key) => store.get(key),
     async save(key, image) {
-      if (!image.type.startsWith('image/')) return 'not-an-image';
-      if (image.size > MAX_BACKGROUND_BYTES) return 'too-big';
+      const refusal = backgroundRefusal(image);
+      if (refusal) return refusal;
       await store.put(key, image);
       return 'saved';
     },

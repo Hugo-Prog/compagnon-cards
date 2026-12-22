@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { backgroundRefusal } from '../../application/game/background-images';
 import { displayName, type Card } from '../../domain/cards/card';
 import {
   backdropForCard,
@@ -14,14 +15,15 @@ import { defaultStyle, styleOf } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
 import { useAppearance, useMotionAllowed } from '../app/appearance';
 import { BannerConveyor } from './BannerConveyor';
+import { BannerFrame, StripCredit } from './BannerFrame';
 import { useSetFavorites } from '../backdrop/backdrop-favorites';
-import { CropDialog } from '../backdrop/CropDialog';
 import { shrinkImage } from '../backdrop/shrink-image';
 import { FrameDialog } from './FrameDialog';
 import { useSetKeywords } from './keyword-edits';
+import type { PreviewTab } from './PagePreview';
+import { BannerImage } from './FramedImage';
 import { ScreenBackdrop } from './ScreenBackdrop';
-import type { Size } from '../backdrop/crop-geometry';
-import { useSetImages } from '../backdrop/use-set-images';
+import { REFUSAL_MESSAGES, useSetImages } from '../backdrop/use-set-images';
 import { BannerMenu, type BannerPreview, type BannerUndo } from './BannerMenu';
 import { useImageShape } from './use-image-shape';
 import {
@@ -30,6 +32,7 @@ import {
   subscribeBannerPrefs,
   updateBannerPrefs,
   type BannerPrefs,
+  type ImageFrame,
   SECONDS_PER_CARD,
 } from './banner-prefs';
 import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
@@ -55,6 +58,8 @@ interface SetBannerProps {
   back?: { to: string; label: string } | undefined;
   /** Bandeau plus bas, pour un écran de travail (un lot). */
   compact?: boolean | undefined;
+  /** L'onglet de l'extension où l'on est : l'aperçu de « Cadrer mon image » le reprend. */
+  tab?: PreviewTab | undefined;
 }
 
 /** Une illustration montrée : l'image, et le crédit qui doit l'accompagner (CLAUDE.md). */
@@ -62,6 +67,15 @@ interface Shown {
   image: string;
   card: Card;
 }
+
+/**
+ * L'image qu'on cadre : celle déjà gardée, ou une image qu'on vient d'importer et qui ne sera
+ * gardée qu'à « Enregistrer ».
+ */
+type Framing = { kind: 'saved' } | { kind: 'import'; blob: Blob; url: string; name: string | null };
+
+/** Le plus grand côté gardé d'une image importée : de quoi rester nette sur un grand écran. */
+const MAX_IMAGE_SIDE = 2400;
 
 /** Combien de temps « … · Annuler » reste proposé après une suppression. */
 const UNDO_DELAY = 6000;
@@ -93,6 +107,7 @@ export function SetBanner({
   onPickCard,
   back,
   compact = false,
+  tab = 'galerie',
 }: SetBannerProps) {
   const { setStyles } = useServices();
   const sheet = setStyles[setCode];
@@ -131,7 +146,6 @@ export function SetBanner({
       clearTimeout(timer);
     };
   }, [undo]);
-  const [artistsShown, setArtistsShown] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   // Les étoiles de l'extension, partagées avec la Partie ; sans étoile, la fiche.
@@ -146,7 +160,6 @@ export function SetBanner({
   const logos = useSetLogos(setCode);
   const logo = logos.logos.find((l) => l.id === prefs.logo);
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
-  const [cropping, setCropping] = useState<{ file: Blob; url: string; target: Size } | null>(null);
 
   const style = useMemo(
     () => styleOf(sheet, prefs.style) ?? defaultStyle((cards ?? []).map((c) => c.colors)),
@@ -188,7 +201,10 @@ export function SetBanner({
   const showImage = prefs.source === 'image' && ownImage !== undefined;
   // « Mon image » sur tout l'écran : derrière le bandeau et le contenu, cadrée.
   const screenImage = showImage && prefs.image.format === 'ecran' ? ownImage : undefined;
-  const [framing, setFraming] = useState(false);
+  const [framing, setFraming] = useState<Framing | null>(null);
+  const framingOpener = useRef<HTMLElement | null>(null);
+  // Pourquoi le fichier choisi avec « Changer » est refusé, dit dans la fenêtre de cadrage.
+  const [replaceRefusal, setReplaceRefusal] = useState<string | null>(null);
   /** L'illustration seule d'une carte, qu'elle ait pu se charger ou non. */
   const illustrated = (card: Card): Shown | undefined => {
     const backdrop = backdropForCard(card, setInfo?.name ?? title, universesBeyond, setCode);
@@ -248,25 +264,11 @@ export function SetBanner({
     const artists = artistsOf(strip.map((s) => s.card)).sort((x, y) => x.localeCompare(y, 'fr'));
     const set = { code: setCode, name: setInfo?.name ?? title };
     credit = (
-      <>
-        {STRIP_LABELS[result?.source ?? 'lands']} ·{' '}
-        {mergeCopyrights(strip.map((s) => cardCopyright(s.card, set, universesBeyond)))}{' '}
-        <button
-          type="button"
-          className="bandeau__artistes"
-          aria-expanded={artistsShown}
-          onClick={() => {
-            setArtistsShown((v) => !v);
-          }}
-        >
-          {artistsShown
-            ? 'Masquer les artistes'
-            : `+ ${String(artists.length)} artiste${artists.length > 1 ? 's' : ''}`}
-        </button>
-        {artistsShown && (
-          <span className="bandeau__liste-artistes">Illustrations : {artists.join(', ')}</span>
-        )}
-      </>
+      <StripCredit
+        label={STRIP_LABELS[result?.source ?? 'lands']}
+        copyright={mergeCopyrights(strip.map((s) => cardCopyright(s.card, set, universesBeyond)))}
+        artists={artists}
+      />
     );
   }
 
@@ -284,39 +286,83 @@ export function SetBanner({
     menuButton.current?.focus();
   };
 
-  const openCrop = (file: Blob) => {
-    // Tout l'écran : l'image est gardée en grand, sans recadrage ; on la cadre ensuite.
-    if (prefs.image.format === 'ecran') {
-      void shrinkImage(file, 2400).then((image) => images.save({ code: setCode }, title, image));
-      return;
-    }
-    if (!images.canCrop) {
-      void images.save({ code: setCode }, title, file);
-      return;
-    }
-    const rect = header.current?.getBoundingClientRect();
-    const target =
-      rect && rect.width > 0 && rect.height > 0
-        ? { width: rect.width, height: rect.height }
-        : { width: 400, height: 300 };
-    setCropping({ file, url: URL.createObjectURL(file), target });
-  };
-  const closeCrop = () => {
-    if (cropping) URL.revokeObjectURL(cropping.url);
-    setCropping(null);
+  /** Retient d'où la fenêtre de cadrage est ouverte (un bouton du menu), pour y rendre le focus. */
+  const rememberOpener = () => {
+    if (framing === null && document.activeElement instanceof HTMLElement)
+      framingOpener.current = document.activeElement;
   };
 
-  const classes = ['bandeau', `bandeau--${style.tone}`];
-  if (compact) classes.push('bandeau--compact');
-  if (screenImage) classes.push('bandeau--ecran');
-  if (showImage || single || strip.length > 0) classes.push('bandeau--illustre');
+  /**
+   * Importer une image (un fichier, ou le presse-papiers) : elle est gardée entière, seulement
+   * réduite si elle est très grande, et la fenêtre « Cadrer mon image » s'ouvre aussitôt. Rien
+   * n'est enregistré avant « Enregistrer » : « Annuler » laisse l'ancienne image.
+   */
+  const importImage = (file: Blob, replacing = false) => {
+    rememberOpener();
+    const name = file instanceof File && file.name !== '' ? file.name : null;
+    void shrinkImage(file, MAX_IMAGE_SIDE).then((image) => {
+      const refusal = backgroundRefusal(image);
+      // « Changer », dans la fenêtre : le refus s'y dit (le menu, dessous, est caché), et l'image
+      // qu'on cadrait reste.
+      if (refusal !== null && replacing) {
+        setReplaceRefusal(REFUSAL_MESSAGES[refusal]);
+        return;
+      }
+      // Un fichier refusé (pas une image, trop lourd) : le message de l'enregistrement le dit.
+      // Sans de quoi montrer une image de l'appareil (très vieux navigateur), pas de fenêtre :
+      // l'image est gardée avec le cadrage du moment.
+      if (refusal !== null || !images.canCrop) {
+        void images.save({ code: setCode }, title, image);
+        return;
+      }
+      const url = URL.createObjectURL(image);
+      setReplaceRefusal(null);
+      setFraming((previous) => {
+        if (previous?.kind === 'import') URL.revokeObjectURL(previous.url);
+        return { kind: 'import', blob: image, url, name };
+      });
+    });
+  };
+  const closeFraming = () => {
+    if (framing?.kind === 'import') URL.revokeObjectURL(framing.url);
+    setFraming(null);
+    setReplaceRefusal(null);
+    // Le focus revient au bouton du menu d'où la fenêtre a été ouverte, s'il est encore là.
+    if (framingOpener.current?.isConnected) framingOpener.current.focus();
+    framingOpener.current = null;
+  };
+  const saveFraming = (frame: ImageFrame) => {
+    if (framing?.kind === 'import') void images.save({ code: setCode }, title, framing.blob);
+    update({ source: 'image', image: frame });
+    closeFraming();
+    // Le bandeau est appliqué tel que l'aperçu le montrait : le menu se referme, on le voit.
+    closeMenu();
+  };
+  /**
+   * La page de l'extension sur cet écran : la largeur de la zone de contenu (sans le menu de
+   * gauche d'un ordinateur) et la hauteur de la fenêtre. Pas la largeur du bandeau : sur une
+   * tablette, il a des marges, et l'aperçu serait plus étroit que l'écran.
+   */
+  const measurePage = useCallback(
+    () => ({
+      width: (header.current?.closest('.layout__main')?.clientWidth ?? 0) || window.innerWidth,
+      height: window.innerHeight,
+    }),
+    [],
+  );
+  const framedImage = framing?.kind === 'import' ? framing.url : ownImage;
+
+  const modifiers = [`bandeau--${style.tone}`];
+  if (compact) modifiers.push('bandeau--compact');
+  if (screenImage) modifiers.push('bandeau--ecran');
+  if (showImage || single || strip.length > 0) modifiers.push('bandeau--illustre');
 
   return (
     <>
       {screenImage && <ScreenBackdrop image={screenImage} frame={prefs.image} style={style} />}
-      <header
+      <BannerFrame
         ref={header}
-        className={classes.join(' ')}
+        modifiers={modifiers}
         style={
           {
             '--bandeau-rgb': style.gradient.join(' '),
@@ -326,31 +372,33 @@ export function SetBanner({
             '--bandeau-police': style.font ? FONT_FAMILIES[style.font] : 'var(--police-titres)',
           } as React.CSSProperties
         }
-      >
-        {showImage && !screenImage && <img className="bandeau__image" src={ownImage} alt="" />}
-        {single && (
-          <img
-            className={`bandeau__image${singleShape.tall ? ' bandeau__image--entiere' : ''}`}
-            src={single.image}
-            alt=""
-            onLoad={singleShape.onLoad}
-            onError={() => {
-              markBroken(single.image);
-            }}
-          />
-        )}
-        {strip.length > 0 && (
-          <BannerConveyor
-            items={conveyor}
-            broken={broken}
-            secondsPerCard={SECONDS_PER_CARD[prefs.speed]}
-            moving={moving}
-            onBroken={markBroken}
-          />
-        )}
-        <div className="bandeau__voile" aria-hidden="true" />
-        <div className="bandeau__contenu">
-          <div className="bandeau__haut">
+        media={
+          <>
+            {showImage && !screenImage && <BannerImage image={ownImage} frame={prefs.image} />}
+            {single && (
+              <img
+                className={`bandeau__image${singleShape.tall ? ' bandeau__image--entiere' : ''}`}
+                src={single.image}
+                alt=""
+                onLoad={singleShape.onLoad}
+                onError={() => {
+                  markBroken(single.image);
+                }}
+              />
+            )}
+            {strip.length > 0 && (
+              <BannerConveyor
+                items={conveyor}
+                broken={broken}
+                secondsPerCard={SECONDS_PER_CARD[prefs.speed]}
+                moving={moving}
+                onBroken={markBroken}
+              />
+            )}
+          </>
+        }
+        top={
+          <>
             <Link to={back?.to ?? '/'}>← {back?.label ?? 'Extensions'}</Link>
             {actions}
             <button
@@ -381,27 +429,20 @@ export function SetBanner({
                 <path d="M21 16l-5-5-9 9" />
               </svg>
             </button>
-          </div>
-          <div className="bandeau__bloc">
-            <p className="bandeau__surtitre">
-              {setInfo && (
-                // Symbole de l'extension fourni par Scryfall, affiché tel quel sur une pastille.
-                <span className="bandeau__symbole">
-                  <img src={setInfo.iconSvgUri} alt="" width={20} height={20} />
-                </span>
-              )}
-              <span>{surtitle}</span>
-            </p>
-            <h2
-              id={titleId}
-              className={`bandeau__titre${style.uppercase ? ' bandeau__titre--capitales' : ''}`}
-            >
-              {logo ? <img className="bandeau__logo" src={logo.url} alt={title} /> : title}
-            </h2>
-            {credit && <p className="bandeau__credit">{credit}</p>}
-          </div>
-        </div>
-      </header>
+          </>
+        }
+        badge={
+          setInfo && (
+            // Symbole de l'extension fourni par Scryfall, affiché tel quel sur une pastille.
+            <img src={setInfo.iconSvgUri} alt="" width={20} height={20} />
+          )
+        }
+        surtitle={surtitle}
+        title={logo ? <img className="bandeau__logo" src={logo.url} alt={title} /> : title}
+        titleId={titleId}
+        uppercase={style.uppercase === true}
+        credit={credit}
+      />
 
       {menuOpen && (
         <BannerMenu
@@ -433,10 +474,10 @@ export function SetBanner({
             setMenuAnchor(null);
             onPickRepresentatives?.();
           }}
-          onImportImage={openCrop}
+          onImportImage={importImage}
           onFrameImage={() => {
-            setMenuAnchor(null);
-            setFraming(true);
+            rememberOpener();
+            setFraming({ kind: 'saved' });
           }}
           onResetImage={() => {
             void images.reset({ code: setCode }).then((removed) => {
@@ -478,32 +519,33 @@ export function SetBanner({
         />
       )}
 
-      {framing && ownImage && (
+      {framing && framedImage && (
         <FrameDialog
-          image={ownImage}
+          // Une autre image (« Changer ») : la fenêtre repart de ses réglages proposés.
+          key={framedImage}
+          image={framedImage}
+          name={framing.kind === 'import' ? framing.name : prefs.image.name}
           style={style}
           initial={prefs.image}
-          onSave={(frame) => {
-            setFraming(false);
-            update({ image: frame });
-          }}
-          onCancel={() => {
-            setFraming(false);
-          }}
-        />
-      )}
-      {cropping && (
-        <CropDialog
-          file={cropping.file instanceof File ? cropping.file : new File([cropping.file], 'image')}
-          url={cropping.url}
+          fresh={framing.kind === 'import'}
           setName={title}
-          target={cropping.target}
-          targetLabel="le bandeau de l’extension"
-          onSave={(image) => {
-            closeCrop();
-            void images.save({ code: setCode }, title, image);
+          page={{
+            tab,
+            back: back?.label ?? 'Extensions',
+            surtitle,
+            title,
+            symbol: setInfo?.iconSvgUri,
+            logo: logo?.url,
+            compact,
+            cards,
           }}
-          onCancel={closeCrop}
+          measurePage={measurePage}
+          message={replaceRefusal}
+          onReplace={(file) => {
+            importImage(file, true);
+          }}
+          onSave={saveFraming}
+          onCancel={closeFraming}
         />
       )}
     </>

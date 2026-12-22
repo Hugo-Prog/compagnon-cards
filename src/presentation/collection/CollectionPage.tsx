@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { collectorLabel, displayName, isToken, type Card } from '../../domain/cards/card';
 import { compareCollectorNumbers } from '../../domain/cards/card-filters';
@@ -15,6 +15,8 @@ import {
   type SetCollection,
 } from '../../domain/collection/pool';
 import { normalizeText } from '../../domain/sets/select-sets';
+import { useDeletion } from '../app/Deletion';
+import { RowChevron, TrashButton } from '../app/ListRow';
 import {
   useCardsStore,
   useCollectionStore,
@@ -26,13 +28,20 @@ import { CardSheet } from '../cards/CardSheet';
 import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount, formatShortDate } from '../format';
-import { MosaicBanner } from '../banner/MosaicBanner';
+import { CollectionIcon, MosaicBanner } from '../banner/MosaicBanner';
 import { SetStrip } from '../banner/SetStrip';
 import { ficheVariables } from '../banner/use-fiche-theme';
 import { useSetLooks, type SetLook } from '../banner/set-look';
-import { COLLECTION_PATH, myCardsPath, poolPath, proposalsPath } from '../app/paths';
+import {
+  COLLECTION_PATH,
+  myCardsPath,
+  NEW_POOL_STATE,
+  poolPath,
+  proposalsPath,
+} from '../app/paths';
 import { backState } from '../app/use-back-to';
 import { onSearchEscape, useSearchToggle } from '../app/use-search-toggle';
+import { useFlatView } from '../app/use-flat-view';
 import { useWideScreen } from '../app/use-wide-screen';
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
@@ -52,7 +61,7 @@ function poolCountLabel(pool: Pool, cards: readonly Card[]): string {
  * recherche sur toutes les cartes, et une vue « Toutes mes cartes » en tuiles.
  */
 export function CollectionPage() {
-  const { cardsStore } = useServices();
+  const { cardsStore, collectionStore } = useServices();
   const status = useCollectionStore((s) => s.status);
   const pools = useCollectionStore((s) => s.pools);
   const decks = useDecksStore((s) => s.decks);
@@ -65,10 +74,12 @@ export function CollectionPage() {
   const [query, setQuery] = useState('');
   // Téléphone : les extensions ouvertes (la première au départ) ; grand écran : toutes.
   const [opened, setOpened] = useState<ReadonlySet<string> | null>(null);
-  // Carte ouverte gardée dans l'adresse : « retour » depuis la fiche complète rouvre la fiche,
-  // et l'écran revient alors sur « Toutes mes cartes », la seule vue qui ouvre des fiches.
+  // Carte ouverte gardée dans l'adresse : « retour » depuis la fiche complète rouvre la fiche.
   const [openCardId, setOpenCardId] = useOpenCard();
-  const [view, setView] = useState<'ext' | 'all'>(() => (openCardId === null ? 'ext' : 'all'));
+  // La vue aussi est gardée dans l'adresse (« ?vue=toutes ») ; une carte ouverte montre
+  // « Toutes mes cartes », la seule vue qui ouvre des fiches.
+  const [flat, setFlat] = useFlatView('toutes');
+  const view = flat || openCardId !== null ? 'all' : 'ext';
   // La recherche reste dépliée tant qu'on cherche quelque chose.
   const {
     open: searchOpen,
@@ -77,6 +88,8 @@ export function CollectionPage() {
     toggle: toggleSearch,
     close: closeSearch,
   } = useSearchToggle(query !== '');
+  const zone = useRef<HTMLElement>(null);
+  const deletion = useDeletion(zone);
 
   const groups = useMemo(() => groupPoolsBySet(pools), [pools]);
   // Les cartes des extensions des lots, principales et complémentaires.
@@ -118,6 +131,11 @@ export function CollectionPage() {
     [groups, bySet, sets],
   );
   const looks = useSetLooks(lookInputs);
+  // La bande du grand bandeau : les illustrations des extensions de la collection.
+  const bannerLooks = useMemo(
+    () => groups.map((g) => looks[g.set]).filter((l): l is SetLook => l !== undefined),
+    [groups, looks],
+  );
   const iconOf = (code: string) => sets.find((s) => s.code === code)?.iconSvgUri;
   const wanted = normalizeText(query.trim());
   const matchingCards = useMemo(
@@ -129,7 +147,7 @@ export function CollectionPage() {
 
   if (groups.length === 0) {
     return (
-      <section className="collection" aria-labelledby="titre-collection">
+      <section ref={zone} tabIndex={-1} className="collection" aria-labelledby="titre-collection">
         <h2 id="titre-collection">Mes cartes</h2>
         <p>
           Tu n'as encore saisi aucune carte. Choisis l'extension de tes cartes pour créer ton
@@ -140,6 +158,8 @@ export function CollectionPage() {
             Choisir une extension
           </Link>
         </p>
+        {/* Le dernier lot vient d'être supprimé : « Annuler » reste proposé ici. */}
+        {deletion.notice}
       </section>
     );
   }
@@ -163,14 +183,27 @@ export function CollectionPage() {
     else next.add(code);
     setOpened(next);
   };
+  // La poubelle d'un lot : il part tout de suite, et « Annuler » le remet tel quel.
+  const removePool = (pool: Pool) => {
+    void deletion.remove({
+      id: pool.id,
+      message: `Lot « ${pool.name} » supprimé`,
+      detail: `(${formatCardCount(poolSize(pool.cards))})`,
+      plural: 'lots',
+      remove: () => collectionStore.getState().remove(pool.id),
+      restore: () => collectionStore.getState().restore(pool),
+    });
+  };
 
   return (
-    <section className="collection" aria-labelledby="titre-collection">
+    <section ref={zone} tabIndex={-1} className="collection" aria-labelledby="titre-collection">
       <MosaicBanner
-        looks={groups.map((g) => looks[g.set]).filter((l): l is SetLook => l !== undefined)}
+        looks={bannerLooks}
+        icon={<CollectionIcon />}
         surtitle={`Ma collection · ${plural(groups.length, 'extension')} · ${plural(pools.length, 'lot')}`}
         title="Mes cartes"
         titleId="titre-collection"
+        creditLabel="Illustrations de tes extensions"
         actions={
           <button
             ref={searchButton}
@@ -202,7 +235,7 @@ export function CollectionPage() {
           type="button"
           aria-pressed={view === 'ext'}
           onClick={() => {
-            setView('ext');
+            setFlat(false);
           }}
         >
           Par extension
@@ -211,7 +244,7 @@ export function CollectionPage() {
           type="button"
           aria-pressed={view === 'all'}
           onClick={() => {
-            setView('all');
+            setFlat(true);
           }}
         >
           Toutes mes cartes
@@ -265,6 +298,7 @@ export function CollectionPage() {
               onToggle={() => {
                 toggle(g.set);
               }}
+              onRemove={removePool}
             />
           ))}
           {shownGroups.length === 0 && (
@@ -285,11 +319,16 @@ export function CollectionPage() {
           onOpen={setOpenCardId}
         />
       )}
+      {deletion.notice}
     </section>
   );
 }
 
-/** Une extension : ses lots, et les raccourcis vers ses decks, un nouveau lot et sa galerie. */
+/**
+ * Une extension : ses lots (chacun avec sa poubelle), et les raccourcis vers ses decks proposés
+ * et un nouveau lot. Sur ordinateur, ces deux boutons se partagent exactement la largeur des
+ * lots ; sur téléphone, le raccourci vers la galerie reste à côté d'eux.
+ */
 function SetSection({
   group,
   name,
@@ -301,6 +340,7 @@ function SetSection({
   open,
   collapsible,
   onToggle,
+  onRemove,
 }: {
   group: SetCollection;
   name: string;
@@ -312,6 +352,7 @@ function SetSection({
   open: boolean;
   collapsible: boolean;
   onToggle: () => void;
+  onRemove: (pool: Pool) => void;
 }) {
   const bodyId = useId();
   const meta = `${formatCardCount(group.total)} · ${plural(group.pools.length, 'lot')}`;
@@ -365,26 +406,35 @@ function SetSection({
         <div id={bodyId} className="collection__body">
           <ul className="collection__lots">
             {group.pools.map((pool) => (
-              <li key={pool.id}>
+              <li key={pool.id} className="ligne">
                 <Link
                   to={poolPath(group.set, pool.id)}
                   {...backState(COLLECTION_PATH, 'Mes cartes')}
-                  className="collection__lot"
+                  className="ligne__corps collection__lot"
+                  data-ligne={pool.id}
                 >
                   <span className="collection__lot-text">
                     <span className="collection__lot-name">{pool.name}</span>
                     <span className="collection__meta">
-                      Créé le {formatShortDate(pool.createdAt)}
+                      <span className="collection__lot-count">{poolCountLabel(pool, cards)}</span>
+                      {' · '}créé le {formatShortDate(pool.createdAt)}
                       {pool.extraSets.length > 0 &&
                         ` · + ${pool.extraSets.map(extraName).join(', ')}`}
                     </span>
                   </span>
-                  <span className="collection__lot-count">{poolCountLabel(pool, cards)}</span>
+                  <RowChevron />
                 </Link>
+                <TrashButton
+                  label={`Supprimer le lot « ${pool.name} »`}
+                  hint="Supprimer le lot"
+                  onClick={() => {
+                    onRemove(pool);
+                  }}
+                />
               </li>
             ))}
           </ul>
-          <div className="pool__buttons">
+          <div className="pool__buttons collection__actions">
             {/* Les decks proposés réunissent tous les lots de l'extension ; retour ici ensuite. */}
             <Link
               to={proposalsPath(group.set)}
@@ -394,12 +444,19 @@ function SetSection({
               Decks proposés
               {keptDecks > 0 && ` · ${plural(keptDecks, 'gardé')}`}
             </Link>
-            <Link to={myCardsPath(group.set)} className="button-like button-secondary">
+            {/* Même parcours que dans l'onglet de l'extension : on y arrive sur le champ du nom. */}
+            <Link
+              to={myCardsPath(group.set)}
+              state={NEW_POOL_STATE}
+              className="button-like button-secondary"
+            >
               + Nouveau lot
             </Link>
-            <Link to={`/extensions/${group.set}`} className="button-like button-secondary">
-              Galerie
-            </Link>
+            {collapsible && (
+              <Link to={`/extensions/${group.set}`} className="button-like button-secondary">
+                Galerie
+              </Link>
+            )}
           </div>
         </div>
       )}

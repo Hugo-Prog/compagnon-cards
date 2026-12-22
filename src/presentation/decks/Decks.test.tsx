@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
+import { avancerHorloge } from '../../test/clock';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { fictionalPool } from '../../test/fictional-pool';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
@@ -427,6 +428,109 @@ describe('écrans des decks', () => {
       expect(router.state.location.pathname).toBe('/extensions/tst/decks');
     });
     expect(services.decksStore.getState().decks).toEqual([]);
+  });
+
+  describe('onglet « Decks » d’une extension', () => {
+    const avecDeuxDecks = async () => {
+      const rendu = await setup('/extensions/tst/decks');
+      const create = rendu.services.decksStore.getState().create;
+      await create({
+        set: 'tst',
+        name: 'Braise et sève',
+        poolIds: ['lot-1'],
+        cards: pool.slice(0, 23).map(({ card }) => ({ cardId: card.id, qty: 1 })),
+      });
+      const tempo = await create({
+        set: 'tst',
+        name: 'Tempo',
+        poolIds: ['lot-1'],
+        cards: pool.slice(3, 20).map(({ card }) => ({ cardId: card.id, qty: 1 })),
+      });
+      await rendu.services.decksStore
+        .getState()
+        .toggleGathered(tempo.id, tempo.cards[0]?.cardId ?? '', 1);
+      return { ...rendu, user: userEvent.setup() };
+    };
+
+    it('montre chaque deck gardé en ligne : couleurs, cartes, date, courbe, chevron, poubelle', async () => {
+      await avecDeuxDecks();
+      const lien = await screen.findByRole('link', { name: 'Braise et sève' });
+      expect(lien).toHaveAttribute('href', expect.stringMatching(/^\/extensions\/tst\/decks\/./));
+      const ligne = lien.closest('li');
+      if (!ligne) throw new Error('ligne absente');
+      expect(ligne).toHaveClass('ligne');
+      expect(
+        await within(ligne).findByText(/^23 cartes hors terrains de base · gardé le 11\/12\/2026$/),
+      ).toBeVisible();
+      // Ses couleurs, dites aux lecteurs d'écran, et sa courbe de mana en petit.
+      const couleurs = ligne.querySelector('.all-decks__couleurs');
+      expect(couleurs?.querySelectorAll('.all-decks__pastille').length).toBeGreaterThan(0);
+      expect(couleurs?.querySelector('.visually-hidden')).toHaveTextContent(
+        /^(blanc|bleu|noir|rouge|vert)(, (blanc|bleu|noir|rouge|vert))*$/,
+      );
+      const courbe = within(ligne).getByRole('img', { name: /^Courbe de mana : / });
+      expect(courbe).toHaveClass('mana-curve', 'mana-curve--mini');
+      expect(courbe.querySelectorAll('rect')).toHaveLength(7);
+      expect(ligne.querySelector('.ligne__chevron')).not.toBeNull();
+      const poubelle = within(ligne).getByRole('button', {
+        name: 'Supprimer le deck « Braise et sève »',
+      });
+      expect(poubelle).toHaveAttribute('title', 'Supprimer le deck');
+      expect(ligne.lastElementChild).toBe(poubelle);
+      expect(lien).not.toContainElement(poubelle);
+    });
+
+    it('mène aux decks proposés par un bouton à la taille de son texte', async () => {
+      await avecDeuxDecks();
+      const bouton = await screen.findByRole('link', { name: /^Voir les decks proposés/ });
+      expect(bouton).toHaveAttribute('href', '/extensions/tst/decks/propositions');
+      expect(bouton).toHaveClass('button-like');
+      // Il dit avec combien de cartes les trois decks sont construits.
+      const total = pool.reduce((somme, { qty }) => somme + qty, 0);
+      expect(bouton).toHaveTextContent(`trois decks de 40 cartes avec tes ${String(total)} cartes`);
+    });
+
+    it('supprime un deck sans l’ouvrir, puis « Annuler » le remet exactement', async () => {
+      const { user, services, router } = await avecDeuxDecks();
+      const decks = () => services.decksStore.getState().decks;
+      await screen.findByRole('link', { name: 'Tempo' });
+      const avant = structuredClone(decks());
+      expect(avant.find((d) => d.name === 'Tempo')?.gathered).toHaveLength(1);
+
+      await user.click(screen.getByRole('button', { name: 'Supprimer le deck « Tempo »' }));
+      expect(router.state.location.pathname).toBe('/extensions/tst/decks');
+      expect(screen.queryByRole('link', { name: 'Tempo' })).not.toBeInTheDocument();
+      expect(decks().map((d) => d.name)).toEqual(['Braise et sève']);
+      // Pas de nombre de cartes pour un deck : son nom suffit.
+      expect(screen.getByRole('status')).toHaveTextContent(/^Deck « Tempo » supprimé\s*Annuler/);
+      expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+      // Identifiant, nom, lots d'origine, cartes, cartes déjà mises de côté, dates : tout y est.
+      expect(decks()).toEqual(avant);
+      expect(await screen.findByRole('link', { name: 'Tempo' })).toHaveFocus();
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    });
+
+    it('garde « Annuler » à l’écran quand le dernier deck gardé est supprimé', async () => {
+      const { user, services } = await avecDeuxDecks();
+      await screen.findByRole('link', { name: 'Tempo' });
+      const avant = structuredClone(services.decksStore.getState().decks);
+      await user.click(screen.getByRole('button', { name: 'Supprimer le deck « Tempo »' }));
+      // Une seconde plus tard (ce n'est pas un double clic), le second deck.
+      const retablir = avancerHorloge(1000);
+      await user.click(
+        screen.getByRole('button', { name: 'Supprimer le deck « Braise et sève »' }),
+      );
+      retablir();
+      expect(services.decksStore.getState().decks).toEqual([]);
+      expect(screen.getByRole('status')).toHaveTextContent(/^2 decks supprimés\s*Annuler/);
+      // « Annuler » remet les deux decks, pas seulement le dernier.
+      await user.click(screen.getByRole('button', { name: 'Annuler' }));
+      expect(await screen.findByRole('link', { name: 'Braise et sève' })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Tempo' })).toHaveFocus();
+      expect(services.decksStore.getState().decks).toEqual(avant);
+    });
   });
 
   it('dit quand une proposition ou un deck n’existe pas', async () => {

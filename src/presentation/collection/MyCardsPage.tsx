@@ -1,11 +1,13 @@
-import { useMemo, useState, type ChangeEvent, type SubmitEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useMemo, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ownedPools, poolSize } from '../../domain/collection/pool';
+import { useDeletion } from '../app/Deletion';
+import { RowChevron, TrashButton } from '../app/ListRow';
 import { useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { formatCardCount, formatShortDate } from '../format';
 import { useSetCards } from '../cards/use-set-cards';
 import { collectionOfSet, poolsOfSet } from './collection-store';
-import { poolPath, proposalsPath } from '../app/paths';
+import { poolPath, proposalsPath, wantsNewPool } from '../app/paths';
 import { SealedTile } from '../boosters/SealedTile';
 
 /** Écran « Mes cartes » d'une extension : ses lots et le total possédé. */
@@ -23,6 +25,10 @@ export function MyCardsPage() {
   const owned = ownedPools(pools).length;
   const simulated = pools.length - owned;
   const navigate = useNavigate();
+  // Arrivée par « + Nouveau lot » (Mes cartes, toutes extensions) : le champ du nom est prêt.
+  const newPool = wantsNewPool(useLocation().state);
+  const zone = useRef<HTMLElement>(null);
+  const deletion = useDeletion(zone);
   const [name, setName] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const title = setInfo?.name ?? setCode.toUpperCase();
@@ -60,18 +66,20 @@ export function MyCardsPage() {
 
   if (unknown) {
     return (
-      <section className="my-cards" aria-labelledby="titre-mes-cartes">
+      <section ref={zone} tabIndex={-1} className="my-cards" aria-labelledby="titre-mes-cartes">
         <h3 id="titre-mes-cartes">Extension inconnue</h3>
         <p>
           Aucune extension n'a le code « {setCode.toUpperCase()} ».{' '}
           <Link to="/">Revenir à la liste des extensions</Link>
         </p>
+        {/* Son dernier lot vient d'être supprimé : « Annuler » reste proposé ici aussi. */}
+        {deletion.notice}
       </section>
     );
   }
 
   return (
-    <section className="my-cards" aria-labelledby="titre-mes-cartes">
+    <section ref={zone} tabIndex={-1} className="my-cards" aria-labelledby="titre-mes-cartes">
       <h3 id="titre-mes-cartes">Mes cartes de {title}</h3>
       <p>
         Les cartes que tu possèdes vraiment, rangées par lot : une avant-première, des boosters
@@ -83,37 +91,69 @@ export function MyCardsPage() {
           Impossible de lire tes cartes enregistrées.
         </p>
       )}
-      {status === 'ready' && (
-        <p className="my-cards__total">
-          <strong>{formatCardCount(total)}</strong> dans{' '}
-          {owned > 1 ? `${String(owned)} lots` : `${String(owned)} lot`}
-          {simulated > 0 &&
-            ` · ${simulated > 1 ? `${String(simulated)} scellés simulés` : '1 scellé simulé'}, à part`}
-          .
-        </p>
-      )}
-
-      {total > 0 && (
-        <p className="my-cards__decks">
-          <Link to={proposalsPath(setCode)} className="button-like">
-            Decks proposés
-          </Link>
-        </p>
-      )}
+      {/* Le total et, à sa droite sur ordinateur, le raccourci vers les decks proposés. */}
+      <div className="my-cards__entete">
+        {status === 'ready' && (
+          <p className="my-cards__total">
+            <strong>{formatCardCount(total)}</strong> dans{' '}
+            {owned > 1 ? `${String(owned)} lots` : `${String(owned)} lot`}
+            {simulated > 0 &&
+              ` · ${simulated > 1 ? `${String(simulated)} scellés simulés` : '1 scellé simulé'}, à part`}
+            .
+          </p>
+        )}
+        {total > 0 && (
+          <p className="my-cards__decks">
+            <Link to={proposalsPath(setCode)} className="button-like">
+              Decks proposés
+            </Link>
+          </p>
+        )}
+      </div>
 
       {pools.length > 0 && (
         <ul className="my-cards__list">
-          {pools.map((pool) => (
-            <li key={pool.id} className="my-cards__item">
-              <Link to={poolPath(setCode, pool.id)}>{pool.name}</Link>
-              <span className="my-cards__meta">
-                {formatCardCount(poolSize(pool.cards))}
-                {pool.origin === 'virtual' &&
-                  (poolSize(pool.cards) > 1 ? ' simulées' : ' simulée')}{' '}
-                · créé le {formatShortDate(pool.createdAt)}
-              </span>
-            </li>
-          ))}
+          {pools.map((pool) => {
+            const size = poolSize(pool.cards);
+            // Un scellé simulé n'est pas possédé : ses cartes sont dites « simulées ».
+            const count =
+              formatCardCount(size) +
+              (pool.origin === 'virtual' ? (size > 1 ? ' simulées' : ' simulée') : '');
+            return (
+              <li key={pool.id} className="ligne">
+                {/* Le lien ne porte que le nom, mais toute la ligne (hors poubelle) y mène. */}
+                <div className="ligne__corps">
+                  <span className="ligne__texte">
+                    <Link
+                      to={poolPath(setCode, pool.id)}
+                      className="ligne__lien ligne__nom"
+                      data-ligne={pool.id}
+                    >
+                      {pool.name}
+                    </Link>
+                    <span className="ligne__meta">
+                      {count} · créé le {formatShortDate(pool.createdAt)}
+                    </span>
+                  </span>
+                  <RowChevron />
+                </div>
+                <TrashButton
+                  label={`Supprimer le lot « ${pool.name} »`}
+                  hint="Supprimer le lot"
+                  onClick={() => {
+                    void deletion.remove({
+                      id: pool.id,
+                      message: `Lot « ${pool.name} » supprimé`,
+                      detail: `(${count})`,
+                      plural: 'lots',
+                      remove: () => collectionStore.getState().remove(pool.id),
+                      restore: () => collectionStore.getState().restore(pool),
+                    });
+                  }}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -142,33 +182,78 @@ export function MyCardsPage() {
             <strong>Mes vraies cartes</strong>
             <small>Une avant-première, des boosters ouverts entre amis…</small>
             <label htmlFor="nom-lot">Nom du lot</label>
-            <input
-              id="nom-lot"
-              type="text"
-              value={name}
-              maxLength={80}
-              placeholder="Avant-première, boosters du samedi…"
-              onChange={(e) => {
-                setName(e.target.value);
-              }}
-            />
-            <button type="submit">Créer le lot</button>
+            {/* Sur ordinateur, le champ et son bouton côte à côte ; sur téléphone, l'un sous l'autre. */}
+            <div className="my-cards__saisie">
+              <input
+                id="nom-lot"
+                type="text"
+                value={name}
+                maxLength={80}
+                placeholder="Avant-première, boosters du samedi…"
+                // « + Nouveau lot » y mène : on peut taper le nom tout de suite.
+                autoFocus={newPool}
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
+              />
+              {/* Sans classe : il reste un bouton principal (reflet, lueur), avec son « + ». */}
+              <button type="submit">
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Créer le lot
+              </button>
+            </div>
           </form>
           <SealedTile setCode={setCode} />
         </div>
       </section>
 
       <p className="my-cards__import">
-        <label>
-          Importer un lot (fichier .json exporté depuis l'appli)
-          <input type="file" accept="application/json,.json" onChange={(e) => void importFile(e)} />
+        {/* Un vrai bouton : le champ fichier du navigateur est caché, mais c'est lui qui reçoit
+            le focus et que lisent les lecteurs d'écran (« Importer un lot »). */}
+        <label className="button-like button-secondary my-cards__importer">
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 16V5M7 10l5-5 5 5M5 20h14" />
+          </svg>
+          Importer un lot
+          <input
+            className="visually-hidden"
+            type="file"
+            accept="application/json,.json"
+            aria-describedby="aide-import-lot"
+            onChange={(e) => void importFile(e)}
+          />
         </label>
+        <span id="aide-import-lot" className="my-cards__import-aide">
+          un fichier .json exporté depuis l'appli
+        </span>
       </p>
       {importError && (
         <p role="alert" className="notice notice--error">
           {importError}
         </p>
       )}
+      {deletion.notice}
     </section>
   );
 }

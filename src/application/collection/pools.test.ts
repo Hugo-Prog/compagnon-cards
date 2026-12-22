@@ -75,6 +75,57 @@ describe('pools', () => {
     expect(await pools.list('spm')).toEqual([]);
   });
 
+  it('remet un lot supprimé exactement comme il était', async () => {
+    const { pools, store, later } = setup();
+    const ancien = await pools.create({ set: 'spm', name: 'Ancien' });
+    later(10);
+    const { id } = await pools.create({ set: 'spm', name: 'Avant-première' });
+    later(5);
+    await pools.addExtraSet(id, 'mar');
+    await pools.add(id, 'ours', 3);
+    later(5);
+    const lot = await pools.setQuantity(id, 'eclair', 2);
+    const copie = structuredClone(lot);
+
+    await pools.remove(id);
+    expect((await pools.list('spm')).map((p) => p.id)).toEqual([ancien.id]);
+
+    // Le temps passe et un autre lot est créé : rien de tout cela ne doit toucher le lot remis.
+    later(60);
+    const remis = await pools.restore(lot);
+    expect(remis).toEqual(copie);
+    expect(store.pools.get(id)).toEqual({
+      schemaVersion: 3,
+      id: 'lot-2',
+      name: 'Avant-première',
+      set: 'spm',
+      extraSets: ['mar'],
+      origin: 'real',
+      createdAt: new Date('2026-12-11T10:10:00Z'),
+      updatedAt: new Date('2026-12-11T10:20:00Z'),
+      cards: [
+        { cardId: 'ours', qty: 3 },
+        { cardId: 'eclair', qty: 2 },
+      ],
+    });
+    // Il reprend sa place (le plus récent d'abord), et le prochain lot a bien un nouvel
+    // identifiant : la remise n'en a consommé aucun.
+    expect((await pools.list('spm')).map((p) => p.id)).toEqual([id, ancien.id]);
+    expect((await pools.create({ set: 'spm', name: 'Suivant' })).id).toBe('lot-3');
+    // Remis, il se modifie de nouveau comme avant.
+    expect((await pools.add(id, 'ours')).cards[0]).toEqual({ cardId: 'ours', qty: 4 });
+  });
+
+  it('remet le lot après une modification encore en cours, sans la perdre de vue', async () => {
+    const { pools, store } = setup();
+    const lot = await pools.create({ set: 'spm', name: 'Lot' });
+    // L'ajout est lancé, la remise suit sans attendre : elle passe après lui, dans l'ordre.
+    const ajout = pools.add(lot.id, 'ours');
+    const remise = pools.restore(lot);
+    await Promise.all([ajout, remise]);
+    expect(store.pools.get(lot.id)).toEqual(lot);
+  });
+
   it('liste les lots d’une extension, le plus récent d’abord', async () => {
     const { pools, later } = setup();
     await pools.create({ set: 'spm', name: 'Ancien' });

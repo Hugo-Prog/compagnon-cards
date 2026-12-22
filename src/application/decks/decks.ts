@@ -35,6 +35,12 @@ export interface DeckUseCases {
   /** Décoche tout : on recommence à constituer le deck. */
   resetGathered(id: string): Promise<Deck>;
   remove(id: string): Promise<void>;
+  /**
+   * Remet un deck supprimé exactement comme il était (« Annuler » après la poubelle) : même
+   * identifiant, mêmes dates, mêmes cartes, mêmes lots d'origine et mêmes cartes déjà mises de
+   * côté.
+   */
+  restore(deck: Deck): Promise<Deck>;
 }
 
 /** Ne garde que les identifiants et des quantités entières positives. */
@@ -102,5 +108,11 @@ export function createDeckUseCases(deps: {
       })),
     resetGathered: (id) => update(id, () => ({ gathered: [], gatheredBasics: [] })),
     remove: (id) => deps.store.remove(id),
+    // Dans la file du deck : une modification encore en cours ne passe pas après la remise.
+    restore: (deck) =>
+      enqueue(deck.id, async () => {
+        await deps.store.save(deck);
+        return deck;
+      }),
   };
 }

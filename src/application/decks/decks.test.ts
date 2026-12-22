@@ -67,6 +67,51 @@ describe('decks', () => {
     await expect(decks.rename(first.id, 'x')).rejects.toBeInstanceOf(DeckNotFoundError);
   });
 
+  it('remet un deck supprimé exactement comme il était', async () => {
+    const { decks, store, later } = setup();
+    const { id } = await decks.create({
+      set: 'tst',
+      name: 'Rouge-bleu tempo',
+      poolIds: ['lot-1', 'lot-2'],
+      cards: [
+        { cardId: 'ours', qty: 2 },
+        { cardId: 'loup', qty: 1 },
+      ],
+    });
+    later();
+    await decks.toggleGathered(id, 'ours', 2);
+    later();
+    const deck = await decks.setGatheredBasic(id, 'R', true);
+    const copie = structuredClone(deck);
+
+    await decks.remove(id);
+    expect(await decks.list()).toEqual([]);
+
+    later();
+    const remis = await decks.restore(deck);
+    expect(remis).toEqual(copie);
+    expect(store.decks.get(id)).toEqual({
+      schemaVersion: 2,
+      id: 'deck-1',
+      name: 'Rouge-bleu tempo',
+      set: 'tst',
+      poolIds: ['lot-1', 'lot-2'],
+      createdAt: new Date('2026-12-11T10:00:00Z'),
+      updatedAt: new Date('2026-12-11T10:02:00Z'),
+      cards: [
+        { cardId: 'ours', qty: 2 },
+        { cardId: 'loup', qty: 1 },
+      ],
+      gathered: [{ cardId: 'ours', qty: 2 }],
+      gatheredBasics: ['R'],
+    });
+    // La remise n'a pas consommé d'identifiant, et le deck remis se modifie comme avant.
+    expect((await decks.create({ set: 'tst', name: 'Suivant', poolIds: [], cards: [] })).id).toBe(
+      'deck-2',
+    );
+    expect((await decks.rename(id, 'Tempo')).name).toBe('Tempo');
+  });
+
   it('coche les cartes mises de côté, et les oublie quand elles quittent le deck', async () => {
     const { decks } = setup();
     const deck = await decks.create({

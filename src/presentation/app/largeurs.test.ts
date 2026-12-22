@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import styles from './styles.css?raw';
+import themes from './themes.css?raw';
+
+/*
+ * La règle commune des largeurs sur ordinateur (maquette « Largeurs »). jsdom ne met rien en
+ * page : on lit les feuilles de style.
+ */
+const sansCommentaires = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const css = sansCommentaires(styles);
+
+/** Le contenu d'un bloc `@media (…) { … }` qui commence à cet endroit. */
+function bloc(debut: number): string {
+  const ouverture = css.indexOf('{', debut);
+  let niveau = 0;
+  for (let i = ouverture; i < css.length; i += 1) {
+    if (css[i] === '{') niveau += 1;
+    if (css[i] === '}') niveau -= 1;
+    if (niveau === 0) return css.slice(ouverture + 1, i);
+  }
+  throw new Error('bloc non fermé');
+}
+
+/** Tous les blocs « à partir de 1024 px », bout à bout. */
+const ordinateur = [...css.matchAll(/@media \(min-width: 64rem\) \{/g)]
+  .map((m) => bloc(m.index))
+  .join('\n');
+/** Ce qui vaut partout, téléphone compris : la feuille sans aucun bloc `@media`. */
+const partout = (() => {
+  let reste = css;
+  for (;;) {
+    const debut = reste.search(/@media[^{]*\{/);
+    if (debut < 0) return reste;
+    const ouverture = reste.indexOf('{', debut);
+    let niveau = 0;
+    let fin = ouverture;
+    for (let i = ouverture; i < reste.length; i += 1) {
+      if (reste[i] === '{') niveau += 1;
+      if (reste[i] === '}') niveau -= 1;
+      if (niveau === 0) {
+        fin = i;
+        break;
+      }
+    }
+    reste = reste.slice(0, debut) + reste.slice(fin + 1);
+  }
+})();
+
+/** Les déclarations de la règle dont la liste de sélecteurs contient celui-ci. */
+function regle(source: string, selecteur: string): string {
+  const echappe = selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const trouve = new RegExp(`(?:^|[},])\\s*${echappe}\\s*(?:,[^{}]*)?\\{([^}]*)\\}`, 'm').exec(
+    source,
+  );
+  if (!trouve) throw new Error(`règle absente : ${selecteur}`);
+  return trouve[1] ?? '';
+}
+
+describe('largeurs sur ordinateur', () => {
+  it('a ses largeurs communes en variables : 640, 720, 480, 360 et 352 px', () => {
+    const variable = (nom: string) => new RegExp(`${nom}: ([\\d.]+)rem;`).exec(themes)?.[1];
+    expect(Number(variable('--largeur-texte')) * 16).toBe(640);
+    expect(Number(variable('--largeur-liste')) * 16).toBe(720);
+    expect(Number(variable('--largeur-recherche')) * 16).toBe(480);
+    expect(Number(variable('--largeur-champ')) * 16).toBe(360);
+    expect(Number(variable('--largeur-tuile')) * 16).toBe(352);
+  });
+
+  it('ne borne rien sur téléphone : les largeurs ne valent qu’à partir de 1024 px', () => {
+    // Seul le bandeau « Annuler » lit une largeur commune hors de tout bloc : il ne dépasse
+    // jamais la liste qu'il accompagne, et un téléphone est plus étroit qu'elle.
+    const lectures = [...partout.matchAll(/([^{}]*)\{[^{}]*var\(--largeur-[a-z]+\)[^{}]*\}/g)].map(
+      (m) => m[1]?.trim(),
+    );
+    expect(lectures).toEqual(['.annulation']);
+    expect(ordinateur).toContain('var(--largeur-texte)');
+  });
+
+  it('borne les paragraphes à 640 px, hors des bandeaux, des fenêtres et des cadres', () => {
+    const texte =
+      /:where\(\.layout__main\)\s*:where\(p, \.notice\):not\(([^{]*)\)\s*\{([^}]*)\}/.exec(
+        ordinateur,
+      );
+    expect(texte?.[2]).toContain('max-width: var(--largeur-texte);');
+    for (const exclu of ['.panel', 'li', '.bandeau', '.ext-bandeau', "[aria-modal='true']"]) {
+      expect(texte?.[1]).toContain(exclu);
+    }
+  });
+
+  it('borne les listes de lignes à 720 px, alignées à gauche', () => {
+    for (const liste of [
+      '.my-cards__list',
+      '.nouveau-lot',
+      '.decks__proposals',
+      '.gather__list',
+      '.settings__list',
+    ]) {
+      const declarations = regle(ordinateur, liste);
+      expect(declarations).toContain('max-width: var(--largeur-liste);');
+      // Alignée à gauche : pas de marge automatique qui la centrerait.
+      expect(declarations).not.toMatch(/margin[^;]*auto/);
+    }
+  });
+
+  it('borne les champs de recherche à 480 px et les champs de saisie à 360 px', () => {
+    for (const recherche of [
+      ".sets__filters input[type='search']",
+      ".lexicon input[type='search']",
+      '.collection__search',
+      '.gallery-filters__recherche',
+    ]) {
+      expect(regle(ordinateur, recherche)).toContain('max-width: var(--largeur-recherche);');
+    }
+    expect(regle(ordinateur, '.pool__title--edition input')).toContain(
+      'max-width: var(--largeur-champ);',
+    );
+    // « Nouveau lot » : ses deux tuiles (vraies cartes, scellé simulé) l'une sous l'autre, à la
+    // largeur des lots ; dans la première, un champ de 360 px et son bouton à côté, à la taille
+    // de son texte.
+    expect(regle(ordinateur, '.nouveau-lot__tuiles')).toContain(
+      'grid-template-columns: minmax(0, 1fr);',
+    );
+    expect(regle(ordinateur, '.my-cards__saisie')).toContain('flex-direction: row;');
+    const champ = regle(ordinateur, '.my-cards__saisie > input');
+    expect(champ).toContain('width: var(--largeur-champ);');
+    expect(champ).toContain('flex: none;');
+    // Sur téléphone, le champ et le bouton restent l'un sous l'autre, en pleine largeur.
+    expect(regle(partout, '.my-cards__saisie')).toContain('flex-direction: column;');
+  });
+
+  it('donne aux tuiles d’extension une largeur fixe : elles ne s’étirent plus', () => {
+    const tuiles = regle(ordinateur, '.collection__sets');
+    expect(tuiles).toContain(
+      'grid-template-columns: repeat(auto-fill, minmax(0, var(--largeur-tuile)));',
+    );
+    expect(tuiles).not.toContain('1fr');
+    // Trois tuiles et deux écarts tiennent dans la place d'un écran de 1440 px (1104 px),
+    // même avec une barre de défilement (15 px).
+    const ecart = Number(/gap: ([\d.]+)rem;/.exec(tuiles)?.[1]) * 16;
+    expect(3 * 352 + 2 * ecart).toBeLessThanOrEqual(1440 - 256 - 80 - 15);
+    // Sur téléphone, une tuile par rangée, en pleine largeur.
+    expect(regle(partout, '.collection__sets')).not.toContain('grid-template-columns');
+  });
+
+  it('fait partager aux deux boutons d’une extension la largeur exacte de ses lots', () => {
+    // Pas de retour à la ligne, et chaque bouton grandit : à eux deux, toute la largeur.
+    expect(regle(ordinateur, '.ext-carte .collection__actions')).toContain('flex-wrap: nowrap;');
+    const bouton = regle(ordinateur, '.ext-carte .collection__actions > .button-like');
+    expect(bouton).toMatch(/flex: 1 1 (auto|0)/);
+    // La liste des lots et la rangée de boutons ont les mêmes bords : ni marge ni retrait.
+    expect(regle(partout, '.collection__lots')).not.toMatch(
+      /margin-(left|right|inline)|padding: [^0]/,
+    );
+  });
+
+  it('ne laisse aucun bouton en pleine largeur sur ordinateur', () => {
+    const pleines = [...ordinateur.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+      .filter(([, selecteur = '', declarations = '']) => {
+        const bouton = /button|\.button-like|\[type='submit'\]/.test(selecteur);
+        return bouton && /(^|\s)width: 100%/.test(declarations);
+      })
+      .map(([, selecteur = '']) => selecteur.trim());
+    expect(pleines).toEqual([]);
+  });
+});

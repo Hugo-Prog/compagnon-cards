@@ -37,6 +37,12 @@ export interface PoolUseCases {
   /** Retire une extension complémentaire du lot. */
   removeExtraSet(id: string, setCode: string): Promise<Pool>;
   remove(id: string): Promise<void>;
+  /**
+   * Remet un lot supprimé exactement comme il était (« Annuler » après la poubelle) : même
+   * identifiant, mêmes dates, mêmes cartes, mêmes extensions complémentaires. Rien n'est
+   * recalculé : les decks gardés qui citent ce lot le retrouvent sous le même identifiant.
+   */
+  restore(pool: Pool): Promise<Pool>;
   /** Enregistre un lot importé d'un fichier, sous un nouvel identifiant. */
   importPool(input: {
     set: string;
@@ -136,6 +142,12 @@ export function createPoolUseCases(deps: {
       update(id, (p) => ({ extraSets: withoutExtraSet(p, setCode) })),
     remove: (id) => deps.store.remove(id),
     get: load,
+    // Dans la file du lot : une modification encore en cours ne passe pas après la remise.
+    restore: (pool) =>
+      enqueue(pool.id, async () => {
+        await deps.store.save(pool);
+        return pool;
+      }),
     async importPool(input) {
       // Un fichier importé deux fois : le second lot prend le nom « Nom (2) ».
       const name = await freeName(input.set, input.name);

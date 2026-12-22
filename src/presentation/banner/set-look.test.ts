@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import type { SetStyleSheet } from '../../domain/sets/set-style';
 import { mosaicCopyright } from './MosaicBanner';
-import { bannerVariables, setLook } from './set-look';
+import { bannerVariables, gatheredStrip, setLook, STRIP_SIZE } from './set-look';
 import { defaultBannerPrefs } from './banner-prefs';
 
 const fiche: SetStyleSheet = {
@@ -123,6 +123,114 @@ describe('allure d’une extension hors de son écran', () => {
       '--bandeau-rgb': '10 19 64',
       '--bandeau-police': "'Bangers', Impact, sans-serif",
     });
+  });
+});
+
+/** Des cartes rares d'une extension, chacune avec son illustration et son artiste. */
+const rares = (set: string, count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    makeCard({
+      id: `${set}-${String(i)}`,
+      set,
+      collectorNumber: String(i + 1),
+      rarity: 'rare',
+      artist: `Peintre ${set} ${String(i)}`,
+      illustrationId: `art-${set}-${String(i)}`,
+      images: {
+        small: `https://cards.example.test/small/${set}-${String(i)}.jpg`,
+        normal: `https://cards.example.test/normal/${set}-${String(i)}.jpg`,
+        artCrop: `https://cards.example.test/art_crop/${set}-${String(i)}.jpg`,
+      },
+    }),
+  );
+const sansFiche = { sheet: undefined, prefs: {}, favorites: {}, keywordEdits: {} };
+const lookOf = (set: string, count: number) =>
+  setLook({ code: set, name: `Extension ${set}`, cards: rares(set, count) }, sansFiche);
+
+describe('illustrations d’une extension pour la bande d’un écran réuni', () => {
+  it('commence par l’illustration de son bandeau, puis la suite de la même source', () => {
+    const look = lookOf('aaa', 12);
+    expect(look.strip[0]).toBe(look.shown);
+    // Au plus huit, toutes différentes, chacune avec son artiste et son copyright.
+    expect(look.strip).toHaveLength(STRIP_SIZE);
+    expect(new Set(look.strip.map((s) => s.image)).size).toBe(STRIP_SIZE);
+    for (const shown of look.strip) {
+      expect(shown.image).toContain('/art_crop/');
+      expect(shown.artist).toBe(shown.card.artist);
+      expect(shown.copyright).toBe('™ & © Wizards of the Coast');
+    }
+  });
+
+  it('complète une source trop courte (une carte choisie) par les cartes marquantes', () => {
+    const cards = rares('aaa', 7);
+    const look = setLook(
+      { code: 'aaa', name: 'Extension aaa', cards },
+      {
+        ...sansFiche,
+        prefs: { aaa: { ...defaultBannerPrefs(0), source: 'chosen', card: 'aaa/3' } },
+      },
+    );
+    expect(look.shown?.card.collectorNumber).toBe('3');
+    expect(look.strip[0]).toBe(look.shown);
+    expect(look.strip).toHaveLength(7);
+    expect(new Set(look.strip.map((s) => s.card.id)).size).toBe(7);
+  });
+
+  it('ne donne aucune illustration sans cartes, ni pour une carte sans artiste connu', () => {
+    expect(setLook({ code: 'aaa', name: 'A', cards: undefined }, sansFiche).strip).toEqual([]);
+    const sansArtiste = [makeCard({ id: 'c', set: 'aaa', artist: undefined })];
+    expect(setLook({ code: 'aaa', name: 'A', cards: sansArtiste }, sansFiche).strip).toEqual([]);
+  });
+
+  it('garde le copyright de l’ayant droit de chaque illustration (Universes Beyond)', () => {
+    const look = setLook(
+      {
+        code: 'spm',
+        name: 'Marvel’s Spider-Man',
+        cards: rares('spm', 6),
+      },
+      context,
+    );
+    expect(look.strip.length).toBeGreaterThan(1);
+    for (const shown of look.strip)
+      expect(shown.copyright).toBe('© MARVEL, ™ & © Wizards of the Coast');
+  });
+});
+
+describe('bande d’un écran qui réunit plusieurs extensions', () => {
+  it('fait passer les extensions à tour de rôle, celle de chaque bandeau d’abord', () => {
+    const looks = [lookOf('aaa', 12), lookOf('bbb', 12), lookOf('ccc', 12)];
+    const strip = gatheredStrip(looks);
+    // Trois extensions : trois illustrations chacune, de quoi en réunir au moins huit.
+    expect(strip).toHaveLength(9);
+    expect(strip.map((s) => s.card.set)).toEqual([
+      ...['aaa', 'bbb', 'ccc'],
+      ...['aaa', 'bbb', 'ccc'],
+      ...['aaa', 'bbb', 'ccc'],
+    ]);
+    expect(strip.slice(0, 3)).toEqual(looks.map((l) => l.shown));
+    expect(new Set(strip.map((s) => s.image)).size).toBe(9);
+  });
+
+  it('prend jusqu’à huit illustrations d’une extension seule', () => {
+    const strip = gatheredStrip([lookOf('aaa', 12)]);
+    expect(strip).toHaveLength(STRIP_SIZE);
+    expect(strip.every((s) => s.card.set === 'aaa')).toBe(true);
+  });
+
+  it('prend une seule illustration par extension quand elles sont nombreuses', () => {
+    const codes = ['aaa', 'bbb', 'ccc', 'ddd', 'eee', 'fff', 'ggg', 'hhh', 'iii'];
+    const looks = codes.map((code) => lookOf(code, 8));
+    expect(gatheredStrip(looks)).toEqual(looks.map((l) => l.shown));
+  });
+
+  it('passe une extension sans illustration, et reste vide sans aucune', () => {
+    const vide = setLook({ code: 'zzz', name: 'Z', cards: undefined }, sansFiche);
+    expect(gatheredStrip([vide])).toEqual([]);
+    expect(gatheredStrip([])).toEqual([]);
+    // Deux illustrations en tout : l'extension qui en a peu donne ce qu'elle a.
+    const strip = gatheredStrip([vide, lookOf('aaa', 2)]);
+    expect(strip.map((s) => s.card.set)).toEqual(['aaa', 'aaa']);
   });
 });
 

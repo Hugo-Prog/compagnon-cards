@@ -89,6 +89,15 @@
   --rayon-pastille: 1.25rem;
   --hauteur-menu: 4.25rem;
 
+  /* Largeurs sur ordinateur (à partir de 1024 px) : rien ne court jusqu'au bord droit. Un texte
+     fait 640 px au plus, une liste de lignes 720 px, un champ de recherche 480 px, un champ de
+     saisie 360 px, une tuile d'extension 352 px. Grilles de cartes et bandeaux gardent tout. */
+  --largeur-texte: 40rem;
+  --largeur-liste: 45rem;
+  --largeur-recherche: 30rem;
+  --largeur-champ: 22.5rem;
+  --largeur-tuile: 22rem;
+
   /* Décor : nébuleuses aux couleurs du mana sur le fond, étoiles, verre fumé. */
   --fond-decor:
     radial-gradient(60rem 40rem at 85% -10%, rgb(75 159 230 / 16%), transparent 60%),

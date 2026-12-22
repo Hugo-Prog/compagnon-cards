@@ -60,6 +60,21 @@ export const poolPath = (setCode: string, poolId: string) =>
 export const sealedPath = (setCode: string, poolId: string) =>
   `/extensions/${setCode}/scelle/${encodeURIComponent(poolId)}`;
 
+/**
+ * État d'un lien « + Nouveau lot » vers l'onglet « Mes cartes » d'une extension : l'onglet
+ * s'ouvre le curseur dans le champ du nom, prêt à créer le lot.
+ */
+export const NEW_POOL_STATE = { nouveauLot: true } as const;
+
+/** Vrai si l'écran a été ouvert par un lien « + Nouveau lot ». */
+export function wantsNewPool(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as { nouveauLot?: unknown }).nouveauLot === true
+  );
+}
+
 /** Adresses des decks d'une extension. */
 export const decksPath = (setCode: string) => `/extensions/${setCode}/decks`;
 /**

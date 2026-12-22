@@ -24,7 +24,14 @@ export function toSetInfo(set: ScryfallSet): SetInfo {
 
 /** Convertit les adresses d'images de Scryfall. */
 function toImages(uris: ScryfallCard['image_uris']): CardImages | undefined {
-  return uris && { small: uris.small, normal: uris.normal, artCrop: uris.art_crop };
+  return (
+    uris && {
+      small: uris.small,
+      normal: uris.normal,
+      ...(uris.large === undefined ? {} : { large: uris.large }),
+      artCrop: uris.art_crop,
+    }
+  );
 }
 
 function toFace(face: ScryfallCardFace): CardFace {
