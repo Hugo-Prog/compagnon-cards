@@ -37,7 +37,7 @@ import { useCardZoom } from './card-zoom';
 export function GalleryPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
   const { cardsStore, collectionStore } = useServices();
-  const { searchOpen, picking, setPicking } = useExtensionContext();
+  const { searchOpen, searchField, closeSearch, picking, setPicking } = useExtensionContext();
   const representatives = useSetFavorites(setCode);
   const zoom = useCardZoom();
   // La carte déjà choisie pour le bandeau : un liseré l'entoure quand on en choisit une autre.
@@ -177,6 +177,8 @@ export function GalleryPage() {
                 cardsStore.getState().resetFilters(setCode);
               }}
               versions={{ hidden: hiddenCount, all: allVersions, onChange: setAllVersions }}
+              fieldRef={searchField}
+              onClose={closeSearch}
             />
           )}
           <div className="gallery__barre-compte">

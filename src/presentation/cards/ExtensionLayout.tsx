@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import {
   Link,
   NavLink,
@@ -12,6 +12,7 @@ import { poolSize } from '../../domain/collection/pool';
 import { decksPath, myCardsPath } from '../app/paths';
 import { useCollectionStore } from '../app/services';
 import { useBackTo } from '../app/use-back-to';
+import { useSearchToggle } from '../app/use-search-toggle';
 import { SetBanner } from '../banner/SetBanner';
 import { collectionOfSet } from '../collection/collection-store';
 import { OfflineButton, OfflineDialog } from '../offline/OfflineDialog';
@@ -23,6 +24,10 @@ export type PickingMode = 'favorites' | 'chosen' | null;
 export interface ExtensionContext {
   /** La recherche de la galerie, dépliée par la loupe du bandeau. */
   searchOpen: boolean;
+  /** À poser sur le champ de recherche de la galerie : la loupe y met le focus en l'ouvrant. */
+  searchField: RefObject<HTMLInputElement | null>;
+  /** Replie la recherche, si rien ne la retient, et rend le focus à la loupe. */
+  closeSearch: () => void;
   /**
    * Ce que fait un toucher sur une carte de la galerie, ouverte depuis le menu du bandeau :
    * l'étoiler (« favorites »), la choisir pour le bandeau (« chosen »), ou rien de spécial.
@@ -64,12 +69,20 @@ export function ExtensionLayout() {
       filters.types.length +
       filters.manaValues.length >
       0;
-  const [searchOpen, setSearchOpen] = useState(filtering);
+  const {
+    open: searchOpen,
+    button: searchButton,
+    field: searchField,
+    toggle: toggleSearch,
+    close: closeSearch,
+  } = useSearchToggle(filtering, filtering);
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [picking, setPicking] = useState<PickingMode>(null);
 
   const context: ExtensionContext = {
-    searchOpen: searchOpen || filtering,
+    searchOpen,
+    searchField,
+    closeSearch,
     picking,
     setPicking,
   };
@@ -98,13 +111,13 @@ export function ExtensionLayout() {
           <>
             {onGallery && (
               <button
+                ref={searchButton}
                 type="button"
                 className="bandeau__menu"
                 aria-label="Recherche et filtres"
-                aria-expanded={searchOpen || filtering}
-                onClick={() => {
-                  setSearchOpen((v) => !v);
-                }}
+                aria-expanded={searchOpen}
+                // Ouvre la recherche, le focus dans son champ ; la replie, le focus sur la loupe.
+                onClick={toggleSearch}
               >
                 <svg
                   aria-hidden="true"

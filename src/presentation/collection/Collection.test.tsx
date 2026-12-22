@@ -152,6 +152,45 @@ describe('Mes cartes : toute la collection', () => {
     ).toBeVisible();
   });
 
+  it('met le focus dans la recherche que la loupe déplie, et le rend à la loupe en la repliant', async () => {
+    const { user } = await setup();
+    await screen.findByRole('region', { name: 'Brumes de Test' });
+    const loupe = screen.getByRole('button', { name: 'Recherche' });
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+
+    // Le champ a le focus dès le clic : on tape sans le toucher.
+    await user.click(loupe);
+    const champ = screen.getByRole('searchbox', { name: 'Chercher dans ma collection' });
+    expect(champ).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('golem');
+    expect(champ).toHaveValue('golem');
+    expect(screen.queryByRole('region', { name: 'Brumes de Test' })).not.toBeInTheDocument();
+
+    // Une recherche en cours garde le champ : la loupe y ramène le focus, sans rien replier.
+    await user.click(screen.getByRole('button', { name: 'Toutes mes cartes' }));
+    expect(champ).not.toHaveFocus();
+    await user.click(loupe);
+    expect(champ).toHaveFocus();
+    expect(champ).toHaveValue('golem');
+
+    // Échap vide d'abord la recherche, puis la replie : le focus revient à la loupe.
+    await user.keyboard('{Escape}');
+    expect(champ).toHaveValue('');
+    expect(champ).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(loupe).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+
+    // La loupe la rouvre puis la replie de même.
+    await user.click(loupe);
+    expect(screen.getByRole('searchbox', { name: 'Chercher dans ma collection' })).toHaveFocus();
+    await user.click(loupe);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(loupe).toHaveFocus();
+  });
+
   it('montre toutes les cartes en tuiles, avec leur fiche', async () => {
     const { user } = await setup();
     await user.click(await screen.findByRole('button', { name: 'Toutes mes cartes' }));

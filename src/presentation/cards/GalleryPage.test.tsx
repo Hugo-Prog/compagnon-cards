@@ -131,6 +131,69 @@ describe('GalleryPage', () => {
     expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).not.toBeInTheDocument();
   });
 
+  it('met le focus dans la recherche que la loupe déplie, et le rend à la loupe en la repliant', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    const loupe = screen.getByRole('button', { name: 'Recherche et filtres' });
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+
+    // Le champ a le focus dès le clic : on tape sans le toucher.
+    await user.click(loupe);
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher une carte' });
+    expect(champ).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('ours');
+    expect(champ).toHaveValue('ours');
+    expect(screen.getByText('1 carte sur 3')).toBeVisible();
+
+    // Échap vide d'abord la recherche, le focus toujours dans le champ…
+    await user.keyboard('{Escape}');
+    expect(champ).toHaveValue('');
+    expect(champ).toHaveFocus();
+    expect(screen.getByText('3 cartes sur 3')).toBeVisible();
+    // … puis la replie : le focus revient à la loupe.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(loupe).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'false');
+
+    // La loupe la rouvre puis la replie de même.
+    await user.click(loupe);
+    expect(screen.getByRole('searchbox', { name: 'Rechercher une carte' })).toHaveFocus();
+    await user.click(loupe);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(loupe).toHaveFocus();
+  });
+
+  it('garde la recherche dépliée tant qu’un filtre est en cours : la loupe ramène le focus au champ', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(result()));
+    await screen.findByText('3 cartes sur 3');
+    const loupe = screen.getByRole('button', { name: 'Recherche et filtres' });
+    await user.click(loupe);
+    await user.click(screen.getByRole('button', { name: 'Filtres' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Rouge' }));
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher une carte' });
+    expect(champ).not.toHaveFocus();
+
+    // Rien à replier : le filtre retient la recherche, la loupe y remet le focus.
+    await user.click(loupe);
+    expect(champ).toHaveFocus();
+    expect(loupe).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('1 carte sur 3')).toBeVisible();
+    // Échap dans le champ vide ne la replie pas non plus, et ne touche pas au filtre.
+    await user.keyboard('{Escape}');
+    expect(champ).toHaveFocus();
+    expect(screen.getByText('1 carte sur 3')).toBeVisible();
+
+    // Le filtre effacé, la loupe replie la recherche et reprend le focus.
+    await user.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
+    await user.click(loupe);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(loupe).toHaveFocus();
+  });
+
   it('cherche par nom français ou anglais, et filtre par rareté et coût', async () => {
     const user = userEvent.setup();
     renderGallery(() => Promise.resolve(result()));

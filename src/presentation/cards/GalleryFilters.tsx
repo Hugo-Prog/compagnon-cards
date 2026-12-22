@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type RefObject } from 'react';
 import {
   CARD_TYPES,
   MAX_MANA_VALUE_FILTER,
@@ -6,6 +6,7 @@ import {
   type ColorFilter,
 } from '../../domain/cards/card-filters';
 import type { Rarity } from '../../domain/cards/card';
+import { onSearchEscape } from '../app/use-search-toggle';
 import { COLOR_LABELS, RARITY_LABELS, TYPE_LABELS } from '../labels';
 import { ManaSymbol } from './ManaSymbols';
 
@@ -66,6 +67,10 @@ interface GalleryFiltersProps {
   onChange: (patch: Partial<CardFilters>) => void;
   onReset: () => void;
   versions?: VersionsFilter | undefined;
+  /** Le champ de recherche, pour que la loupe qui ouvre ces filtres y mette le focus. */
+  fieldRef?: RefObject<HTMLInputElement | null> | undefined;
+  /** Échap dans le champ de recherche vide : replier la recherche. */
+  onClose?: (() => void) | undefined;
 }
 
 /**
@@ -73,7 +78,14 @@ interface GalleryFiltersProps {
  * le bouton des filtres (entonnoir) qui déplie couleur, rareté, type et coût de mana, puis
  * « Toutes les versions » quand l'extension a des versions masquées.
  */
-export function GalleryFilters({ filters, onChange, onReset, versions }: GalleryFiltersProps) {
+export function GalleryFilters({
+  filters,
+  onChange,
+  onReset,
+  versions,
+  fieldRef,
+  onClose,
+}: GalleryFiltersProps) {
   const searchId = useId();
   const panelId = useId();
   const manaLabel = (v: number) => (v === MAX_MANA_VALUE_FILTER ? `${String(v)}+` : String(v));
@@ -107,11 +119,22 @@ export function GalleryFilters({ filters, onChange, onReset, versions }: Gallery
           </svg>
           <input
             id={searchId}
+            ref={fieldRef}
             type="search"
             placeholder="Rechercher une carte"
             value={filters.query}
             onChange={(e) => {
               onChange({ query: e.target.value });
+            }}
+            onKeyDown={(e) => {
+              onSearchEscape(
+                e,
+                filters.query,
+                () => {
+                  onChange({ query: '' });
+                },
+                () => onClose?.(),
+              );
             }}
           />
         </label>
