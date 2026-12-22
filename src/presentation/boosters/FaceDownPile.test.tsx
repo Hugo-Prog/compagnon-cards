@@ -26,6 +26,25 @@ describe('paquet de cartes face cachée', () => {
     expect(cartes[0]).toHaveTextContent('CC');
   });
 
+  it('se tait dans un bouton qui dit déjà ce qu’il contient', () => {
+    const { container } = render(
+      <FaceDownPile
+        decorative
+        cards={[
+          { key: 'a', back: DRAWN_BACK },
+          { key: 'b', back: DRAWN_BACK },
+        ]}
+      />,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    const paquet = container.querySelector('.paquet');
+    expect(paquet).toHaveAttribute('aria-hidden', 'true');
+    expect(paquet).not.toHaveAttribute('aria-label');
+    // Du contenu de phrase seulement : le paquet peut être dessiné dans un bouton.
+    expect(paquet?.tagName).toBe('SPAN');
+    expect(container.querySelectorAll('.paquet__carte')).toHaveLength(2);
+  });
+
   it('dessine le dos « CC » quand l’image du dos ne se charge pas', () => {
     const { container } = render(
       <FaceDownPile

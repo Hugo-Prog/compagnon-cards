@@ -7013,6 +7013,191 @@ html:has(.fond-ecran) {
   color: rgb(226 183 92);
 }
 
+/* --- La pile face cachée et la révélation, en grand ---
+   L'écran prend alors exactement la hauteur de la fenêtre : la pile et la carte se mesurent à
+   la place libre (unités de conteneur), ce qui demande une hauteur connue. Sur un écran
+   minuscule, l'écran garde une hauteur minimale et la page défile. */
+.scelle--pret,
+.scelle--revelation {
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 20rem;
+}
+
+/* --- La pile face cachée, en grand : elle est le bouton qui retourne la première carte --- */
+.pile {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+
+/* La scène mesure la place libre : la pile s'y ajuste, quelle que soit la hauteur de l'écran.
+   Une lueur aux couleurs de l'extension derrière la pile (un fond, rien sur les cartes). */
+.pile__scene {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 9rem;
+  container-type: size;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent) 18%, transparent),
+    transparent
+  );
+}
+
+.pile__bouton {
+  /* La largeur d'une carte : environ la moitié de la hauteur de l'écran sur un téléphone (la
+     largeur limite), 61 % sur un écran large ; jamais plus que la place libre, où tiennent
+     aussi les cartes du dessous et l'anneau qui pulse. */
+  --pile-l: max(6rem, min(79.5cqw, calc(min((100cqh - 3.25rem) / 1.12, 61dvh) * 63 / 88)));
+
+  position: relative;
+  display: block;
+  min-height: 0;
+  /* Les cartes du dessous s'étalent vers le bas à gauche : le bouton les contient. */
+  padding: 0 0 calc(var(--pile-l) * 0.071) calc(var(--pile-l) * 0.058);
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: calc(var(--pile-l) * 0.06);
+  box-shadow: none;
+  animation: pile-arrive 0.35s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+/* Un filet fixe autour de la pile, et un anneau qui pulse pour inviter à la toucher : tous
+   deux AUTOUR des cartes, jamais dessus. */
+.pile__bouton::after,
+.pile__halo {
+  position: absolute;
+  inset: -12px;
+  pointer-events: none;
+  border-radius: calc(var(--pile-l) * 0.06 + 10px);
+}
+
+.pile__bouton::after {
+  content: '';
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.pile__halo {
+  border: 2px solid var(--accent);
+  opacity: 0;
+  animation: pile-invite 2.4s ease-out 0.4s infinite;
+}
+
+.pile__bouton:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 15px;
+}
+
+.pile__cartes {
+  position: relative;
+  display: block;
+  width: var(--pile-l);
+  aspect-ratio: 63 / 88;
+  container-type: inline-size;
+  transition: transform 0.2s ease;
+}
+
+@media (hover: hover) {
+  .pile__bouton:hover .pile__cartes {
+    transform: translateY(-0.25rem);
+  }
+}
+
+.pile__bouton:active .pile__cartes {
+  transform: scale(0.985);
+}
+
+/* En pile (ici et à côté de la carte révélée) : la carte du dessus est droite, à sa place, et
+   celles du dessous s'étalent ; au-delà de 9 cartes, l'étalement ne grandit plus. */
+.pile__cartes .paquet__carte,
+.revelation__reste-cartes .paquet__carte {
+  --profondeur: calc(var(--total) - 1 - var(--n));
+  --pas: min(1, 8 / max(1, var(--total) - 1));
+
+  width: 100%;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 13%),
+    0 1px 3px rgb(0 0 0 / 50%);
+  transform: translate(
+      calc(var(--profondeur) * var(--pas) * -0.42cqi),
+      calc(var(--profondeur) * var(--pas) * 0.55cqi)
+    )
+    rotate(calc(var(--profondeur) * var(--pas) * -0.28deg));
+}
+
+.pile__textes {
+  padding: 1rem 1rem 0.9rem;
+  text-align: center;
+}
+
+.pile__aide {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.pile__compte {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}
+
+@keyframes pile-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pile-invite {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.97);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+/* Téléphone couché : la pile à gauche, l'indication à droite. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .pile {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .pile__scene {
+    flex: 0 1 50%;
+    width: auto;
+  }
+
+  .pile__textes {
+    flex: 0 1 17rem;
+    align-self: center;
+    padding: 0 1rem;
+    text-align: left;
+  }
+}
+
 /* --- Ouverture animée d'un booster : la scène et les effets --- */
 .ouverture {
   position: relative;
@@ -8647,7 +8832,7 @@ html:has(.fond-ecran) {
   white-space: nowrap;
 }
 
-/* Pendant la révélation, le badge « Simulation approximative » sous l'en-tête. */
+/* Devant la pile et pendant la révélation, le badge « Simulation approximative » sous l'en-tête. */
 .scelle__simulation {
   margin: 0 0 0.25rem;
   text-align: center;
@@ -8727,23 +8912,46 @@ html:has(.fond-ecran) {
   color: var(--texte-doux);
 }
 
+/* La scène mesure la place libre entre le titre et le pied : la carte s'y ajuste. */
 .revelation__scene {
   position: relative;
   display: grid;
   flex: 1;
   place-items: center;
   width: 100%;
-  min-height: 0;
-  padding: 1.5rem 0;
-  overflow: hidden;
+  min-height: 9rem;
+  container-type: size;
 }
 
-/* La place de la carte : une carte entière, à l'échelle de l'écran. */
+/* Les rayons et l'éclair d'une rare dépassent de la scène, derrière le reste de l'écran (qui,
+   lui, ne laisse rien sortir) : l'en-tête, le badge, le pied et la mention passent devant. */
+.scelle--revelation .scelle__entete,
+.scelle--revelation .scelle__simulation,
+.scelle--revelation .scelle__mention,
+.revelation__pied {
+  position: relative;
+  z-index: 3;
+}
+
+/* La place de la carte : une carte entière, en grand. Sur un écran étroit, presque toute la
+   largeur (87 %), tant que la hauteur le permet ; la pile des cartes restantes dépasse derrière
+   elle, en haut à droite, sous son compte : `--haut` et la marge de droite leur font place. */
 .revelation__place {
+  --haut: calc(2rem + 5cqh);
+  --bas: 0.75rem;
+  --carte-l: max(7rem, min(87cqw, calc(min(100cqh - var(--haut) - var(--bas), 72dvh) * 63 / 88)));
+
   position: relative;
   z-index: 1;
-  width: max(8.5rem, min(15rem, 62vw, calc((100dvh - 21rem) * 63 / 88)));
+  width: var(--carte-l);
   aspect-ratio: 63 / 88;
+  margin: var(--haut) calc(var(--carte-l) * 0.075) var(--bas) 0;
+  container-type: inline-size;
+}
+
+/* Une carte recto verso : « Voir l'autre face » se glisse sous la carte, sur une ligne. */
+.revelation--deux-faces .revelation__place {
+  --bas: 3.9rem;
 }
 
 .revelation__carte {
@@ -8759,7 +8967,8 @@ html:has(.fond-ecran) {
   border: none;
   border-radius: 4.5% / 3.2%;
   box-shadow: none;
-  perspective: 60rem;
+  /* Quatre largeurs de carte : le retournement garde les mêmes proportions à toutes les tailles. */
+  perspective: 400cqi;
 }
 
 .revelation__carte:focus-visible {
@@ -8770,19 +8979,20 @@ html:has(.fond-ecran) {
 .revelation__entree {
   position: absolute;
   inset: 0;
-  animation: rev-entre 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: rev-entre 0.35s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
-/* La carte en 3D : le dos devant, la face derrière ; retournée, la face vient devant. */
+/* La carte en 3D : le dos devant, la face derrière ; retournée, la face vient devant. Chaque
+   carte arrive par son dos et se retourne aussitôt. */
 .carte3d {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
 
 .carte3d--retournee {
   transform: rotateY(180deg);
+  animation: rev-retourne 0.6s cubic-bezier(0.3, 0.7, 0.3, 1) 0.12s backwards;
 }
 
 .carte3d__dos,
@@ -8843,19 +9053,206 @@ html:has(.fond-ecran) {
   padding: 0 1rem 0.5rem;
 }
 
+/* « Voir l'autre face » : sous la carte sur un écran étroit, à sa gauche sur un écran large. */
 .revelation__faces {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  left: 50%;
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.6rem;
   align-items: center;
+  width: max-content;
   font-size: 0.8rem;
   color: var(--texte-doux);
+  transform: translateX(-50%);
 }
 
 .revelation__autre-face {
   min-height: 2.75rem;
   padding: 0.5rem 1.25rem;
   border-radius: 999px;
+}
+
+/* Les cartes encore face cachée : un bouton, lui aussi, qui retourne la suivante. Sur un écran
+   étroit, la pile dépasse derrière la carte, en haut à droite (la carte est au-dessus d'elle,
+   les effets de rareté en dessous : rien n'est posé sur un dos). Elle est décalée par sa
+   position, pas par `transform` : l'enfoncement des boutons (`button:active`) le remplacerait,
+   et la pile sauterait sous le doigt. */
+.revelation__reste {
+  position: absolute;
+  inset: -3.8cqi -3.8cqi 3.8cqi 3.8cqi;
+  z-index: 1;
+  display: block;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 4.5% / 3.2%;
+  box-shadow: none;
+}
+
+.revelation__reste:focus-visible {
+  outline: none;
+}
+
+.revelation__reste:focus-visible .revelation__reste-compte {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.revelation__reste-cartes {
+  position: absolute;
+  inset: 0;
+  display: block;
+  container-type: inline-size;
+}
+
+/* Derrière la carte, la pile s'étale vers le haut à droite : c'est ce qui en dépasse. */
+.revelation__reste-cartes .paquet__carte {
+  transform: translate(
+      calc(var(--profondeur) * var(--pas) * 0.34cqi),
+      calc(var(--profondeur) * var(--pas) * -0.44cqi)
+    )
+    rotate(calc(var(--profondeur) * var(--pas) * 0.22deg));
+}
+
+/* « 9 cartes restantes » : une pastille opaque, au-dessus de la pile. */
+.revelation__reste-compte {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 3cqi);
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
+  box-sizing: border-box;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--texte);
+  background: color-mix(in srgb, var(--fond) 84%, var(--texte));
+  border: 1px solid var(--bordure-forte);
+  border-radius: 999px;
+}
+
+.revelation__reste-icone {
+  width: 0.6rem;
+  height: 0.8rem;
+  box-sizing: border-box;
+  border: 1.5px solid currentcolor;
+  border-radius: 2px;
+}
+
+/* Écran large (ordinateur, tablette couchée) : la carte prend 72 % de la hauteur, la pile
+   restante est posée à sa droite, plus petite, son compte dessous. */
+@media (min-width: 48rem) and (min-height: 32.0625rem) and (min-aspect-ratio: 5 / 4) {
+  .revelation__rarete {
+    font-size: 2rem;
+  }
+
+  .revelation__place {
+    --haut: 0.75rem;
+    --carte-l: max(7rem, min(40cqw, calc(min(100cqh - var(--haut) - var(--bas), 72dvh) * 63 / 88)));
+
+    margin-right: 0;
+  }
+
+  .revelation--deux-faces .revelation__place {
+    --bas: 0.75rem;
+  }
+
+  .revelation__faces {
+    top: 50%;
+    right: calc(100% + 10cqi);
+    left: auto;
+    flex-direction: column;
+    gap: 0.25rem;
+    transform: translateY(-50%);
+  }
+
+  .revelation__reste {
+    /* Centrée en hauteur par ses marges (pas de `transform`, voir plus haut). */
+    inset: 0 auto 0 calc(100% + 24cqi);
+    display: flex;
+    flex-direction: column;
+    gap: 6cqi;
+    align-items: center;
+    width: 45cqi;
+    height: fit-content;
+    margin-block: auto;
+    border-radius: 0.5rem;
+  }
+
+  .revelation__reste-cartes {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    aspect-ratio: 63 / 88;
+  }
+
+  .revelation__reste-cartes .paquet__carte {
+    transform: translate(
+        calc(var(--profondeur) * var(--pas) * -0.42cqi),
+        calc(var(--profondeur) * var(--pas) * 0.55cqi)
+      )
+      rotate(calc(var(--profondeur) * var(--pas) * -0.28deg));
+  }
+
+  .revelation__reste-compte {
+    position: static;
+  }
+}
+
+/* Téléphone couché : la rareté à gauche, la carte au milieu, les points et l'aide à droite. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  /* Le badge remonte dans l'en-tête, à droite (à gauche de « Résumé › ») : sa ligne revient à
+     la pile et à la carte, qui manquent de hauteur. */
+  .scelle--pret .scelle__simulation,
+  .scelle--revelation .scelle__simulation {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+    right: 1rem;
+    display: flex;
+    align-items: center;
+    height: 2.75rem;
+    margin: 0;
+  }
+
+  .scelle--revelation .scelle__simulation {
+    right: 7rem;
+  }
+
+  .revelation {
+    flex-direction: row;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .revelation__tete,
+  .revelation__pied {
+    flex: 1 1 0;
+    align-self: center;
+    min-width: 0;
+  }
+
+  .revelation__tete {
+    padding: 0 0.5rem 0 1rem;
+  }
+
+  .revelation__pied {
+    padding: 0 1rem 0 0.5rem;
+  }
+
+  .revelation__rarete {
+    font-size: 1.3rem;
+  }
+
+  .revelation__scene {
+    flex: 0 0 52%;
+    width: auto;
+  }
 }
 
 .revelation__points {
@@ -8895,6 +9292,12 @@ html:has(.fond-ecran) {
 
   to {
     opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rev-retourne {
+  from {
     transform: none;
   }
 }
@@ -9118,7 +9521,7 @@ html:has(.fond-ecran) {
 
 .fx-rev-eclat {
   z-index: 3;
-  font-size: 0.9rem;
+  font-size: max(0.9rem, 6cqi);
   line-height: 1;
   color: rgb(255 244 194);
   text-shadow: 0 0 6px rgb(255 227 138);
@@ -9137,18 +9540,27 @@ html:has(.fond-ecran) {
   position: absolute;
 }
 
+/* Le voile d'une mythique assombrit tout l'écran derrière la carte, pas seulement la scène
+   (les rayons en dépassent) : son dégradé garde la taille de la scène. */
 .fx-rev-voile {
-  inset: 0;
-  background: radial-gradient(circle at 50% 50%, rgb(120 30 10 / 55%), rgb(0 0 0 / 75%) 70%);
+  inset: -100vmax;
+  background: radial-gradient(
+    circle calc(max(50cqw, 50cqh) * 1.1) at 50% 50%,
+    rgb(120 30 10 / 55%),
+    rgb(0 0 0 / 75%) 70%
+  );
   animation: rev-apparait 0.5s ease 0.25s both;
 }
 
 .fx-rev-eclair {
+  /* L'éclair dépasse de la carte à toutes les tailles : près de deux largeurs de carte. */
+  --eclair: max(28rem, min(134cqh, 163cqw));
+
   top: 50%;
   left: 50%;
-  width: 28rem;
-  height: 28rem;
-  margin: -14rem 0 0 -14rem;
+  width: var(--eclair);
+  height: var(--eclair);
+  margin: calc(var(--eclair) / -2) 0 0 calc(var(--eclair) / -2);
   background: radial-gradient(
     circle,
     rgb(255 245 210 / 95%),
@@ -9160,9 +9572,8 @@ html:has(.fond-ecran) {
 }
 
 .fx-rev-scene--mythique .fx-rev-eclair {
-  width: 32rem;
-  height: 32rem;
-  margin: -16rem 0 0 -16rem;
+  --eclair: max(32rem, min(150cqh, 180cqw));
+
   background: radial-gradient(
     circle,
     rgb(255 230 200 / 95%),
@@ -9605,6 +10016,32 @@ html:has(.fond-ecran) {
 .scelle--fondu .carte3d__recto {
   transform: none;
   transition: none;
+}
+
+.scelle--fondu .carte3d--retournee {
+  animation: none;
+}
+
+/* La pile arrive en fondu ; son anneau ne pulse plus, il reste allumé. */
+.scelle--fondu .pile__bouton {
+  animation-name: rev-apparait;
+}
+
+.scelle--fondu .pile__halo {
+  opacity: 0.55;
+  animation: none;
+}
+
+.scelle--fondu .pile__cartes {
+  transition: none;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pile__halo {
+    opacity: 0.55;
+    animation: none;
+  }
 }
 
 .scelle--fondu .carte3d__dos,

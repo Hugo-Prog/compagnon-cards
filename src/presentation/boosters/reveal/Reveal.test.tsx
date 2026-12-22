@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { revealRarity } from '../../../domain/boosters/reveal-rarity';
@@ -74,66 +75,139 @@ function revelation(cards: RevealCard[] = booster) {
   return { onFinish, onAnnounce };
 }
 
-const carte = () =>
-  screen.getByRole('button', { name: /face cachée : la retourner|Carte suivante|Voir le résumé/ });
+const carte = () => screen.getByRole('button', { name: /Carte suivante$|Voir le résumé$/ });
 const toucher = () => {
   fireEvent.click(carte());
 };
+/** La pile des cartes encore face cachée (absente quand il n'en reste plus). */
+const pile = () => screen.queryByRole('button', { name: /restantes? : retourner la suivante$/ });
 
 describe('révélation, une carte à la fois', () => {
-  it('montre la carte face cachée avec le dos de l’ouverture, puis la retourne', () => {
+  it('montre la première carte déjà retournée, puis retourne la suivante à chaque toucher', () => {
     const { onAnnounce } = revelation();
-    expect(carte()).toHaveAccessibleName('Carte 1 sur 6, face cachée : la retourner');
-    expect(carte()).toHaveFocus();
-    expect(screen.getByText('Face cachée')).toBeVisible();
-    expect(document.querySelector('.dos__image')).toHaveAttribute('src', DOS);
-    expect(document.querySelector('.carte3d--retournee')).toBeNull();
-
-    toucher();
-    expect(document.querySelector('.carte3d--retournee')).not.toBeNull();
-    expect(screen.getByText('Commune')).toBeVisible();
+    // La pile vient d'être touchée : la première carte est retournée, sans autre toucher.
     expect(carte()).toHaveAccessibleName('Toile Tendue, Commune. Carte suivante');
-    expect(onAnnounce).toHaveBeenLastCalledWith('Commune : Toile Tendue.');
+    expect(carte()).toHaveFocus();
+    expect(screen.getByText('Commune')).toBeVisible();
+    expect(screen.getByText('Carte 1 sur 6')).toBeVisible();
+    expect(screen.queryByText('Face cachée')).toBeNull();
+    expect(document.querySelector('.carte3d--retournee')).not.toBeNull();
+    // Elle arrive par son dos, celui de l'ouverture, puis se retourne.
+    expect(document.querySelector('.carte3d__dos .dos__image')).toHaveAttribute('src', DOS);
     // L'image entière de la carte, telle quelle : ni style ni filtre.
-    const image = document.querySelector('.carte-image');
-    expect(image).toHaveAttribute('src', 'https://cards.example.test/normal/c.jpg');
-    expect(image).not.toHaveAttribute('style');
+    const image = () => document.querySelector('.carte-image');
+    expect(image()).toHaveAttribute('src', 'https://cards.example.test/normal/c.jpg');
+    expect(image()).not.toHaveAttribute('style');
+    expect(image()).not.toHaveAttribute('srcset');
     // Une commune : aucun effet.
     expect(document.querySelector('.fx-rev, .fx-rev-scene')).toBeNull();
+    expect(screen.getByText('Touche la carte pour passer à la suivante')).toBeVisible();
 
     toucher();
-    expect(carte()).toHaveAccessibleName('Carte 2 sur 6, face cachée : la retourner');
-    expect(onAnnounce).toHaveBeenLastCalledWith('Carte 2 sur 6, face cachée.');
+    expect(carte()).toHaveAccessibleName('Venin, Peu commune. Carte suivante');
+    expect(screen.getByText('Peu commune')).toBeVisible();
+    expect(screen.getByText('Carte 2 sur 6')).toBeVisible();
+    expect(image()).toHaveAttribute('src', 'https://cards.example.test/normal/u.jpg');
+    expect(document.querySelector('.carte3d--retournee')).not.toBeNull();
+    expect(onAnnounce).toHaveBeenLastCalledWith('Carte 2 sur 6. Peu commune : Venin.');
+    expect(onAnnounce).toHaveBeenCalledOnce();
   });
 
-  it('ne montre les effets de rareté qu’après le retournement, autour de la carte', () => {
-    revelation(booster.slice(1));
-    // Face cachée : aucun effet, même pour une peu commune.
-    expect(document.querySelector('.fx-rev')).toBeNull();
+  it('garde la pile des cartes restantes en vue, avec leur compte', () => {
+    const { onAnnounce, onFinish } = revelation();
+    const reste = () => document.querySelectorAll('.revelation__reste .paquet__carte');
+    expect(pile()).toHaveAccessibleName('5 cartes restantes : retourner la suivante');
+    expect(pile()).toHaveTextContent('5 cartes restantes');
+    expect(reste()).toHaveLength(5);
+    // Les dos de la pile ne sont pas lus un à un : le bouton dit ce qu'il contient.
+    expect(document.querySelector('.revelation__reste .paquet')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    // La pile est à côté du bouton de la carte, jamais dedans ni dessus.
+    expect(carte().querySelector('.revelation__reste')).toBeNull();
+
+    // Toucher la pile retourne la carte suivante, comme toucher la carte.
+    for (let restantes = 4; restantes >= 1; restantes -= 1) {
+      const bouton = pile();
+      if (!bouton) throw new Error('pile absente');
+      fireEvent.click(bouton);
+      expect(screen.getByText(`Carte ${String(6 - restantes)} sur 6`)).toBeVisible();
+      expect(pile()).toHaveTextContent(
+        restantes > 1 ? `${String(restantes)} cartes restantes` : '1 carte restante',
+      );
+      expect(reste()).toHaveLength(restantes);
+    }
+    expect(pile()).toHaveAccessibleName('1 carte restante : retourner la suivante');
+    expect(onAnnounce).toHaveBeenLastCalledWith('Carte 5 sur 6. Rare : Peter.');
+
+    // La dernière carte : la pile disparaît (rien à zéro), le focus revient à la carte.
+    const derniere = pile();
+    if (!derniere) throw new Error('pile absente');
+    derniere.focus();
+    fireEvent.click(derniere);
+    expect(pile()).toBeNull();
+    expect(screen.queryByText(/restante/)).toBeNull();
+    expect(document.querySelector('.revelation__reste')).toBeNull();
+    expect(carte()).toHaveAccessibleName('Miles, Mythique. Voir le résumé');
+    expect(carte()).toHaveFocus();
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  it('retourne la carte suivante au clavier, depuis la carte comme depuis la pile', async () => {
+    const user = userEvent.setup();
+    revelation();
+    expect(carte()).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Carte 2 sur 6')).toBeVisible();
+    await user.keyboard(' ');
+    expect(screen.getByText('Carte 3 sur 6')).toBeVisible();
+    // La carte recto verso : la tabulation passe par « Voir l'autre face », puis par la pile.
+    await user.tab();
+    expect(screen.getByRole('button', { name: /Voir l’autre face/ })).toHaveFocus();
+    await user.tab();
+    expect(pile()).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Carte 4 sur 6')).toBeVisible();
+    expect(pile()).toHaveFocus();
+  });
+
+  it('avance les points de progression avec les cartes retournées', () => {
+    revelation();
+    const vus = () => document.querySelectorAll('.revelation__point--vu');
+    expect(document.querySelectorAll('.revelation__point')).toHaveLength(6);
+    expect(vus()).toHaveLength(1);
     toucher();
+    toucher();
+    expect(vus()).toHaveLength(3);
+  });
+
+  it('montre les effets de rareté autour de la carte, jamais sur elle', () => {
+    revelation(booster.slice(1));
     const effet = document.querySelector('.fx-rev');
     expect(effet).toHaveClass('fx-rev--peu-commune');
     expect(effet?.querySelector('.fx-rev-onde')).not.toBeNull();
     expect(effet?.querySelector('.fx-rev-halo')).not.toBeNull();
-    // Les effets sont à côté du bouton de la carte, jamais dedans.
+    // Les effets sont à côté du bouton de la carte, jamais dedans ; ni dans la pile.
     expect(carte().querySelector('.fx-rev, .fx-rev-scene')).toBeNull();
+    expect(pile()?.querySelector('.fx-rev, .fx-rev-scene')).toBeNull();
   });
 
   it('donne à chaque rareté son effet : brillante, rare, mythique', () => {
     revelation(booster.slice(3));
-    toucher();
     expect(screen.getByText('Brillante')).toBeVisible();
     expect(document.querySelector('.fx-rev-arc')).not.toBeNull();
     expect(document.querySelectorAll('.fx-rev-eclat')).toHaveLength(6);
 
     toucher();
-    toucher();
     expect(screen.getByText('Rare')).toBeVisible();
     expect(document.querySelector('.fx-rev-scene--rare .fx-rev-eclair')).not.toBeNull();
     expect(document.querySelector('.fx-rev--rare .fx-rev-rayons')).not.toBeNull();
     expect(document.querySelector('.fx-rev-voile')).toBeNull();
+    // Les effets de la carte précédente ont disparu avec elle.
+    expect(document.querySelector('.fx-rev-arc')).toBeNull();
 
-    toucher();
     toucher();
     expect(screen.getByText('Mythique')).toBeVisible();
     expect(document.querySelector('.fx-rev-scene--mythique .fx-rev-voile')).not.toBeNull();
@@ -141,12 +215,13 @@ describe('révélation, une carte à la fois', () => {
     expect(document.querySelector('.fx-rev--mythique .fx-rev-rayons')).not.toBeNull();
   });
 
-  it('retourne une carte recto verso autant de fois qu’on veut, une fois révélée', () => {
-    const { onAnnounce } = revelation([nth(2)]);
-    // Face cachée : le même dos que les autres, pas de bouton pour l'autre face.
+  it('retourne une carte recto verso autant de fois qu’on veut', () => {
+    const { onAnnounce } = revelation([nth(1), nth(2)]);
+    // Une carte ordinaire : pas de bouton pour l'autre face.
     expect(screen.queryByRole('button', { name: /Voir l’autre face/ })).toBeNull();
-    expect(document.querySelector('.dos__image')).toHaveAttribute('src', DOS);
     toucher();
+    // Elle arrive par le même dos que les autres.
+    expect(document.querySelector('.carte3d__dos .dos__image')).toHaveAttribute('src', DOS);
     const image = () => document.querySelector('.carte-image');
     expect(image()).toHaveAttribute('src', 'https://cards.example.test/normal/d1.jpg');
     expect(screen.getByText('Face 1 sur 2')).toBeVisible();
@@ -161,26 +236,65 @@ describe('révélation, une carte à la fois', () => {
 
   it('mène au résumé après la dernière carte', () => {
     const { onFinish } = revelation([nth(5)]);
-    toucher();
     expect(carte()).toHaveAccessibleName('Miles, Mythique. Voir le résumé');
     expect(screen.getByText('Touche la carte pour voir le résumé du booster')).toBeVisible();
+    expect(pile()).toBeNull();
     toucher();
     expect(onFinish).toHaveBeenCalledOnce();
   });
 
   it('prend le dos dessiné « CC » si l’image du dos ne se charge pas', () => {
     revelation();
-    const dos = document.querySelector('.dos__image');
+    const dos = document.querySelector('.carte3d__dos .dos__image');
     if (!dos) throw new Error('dos absent');
     fireEvent.error(dos);
-    expect(document.querySelector('.dos__image')).toBeNull();
-    expect(document.querySelector('.dos__dessin')).toHaveTextContent('CC');
+    expect(document.querySelector('.carte3d__dos .dos__image')).toBeNull();
+    expect(document.querySelector('.carte3d__dos .dos__dessin')).toHaveTextContent('CC');
   });
 
   it('montre un cadre avec le nom quand l’image de la carte manque', () => {
     revelation([sortie(0, makeCard({ name: 'Sans Image', images: undefined }))]);
-    toucher();
     expect(document.querySelector('.carte-vide')).toHaveTextContent('Sans Image');
+  });
+
+  it('dit « Carte inconnue » quand les données de la carte ne sont pas chargées', () => {
+    const inconnue: RevealCard = { ...nth(0), key: '0-x', cardId: 'x', card: undefined };
+    const { onAnnounce } = revelation([nth(1), inconnue]);
+    toucher();
+    expect(carte()).toHaveAccessibleName('Carte inconnue, Commune. Voir le résumé');
+    expect(document.querySelector('.carte-vide')).toHaveTextContent('Carte inconnue');
+    expect(onAnnounce).toHaveBeenLastCalledWith('Carte 2 sur 2. Commune : Carte inconnue.');
+  });
+
+  it('propose la grande image d’une carte montrée en grand, et revient à la normale sinon', () => {
+    const grande = makeCard({
+      id: 'g',
+      name: 'Grande',
+      rarity: 'common',
+      images: { ...images('g'), large: 'https://cards.example.test/large/g.jpg' },
+    });
+    revelation([sortie(0, grande)]);
+    const image = () => document.querySelector('.carte-image');
+    // Les deux formats sont l'image entière de la carte : le navigateur choisit selon l'écran.
+    expect(image()).toHaveAttribute('src', 'https://cards.example.test/normal/g.jpg');
+    expect(image()).toHaveAttribute(
+      'srcset',
+      'https://cards.example.test/normal/g.jpg 488w, https://cards.example.test/large/g.jpg 672w',
+    );
+    expect(image()).toHaveAttribute('sizes');
+    expect(image()).not.toHaveAttribute('style');
+
+    // La grande image ne se charge pas (hors ligne) : la normale seule, puis le cadre de l'appli.
+    const premiere = image();
+    if (!premiere) throw new Error('image absente');
+    fireEvent.error(premiere);
+    expect(image()).toHaveAttribute('src', 'https://cards.example.test/normal/g.jpg');
+    expect(image()).not.toHaveAttribute('srcset');
+    const seconde = image();
+    if (!seconde) throw new Error('image absente');
+    fireEvent.error(seconde);
+    expect(image()).toBeNull();
+    expect(document.querySelector('.carte-vide')).toHaveTextContent('Grande');
   });
 });
 

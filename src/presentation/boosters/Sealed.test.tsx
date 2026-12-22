@@ -405,9 +405,12 @@ describe('écran d’ouverture', () => {
       vi.advanceTimersByTime(ms);
     });
   }
-  /** Après l'effet : révéler les cartes, passer au résumé, puis au booster suivant (ou au bilan). */
+  /** La pile des cartes face cachée, en grand : c'est elle le bouton qui retourne la première. */
+  const pile = () =>
+    screen.getByRole('button', { name: /cartes face cachée : retourner la première carte$/ });
+  /** Après l'effet : toucher la pile, passer au résumé, puis au booster suivant (ou au bilan). */
   function passerAuSuivant() {
-    fireEvent.click(screen.getByRole('button', { name: 'Révéler les cartes' }));
+    fireEvent.click(pile());
     fireEvent.click(screen.getByRole('button', { name: 'Résumé' }));
     fireEvent.click(screen.getByRole('button', { name: /^(Booster \d sur 6|Voir le bilan)$/ }));
   }
@@ -428,15 +431,33 @@ describe('écran d’ouverture', () => {
     expect(document.querySelector('.carrousel')).toHaveClass('carrousel--verrouille');
     expect(screen.getByRole('button', { name: 'Passer' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
-
-    finirEffet();
-    // Les 4 cartes du booster, face cachée, sans le sachet.
+    // Les cartes sortent du sachet face cachée, pendant l'effet.
     expect(
       screen.getByRole('img', { name: '4 cartes face cachée, prêtes à être révélées' }),
-    ).toBeVisible();
+    ).toBeInTheDocument();
+
+    finirEffet();
+    // Les 4 cartes du booster, face cachée, en une grande pile, sans sachet ni carrousel : la
+    // pile est le bouton (plus de « Révéler les cartes »), et elle prend le focus du clavier.
+    expect(pile()).toBeVisible();
+    expect(pile()).toHaveAccessibleName('4 cartes face cachée : retourner la première carte');
+    expect(pile()).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Révéler les cartes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Passer' })).toBeNull();
+    expect(screen.getByText('Touche la pile pour retourner la première carte')).toBeVisible();
+    expect(screen.getByText('4 cartes, face cachée')).toBeVisible();
     expect(document.querySelectorAll('.paquet__carte')).toHaveLength(4);
     expect(document.querySelectorAll('.dos__dessin')).toHaveLength(4);
-    expect(boosterActif().querySelector('.sachet')).toBeNull();
+    expect(document.querySelector('.sachet')).toBeNull();
+    expect(document.querySelector('.carrousel')).toBeNull();
+    expect(document.querySelector('main')).toHaveClass('scelle--pret');
+    // « Simulation approximative » et la mention de contenu de fan restent en vue ; le badge
+    // est sous l'en-tête, là où il sera pendant la révélation.
+    expect(screen.getByText('Simulation approximative')).toBeVisible();
+    expect(screen.getByText('Simulation approximative').closest('p')).toHaveClass(
+      'scelle__simulation',
+    );
+    expect(screen.getByText('Contenu de fan non officiel')).toBeVisible();
     expect(screen.getByText(/^Booster 1 ouvert : 4 cartes face cachée/)).toBeInTheDocument();
     // Les cartes du booster 1 attendent : le titre reste sur lui.
     expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
@@ -480,7 +501,7 @@ describe('écran d’ouverture', () => {
     finirEffet();
     expect(screen.getByText(/^Booster 1 ouvert : 4 cartes face cachée/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Révéler les cartes' }));
+    fireEvent.click(pile());
     expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Résumé' }));
 
@@ -529,10 +550,15 @@ describe('écran d’ouverture', () => {
     expect(screen.getByText(/Les 6 boosters sont ouverts/)).toBeInTheDocument();
   });
 
-  /** La carte de la révélation (un bouton, quel que soit son état). */
+  /** La carte de la révélation (un bouton, qui retourne la suivante ou mène au résumé). */
   const carteRevelee = () =>
     within(screen.getByRole('region', { name: 'Révélation des cartes' })).getByRole('button', {
-      name: /face cachée : la retourner|Carte suivante|Voir le résumé/,
+      name: /Carte suivante$|Voir le résumé$/,
+    });
+  /** La pile des cartes encore face cachée, à côté de la carte révélée (absente à la fin). */
+  const pileRestante = () =>
+    within(screen.getByRole('region', { name: 'Révélation des cartes' })).queryByRole('button', {
+      name: /restantes? : retourner la suivante$/,
     });
 
   it('révèle les cartes une à une, la rare ou la mythique en dernier, puis le résumé', async () => {
@@ -548,27 +574,38 @@ describe('écran d’ouverture', () => {
       vi.advanceTimersByTime(SKIP_DELAY_MS);
     });
     expect(passer).not.toHaveAttribute('aria-disabled');
-    // « Passer » termine alors l'effet aussitôt.
+    // « Passer » termine alors l'effet aussitôt : la pile attend, et la toucher retourne la
+    // première carte, sans bouton « Révéler les cartes ».
     fireEvent.click(passer);
-    fireEvent.click(screen.getByRole('button', { name: 'Révéler les cartes' }));
+    fireEvent.click(pile());
 
     expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
     // « Simulation approximative » reste en vue pendant la révélation, à côté de « Résumé ».
     expect(screen.getByText('Simulation approximative')).toBeVisible();
     expect(screen.getByText('Carte 1 sur 4')).toBeVisible();
+    expect(screen.getByText(/^Carte 1 sur 4\. Commune : /)).toBeInTheDocument();
     expect(carteRevelee()).toHaveFocus();
-    expect(document.querySelectorAll('.dos__dessin')).toHaveLength(1);
+    // Le dos de la carte retournée, et les 3 cartes encore face cachée, en pile.
+    expect(document.querySelectorAll('.carte3d__dos .dos__dessin')).toHaveLength(1);
+    expect(document.querySelectorAll('.revelation__reste .dos__dessin')).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Résumé' })).toBeVisible();
-    // Trois communes, chacune retournée puis passée.
+    // Trois communes : chacune est déjà retournée, un toucher retourne la suivante.
     for (let i = 1; i <= 3; i += 1) {
-      fireEvent.click(carteRevelee());
+      expect(screen.getByText(`Carte ${String(i)} sur 4`)).toBeVisible();
       expect(screen.getByText('Commune')).toBeVisible();
-      fireEvent.click(carteRevelee());
+      expect(document.querySelector('.carte3d--retournee')).not.toBeNull();
+      expect(pileRestante()).toHaveTextContent(
+        i === 3 ? '1 carte restante' : `${String(4 - i)} cartes restantes`,
+      );
+      // Toucher la carte ou la pile revient au même : une fois sur deux, la pile.
+      fireEvent.click(i === 2 ? (pileRestante() ?? carteRevelee()) : carteRevelee());
     }
     expect(screen.getByText('Carte 4 sur 4')).toBeVisible();
-    fireEvent.click(carteRevelee());
     expect(screen.getByText(/^(Rare|Mythique)$/)).toBeVisible();
     expect(document.querySelector('.fx-rev-scene')).not.toBeNull();
+    // La dernière carte : plus de pile, ni de compte à zéro.
+    expect(pileRestante()).toBeNull();
+    expect(screen.queryByText(/restante/)).toBeNull();
     fireEvent.click(carteRevelee());
 
     // Le résumé : 4 cartes, la légende, le booster suivant.
@@ -580,7 +617,9 @@ describe('écran d’ouverture', () => {
     // Revoir une à une : la révélation reprend à la première carte.
     fireEvent.click(screen.getByRole('button', { name: 'Revoir une à une' }));
     expect(screen.getByText('Carte 1 sur 4')).toBeVisible();
-    expect(carteRevelee()).toHaveAccessibleName('Carte 1 sur 4, face cachée : la retourner');
+    expect(carteRevelee()).toHaveAccessibleName(/, Commune\. Carte suivante$/);
+    expect(carteRevelee()).toHaveFocus();
+    expect(pileRestante()).toHaveTextContent('3 cartes restantes');
     fireEvent.click(screen.getByRole('button', { name: 'Résumé' }));
     fireEvent.click(screen.getByRole('button', { name: 'Booster 2 sur 6' }));
     expect(screen.getByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
@@ -824,7 +863,8 @@ describe('écran d’ouverture', () => {
     expect(scene()).not.toHaveClass('ouverture--cinq-couleurs');
     expect(document.querySelector('.ouverture__fx')).toBeNull();
     finirEffet(FADE_EFFECT_MS);
-    expect(screen.getByRole('button', { name: 'Révéler les cartes' })).toBeVisible();
+    expect(pile()).toBeVisible();
+    expect(document.querySelector('main')).toHaveClass('scelle--fondu');
   });
 
   it('passe en fondus quand on réduit les animations', async () => {
