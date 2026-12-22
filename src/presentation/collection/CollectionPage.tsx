@@ -180,6 +180,7 @@ export function CollectionPage() {
       id: pool.id,
       message: `Lot « ${pool.name} » supprimé`,
       detail: `(${formatCardCount(poolSize(pool.cards))})`,
+      plural: 'lots',
       remove: () => collectionStore.getState().remove(pool.id),
       restore: () => collectionStore.getState().restore(pool),
     });

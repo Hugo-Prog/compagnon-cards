@@ -82,6 +82,7 @@ export function KeptDecksPage() {
                       void deletion.remove({
                         id: d.id,
                         message: `Deck « ${d.name} » supprimé`,
+                        plural: 'decks',
                         remove: () => decksStore.getState().remove(d.id),
                         restore: () => decksStore.getState().restore(d),
                       });

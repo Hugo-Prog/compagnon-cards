@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
 import type { Card } from '../../domain/cards/card';
+import { avancerHorloge } from '../../test/clock';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
 import { makeServices, renderRoute } from '../../test/render-app';
@@ -372,20 +373,29 @@ describe('Mes cartes : toute la collection', () => {
           await screen.findByRole('button', { name: `Supprimer le lot « ${nom} »` }),
         );
       };
+      await screen.findByRole('button', { name: 'Supprimer le lot « Scellé entre amis »' });
+      const avant = structuredClone(services.collectionStore.getState().pools);
+      expect(avant).toHaveLength(3);
       await supprimer('Scellé entre amis');
+      // Entre deux poubelles, le temps passe : ce ne sont pas des doubles clics.
+      const retablir = avancerHorloge(1000);
       await supprimer('Avant-première');
+      avancerHorloge(1000);
       await supprimer('Boosters du samedi');
-      // Plus aucune carte : l'écran d'accueil de Mes cartes, avec le bandeau du dernier lot.
+      retablir();
+      // Plus aucune carte : l'écran d'accueil de Mes cartes, avec le bandeau des trois lots.
       expect(await screen.findByText(/Tu n'as encore saisi aucune carte/)).toBeVisible();
       expect(services.collectionStore.getState().pools).toEqual([]);
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'Lot « Boosters du samedi » supprimé (2 cartes)',
-      );
+      expect(screen.getByRole('status')).toHaveTextContent(/^3 lots supprimés\s*Annuler/);
 
+      // « Annuler » remet tout ce qui est parti depuis que le bandeau est là, pas le dernier seul.
       await user.click(screen.getByRole('button', { name: 'Annuler' }));
       const brumes = await screen.findByRole('region', { name: 'Brumes de Test' });
       expect(within(brumes).getByRole('link', { name: /Boosters du samedi/ })).toBeVisible();
-      expect(services.collectionStore.getState().pools.map((p) => p.id)).toEqual(['lot-3']);
+      expect(within(brumes).getByRole('link', { name: /Avant-première/ })).toBeVisible();
+      expect(screen.getByRole('link', { name: /Scellé entre amis/ })).toHaveFocus();
+      expect(services.collectionStore.getState().pools).toEqual(avant);
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
     });
   });
 });

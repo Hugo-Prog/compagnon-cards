@@ -72,6 +72,93 @@ test.describe('sur ordinateur', () => {
     await expect(page.locator('.my-cards__list > li')).toHaveCount(1);
     await expect(lot).toHaveCount(0);
   });
+
+  test('double clic sur une poubelle : un seul lot part ; « Annuler » remet tout ce qui est parti', async ({
+    page,
+    context,
+  }) => {
+    await simulerScryfall(context);
+    await saisirUnLot(page, EXTENSION, 'Avant-première', ['1', '2', '2']);
+    await saisirUnLot(page, EXTENSION, 'Boosters entre amis', ['5']);
+    await saisirUnLot(page, EXTENSION, 'Scellé du vendredi', ['3', '4']);
+    await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
+    const lignes = page.locator('.my-cards__list > li');
+    await expect(lignes).toHaveCount(3);
+    const noms = () => page.locator('.my-cards__list .ligne__nom').allInnerTexts();
+    const avant = await noms();
+    const details = await page.locator('.my-cards__list .ligne__meta').allInnerTexts();
+
+    // Deux clics au même endroit, à 180 ms : la ligne suivante remonte sous le curseur, mais
+    // le second clic ne la supprime pas.
+    const poubelle = await boite(lignes.first().getByRole('button', { name: /^Supprimer le lot/ }));
+    const x = poubelle.x + poubelle.width / 2;
+    const y = poubelle.y + poubelle.height / 2;
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(180);
+    await page.mouse.click(x, y);
+    const bandeau = page.getByRole('status').filter({ hasText: 'supprimé' });
+    await expect(bandeau).toHaveText(new RegExp(`Lot « ${avant[0] ?? ''} » supprimé`));
+    await page.waitForTimeout(400);
+    await expect(lignes).toHaveCount(2);
+    expect(await noms()).toEqual(avant.slice(1));
+
+    // Une seconde suppression, voulue celle-là, pendant que le bandeau est encore là : il
+    // compte les deux lots, et « Annuler » les remet tous les deux.
+    await page.waitForTimeout(300);
+    await page.mouse.click(x, y);
+    await expect(lignes).toHaveCount(1);
+    await expect(bandeau).toHaveText(/2 lots supprimés/);
+    const annuler = page.getByRole('button', { name: 'Annuler' });
+    await expect(annuler).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(lignes).toHaveCount(3);
+    expect(await noms()).toEqual(avant);
+    expect(await page.locator('.my-cards__list .ligne__meta').allInnerTexts()).toEqual(details);
+    await expect(annuler).toHaveCount(0);
+    // Tout est bien revenu dans la mémoire de l'appareil.
+    await page.reload();
+    await expect(lignes).toHaveCount(3);
+    expect(await noms()).toEqual(avant);
+  });
+
+  test('le bandeau qui part tout seul ne fait pas remonter la page', async ({ page, context }) => {
+    await simulerScryfall(context);
+    for (const nom of ['Lot 1', 'Lot 2', 'Lot 3', 'Lot 4', 'Lot 5', 'Lot 6', 'Lot 7', 'Lot 8']) {
+      await saisirUnLot(page, EXTENSION, nom, ['1']);
+    }
+    // Une fenêtre basse : la liste des lots dépasse l'écran.
+    await page.setViewportSize({ width: 1440, height: 420 });
+    await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
+    const lignes = page.locator('.my-cards__list > li');
+    await expect(lignes).toHaveCount(8);
+    await page.clock.install();
+    await lignes
+      .first()
+      .getByRole('button', { name: /^Supprimer le lot/ })
+      .click();
+    const annuler = page.getByRole('button', { name: 'Annuler' });
+    await expect(annuler).toBeFocused();
+
+    // On lit la suite : la première ligne est sortie de l'écran (sans aller tout en bas, où
+    // le départ du bandeau raccourcirait la page).
+    const premiere = await boite(lignes.first());
+    const deja = await page.evaluate(() => scrollY);
+    const defilement = Math.round(deja + premiere.y + premiere.height + 40);
+    await page.mouse.wheel(0, defilement - deja);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(defilement);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY),
+    ).toBeGreaterThan(150);
+    await expect(lignes.first()).not.toBeInViewport();
+    await expect(annuler).toBeFocused();
+
+    // Huit secondes : le bandeau part, le focus passe à la ligne voisine, la page ne bouge pas.
+    await page.clock.fastForward(8500);
+    await expect(annuler).toHaveCount(0);
+    await expect(lignes.first().getByRole('link')).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(defilement);
+    await expect(lignes.first()).not.toBeInViewport();
+  });
 });
 
 test('sur téléphone : les poubelles sont là aussi, « Annuler » au-dessus du menu', async ({

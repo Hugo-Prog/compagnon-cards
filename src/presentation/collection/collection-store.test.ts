@@ -85,6 +85,32 @@ describe('collection-store', () => {
     expect(ancien.id).not.toBe(lot.id);
   });
 
+  it('remet plusieurs lots supprimés, le dernier d’abord, chacun à sa place', async () => {
+    const memoire = new MemoryPoolStore();
+    const store = setup(memoire);
+    for (const nom of ['Ancien', 'Milieu', 'Récent', 'Dernier']) {
+      await store.getState().create('spm', nom);
+    }
+    const avant = structuredClone(store.getState().pools);
+    const [, recent, milieu] = store.getState().pools;
+    if (!recent || !milieu) throw new Error('lots absents');
+
+    // Deux poubelles l'une après l'autre, puis « Annuler » : dans l'ordre inverse.
+    await store.getState().remove(recent.id);
+    await store.getState().remove(milieu.id);
+    expect(store.getState().pools.map((p) => p.name)).toEqual(['Dernier', 'Ancien']);
+    await store.getState().restore(milieu);
+    await store.getState().restore(recent);
+    expect(store.getState().pools).toEqual(avant);
+    expect(store.getState().pools.map((p) => p.name)).toEqual([
+      'Dernier',
+      'Récent',
+      'Milieu',
+      'Ancien',
+    ]);
+    expect(memoire.pools.size).toBe(4);
+  });
+
   it('charge les lots déjà enregistrés une seule fois, et signale une erreur', async () => {
     const memoire = new MemoryPoolStore();
     await setup(memoire).getState().create('spm', 'Ancien');

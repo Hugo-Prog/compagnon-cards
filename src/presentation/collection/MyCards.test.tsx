@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
 import type { ScanCards } from '../../application/scan/scan-cards';
 import type { Card } from '../../domain/cards/card';
+import { avancerHorloge } from '../../test/clock';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
 import { makeServices, renderRoute } from '../../test/render-app';
@@ -330,6 +331,71 @@ describe('Mes cartes', () => {
       expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
       // L'autre lot n'a pas bougé (la place du lot remis est vérifiée avec le store).
       expect(screen.getByRole('link', { name: 'Boosters du samedi' })).toBeVisible();
+    });
+
+    it('remet les deux lots si deux poubelles ont été touchées avant « Annuler »', async () => {
+      const { user, memoire } = await deuxLots();
+      await screen.findByRole('link', { name: 'Avant-première' });
+      const avant = structuredClone(
+        [...memoire.pools.values()].sort((a, b) => a.id.localeCompare(b.id)),
+      );
+      expect(avant).toHaveLength(2);
+
+      await user.click(screen.getByRole('button', { name: 'Supprimer le lot « Avant-première »' }));
+      // Une seconde passe : ce n'est plus un double clic, la poubelle suivante répond.
+      const retablir = avancerHorloge(1000);
+      await user.click(
+        screen.getByRole('button', { name: 'Supprimer le lot « Boosters du samedi »' }),
+      );
+      retablir();
+      expect(memoire.pools.size).toBe(0);
+      expect(screen.getByRole('status')).toHaveTextContent(/^2 lots supprimés/);
+
+      await user.click(screen.getByRole('button', { name: 'Annuler' }));
+      expect(await screen.findByRole('link', { name: 'Avant-première' })).toHaveFocus();
+      expect(screen.getByRole('link', { name: 'Boosters du samedi' })).toBeVisible();
+      // Les deux lots sont revenus tels qu'ils étaient (leur place est vérifiée avec le store).
+      expect([...memoire.pools.values()].sort((a, b) => a.id.localeCompare(b.id))).toEqual(avant);
+      expect(screen.getByText('6 cartes', { selector: 'strong' })).toBeVisible();
+    });
+
+    it('propose encore « Annuler » quand le dernier lot d’une extension inconnue est supprimé', async () => {
+      // Un lot rangé sous un code absent de la liste des extensions (un vieux fichier importé).
+      const { user, memoire } = await setup('/extensions/zzz/mes-cartes', async (pools) => {
+        const lot = await pools.create({ set: 'zzz', name: 'Lot orphelin' });
+        await pools.add(lot.id, 'ours', 2);
+      });
+      await screen.findByRole('link', { name: 'Lot orphelin' });
+      const avant = structuredClone(memoire.pools.get('lot-1'));
+
+      await user.click(screen.getByRole('button', { name: 'Supprimer le lot « Lot orphelin »' }));
+      // L'écran bascule sur « Extension inconnue », mais le bandeau est toujours là.
+      expect(await screen.findByRole('heading', { name: 'Extension inconnue' })).toBeVisible();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Lot « Lot orphelin » supprimé (2 cartes)',
+      );
+      const annuler = screen.getByRole('button', { name: 'Annuler' });
+      expect(annuler).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+      expect(await screen.findByRole('link', { name: 'Lot orphelin' })).toHaveFocus();
+      expect(memoire.pools.get('lot-1')).toEqual(avant);
+      expect(screen.queryByRole('heading', { name: 'Extension inconnue' })).not.toBeInTheDocument();
+    });
+
+    it('rend le focus à l’écran « Extension inconnue » quand le bandeau y est fermé', async () => {
+      const { user, memoire } = await setup('/extensions/zzz/mes-cartes', async (pools) => {
+        await pools.create({ set: 'zzz', name: 'Lot orphelin' });
+      });
+      await user.click(
+        await screen.findByRole('button', { name: 'Supprimer le lot « Lot orphelin »' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Fermer' }));
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Extension inconnue' }).closest('section'),
+      ).toHaveFocus();
+      expect(memoire.pools.size).toBe(0);
     });
 
     it('rend la suppression définitive quand on quitte l’écran', async () => {

@@ -62,12 +62,14 @@ export function MyCardsPage() {
 
   if (unknown) {
     return (
-      <section className="my-cards" aria-labelledby="titre-mes-cartes">
+      <section ref={zone} tabIndex={-1} className="my-cards" aria-labelledby="titre-mes-cartes">
         <h3 id="titre-mes-cartes">Extension inconnue</h3>
         <p>
           Aucune extension n'a le code « {setCode.toUpperCase()} ».{' '}
           <Link to="/">Revenir à la liste des extensions</Link>
         </p>
+        {/* Son dernier lot vient d'être supprimé : « Annuler » reste proposé ici aussi. */}
+        {deletion.notice}
       </section>
     );
   }
@@ -132,6 +134,7 @@ export function MyCardsPage() {
                       id: pool.id,
                       message: `Lot « ${pool.name} » supprimé`,
                       detail: `(${count})`,
+                      plural: 'lots',
                       remove: () => collectionStore.getState().remove(pool.id),
                       restore: () => collectionStore.getState().restore(pool),
                     });

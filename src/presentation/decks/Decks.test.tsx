@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createPoolUseCases } from '../../application/collection/pools';
+import { avancerHorloge } from '../../test/clock';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { fictionalPool } from '../../test/fictional-pool';
 import { MemoryPoolStore, sequentialIds } from '../../test/memory-pool-store';
@@ -468,14 +469,22 @@ describe('écrans des decks', () => {
 
     it('garde « Annuler » à l’écran quand le dernier deck gardé est supprimé', async () => {
       const { user, services } = await avecDeuxDecks();
-      await user.click(await screen.findByRole('button', { name: 'Supprimer le deck « Tempo »' }));
+      await screen.findByRole('link', { name: 'Tempo' });
+      const avant = structuredClone(services.decksStore.getState().decks);
+      await user.click(screen.getByRole('button', { name: 'Supprimer le deck « Tempo »' }));
+      // Une seconde plus tard (ce n'est pas un double clic), le second deck.
+      const retablir = avancerHorloge(1000);
       await user.click(
         screen.getByRole('button', { name: 'Supprimer le deck « Braise et sève »' }),
       );
+      retablir();
       expect(services.decksStore.getState().decks).toEqual([]);
-      expect(screen.getByRole('status')).toHaveTextContent('Deck « Braise et sève » supprimé');
+      expect(screen.getByRole('status')).toHaveTextContent(/^2 decks supprimés\s*Annuler/);
+      // « Annuler » remet les deux decks, pas seulement le dernier.
       await user.click(screen.getByRole('button', { name: 'Annuler' }));
       expect(await screen.findByRole('link', { name: 'Braise et sève' })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Tempo' })).toHaveFocus();
+      expect(services.decksStore.getState().decks).toEqual(avant);
     });
   });
 
