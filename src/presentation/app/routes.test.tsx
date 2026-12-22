@@ -21,6 +21,48 @@ describe('écrans chargés à la demande', () => {
     expect(screen.getByText(/contenu de fan non officiel/)).toBeInTheDocument();
   });
 
+  it('montre le menu et « Chargement… » le temps que le code de l’écran arrive, sans avertissement', async () => {
+    const avertissements = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const router = createMemoryRouter(routes, { initialEntries: ['/reglages?onglet=cartes'] });
+    render(
+      <ServicesProvider services={makeServices()}>
+        <RouterProvider router={router} />
+      </ServicesProvider>,
+    );
+
+    // Premier rendu, avant l'arrivée du code de l'écran : la page n'est pas vide.
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement…');
+    expect(screen.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
+    expect(screen.getByText(/contenu de fan non officiel/)).toBeInTheDocument();
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Réglages' })).toBeVisible();
+    // Le routeur ne réclame plus d'élément d'attente (« No `HydrateFallback` element… »).
+    expect(avertissements.mock.calls.flat().join(' ')).not.toContain('HydrateFallback');
+    avertissements.mockRestore();
+  });
+
+  it.each([
+    ['un onglet d’une extension', '/extensions/tst', true],
+    ['la partie, en plein écran', '/partie', false],
+    ['un scellé simulé, en plein écran', '/extensions/tst/scelle/lot-1', false],
+  ])('patiente aussi à l’ouverture sur %s', (_nom, adresse, menu) => {
+    const avertissements = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const router = createMemoryRouter(routes, { initialEntries: [adresse] });
+    const { unmount } = render(
+      <ServicesProvider services={makeServices()}>
+        <RouterProvider router={router} />
+      </ServicesProvider>,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement…');
+    expect(screen.queryAllByRole('navigation', { name: 'Menu principal' })).toHaveLength(
+      menu ? 1 : 0,
+    );
+    expect(avertissements.mock.calls.flat().join(' ')).not.toContain('HydrateFallback');
+    avertissements.mockRestore();
+    unmount();
+  });
+
   it('ouvre un scellé simulé en plein écran, sans le menu de l’appli', async () => {
     const services = makeServices();
     services.sealed.replay = (id) => Promise.reject(new PoolNotFoundError(id));

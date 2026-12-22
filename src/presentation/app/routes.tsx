@@ -5,6 +5,7 @@ import { lazyPage } from './lazy-page';
 import { NotFoundPage } from './NotFoundPage';
 import { COLLECTION_PATH, LIFE_COUNTER_PATH } from './paths';
 import { RouteError } from './RouteError';
+import { RouteLoading } from './RouteLoading';
 
 /*
  * Chaque écran, sauf l'accueil, est chargé seulement quand on l'ouvre : l'appli démarre plus
@@ -32,19 +33,38 @@ const page = {
   sealed: lazyPage(() => import('../boosters/SealedOpeningPage').then((m) => m.SealedOpeningPage)),
 };
 
+/*
+ * À l'ouverture de l'appli sur un écran chargé à la demande, le routeur montre l'élément
+ * d'attente (`hydrateFallbackElement`) de la route la plus proche qui en a un, le temps que le
+ * code de l'écran arrive. Sans lui, la page reste vide et le routeur le signale dans la console.
+ */
+const fullScreenLoading = <RouteLoading fullScreen />;
+
 /** Écrans de l'appli et leurs adresses (après le « # » en ligne). */
 export const routes: RouteObject[] = [
   // Partie en cours : plein écran, sans menu, téléphone posé à plat entre les joueurs.
-  { path: LIFE_COUNTER_PATH.slice(1), lazy: page.lifeCounter, errorElement: <RouteError /> },
+  {
+    path: LIFE_COUNTER_PATH.slice(1),
+    lazy: page.lifeCounter,
+    errorElement: <RouteError />,
+    hydrateFallbackElement: fullScreenLoading,
+  },
   // Ouverture d'un scellé simulé : plein écran, sans menu ni cadre de l'extension ; un bouton
   // ramène au lot.
-  { path: 'extensions/:code/scelle/:poolId', lazy: page.sealed, errorElement: <RouteError /> },
+  {
+    path: 'extensions/:code/scelle/:poolId',
+    lazy: page.sealed,
+    errorElement: <RouteError />,
+    hydrateFallbackElement: fullScreenLoading,
+  },
   {
     element: <Layout />,
     children: [
       {
         // Un écran qui ne s'ouvre pas laisse le menu et la mention de contenu de fan en place.
         errorElement: <RouteError />,
+        // Un écran dont le code arrive : le menu est déjà là, « Chargement… » à sa place.
+        hydrateFallbackElement: <RouteLoading />,
         children: [
           { index: true, element: <SetsPage /> },
           { path: COLLECTION_PATH.slice(1), lazy: page.collection },
