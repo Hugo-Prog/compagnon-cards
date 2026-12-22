@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import type { Card } from '../../domain/cards/card';
-import { selectCards } from '../../domain/cards/card-filters';
+import { NO_FILTERS, selectCards } from '../../domain/cards/card-filters';
 import { hiddenVersions } from '../../domain/cards/card-versions';
-import { ownedPools } from '../../domain/collection/pool';
+import { ownedPools, type Pool } from '../../domain/collection/pool';
 import { useCardsStore, useCollectionStore, useServices, useSetsStore } from '../app/services';
 import { useAllVersions } from './all-versions';
 import { filtersOf } from './cards-store';
@@ -36,6 +36,16 @@ export function useSetCards(setCode: string) {
 /** Liste vide partagée : tant que les cartes d'une extension ne sont pas chargées. */
 const NO_CARDS: readonly Card[] = [];
 
+/** Les impressions que la galerie masque : jamais une carte possédée, ni celle que `pinned` retient. */
+function hiddenFromGallery(
+  cards: readonly Card[],
+  pools: readonly Pool[],
+  pinned?: (card: Card) => boolean,
+): Set<string> {
+  const owned = new Set(ownedPools(pools).flatMap((pool) => pool.cards.map((e) => e.cardId)));
+  return hiddenVersions(cards, (card) => owned.has(card.id) || pinned?.(card) === true);
+}
+
 /**
  * Les cartes que montre la galerie d'une extension. Par défaut, une seule impression par
  * version d'une carte : la française, sans ses doubles en anglais ou en finition brillante
@@ -52,10 +62,7 @@ export function useGalleryCards(setCode: string, pinned?: (card: Card) => boolea
   const pools = useCollectionStore((s) => s.pools);
   const cards = base.entry?.status === 'ready' ? base.entry.cards : NO_CARDS;
 
-  const hidden = useMemo(() => {
-    const owned = new Set(ownedPools(pools).flatMap((pool) => pool.cards.map((e) => e.cardId)));
-    return hiddenVersions(cards, (card) => owned.has(card.id) || pinned?.(card) === true);
-  }, [cards, pools, pinned]);
+  const hidden = useMemo(() => hiddenFromGallery(cards, pools, pinned), [cards, pools, pinned]);
   const shown = useMemo(
     () => (allVersions ? base.visible : base.visible.filter((card) => !hidden.has(card.id))),
     [allVersions, base.visible, hidden],
@@ -71,6 +78,27 @@ export function useGalleryCards(setCode: string, pinned?: (card: Card) => boolea
     hiddenCount: hidden.size,
     allVersions,
   };
+}
+
+/**
+ * Ce que la galerie d'une extension montre quand on l'ouvre, sans recherche ni filtre : ses
+ * cartes dans l'ordre de leurs numéros, une seule impression par version (toutes si « Toutes les
+ * versions » est réglé), les cartes possédées toujours. C'est la page que l'aperçu de « Cadrer
+ * mon image » reproduit : mêmes premières cartes, même compte.
+ */
+export function useOpeningGallery(
+  setCode: string,
+  cards: readonly Card[] | undefined,
+): readonly Card[] | undefined {
+  const allVersions = useAllVersions();
+  const pools = useCollectionStore((s) => s.pools);
+  return useMemo(() => {
+    if (!cards) return undefined;
+    const sorted = selectCards(cards, NO_FILTERS, setCode);
+    if (allVersions) return sorted;
+    const hidden = hiddenFromGallery(cards, pools);
+    return sorted.filter((card) => !hidden.has(card.id));
+  }, [cards, setCode, allVersions, pools]);
 }
 
 /**

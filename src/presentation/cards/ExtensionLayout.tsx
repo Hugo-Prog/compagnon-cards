@@ -16,7 +16,7 @@ import { useSearchToggle } from '../app/use-search-toggle';
 import { SetBanner } from '../banner/SetBanner';
 import { collectionOfSet } from '../collection/collection-store';
 import { OfflineButton, OfflineDialog } from '../offline/OfflineDialog';
-import { useSetCards } from './use-set-cards';
+import { useOpeningGallery, useSetCards } from './use-set-cards';
 
 export type PickingMode = 'favorites' | 'chosen' | null;
 
@@ -52,6 +52,9 @@ export function ExtensionLayout() {
   const navigate = useNavigate();
   const { entry, setInfo, filters } = useSetCards(setCode);
   const title = setInfo?.name ?? setCode.toUpperCase();
+  const cards = entry?.status === 'ready' ? entry.cards : undefined;
+  // La page que l'aperçu de « Cadrer mon image » reproduit : la galerie telle qu'elle s'ouvre.
+  const galleryCards = useOpeningGallery(setCode, cards);
   const owned = useCollectionStore((s) => poolSize(collectionOfSet(s, setCode)));
   const onGallery = /^\/extensions\/[^/]+\/?$/.test(pathname);
   // « Mes cartes » reste l'onglet actif dans un lot et sur les decks proposés, qu'on ouvre
@@ -93,7 +96,8 @@ export function ExtensionLayout() {
         key={setCode}
         setCode={setCode}
         setInfo={setInfo}
-        cards={entry?.status === 'ready' ? entry.cards : undefined}
+        cards={cards}
+        galleryCards={galleryCards}
         title={title}
         titleId="titre-galerie"
         compact={onPool}

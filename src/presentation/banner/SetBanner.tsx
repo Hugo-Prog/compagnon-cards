@@ -44,6 +44,11 @@ interface SetBannerProps {
   setInfo: SetInfo | undefined;
   /** Les cartes de l'extension, une fois chargées. */
   cards: readonly Card[] | undefined;
+  /**
+   * Les cartes que la galerie montre à l'ouverture (triées, une impression par version) : celles
+   * de l'aperçu de « Cadrer mon image ». Sans elles, l'aperçu prend toutes les cartes.
+   */
+  galleryCards?: readonly Card[] | undefined;
   /** Nom affiché de l'extension. */
   title: string;
   /** Identifiant du titre, pour la section qui le porte. */
@@ -100,6 +105,7 @@ export function SetBanner({
   setCode,
   setInfo,
   cards,
+  galleryCards,
   title,
   titleId,
   actions,
@@ -537,7 +543,7 @@ export function SetBanner({
             symbol: setInfo?.iconSvgUri,
             logo: logo?.url,
             compact,
-            cards,
+            cards: galleryCards ?? cards,
           }}
           measurePage={measurePage}
           message={replaceRefusal}

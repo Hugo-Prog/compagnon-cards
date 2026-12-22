@@ -650,6 +650,48 @@ describe('bandeau en tête d’une extension', () => {
     }
   });
 
+  it('« Cadrer mon image » montre la galerie telle qu’elle s’ouvre : triée, une impression par version', async () => {
+    const restaurer = simulerAdressesImages('image');
+    simulerEcran(false);
+    try {
+      const user = userEvent.setup();
+      // Deux impressions de la même version (l'anglaise et la française), données dans le
+      // désordre : la galerie n'en montre qu'une, la française, à la place de son numéro.
+      const version = { frame: '2015', borderColor: 'black', fullArt: false };
+      const jumelle = { ...version, oracleId: 'oracle-loup', illustrationId: 'art-loup' };
+      renderBanner({}, [
+        carte('c3', 3, { name: 'Tour', ...version }),
+        carte('c2-en', 2, { name: 'Loup', ...jumelle }),
+        carte('c1', 1, { name: 'Aube', ...version }),
+        carte('c2-fr', 2, { name: 'Loup', printedName: 'Loup (VF)', lang: 'fr', ...jumelle }),
+      ]);
+      await imageDuBandeau();
+      await user.click(screen.getByRole('button', { name: 'Bandeau de l’extension' }));
+      const menu = screen.getByRole('dialog');
+      await user.click(pastille(menu, 'Mon image'));
+      await user.upload(
+        within(menu).getByLabelText('Image à importer'),
+        new File(['une image'], 'mon-image.png', { type: 'image/png' }),
+      );
+      const fenetre = await screen.findByRole('dialog', { name: 'Cadrer mon image' });
+      const page = fenetre.querySelector<HTMLElement>('.cadrage-page');
+      // Le compte de la vraie galerie, pas celui de toutes les impressions.
+      expect(page).toHaveTextContent('3 cartes sur 3');
+      expect(page).not.toHaveTextContent('4 cartes sur 4');
+      // Sans transparence, les vraies cartes : dans l'ordre de leurs numéros, la française gardée.
+      chargerImage(fenetre.querySelector<HTMLImageElement>('.cadrage__vignette img'), 600, 900);
+      await user.click(within(fenetre).getByRole('switch', { name: /Cartes en transparence/ }));
+      const images = [...(page?.querySelectorAll<HTMLImageElement>('.gallery__grid img') ?? [])];
+      expect(images.map((image) => image.getAttribute('src'))).toEqual([
+        'https://cards.example.test/small/c1.jpg',
+        'https://cards.example.test/small/c2-fr.jpg',
+        'https://cards.example.test/small/c3.jpg',
+      ]);
+    } finally {
+      restaurer();
+    }
+  });
+
   it('importe mon image entière et ouvre aussitôt « Cadrer mon image », réglée selon sa forme', async () => {
     const restaurer = simulerAdressesImages('image');
     simulerEcran(false);
