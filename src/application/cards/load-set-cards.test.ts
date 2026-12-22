@@ -255,4 +255,226 @@ describe('createLoadSetCards', () => {
     expect(fetchSetCards).not.toHaveBeenCalled();
     expect(result.cards[0]?.id).toBe('gardee');
   });
+
+  describe('avec `onStale` : les cartes de l’appareil montrées en attendant les fraîches', () => {
+    /** Une promesse qu'on résout à la main : un réseau qui tarde. */
+    function differe<T>() {
+      let resolve: (value: T) => void = () => undefined;
+      let reject: (error: Error) => void = () => undefined;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+    /** Laisse passer les lectures du cache (des promesses déjà résolues). */
+    const unInstant = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Une carte gardée au format 5 : ni grande image, ni rien de ce qui est venu après.
+    const ancienne = makeCard({
+      id: 'vieille',
+      images: {
+        small: 'https://cards.example.test/small/c001.jpg',
+        normal: 'https://cards.example.test/normal/c001.jpg',
+        artCrop: 'https://cards.example.test/art_crop/c001.jpg',
+      },
+    });
+    const hier = new Date(maintenant.getTime() - JOUR);
+
+    it('remet les cartes d’un cache du format 5 avant le téléchargement, puis rend les fraîches', async () => {
+      const reseau = differe<ReturnType<typeof makeCard>[]>();
+      const fetchSetCards = vi.fn(() => reseau.promise);
+      const store = memoryStore({ tst: { cards: [ancienne], fetchedAt: hier, format: 5 } });
+      const onStale = vi.fn();
+      const fini = vi.fn();
+      const chargement = createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('TST', {
+        onStale,
+      });
+      void chargement.then(fini);
+      await unInstant();
+
+      // Le réseau n'a pas répondu : les cartes de l'appareil sont déjà là, avec leur vraie date.
+      expect(onStale).toHaveBeenCalledExactlyOnceWith({ cards: [ancienne], fetchedAt: hier });
+      expect(fetchSetCards).toHaveBeenCalledTimes(1);
+      expect(fini).not.toHaveBeenCalled();
+
+      reseau.resolve([makeCard({ id: 'neuve' })]);
+      await expect(chargement).resolves.toMatchObject({
+        source: 'network',
+        fetchedAt: maintenant,
+        cards: [{ id: 'neuve' }],
+      });
+      expect(onStale).toHaveBeenCalledTimes(1);
+      expect(store.entries.tst?.format).toBe(CARDS_FORMAT);
+    });
+
+    it('n’attend pas la liste des extensions pour un cache trop vieux ou d’un ancien format', async () => {
+      const liste = differe<ReturnType<typeof makeSet>[]>();
+      for (const entry of [
+        { cards: [ancienne], fetchedAt: maintenant, format: 5 },
+        {
+          cards: [ancienne],
+          fetchedAt: new Date(maintenant.getTime() - 7 * JOUR),
+          format: CARDS_FORMAT,
+        },
+      ]) {
+        const onStale = vi.fn();
+        const fetchSetCards = vi.fn(() => Promise.resolve([]));
+        void createLoadSetCards({
+          catalog: { fetchSetCards },
+          store: memoryStore({ tst: entry }),
+          clock,
+          listSets: () => liste.promise,
+        })('tst', { onStale });
+        await unInstant();
+
+        expect(onStale).toHaveBeenCalledTimes(1);
+        expect(fetchSetCards).not.toHaveBeenCalled();
+      }
+    });
+
+    it('remet une seule fois un cache récent écrit sans ses cartes bonus, la liste connue', async () => {
+      const liste = differe<ReturnType<typeof makeSet>[]>();
+      const onStale = vi.fn();
+      const store = memoryStore({
+        tst: { cards: [ancienne], fetchedAt: hier, format: CARDS_FORMAT },
+      });
+      const chargement = createLoadSetCards({
+        catalog: { fetchSetCards: () => Promise.resolve([makeCard({ id: 'neuve' })]) },
+        store,
+        clock,
+        listSets: () => liste.promise,
+      })('tst', { onStale });
+      await unInstant();
+      // Récent et du bon format : périmé seulement si l'extension a des cartes bonus.
+      expect(onStale).not.toHaveBeenCalled();
+
+      liste.resolve(sets);
+      await expect(chargement).resolves.toMatchObject({ source: 'network' });
+      expect(onStale).toHaveBeenCalledExactlyOnceWith({ cards: [ancienne], fetchedAt: hier });
+    });
+
+    it('si le réseau échoue, rend ces mêmes cartes, avec leur vraie date', async () => {
+      const store = memoryStore({ tst: { cards: [ancienne], fetchedAt: hier, format: 5 } });
+      const montrees: unknown[] = [];
+      const result = await createLoadSetCards({
+        catalog: { fetchSetCards: () => Promise.reject(new Error('hors ligne')) },
+        store,
+        clock,
+      })('tst', {
+        onStale: ({ cards }) => {
+          montrees.push(cards);
+        },
+      });
+
+      expect(result).toMatchObject({ source: 'stale-cache', fetchedAt: hier });
+      // La même liste, pas une copie : l'écran qui la montre déjà n'a rien à refaire.
+      expect(result.cards).toBe(montrees[0]);
+    });
+
+    it('ne dit rien d’un cache encore valide, ni sans cache, ni d’un cache sans carte', async () => {
+      const onStale = vi.fn();
+      const fetchSetCards = vi.fn(() => Promise.resolve([makeCard({ id: 'neuve' })]));
+      const valide = memoryStore({
+        tst: { cards: [ancienne], fetchedAt: hier, format: CARDS_FORMAT },
+      });
+      const servi = await createLoadSetCards({ catalog: { fetchSetCards }, store: valide, clock })(
+        'tst',
+        { onStale },
+      );
+      expect(servi.source).toBe('cache');
+      expect(fetchSetCards).not.toHaveBeenCalled();
+
+      for (const store of [
+        memoryStore(),
+        memoryStore({ tst: { cards: [], fetchedAt: hier, format: 5 } }),
+      ]) {
+        const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })(
+          'tst',
+          { onStale },
+        );
+        expect(result.source).toBe('network');
+      }
+      expect(onStale).not.toHaveBeenCalled();
+    });
+
+    it('sans `onStale`, attend le réseau comme avant (boosters, extension gardée hors ligne)', async () => {
+      const reseau = differe<ReturnType<typeof makeCard>[]>();
+      const fini = vi.fn();
+      const store = memoryStore({ tst: { cards: [ancienne], fetchedAt: hier, format: 5 } });
+      const chargement = createLoadSetCards({
+        catalog: { fetchSetCards: () => reseau.promise },
+        store,
+        clock,
+      })('tst');
+      void chargement.then(fini);
+      await unInstant();
+      expect(fini).not.toHaveBeenCalled();
+
+      reseau.resolve([makeCard({ id: 'neuve', booster: true })]);
+      // Jamais de tirage dans le cache périmé quand le réseau répond.
+      await expect(chargement).resolves.toMatchObject({
+        source: 'network',
+        cards: [{ id: 'neuve' }],
+      });
+    });
+
+    it('ne télécharge qu’une fois une extension demandée pendant son renouvellement', async () => {
+      const reseau = differe<ReturnType<typeof makeCard>[]>();
+      const fetchSetCards = vi.fn(() => reseau.promise);
+      const store = memoryStore({ tst: { cards: [ancienne], fetchedAt: hier, format: 5 } });
+      const load = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+
+      // La galerie montre les cartes de l'appareil ; pendant qu'elles se renouvellent, on ouvre
+      // des boosters (sans `onStale` : il lui faut les cartes fraîches).
+      const galerie = load('tst', { onStale: vi.fn() });
+      await unInstant();
+      const boosters = load('tst');
+      await unInstant();
+      expect(fetchSetCards).toHaveBeenCalledTimes(1);
+
+      reseau.resolve([makeCard({ id: 'neuve' })]);
+      const attendu = { source: 'network', cards: [{ id: 'neuve' }] };
+      await expect(galerie).resolves.toMatchObject(attendu);
+      await expect(boosters).resolves.toMatchObject(attendu);
+
+      // Le téléchargement fini, rien n'est retenu : un cache de nouveau périmé se renouvelle.
+      const gardee = store.entries.tst;
+      if (gardee) store.entries.tst = { ...gardee, format: 5 };
+      await load('tst');
+      expect(fetchSetCards).toHaveBeenCalledTimes(2);
+    });
+
+    it('partage aussi l’échec : chacun retombe sur les cartes de l’appareil', async () => {
+      const reseau = differe<ReturnType<typeof makeCard>[]>();
+      const fetchSetCards = vi.fn(() => reseau.promise);
+      const store = memoryStore({ tst: { cards: [ancienne], fetchedAt: hier, format: 5 } });
+      const load = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+      const premier = load('tst');
+      const second = load('tst');
+      await unInstant();
+
+      reseau.reject(new Error('hors ligne'));
+      await expect(premier).resolves.toMatchObject({ source: 'stale-cache' });
+      await expect(second).resolves.toMatchObject({ source: 'stale-cache' });
+      expect(fetchSetCards).toHaveBeenCalledTimes(1);
+      // L'échec non plus n'est pas retenu : le prochain chargement réessaie.
+      await load('tst');
+      expect(fetchSetCards).toHaveBeenCalledTimes(2);
+    });
+
+    it('un cache illisible ne bloque rien', async () => {
+      const onStale = vi.fn();
+      const store = memoryStore();
+      store.read = () => Promise.reject(new Error('IndexedDB'));
+      const result = await createLoadSetCards({
+        catalog: { fetchSetCards: () => Promise.resolve([makeCard({ id: 'neuve' })]) },
+        store,
+        clock,
+      })('tst', { onStale });
+
+      expect(result.source).toBe('network');
+      expect(onStale).not.toHaveBeenCalled();
+    });
+  });
 });

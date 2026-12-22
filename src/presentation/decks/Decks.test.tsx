@@ -96,7 +96,7 @@ describe('écrans des decks', () => {
 
     const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
     expect(liens).toHaveLength(3);
-    expect(charger).toHaveBeenCalledWith('bon');
+    expect(charger).toHaveBeenCalledWith('bon', expect.anything());
   });
 
   it('propose les decks d’un scellé simulé à partir de ses seules cartes', async () => {

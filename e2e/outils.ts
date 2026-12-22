@@ -82,3 +82,84 @@ export async function semerUnDeck(
     base.close();
   }, deck);
 }
+
+/**
+ * Rend périmé le cache des cartes d'une extension, écrit directement dans la mémoire de
+ * l'appareil (IndexedDB) : il passe à un ancien format (5 : avant la grande image), ses cartes
+ * perdent leur grande image, et celles de `renommer` (numéro → nom) changent de nom, pour voir à
+ * l'écran quand les cartes fraîches les remplacent. L'appli doit déjà avoir ouvert l'extension.
+ */
+export async function perimerLeCache(
+  page: Page,
+  extension: { code: string },
+  renommer: Readonly<Record<string, string>> = {},
+) {
+  await page.evaluate(
+    async ({ code, renommer }) => {
+      const base = await new Promise<IDBDatabase>((resolve, reject) => {
+        const ouverture = indexedDB.open('compagnon-cards');
+        ouverture.onsuccess = () => {
+          resolve(ouverture.result);
+        };
+        ouverture.onerror = () => {
+          reject(new Error('base de l’appli illisible'));
+        };
+      });
+      await new Promise<void>((resolve, reject) => {
+        const ecriture = base.transaction(['cards', 'meta'], 'readwrite');
+        ecriture.objectStore('meta').put({ key: `cards.${code}.format`, value: '5' });
+        const cartes = ecriture.objectStore('cards');
+        const lecture = cartes.index('set').getAll(code);
+        lecture.onsuccess = () => {
+          const lues = lecture.result as {
+            collectorNumber: string;
+            name: string;
+            images?: { large?: string };
+          }[];
+          for (const carte of lues) {
+            if (carte.images) delete carte.images.large;
+            carte.name = renommer[carte.collectorNumber] ?? carte.name;
+            cartes.put(carte);
+          }
+        };
+        ecriture.oncomplete = () => {
+          resolve();
+        };
+        ecriture.onerror = () => {
+          reject(new Error('cache non modifié'));
+        };
+      });
+      base.close();
+    },
+    { code: extension.code, renommer },
+  );
+}
+
+/** Le format des cartes gardées pour une extension, tel qu'il est noté sur l'appareil. */
+export async function formatDuCache(page: Page, extension: { code: string }): Promise<string> {
+  return page.evaluate(async (code) => {
+    const base = await new Promise<IDBDatabase>((resolve, reject) => {
+      const ouverture = indexedDB.open('compagnon-cards');
+      ouverture.onsuccess = () => {
+        resolve(ouverture.result);
+      };
+      ouverture.onerror = () => {
+        reject(new Error('base de l’appli illisible'));
+      };
+    });
+    const format = await new Promise<string>((resolve, reject) => {
+      const lecture = base
+        .transaction('meta', 'readonly')
+        .objectStore('meta')
+        .get(`cards.${code}.format`);
+      lecture.onsuccess = () => {
+        resolve((lecture.result as { value?: string } | undefined)?.value ?? '');
+      };
+      lecture.onerror = () => {
+        reject(new Error('format illisible'));
+      };
+    });
+    base.close();
+    return format;
+  }, extension.code);
+}

@@ -91,7 +91,10 @@ describe('GalleryPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Chargement des cartes');
     expect(await screen.findByText('3 cartes sur 3')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Terres de Test' })).toBeInTheDocument();
-    expect(load).toHaveBeenCalledWith('tst');
+    // Le code en minuscules, et de quoi montrer tout de suite des cartes périmées de l'appareil.
+    const [code, options] = load.mock.calls[0] ?? [];
+    expect(code).toBe('tst');
+    expect(options?.onStale).toBeTypeOf('function');
   });
 
   it('affiche les images, un badge pour les cartes en anglais, et mène aux fiches', async () => {
@@ -260,6 +263,96 @@ describe('GalleryPage', () => {
   it('prévient quand les cartes viennent d’un cache périmé', async () => {
     renderGallery(() => Promise.resolve(result({ source: 'stale-cache' })));
     expect(await screen.findByText(/cartes en cache du 10\/12\/2026/)).toBeInTheDocument();
+  });
+
+  describe('cartes de l’appareil montrées tout de suite, renouvelées en arrière-plan', () => {
+    // Des cartes gardées dans un ancien format : ni grande image, ni cadre, ni dos.
+    const anciennes = cartes.map((card) => ({
+      ...card,
+      images: card.images && { ...card.images, large: undefined },
+    }));
+    // Les fraîches : la deuxième a changé de nom imprimé, et une carte est parue depuis.
+    const fraiches = [
+      ...cartes.map((card) => (card.id === 'c2' ? { ...card, printedName: 'Foudre' } : card)),
+      makeCard({ id: 'c4', collectorNumber: '4', name: 'Bolt Wolf', typeLine: 'Creature — Wolf' }),
+    ];
+
+    /** Un cache périmé sur l'appareil, et un réseau qui ne répond que quand on le lui dit. */
+    function appareilPerime() {
+      let repondre: (value: LoadSetCardsResult) => void = () => undefined;
+      let echouer: (error: Error) => void = () => undefined;
+      const load = vi.fn<LoadSetCards>((_code, options) => {
+        options?.onStale?.({ cards: anciennes, fetchedAt: new Date(2026, 11, 10) });
+        return new Promise((resolve, reject) => {
+          repondre = resolve;
+          echouer = reject;
+        });
+      });
+      return {
+        load,
+        arriver: () => {
+          act(() => {
+            repondre(result({ cards: fraiches, fetchedAt: new Date(2026, 11, 22) }));
+          });
+        },
+        echouer: () => {
+          act(() => {
+            echouer(new Error('hors ligne'));
+          });
+        },
+      };
+    }
+
+    it('montre les cartes d’un ancien format sans attendre le réseau, sans rien annoncer', async () => {
+      const { load } = appareilPerime();
+      renderGallery(load);
+
+      expect(await screen.findByText('3 cartes sur 3')).toBeVisible();
+      expect(screen.queryByText('Chargement des cartes…')).not.toBeInTheDocument();
+      // Scryfall n'est pas injoignable : il n'a pas encore répondu.
+      expect(screen.queryByText(/Scryfall est injoignable/)).not.toBeInTheDocument();
+      // Sans grande image, la tuile montre une image que la carte a.
+      expect(screen.getByRole('img', { name: 'Ours de test' })).toHaveAttribute(
+        'src',
+        cartes[0]?.images?.normal,
+      );
+      expect(screen.getByRole('button', { name: 'Recherche et filtres' })).toBeEnabled();
+    });
+
+    it('remplace les cartes à l’arrivée des fraîches en gardant la recherche, le focus et les tuiles', async () => {
+      const user = userEvent.setup();
+      const { load, arriver } = appareilPerime();
+      renderGallery(load);
+      await screen.findByText('3 cartes sur 3');
+      await user.click(screen.getByRole('button', { name: 'Recherche et filtres' }));
+      const champ = screen.getByRole('searchbox');
+      await user.type(champ, 'bolt');
+      expect(screen.getByText('1 carte sur 3')).toBeVisible();
+      const tuile = screen.getByRole('link', { name: /Bolt/ });
+
+      arriver();
+
+      // La carte parue depuis répond aussi à la recherche, restée telle quelle.
+      expect(await screen.findByText('2 cartes sur 4')).toBeVisible();
+      expect(champ).toHaveValue('bolt');
+      expect(champ).toHaveFocus();
+      // La tuile déjà à l'écran est le même élément, avec son nouveau nom : rien n'a été refait.
+      expect(screen.getByRole('link', { name: /Foudre/ })).toBe(tuile);
+      expect(screen.queryByText('Chargement des cartes…')).not.toBeInTheDocument();
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('prévient que Scryfall est injoignable seulement si le réseau échoue, cartes gardées', async () => {
+      const { load, echouer } = appareilPerime();
+      renderGallery(load);
+      await screen.findByText('3 cartes sur 3');
+
+      echouer();
+
+      expect(await screen.findByText(/cartes en cache du 10\/12\/2026/)).toBeVisible();
+      expect(screen.getByText('3 cartes sur 3')).toBeVisible();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
   });
 
   it('affiche une erreur et permet de réessayer', async () => {

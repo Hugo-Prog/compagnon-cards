@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LoadSetCards, LoadSetCardsResult } from '../../application/cards/load-set-cards';
 import type { Card } from '../../domain/cards/card';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, never, renderRoute } from '../../test/render-app';
@@ -260,13 +261,13 @@ describe('Réglages : onglet « Cartes représentatives »', () => {
       'Vallée Fictive2 mots',
       'ZED1 mot',
     ]);
-    expect(charger.mock.calls).toEqual([['tst']]);
+    expect(charger.mock.calls.map(([code]) => code)).toEqual(['tst']);
     expect(lire.mock.calls.map(([code]) => code).sort()).toEqual(['tst', 'val', 'zed']);
 
     // En déplier une autre la charge à son tour, et elle seule.
     await user.click(screen.getByRole('button', { name: /Vallée Fictive/ }));
     await detail('Vallée Fictive');
-    expect(charger.mock.calls).toEqual([['tst'], ['val']]);
+    expect(charger.mock.calls.map(([code]) => code)).toEqual(['tst', 'val']);
     expect((await tetes(3)).map((t) => t.textContent)).toEqual([
       'Terres de Test3 mots',
       'Vallée Fictive2 mots',
@@ -627,6 +628,103 @@ describe('Réglages : onglet « Cartes représentatives »', () => {
     // Les mots du nom sont déjà là ; les cartes arrivent.
     expect(motsDe(zone, 'Trouvés automatiquement')).toEqual(['Terres', 'Test']);
     expect(within(zone).getByText('Chargement des cartes…')).toBeVisible();
+  });
+});
+
+describe('Cartes représentatives : cartes de l’appareil d’abord, renouvelées ensuite', () => {
+  /** Un cache périmé sur l'appareil, et un réseau qui ne répond que quand on le lui dit. */
+  function appareilPerime() {
+    const anciennes = cartesDeTest().tst ?? [];
+    // Les cartes fraîches : les mêmes, plus une carte parue depuis, qui porte un des mots.
+    const fraiches = [...anciennes, carte('tst', 'Tour de Mirelle')];
+    let repondre: (result: LoadSetCardsResult) => void = () => undefined;
+    let echouer: (error: Error) => void = () => undefined;
+    const load = vi.fn<LoadSetCards>((code, options) => {
+      if (code !== 'tst') return Promise.reject(new Error('inconnue'));
+      options?.onStale?.({ cards: anciennes, fetchedAt: new Date(2026, 11, 1) });
+      return new Promise((resolve, reject) => {
+        repondre = resolve;
+        echouer = reject;
+      });
+    });
+    return {
+      load,
+      services: services({ cardsStore: createCardsStore(load) }),
+      arriver: () => {
+        act(() => {
+          repondre({ cards: fraiches, fetchedAt: new Date(), source: 'network' });
+        });
+      },
+      echouer: () => {
+        act(() => {
+          echouer(new Error('hors ligne'));
+        });
+      },
+    };
+  }
+
+  it('montre les mots et les cartes du cache sans attendre le réseau', async () => {
+    const { load, services: avecCache } = appareilPerime();
+    renderRoute(CARTES, avecCache);
+    // Le réseau n'a rien répondu, et ne répondra pas dans ce test.
+    const zone = await detail();
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(motsDe(zone, 'Trouvés automatiquement')).toEqual(['Terres', 'Test', 'Mirelle']);
+    expect(within(zone).getByText('Cartes trouvées · 8')).toBeVisible();
+    expect(cartesTrouvees(zone)).toHaveLength(5);
+    expect(within(zone).queryByText('Chargement des cartes…')).toBeNull();
+  });
+
+  it('met à jour les mots et les cartes quand les fraîches arrivent, sans replier l’extension', async () => {
+    const user = userEvent.setup();
+    const { load, services: avecCache, arriver } = appareilPerime();
+    const { router } = renderRoute(CARTES, avecCache);
+    const zone = await detail();
+    // La personne est en train d'écrire un mot, toutes les cartes trouvées dépliées.
+    await user.click(
+      within(zone).getByRole('button', { name: 'Voir les 3 autres cartes trouvées' }),
+    );
+    const champ = within(zone).getByRole('textbox', { name: 'Ajouter un mot pour Terres de Test' });
+    await user.type(champ, 'Pha');
+    const premiere = within(zone).getAllByRole('link')[0];
+
+    arriver();
+
+    // La carte parue depuis est comptée, et montrée dans la liste restée dépliée.
+    expect(await within(zone).findByText('Cartes trouvées · 9')).toBeVisible();
+    expect(cartesTrouvees(zone)).toContain('Tour de Mirelle');
+    expect(within(zone).getByRole('button', { name: 'Montrer moins de cartes' })).toBeVisible();
+    // Le détail est le même élément : ni replié, ni remonté. La saisie et le focus restent.
+    expect(screen.getByRole('region', { name: 'Mots de Terres de Test' })).toBe(zone);
+    expect(within(zone).getAllByRole('link')[0]).toBe(premiere);
+    expect(champ).toHaveValue('Pha');
+    expect(champ).toHaveFocus();
+    expect(screen.getByRole('button', { name: /Terres de Test/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(router.state.location.search).toBe('?onglet=cartes');
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('garde les cartes du cache si le réseau échoue, sans message d’erreur', async () => {
+    const { services: avecCache, echouer } = appareilPerime();
+    renderRoute(CARTES, avecCache);
+    const zone = await detail();
+
+    echouer();
+    await waitFor(() => {
+      expect(avecCache.cardsStore.getState().bySet.tst).toMatchObject({
+        source: 'stale-cache',
+        refreshing: false,
+      });
+    });
+
+    expect(within(zone).getByText('Cartes trouvées · 8')).toBeVisible();
+    expect(
+      within(zone).queryByText(/ne sont pas disponibles pour le moment/),
+    ).not.toBeInTheDocument();
   });
 });
 

@@ -89,6 +89,16 @@ export function CardPage() {
     const target = `/extensions/${other}/cartes/${encodeURIComponent(parseCollectorInput(number).number)}`;
     return <Navigate to={target} replace />;
   }
+  // Absente des cartes de l'appareil, encore en cours de renouvellement : elle peut arriver avec
+  // les cartes fraîches (une carte bonus, une carte parue depuis). On attend avant de conclure.
+  if (!card && entry.refreshing) {
+    return (
+      <section>
+        {back}
+        <p role="status">Chargement de la carte…</p>
+      </section>
+    );
+  }
   if (!card) {
     return (
       <section>

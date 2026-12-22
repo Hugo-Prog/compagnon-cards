@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Card } from '../../domain/cards/card';
@@ -275,6 +275,56 @@ describe('CardPage', () => {
       renderCard('2', avecDouble);
       expect(await screen.findByRole('heading', { level: 2, name: 'Plaine' })).toBeVisible();
       expect(voisines()).toEqual(['/extensions/tst/cartes/1', '/extensions/tst/cartes/3']);
+    });
+  });
+
+  describe('pendant le renouvellement des cartes de l’appareil', () => {
+    /** Le cache périmé ne connaît que l'ours ; le réseau répond quand on le lui dit. */
+    function appareilPerime() {
+      let repondre: (cards: Card[]) => void = () => undefined;
+      const cardsStore = createCardsStore((_code, options) => {
+        options?.onStale?.({ cards: [ours], fetchedAt: new Date(2026, 11, 1) });
+        return new Promise((resolve) => {
+          repondre = (cards) => {
+            resolve({ cards, fetchedAt: new Date(), source: 'network' });
+          };
+        });
+      });
+      return {
+        services: makeServices({ cardsStore, keywords: [vol] }),
+        arriver: (cards: Card[]) => {
+          act(() => {
+            repondre(cards);
+          });
+        },
+      };
+    }
+
+    it('montre tout de suite une carte que l’appareil a déjà', async () => {
+      const { services } = appareilPerime();
+      renderRoute('/extensions/tst/cartes/1', services);
+      expect(await screen.findByRole('heading', { level: 2, name: 'Ours de test' })).toBeVisible();
+    });
+
+    it('attend les cartes fraîches avant de dire qu’une carte est introuvable', async () => {
+      const { services, arriver } = appareilPerime();
+      renderRoute('/extensions/tst/cartes/3', services);
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Chargement de la carte…');
+      expect(screen.queryByText('Carte introuvable')).not.toBeInTheDocument();
+
+      arriver([ours, loup, planeswalker]);
+      expect(await screen.findByText('Loyauté : 4')).toBeVisible();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('le dit une fois les cartes fraîches arrivées sans elle', async () => {
+      const { services, arriver } = appareilPerime();
+      renderRoute('/extensions/tst/cartes/999', services);
+      await screen.findByRole('status');
+
+      arriver([ours, loup, planeswalker]);
+      expect(await screen.findByRole('heading', { name: 'Carte introuvable' })).toBeVisible();
     });
   });
 

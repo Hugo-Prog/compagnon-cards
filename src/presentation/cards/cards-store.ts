@@ -8,7 +8,17 @@ export interface SetCardsEntry {
   status: 'loading' | 'ready' | 'error';
   cards: Card[];
   fetchedAt: Date | null;
+  /**
+   * D'où viennent les cartes montrées. Pendant un renouvellement (`refreshing`), ce sont celles
+   * de l'appareil (« cache ») ; si le réseau échoue ensuite, elles restent (« stale-cache »).
+   */
   source: DataSource | null;
+  /**
+   * Vrai tant que les cartes montrées sont celles, périmées, de l'appareil, et que les
+   * fraîches se téléchargent : elles vont être remplacées, et une carte absente de cette
+   * liste peut encore arriver.
+   */
+  refreshing: boolean;
   errorMessage: string | null;
 }
 
@@ -39,29 +49,70 @@ export function filtersOf(state: CardsState, setCode: string): CardFilters {
   return state.filtersBySet[setCode] ?? NO_FILTERS;
 }
 
-/** Store Zustand des cartes ; il reçoit le cas d'usage en paramètre. */
+/**
+ * Store Zustand des cartes ; il reçoit le cas d'usage en paramètre.
+ *
+ * Cartes montrées tout de suite, renouvelées en arrière-plan : une extension dont les cartes
+ * sont sur l'appareil, même périmées, est « prête » dès qu'elles sont lues. Les cartes fraîches
+ * les remplacent à la fin du téléchargement, sans repasser par « chargement » ; si le réseau
+ * échoue, celles de l'appareil restent.
+ */
 export function createCardsStore(loadSetCards: LoadSetCards) {
   return createStore<CardsState>()((set, get) => ({
     bySet: {},
     filtersBySet: {},
 
     async load(setCode) {
+      // « Prête » vaut aussi pendant un renouvellement : il n'est pas lancé deux fois.
       const current = get().bySet[setCode];
       if (current?.status === 'loading' || current?.status === 'ready') return;
 
       const update = (entry: SetCardsEntry) => {
         set((s) => ({ bySet: { ...s.bySet, [setCode]: entry } }));
       };
-      update({ status: 'loading', cards: [], fetchedAt: null, source: null, errorMessage: null });
+      update({
+        status: 'loading',
+        cards: [],
+        fetchedAt: null,
+        source: null,
+        refreshing: false,
+        errorMessage: null,
+      });
       try {
-        const { cards, fetchedAt, source } = await loadSetCards(setCode);
-        update({ status: 'ready', cards, fetchedAt, source, errorMessage: null });
+        const { cards, fetchedAt, source } = await loadSetCards(setCode, {
+          // Des cartes périmées sur l'appareil : montrées en attendant les fraîches.
+          onStale: (cache) => {
+            update({
+              status: 'ready',
+              cards: cache.cards,
+              fetchedAt: cache.fetchedAt,
+              source: 'cache',
+              refreshing: true,
+              errorMessage: null,
+            });
+          },
+        });
+        update({
+          status: 'ready',
+          cards,
+          fetchedAt,
+          source,
+          refreshing: false,
+          errorMessage: null,
+        });
       } catch {
+        const shown = get().bySet[setCode];
+        if (shown?.refreshing) {
+          // Des cartes sont déjà à l'écran : elles y restent, plutôt qu'un message d'erreur.
+          update({ ...shown, source: 'stale-cache', refreshing: false });
+          return;
+        }
         update({
           status: 'error',
           cards: [],
           fetchedAt: null,
           source: null,
+          refreshing: false,
           errorMessage: isOffline() ? CARDS_OFFLINE_MESSAGE : CARDS_ERROR_MESSAGE,
         });
       }

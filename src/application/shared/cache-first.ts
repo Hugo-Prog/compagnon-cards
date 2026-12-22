@@ -26,6 +26,21 @@ export interface CacheFirstOptions<T> {
   fetch: () => Promise<T>;
   clock: Clock;
   maxAgeMs?: number;
+  /**
+   * Appelé quand un cache périmé existe, juste avant le téléchargement : l'appelant peut le
+   * montrer en attendant les données fraîches. Facultatif : il ne change ni ce qui est
+   * téléchargé, ni ce qui est enregistré, ni le résultat.
+   */
+  onStale?: ((cached: Cached<T>) => void) | undefined;
+}
+
+/** Vrai tant que des données datées de `fetchedAt` sont encore valides à l'instant `now`. */
+export function isFresh(
+  fetchedAt: Date,
+  now: Date,
+  maxAgeMs: number = DEFAULT_MAX_AGE_MS,
+): boolean {
+  return now.getTime() - fetchedAt.getTime() < maxAgeMs;
 }
 
 /**
@@ -33,6 +48,10 @@ export interface CacheFirstOptions<T> {
  * Cache valide : servi sans appel réseau. Sinon, téléchargement puis enregistrement.
  * Réseau en échec : repli sur le cache périmé s'il existe, sinon l'erreur remonte.
  * Un cache illisible ou impossible à écrire (navigation privée, quota…) ne bloque rien.
+ *
+ * Le résultat n'arrive qu'une fois le téléchargement fini (ou échoué) : qui a besoin de données
+ * à jour les attend. Qui préfère montrer tout de suite ce qu'il a donne `onStale` : le cache
+ * périmé lui est remis avant le téléchargement, et le résultat le remplace ensuite.
  */
 export async function cacheFirst<T>({
   read,
@@ -40,13 +59,15 @@ export async function cacheFirst<T>({
   fetch,
   clock,
   maxAgeMs = DEFAULT_MAX_AGE_MS,
+  onStale,
 }: CacheFirstOptions<T>): Promise<CacheFirstResult<T>> {
   const cached = await read().catch(() => null);
   const now = clock.now();
 
-  if (cached && now.getTime() - cached.fetchedAt.getTime() < maxAgeMs) {
+  if (cached && isFresh(cached.fetchedAt, now, maxAgeMs)) {
     return { ...cached, source: 'cache' };
   }
+  if (cached) onStale?.(cached);
 
   try {
     const entry = { data: await fetch(), fetchedAt: now };
