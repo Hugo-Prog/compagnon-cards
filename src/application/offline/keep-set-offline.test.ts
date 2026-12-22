@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ESTIMATED_IMAGE_BYTES, type OfflineProgress } from '../../domain/offline/offline-set';
+import {
+  ESTIMATED_IMAGE_BYTES,
+  OFFLINE_IMAGE_FORMAT,
+  needsRedownload,
+  type OfflineProgress,
+} from '../../domain/offline/offline-set';
 import { makeCard } from '../../test/fixtures';
 import {
   fakeDeviceStorage,
@@ -15,9 +20,9 @@ const card = (n: number) =>
     id: `c${String(n)}`,
     collectorNumber: String(n),
     images: {
-      small: `https://images.test/small/${String(n)}.jpg`,
-      normal: `https://images.test/normal/${String(n)}.jpg`,
-      artCrop: `https://images.test/art/${String(n)}.jpg`,
+      small: `https://images.test/thumb/${String(n)}.webp`,
+      normal: `https://images.test/grid/${String(n)}.webp`,
+      artCrop: `https://images.test/art/${String(n)}.webp`,
     },
   });
 
@@ -50,7 +55,13 @@ describe('keepSetOffline', () => {
     expect(persist).toHaveBeenCalled();
     expect(images.saved).toHaveLength(5);
     expect(images.saved).toContain('https://icons.test/R.svg');
-    expect(entry).toEqual({ set: 'tst', downloadedAt: NOW, imageCount: 4, bytes: 4000 });
+    expect(entry).toEqual({
+      set: 'tst',
+      downloadedAt: NOW,
+      imageCount: 4,
+      bytes: 4000,
+      imageFormat: OFFLINE_IMAGE_FORMAT,
+    });
     expect(await offlineSets.list()).toEqual([entry]);
     expect(progress[0]).toEqual({ done: 0, total: 5 });
     expect(progress.at(-1)).toEqual({ done: 5, total: 5 });
@@ -58,12 +69,80 @@ describe('keepSetOffline', () => {
 
   it('saute les images déjà gardées : relancer reprend le téléchargement', async () => {
     const { keep, images } = setup();
-    images.stored.set('https://images.test/small/1.jpg', { bytes: 700 });
+    images.stored.set('https://images.test/thumb/1.webp', { bytes: 700 });
 
     const entry = await keep('tst');
 
-    expect(images.saved).not.toContain('https://images.test/small/1.jpg');
+    expect(images.saved).not.toContain('https://images.test/thumb/1.webp');
     expect(entry.bytes).toBe(700 + 3 * 1000);
+  });
+
+  it('retélécharge une extension gardée avant les images WebP, sans toucher aux anciennes', async () => {
+    const { keep, images, offlineSets } = setup();
+    // État laissé par la 0.4.0-beta.1 : entrée sans version, images JPEG dans le cache.
+    const avant = new Date('2026-12-01T10:00:00Z');
+    await offlineSets.save({ set: 'tst', downloadedAt: avant, imageCount: 4, bytes: 400_000 });
+    const anciennes = [1, 2].flatMap((n) => [
+      `https://images.test/small/${String(n)}.jpg`,
+      `https://images.test/normal/${String(n)}.jpg`,
+    ]);
+    for (const url of anciennes) images.stored.set(url, { bytes: 100_000 });
+    expect(needsRedownload(offlineSets.entries.get('tst') ?? {})).toBe(true);
+
+    const entry = await keep('tst');
+
+    // Les quatre nouvelles images sont téléchargées : aucune ancienne ne compte pour elles.
+    expect(images.saved.filter((url) => url.startsWith('https://images.test/'))).toEqual([
+      'https://images.test/thumb/1.webp',
+      'https://images.test/grid/1.webp',
+      'https://images.test/thumb/2.webp',
+      'https://images.test/grid/2.webp',
+    ]);
+    expect(entry).toMatchObject({ downloadedAt: NOW, imageCount: 4, bytes: 4000 });
+    expect(needsRedownload(offlineSets.entries.get('tst') ?? {})).toBe(false);
+    // Ce cas d'usage ne supprime rien : les anciennes images partent quand les cartes sont rechargées.
+    for (const url of anciennes) expect(images.stored.has(url)).toBe(true);
+  });
+
+  it('laisse l’extension « à retélécharger » si le nouveau téléchargement est incomplet', async () => {
+    const { keep, images, offlineSets } = setup();
+    const avant = new Date('2026-12-01T10:00:00Z');
+    await offlineSets.save({ set: 'tst', downloadedAt: avant, imageCount: 4, bytes: 400_000 });
+    images.failing.add('https://images.test/grid/2.webp');
+
+    await expect(keep('tst')).rejects.toBeInstanceOf(IncompleteDownloadError);
+
+    expect(offlineSets.entries.get('tst')).toEqual({
+      set: 'tst',
+      downloadedAt: avant,
+      imageCount: 4,
+      bytes: 400_000,
+    });
+    expect(needsRedownload(offlineSets.entries.get('tst') ?? {})).toBe(true);
+  });
+
+  it('refuse de garder des cartes d’un ancien format servies faute de réseau', async () => {
+    const images = new MemoryImageCache();
+    const offlineSets = new MemoryOfflineSetStore();
+    const keep = createKeepSetOffline({
+      loadSetCards: () =>
+        Promise.resolve({
+          cards: [card(1)],
+          fetchedAt: NOW,
+          source: 'stale-cache',
+          outdated: true,
+        }),
+      loadSymbols: () => Promise.resolve([]),
+      images,
+      offlineSets,
+      storage: fakeDeviceStorage(),
+      clock: { now: () => NOW },
+    });
+
+    await expect(keep('tst')).rejects.toThrow('Cartes à recharger');
+    // Rien n'est téléchargé ni enregistré : l'extension ne passe pas pour à jour.
+    expect(images.saved).toEqual([]);
+    expect(offlineSets.entries.size).toBe(0);
   });
 
   it('estime la taille quand le navigateur ne la donne pas', async () => {
@@ -91,7 +170,7 @@ describe('keepSetOffline', () => {
 
   it('signale les images manquantes sans enregistrer l’extension', async () => {
     const { keep, images, offlineSets } = setup();
-    images.failing.add('https://images.test/normal/2.jpg');
+    images.failing.add('https://images.test/grid/2.webp');
 
     const error = await keep('tst').catch((e: unknown) => e);
 

@@ -22,7 +22,7 @@ function memoryCaches() {
   return { caches: caches as unknown as CacheStorage, stores };
 }
 
-const IMAGE = 'https://cards.scryfall.io/small/front/fictive.jpg';
+const IMAGE = 'https://cards.scryfall.io/thumb/front/fictive.webp';
 
 /** File sans attente : les tests ne mesurent pas le débit ici (voir request-queue.test.ts). */
 const instantQueue = () => new RequestQueue(0, { now: () => 0, sleep: () => Promise.resolve() });
@@ -68,7 +68,7 @@ describe('CacheStorageImageCache', () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     const cache = new CacheStorageImageCache({ caches: memoryCaches().caches, fetch });
 
-    await expect(cache.save('https://exemple.test/image.jpg')).rejects.toThrow('refusée');
+    await expect(cache.save('https://exemple.test/image.webp')).rejects.toThrow('refusée');
     expect(fetch).not.toHaveBeenCalled();
   });
 

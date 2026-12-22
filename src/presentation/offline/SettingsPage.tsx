@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
+import { needsRedownload } from '../../domain/offline/offline-set';
 import { useOfflineStore, useServices, useSetsStore } from '../app/services';
 import { setAppearance, useAppearance, type Motion, type Theme } from '../app/appearance';
 import { formatBytes, formatShortDate } from '../format';
@@ -50,7 +51,10 @@ export function SettingsPage() {
                 <div>
                   <Link to={`/extensions/${entry.set}`}>{nameOf(entry.set)}</Link>
                   <p className="settings__meta">
-                    {formatBytes(entry.bytes)} · {entry.imageCount} images · le{' '}
+                    {needsRedownload(entry)
+                      ? // Gardée avant le passage aux images WebP : elle ne s'annonce plus complète.
+                        'Images à retélécharger (ouvre l’extension) · gardée le '
+                      : `${formatBytes(entry.bytes)} · ${String(entry.imageCount)} images · le `}
                     {formatShortDate(entry.downloadedAt)}
                   </p>
                 </div>

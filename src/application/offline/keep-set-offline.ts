@@ -1,6 +1,7 @@
 import {
   offlineImagesOf,
   ESTIMATED_IMAGE_BYTES,
+  OFFLINE_IMAGE_FORMAT,
   type OfflineProgress,
   type OfflineSet,
 } from '../../domain/offline/offline-set';
@@ -43,9 +44,12 @@ export interface KeepSetOfflineDependencies {
 }
 
 /**
- * Cas d'usage « garder une extension hors ligne » : ses cartes (cache d'abord), les images
- * `small` et `normal` de chacune, et les icônes de mana. Les images déjà gardées sont
- * sautées : relancer après une annulation ou une coupure reprend le téléchargement.
+ * Cas d'usage « garder une extension hors ligne » : ses cartes (cache d'abord), la vignette
+ * et l'image de chacune, et les icônes de mana. Les images déjà gardées sont sautées :
+ * relancer après une annulation ou une coupure reprend le téléchargement.
+ *
+ * C'est aussi lui qui remet à jour une extension gardée avant le passage aux images WebP :
+ * ses nouvelles images sont téléchargées, puis son entrée reçoit la version courante.
  */
 export function createKeepSetOffline(deps: KeepSetOfflineDependencies): KeepSetOffline {
   return async (setCode, { signal, onProgress } = {}) => {
@@ -53,7 +57,12 @@ export function createKeepSetOffline(deps: KeepSetOfflineDependencies): KeepSetO
     // Le navigateur peut refuser : on continue quand même.
     await deps.storage.persist().catch(() => false);
 
-    const { cards } = await deps.loadSetCards(code);
+    const { cards, outdated } = await deps.loadSetCards(code);
+    if (outdated) {
+      // Cartes d'un ancien format, servies faute de réseau : garder leurs images (des
+      // adresses que Scryfall retire) ferait passer l'extension pour à jour à tort.
+      throw new Error('Cartes à recharger avant de garder leurs images hors ligne');
+    }
     const images = offlineImagesOf(cards);
     const icons = (await deps.loadSymbols().catch(() => [])).map((s) => s.svgUri);
     const total = images.length + icons.length;
@@ -101,6 +110,7 @@ export function createKeepSetOffline(deps: KeepSetOfflineDependencies): KeepSetO
       downloadedAt: deps.clock.now(),
       imageCount: images.length,
       bytes,
+      imageFormat: OFFLINE_IMAGE_FORMAT,
     };
     await deps.offlineSets.save(entry);
     return entry;

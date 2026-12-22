@@ -22,9 +22,23 @@ export function toSetInfo(set: ScryfallSet): SetInfo {
   };
 }
 
-/** Convertit les adresses d'images de Scryfall. */
+/**
+ * Choisit les adresses d'images de Scryfall : les versions WebP d'abord, les anciennes
+ * clés JPEG en repli tant qu'elles existent (voir `imageUrisSchema`).
+ * - vignette : `thumb`, sinon `small` ;
+ * - carte : `grid`, sinon `jpeg`, sinon `normal` ;
+ * - illustration seule : `art`, sinon `art_crop`.
+ * Si l'une des deux tailles manque, l'autre la remplace (la même image entière, que le
+ * navigateur affiche à la taille voulue) ; sans aucune des deux, la carte est sans image.
+ */
 function toImages(uris: ScryfallCard['image_uris']): CardImages | undefined {
-  return uris && { small: uris.small, normal: uris.normal, artCrop: uris.art_crop };
+  if (!uris) return undefined;
+  const thumbnail = uris.thumb ?? uris.small;
+  const full = uris.grid ?? uris.jpeg ?? uris.normal;
+  const small = thumbnail ?? full;
+  const normal = full ?? thumbnail;
+  if (small === undefined || normal === undefined) return undefined;
+  return { small, normal, artCrop: uris.art ?? uris.art_crop };
 }
 
 function toFace(face: ScryfallCardFace): CardFace {
@@ -87,7 +101,8 @@ export function toCard(card: ScryfallCard): Card {
 
 /** Vrai si l'impression n'a pas de vraie image (pas encore scannée). */
 function lacksImage(card: ScryfallCard): boolean {
-  const noImage = !card.image_uris && !card.card_faces?.some((face) => face.image_uris);
+  const noImage =
+    !toImages(card.image_uris) && !card.card_faces?.some((face) => toImages(face.image_uris));
   return noImage || card.image_status === 'missing' || card.image_status === 'placeholder';
 }
 

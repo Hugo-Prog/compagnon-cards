@@ -2,28 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import {
   ESTIMATED_IMAGE_BYTES,
+  OFFLINE_IMAGE_FORMAT,
   estimateOfflineBytes,
+  needsRedownload,
   offlineImagesOf,
   totalOfflineBytes,
 } from './offline-set';
 
 const images = (name: string) => ({
-  small: `https://images.test/small/${name}.jpg`,
-  normal: `https://images.test/normal/${name}.jpg`,
-  artCrop: `https://images.test/art/${name}.jpg`,
+  small: `https://images.test/thumb/${name}.webp`,
+  normal: `https://images.test/grid/${name}.webp`,
+  artCrop: `https://images.test/art/${name}.webp`,
 });
 
 describe('offlineImagesOf', () => {
-  it('garde les images small et normal de chaque carte, jamais art_crop', () => {
+  it('garde la vignette et la carte de chaque carte, jamais l’illustration seule', () => {
     const cards = [
       makeCard({ id: 'a', images: images('a') }),
       makeCard({ id: 'b', images: images('b') }),
     ];
     expect(offlineImagesOf(cards)).toEqual([
-      { url: 'https://images.test/small/a.jpg', kind: 'small' },
-      { url: 'https://images.test/normal/a.jpg', kind: 'normal' },
-      { url: 'https://images.test/small/b.jpg', kind: 'small' },
-      { url: 'https://images.test/normal/b.jpg', kind: 'normal' },
+      { url: 'https://images.test/thumb/a.webp', kind: 'small' },
+      { url: 'https://images.test/grid/a.webp', kind: 'normal' },
+      { url: 'https://images.test/thumb/b.webp', kind: 'small' },
+      { url: 'https://images.test/grid/b.webp', kind: 'normal' },
     ]);
   });
 
@@ -36,10 +38,10 @@ describe('offlineImagesOf', () => {
       ],
     });
     expect(offlineImagesOf([card]).map((i) => i.url)).toEqual([
-      'https://images.test/small/recto.jpg',
-      'https://images.test/normal/recto.jpg',
-      'https://images.test/small/verso.jpg',
-      'https://images.test/normal/verso.jpg',
+      'https://images.test/thumb/recto.webp',
+      'https://images.test/grid/recto.webp',
+      'https://images.test/thumb/verso.webp',
+      'https://images.test/grid/verso.webp',
     ]);
   });
 
@@ -64,13 +66,25 @@ describe('estimateOfflineBytes', () => {
     );
   });
 
-  it('prévoit 25 à 40 Mo pour une extension de 300 cartes', () => {
+  it('prévoit 15 à 25 Mo d’images WebP pour une extension de 300 cartes', () => {
     const cards = Array.from({ length: 300 }, (_, i) =>
       makeCard({ id: `c${String(i)}`, images: images(String(i)) }),
     );
     const megaOctets = estimateOfflineBytes(cards) / 1_000_000;
-    expect(megaOctets).toBeGreaterThanOrEqual(25);
-    expect(megaOctets).toBeLessThanOrEqual(40);
+    expect(megaOctets).toBeGreaterThanOrEqual(15);
+    expect(megaOctets).toBeLessThanOrEqual(25);
+  });
+});
+
+describe('needsRedownload', () => {
+  it('une extension gardée avant les images WebP n’a pas de version : à retélécharger', () => {
+    expect(needsRedownload({})).toBe(true);
+    expect(needsRedownload({ imageFormat: undefined })).toBe(true);
+    expect(needsRedownload({ imageFormat: 1 })).toBe(true);
+  });
+
+  it('une extension gardée à la version courante est complète', () => {
+    expect(needsRedownload({ imageFormat: OFFLINE_IMAGE_FORMAT })).toBe(false);
   });
 });
 
