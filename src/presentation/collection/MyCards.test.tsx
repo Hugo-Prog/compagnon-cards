@@ -11,9 +11,9 @@ import { createSetsStore } from '../sets/sets-store';
 import { createCollectionStore } from './collection-store';
 
 const images = (n: string) => ({
-  small: `https://images.test/small/${n}.jpg`,
-  normal: `https://images.test/normal/${n}.jpg`,
-  artCrop: `https://images.test/art/${n}.jpg`,
+  small: `https://images.test/thumb/${n}.webp`,
+  normal: `https://images.test/grid/${n}.webp`,
+  artCrop: `https://images.test/art/${n}.webp`,
 });
 const ours = makeCard({
   id: 'ours',

@@ -1,16 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { EXTENSION, simulerScryfall } from './scryfall-simule.ts';
-
-/** Vrai si chaque image visible dans `main` est bien affichée. */
-async function imagesAffichees(page: Page, selecteur: string): Promise<boolean[]> {
-  return page.locator(selecteur).evaluateAll(async (images: HTMLImageElement[]) => {
-    for (const image of images) {
-      image.loading = 'eager';
-      await image.decode().catch(() => undefined);
-    }
-    return images.map((image) => image.naturalWidth > 0);
-  });
-}
+import { expect, test } from '@playwright/test';
+import { EXTENSION, imagesAffichees, simulerScryfall } from './scryfall-simule.ts';
 
 test('parcours : liste, galerie, fiche puis définition d’un mot-clé', async ({ page, context }) => {
   const erreurs: string[] = [];
@@ -62,6 +51,11 @@ test('garder une extension hors ligne, puis la consulter en mode avion', async (
   await expect(page.getByText(/Environ .* les images des 8 cartes/)).toBeVisible();
   await page.getByRole('button', { name: 'Garder hors ligne' }).click();
   await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
+
+  // L'extension porte les deux jeux d'images : seules les images WebP sont demandées.
+  const versions = new Set(imagesServies.map((url) => new URL(url).pathname.split('/')[1]));
+  expect([...versions].sort()).toEqual(['grid', 'thumb']);
+  expect(imagesServies.every((url) => new URL(url).pathname.endsWith('.webp'))).toBe(true);
 
   // Mode avion : plus de Scryfall simulé, plus de réseau du tout.
   await context.unrouteAll({ behavior: 'ignoreErrors' });

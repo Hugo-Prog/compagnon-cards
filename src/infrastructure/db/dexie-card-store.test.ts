@@ -32,6 +32,21 @@ describe('DexieCardStore', () => {
     expect(relu?.cards.map((c) => c.id)).toEqual(['a1']);
   });
 
+  it('relit toutes les cartes gardées, toutes extensions confondues', async () => {
+    const store = newStore();
+    const fetchedAt = new Date('2026-12-10T12:00:00Z');
+    expect(await store.readAll()).toEqual([]);
+
+    await store.write('aaa', { cards: [makeCard({ id: 'a1', set: 'aaa' })], fetchedAt });
+    await store.write('bbb', {
+      cards: [makeCard({ id: 'b1', set: 'bbb' }), makeCard({ id: 'x1', set: 'bbx' })],
+      fetchedAt,
+      bonusSets: ['bbx'],
+    });
+
+    expect((await store.readAll()).map((card) => card.id).sort()).toEqual(['a1', 'b1', 'x1']);
+  });
+
   it('remplace les cartes de l’extension sans toucher aux autres', async () => {
     const store = newStore();
     const date = new Date();

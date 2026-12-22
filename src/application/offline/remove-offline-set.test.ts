@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import { MemoryImageCache, MemoryOfflineSetStore } from '../../test/offline-fakes';
 import type { CardStore } from '../ports/card-store';
@@ -19,6 +19,7 @@ describe('removeOfflineSet', () => {
     const cardStore: CardStore = {
       read: (code) => Promise.resolve(code === 'tst' ? { cards: [kept], fetchedAt: NOW } : null),
       write: () => Promise.resolve(),
+      readAll: () => Promise.resolve([kept]),
     };
 
     await createRemoveOfflineSet({ cardStore, images, offlineSets })('TST');
@@ -33,9 +34,56 @@ describe('removeOfflineSet', () => {
     const cardStore: CardStore = {
       read: () => Promise.resolve(null),
       write: () => Promise.resolve(),
+      readAll: () => Promise.resolve([]),
     };
 
     await createRemoveOfflineSet({ cardStore, images: new MemoryImageCache(), offlineSets })('tst');
+
+    expect(offlineSets.entries.size).toBe(0);
+  });
+
+  it('supprime aussi les images d’un ancien format que les cartes ne désignent plus', async () => {
+    // Cartes déjà rechargées en WebP ; les images JPEG d'avant sont restées dans le cache.
+    const images = new MemoryImageCache();
+    const kept = makeCard();
+    const anciennes = ['https://example.test/small/1.jpg', 'https://example.test/normal/1.jpg'];
+    for (const url of [kept.images?.small, kept.images?.normal, ...anciennes]) {
+      if (url) images.stored.set(url, { bytes: 1 });
+    }
+    const offlineSets = new MemoryOfflineSetStore();
+    await offlineSets.save({ set: 'tst', downloadedAt: NOW, imageCount: 2, bytes: 2 });
+    const cardStore: CardStore = {
+      read: () => Promise.resolve({ cards: [kept], fetchedAt: NOW }),
+      write: () => Promise.resolve(),
+      readAll: () => Promise.resolve([kept]),
+    };
+    // Le balayage est appelé une fois l'extension retirée ; ici, il vide les images restantes.
+    const removeUnusedImages = vi.fn(async () => {
+      expect(offlineSets.entries.size).toBe(0);
+      await images.remove(anciennes);
+    });
+
+    await createRemoveOfflineSet({ cardStore, images, offlineSets, removeUnusedImages })('tst');
+
+    expect(removeUnusedImages).toHaveBeenCalledOnce();
+    expect([...images.stored.keys()]).toEqual([]);
+  });
+
+  it('un balayage en échec n’empêche pas de retirer l’extension', async () => {
+    const offlineSets = new MemoryOfflineSetStore();
+    await offlineSets.save({ set: 'tst', downloadedAt: NOW, imageCount: 2, bytes: 2 });
+    const cardStore: CardStore = {
+      read: () => Promise.resolve(null),
+      write: () => Promise.resolve(),
+      readAll: () => Promise.resolve([]),
+    };
+
+    await createRemoveOfflineSet({
+      cardStore,
+      images: new MemoryImageCache(),
+      offlineSets,
+      removeUnusedImages: () => Promise.reject(new Error('Cache Storage indisponible')),
+    })('tst');
 
     expect(offlineSets.entries.size).toBe(0);
   });

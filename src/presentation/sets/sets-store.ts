@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import type { LoadSets, SetsSource } from '../../application/sets/load-sets';
+import { mustRetryLater } from '../../application/shared/retry-later';
 import type { SetInfo } from '../../domain/sets/set-info';
 
 export type SetsStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -23,6 +24,13 @@ export const LOAD_ERROR_MESSAGE =
   'Impossible de charger la liste des extensions. Vérifie ta connexion, puis réessaie.';
 
 /**
+ * Les appels à Scryfall sont à l'arrêt (réponse « trop de requêtes », ou aucune réponse alors
+ * que l'appareil est connecté) : réessayer tout de suite n'enverrait rien, il faut patienter.
+ */
+export const LOAD_BUSY_MESSAGE =
+  'Scryfall, la source des extensions, ne répond pas ou demande de ralentir. Patiente une minute, puis réessaie. Si cela dure, vérifie ta connexion.';
+
+/**
  * Store Zustand de l'écran des extensions. Il reçoit le cas d'usage en paramètre :
  * la présentation ne sait pas d'où viennent les données.
  */
@@ -44,8 +52,11 @@ export function createSetsStore(loadSets: LoadSets) {
       try {
         const { sets, fetchedAt, source } = await loadSets();
         set({ status: 'ready', sets, fetchedAt, source });
-      } catch {
-        set({ status: 'error', errorMessage: LOAD_ERROR_MESSAGE });
+      } catch (error) {
+        set({
+          status: 'error',
+          errorMessage: mustRetryLater(error) ? LOAD_BUSY_MESSAGE : LOAD_ERROR_MESSAGE,
+        });
       }
     },
 

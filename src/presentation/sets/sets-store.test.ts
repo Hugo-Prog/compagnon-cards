@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LoadSetsResult } from '../../application/sets/load-sets';
 import { makeSet } from '../../test/fixtures';
-import { createSetsStore, LOAD_ERROR_MESSAGE } from './sets-store';
+import { createSetsStore, LOAD_BUSY_MESSAGE, LOAD_ERROR_MESSAGE } from './sets-store';
 
 const resultat: LoadSetsResult = {
   sets: [makeSet()],
@@ -27,6 +27,15 @@ describe('createSetsStore', () => {
     const store = createSetsStore(() => Promise.reject(new Error('technique')));
     await store.getState().load();
     expect(store.getState()).toMatchObject({ status: 'error', errorMessage: LOAD_ERROR_MESSAGE });
+  });
+
+  it('dit de patienter quand Scryfall répond « trop de requêtes »', async () => {
+    const tropDeRequetes = Object.assign(new Error('Scryfall demande de ralentir'), {
+      status: 429,
+    });
+    const store = createSetsStore(() => Promise.reject(tropDeRequetes));
+    await store.getState().load();
+    expect(store.getState()).toMatchObject({ status: 'error', errorMessage: LOAD_BUSY_MESSAGE });
   });
 
   it('ignore un second chargement pendant le premier', async () => {
