@@ -1,0 +1,373 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ORDINATEUR } from './outils.ts';
+import {
+  allerJusquA,
+  attendreLAppui,
+  attendreLaCartePosee,
+  carteRevelee,
+  carteSuivante,
+  contrasteDuTexte,
+  ecart,
+  lireLesPixels,
+  ouvrirJusquALaPile,
+  revelation,
+  traitSurSonFond,
+} from './ouverture-outils.ts';
+import { simulerScryfall } from './scryfall-simule.ts';
+
+/*
+ * Les effets de rareté autour de la carte révélée en grand, regardés tels qu'ils sont peints :
+ * ils ne gênent la lecture d'aucun texte (thème clair compris), ne sortent pas de l'écran, et
+ * le filet d'une carte fait bien le tour de la carte, pile restante comprise. Et la première
+ * carte n'arrive jamais vide : son image est demandée avant qu'on touche la pile.
+ */
+
+/** Le thème clair de l'appli (Parchemin), quelle que soit l'extension. */
+async function passerEnThemeClair(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'compagnon-cards.apparence',
+      JSON.stringify({ mode: 'clair', ambiance: 'classique' }),
+    );
+  });
+}
+
+/** Les textes de l'écran de révélation, ceux qui doivent rester lisibles quoi qu'il arrive. */
+const textes = (page: Page) => ({
+  'le titre': page.locator('.scelle__titre'),
+  '« Résumé »': page.locator('.scelle__passer'),
+  '« Simulation approximative »': page.locator('.scelle__simulation .badge-simulation'),
+  'la place de la carte': page.locator('.revelation__position'),
+  'l’aide': page.locator('.revelation__aide'),
+  '« Contenu de fan non officiel »': page.locator('.scelle__mention'),
+});
+
+async function contrastes(page: Page): Promise<Record<string, number>> {
+  const sortie: Record<string, number> = {};
+  for (const [nom, texte] of Object.entries(textes(page)))
+    sortie[nom] = await contrasteDuTexte(page, texte);
+  return sortie;
+}
+
+/**
+ * Une mythique en thème clair : le voile sombre et les rayons restent derrière la carte, sans
+ * passer sous les textes. Chaque texte garde le contraste qu'il a devant une carte commune, et
+ * le libellé « Mythique » se lit sur le fond clair.
+ */
+async function verifierLaMythiqueEnClair(page: Page) {
+  await passerEnThemeClair(page);
+  const pile = await ouvrirJusquALaPile(page);
+  await pile.click();
+  // La référence : une carte sans effet de scène (commune ou peu commune), ici la première.
+  await attendreLaCartePosee(page);
+  await expect(revelation(page).locator('.fx-rev-scene')).toHaveCount(0);
+  const reference = await contrastes(page);
+  // La mythique est révélée en dernier.
+  while ((await revelation(page).locator('.revelation__reste').count()) > 0)
+    await carteSuivante(page);
+  await expect(revelation(page)).toHaveAttribute('data-palier', 'mythique');
+  await expect(revelation(page).locator('.fx-rev-voile')).toHaveCount(1);
+  await attendreLaCartePosee(page);
+  const mesures = await contrastes(page);
+  for (const [nom, contraste] of Object.entries(mesures)) {
+    expect(contraste, `${nom} : aussi lisible que devant une carte commune`).toBeGreaterThan(
+      (reference[nom] ?? 0) * 0.8,
+    );
+  }
+  for (const nom of ['le titre', '« Contenu de fan non officiel »', 'l’aide'])
+    expect(mesures[nom], `${nom} : contraste suffisant`).toBeGreaterThan(4.5);
+  // Le libellé de rareté, en grandes lettres : au moins 3 pour 1 sur le fond clair.
+  const libelle = revelation(page).locator('.revelation__rarete');
+  await expect(libelle).toHaveText(/^Mythique/);
+  expect(await contrasteDuTexte(page, libelle)).toBeGreaterThan(3);
+}
+
+test('Mythique en thème clair, téléphone : les textes et les mentions restent lisibles', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context, { mythiques: true });
+  await verifierLaMythiqueEnClair(page);
+});
+
+test.describe('Mythique en thème clair, ordinateur', () => {
+  // Densité 2 : les petits textes ont des lettres pleines, leur contraste se mesure bien.
+  test.use({ ...ORDINATEUR, deviceScaleFactor: 2 });
+
+  test('les textes et les mentions restent lisibles', async ({ page, context }) => {
+    await simulerScryfall(context, { mythiques: true });
+    await verifierLaMythiqueEnClair(page);
+  });
+});
+
+interface Boite {
+  nom: string;
+  x: number;
+  y: number;
+  largeur: number;
+  hauteur: number;
+}
+
+/**
+ * Les éclats d'une carte brillante sont tous à l'écran, à côté de la carte : aucun ne tombe sur
+ * un texte, ni ne se cache derrière la carte ou la pile restante.
+ */
+async function verifierLesEclats(page: Page) {
+  await allerJusquA(page, '.revelation .fx-rev-eclat');
+  await attendreLaCartePosee(page);
+  const mesure = await page.evaluate(() => {
+    const boite = (nom: string, r: DOMRect) => ({
+      nom,
+      x: r.x,
+      y: r.y,
+      largeur: r.width,
+      hauteur: r.height,
+    });
+    const lettres = (element: Element) => {
+      const texte = document.createRange();
+      texte.selectNodeContents(element);
+      return texte.getBoundingClientRect();
+    };
+    // Un éclat scintille (il grossit et rétrécit) : sa place est celle de sa taille entière.
+    const eclats = [...document.querySelectorAll<HTMLElement>('.revelation .fx-rev-eclat')]
+      .filter((e) => getComputedStyle(e).display !== 'none')
+      .map((e, i) => {
+        const r = e.getBoundingClientRect();
+        const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2];
+        return boite(
+          `éclat ${String(i + 1)}`,
+          new DOMRect(
+            cx - e.offsetWidth / 2,
+            cy - e.offsetHeight / 2,
+            e.offsetWidth,
+            e.offsetHeight,
+          ),
+        );
+      });
+    const obstacles = [
+      ...[
+        '.scelle__retour',
+        '.scelle__titre',
+        '.scelle__passer',
+        '.badge-simulation',
+        '.revelation__rarete',
+        '.revelation__position',
+        '.revelation__aide',
+        '.scelle__mention',
+      ].flatMap((s) => {
+        const e = document.querySelector(s);
+        return e ? [boite(s, lettres(e))] : [];
+      }),
+      ...[
+        '.revelation__carte',
+        '.revelation__reste-compte',
+        '.revelation__faces',
+        '.revelation__points',
+        '.revelation__reste .paquet__carte',
+      ].flatMap((s) =>
+        [...document.querySelectorAll(s)].map((e) => boite(s, e.getBoundingClientRect())),
+      ),
+    ];
+    return { eclats, obstacles, fenetre: { largeur: innerWidth, hauteur: innerHeight } };
+  });
+  expect(mesure.eclats.length, 'des éclats sont affichés').toBeGreaterThanOrEqual(3);
+  const croise = (a: Boite, b: Boite) =>
+    a.x < b.x + b.largeur &&
+    b.x < a.x + a.largeur &&
+    a.y < b.y + b.hauteur &&
+    b.y < a.y + a.hauteur;
+  for (const eclat of mesure.eclats) {
+    expect(eclat.x, `${eclat.nom} : bord gauche à l’écran`).toBeGreaterThanOrEqual(0);
+    expect(eclat.y, `${eclat.nom} : bord haut à l’écran`).toBeGreaterThanOrEqual(0);
+    expect(eclat.x + eclat.largeur, `${eclat.nom} : bord droit à l’écran`).toBeLessThanOrEqual(
+      mesure.fenetre.largeur,
+    );
+    expect(eclat.y + eclat.hauteur, `${eclat.nom} : bord bas à l’écran`).toBeLessThanOrEqual(
+      mesure.fenetre.hauteur,
+    );
+    for (const obstacle of mesure.obstacles)
+      expect(croise(eclat, obstacle), `${eclat.nom} ne croise pas ${obstacle.nom}`).toBe(false);
+  }
+}
+
+for (const [nom, format] of Object.entries({
+  'téléphone (390 × 844)': {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  },
+  'téléphone court (360 × 640)': {
+    viewport: { width: 360, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+  },
+  'téléphone couché (844 × 390)': {
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+  },
+  'ordinateur (1440 × 900)': ORDINATEUR,
+  'écran 2K (2560 × 1300)': { ...ORDINATEUR, viewport: { width: 2560, height: 1300 } },
+})) {
+  test.describe(`Carte brillante, ${nom}`, () => {
+    test.use(format);
+
+    test('les éclats restent à l’écran, hors des textes, de la carte et de la pile', async ({
+      page,
+      context,
+    }) => {
+      await simulerScryfall(context);
+      await ouvrirJusquALaPile(page).then((pile) => pile.click());
+      await verifierLesEclats(page);
+    });
+  });
+}
+
+const proche = (a: readonly number[], b: readonly number[], ecart: number) =>
+  a.every((canal, i) => Math.abs(canal - (b[i] ?? 0)) <= ecart);
+
+for (const theme of ['sombre', 'clair'] as const) {
+  test(`Téléphone, thème ${theme} : le filet de rareté fait le tour de la carte, par-dessus la pile restante`, async ({
+    page,
+    context,
+  }) => {
+    await simulerScryfall(context);
+    if (theme === 'clair') await passerEnThemeClair(page);
+    await ouvrirJusquALaPile(page).then((pile) => pile.click());
+    // Une peu commune (ni brillante ni rare : le filet seul), avec des cartes encore en pile.
+    await allerJusquA(
+      page,
+      '.revelation[data-palier="peu-commune"]:not(:has(.fx-rev-arc)):has(.revelation__reste)',
+    );
+    await attendreLaCartePosee(page);
+    // Le halo respire : on l'arrête pour comparer des couleurs.
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.pause();
+    });
+    const carte = await carteRevelee(page).boundingBox();
+    if (!carte) throw new Error('carte absente');
+    // Trois bandes de 6 px juste hors de la carte, en travers du filet : à gauche, la page est
+    // derrière lui ; en haut et à droite, la pile restante.
+    const large = 6;
+    const bandes = {
+      gauche: [
+        {
+          x: Math.floor(carte.x) - large,
+          y: carte.y + carte.height * 0.3,
+          width: large,
+          height: 1,
+        },
+        'debut',
+      ],
+      haut: [
+        { x: carte.x + carte.width * 0.6, y: Math.floor(carte.y) - large, width: 1, height: large },
+        'debut',
+      ],
+      droite: [
+        {
+          x: Math.ceil(carte.x + carte.width),
+          y: carte.y + carte.height * 0.3,
+          width: large,
+          height: 1,
+        },
+        'fin',
+      ],
+    } as const;
+    for (const [cote, [zone, loin]] of Object.entries(bandes)) {
+      const { trait, fond } = await traitSurSonFond(page, zone, loin);
+      // Le filet se détache de ce qui est derrière lui : de la page comme des dos de la pile,
+      // sur fond sombre comme sur fond clair.
+      expect(
+        ecart(trait, fond),
+        `filet ${cote} (${trait.join(' ')}) sur son fond (${fond.join(' ')})`,
+      ).toBeGreaterThan(75);
+      // Sur fond sombre, le filet argenté est clair ; le dos des cartes de la pile est sombre.
+      if (theme === 'sombre')
+        expect(Math.min(...trait), `filet ${cote} : ${trait.join(' ')}`).toBeGreaterThan(110);
+    }
+    // Et rien n'est posé sur la carte : ni le filet ni le halo ne sont dans son bouton.
+    await expect(carteRevelee(page).locator('[class*="fx-rev"]')).toHaveCount(0);
+  });
+}
+
+test('La première carte : son image est demandée avant qu’on touche la pile, et la carte n’est jamais transparente', async ({
+  page,
+  context,
+}) => {
+  const imagesServies = await simulerScryfall(context);
+  // Un réseau lent pour les images des cartes : 1,5 s chacune.
+  const demandees: string[] = [];
+  await context.route('https://cards.scryfall.io/**', async (route) => {
+    demandees.push(route.request().url());
+    await new Promise((fin) => setTimeout(fin, 1500));
+    await route.fallback();
+  });
+  const pile = await ouvrirJusquALaPile(page);
+  // Devant la pile, l'image de la première carte est déjà en route (une seule : pas tout le
+  // booster), en grand format.
+  await expect
+    .poll(() => demandees.filter((url) => /\/(large|normal)\//.test(url)).length)
+    .toBeGreaterThan(0);
+  const avant = demandees.filter((url) => /\/(large|normal)\//.test(url));
+  expect(avant).toHaveLength(1);
+  await pile.click();
+  const image = revelation(page).locator('.carte-image');
+  await expect(image).toBeVisible();
+  // Tant que l'image n'est pas arrivée, la carte retournée est opaque : on ne voit pas la
+  // pile restante à travers elle.
+  await attendreLaCartePosee(page);
+  const carte = await carteRevelee(page).boundingBox();
+  if (!carte) throw new Error('carte absente');
+  if (!(await image.evaluate((img) => (img as HTMLImageElement).complete))) {
+    const fond = await page
+      .locator('.carte3d__recto')
+      .evaluate((recto) => getComputedStyle(recto).backgroundColor);
+    expect(fond).toMatch(/^rgb\(/);
+    const { points } = await lireLesPixels(page, {
+      x: carte.x + carte.width * 0.25,
+      y: carte.y + carte.height * 0.1,
+      width: carte.width * 0.5,
+      height: 4,
+    });
+    const [premier] = points;
+    if (!premier) throw new Error('capture vide');
+    // Une surface unie : ni le dos ni les rayures d'une carte de la pile.
+    expect(points.every((p) => proche(p, premier, 6))).toBe(true);
+  }
+  // L'image affichée est bien celle qui avait été demandée d'avance.
+  await expect(image).toHaveJSProperty('complete', true);
+  const affichee = await image.evaluate((img) => (img as HTMLImageElement).currentSrc);
+  expect(avant).toContain(affichee);
+  expect(imagesServies).toContain(affichee);
+  // Ensuite, comme avant : l'image de la carte suivante se charge pendant qu'on regarde.
+  await attendreLAppui(page);
+  await expect
+    .poll(() => demandees.filter((url) => /\/(large|normal)\//.test(url)).length)
+    .toBeGreaterThan(1);
+});
+
+test('Le dos dessiné « CC » : les lettres sont au centre de leur médaillon', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // Sans image de dos (hors ligne, carte sans dos connu), l'appli dessine le sien.
+  await context.route('https://backs.scryfall.io/**', (route) => route.abort());
+  await ouvrirJusquALaPile(page);
+  const dos = page.locator('.pile__cartes .paquet__carte:last-child .dos__dessin');
+  await expect(dos).toBeVisible();
+  const carte = await dos.boundingBox();
+  const lettres = await dos.locator('span').boundingBox();
+  if (!carte || !lettres) throw new Error('dos dessiné absent');
+  // Le médaillon, lu sur une colonne de points à gauche des lettres : là où la couleur change
+  // du fond rayé au disque uni.
+  const x = lettres.x - (lettres.x - carte.x) * 0.15;
+  const colonne = await lireLesPixels(page, { x, y: carte.y, width: 1, height: carte.height });
+  const lignes = colonne.points.filter((_, i) => i % colonne.largeur === 0);
+  const disque = lignes.map((p) => proche(p, [44, 53, 102], 8));
+  const [debut, fin] = [disque.indexOf(true), disque.lastIndexOf(true)];
+  expect(debut, 'le médaillon est visible').toBeGreaterThan(0);
+  const centreDisque = (debut + fin) / 2 / lignes.length;
+  const centreLettres = (lettres.y + lettres.height / 2 - carte.y) / carte.height;
+  expect(Math.abs(centreDisque - centreLettres)).toBeLessThan(0.015);
+});
