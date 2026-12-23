@@ -50,11 +50,39 @@ async function contrastes(page: Page): Promise<Record<string, number>> {
 }
 
 /**
- * Une mythique en thème clair : le voile sombre et les rayons restent derrière la carte, sans
- * passer sous les textes. Chaque texte garde le contraste qu'il a devant une carte commune, et
- * le libellé « Mythique » se lit sur le fond clair.
+ * Arrête les effets qui tournent sans fin au pire instant pour la lecture : le halo au plus
+ * large de sa lueur (il respire en 2 s, après 0,3 s d'attente), les rayons à l'instant donné de
+ * leur tour. Une mesure prise au vol dépendrait de l'instant où elle tombe.
  */
-async function verifierLaMythiqueEnClair(page: Page) {
+async function figerLesEffets(page: Page, instantDesRayons: number) {
+  await page.evaluate((instant) => {
+    for (const animation of document.getAnimations()) {
+      if (!(animation instanceof CSSAnimation)) continue;
+      if (animation.animationName === 'rev-tourne') {
+        animation.pause();
+        animation.currentTime = instant;
+      }
+      if (animation.animationName.startsWith('rev-halo-')) {
+        animation.pause();
+        animation.currentTime = 1300;
+      }
+    }
+  }, instantDesRayons);
+}
+
+/** Le dessin des rayons d'une mythique revient tous les 16 degrés : 6 s le tour, 267 ms. */
+const INSTANTS_DES_RAYONS = [0, 67, 133, 200];
+
+/**
+ * Une mythique en thème clair : le voile sombre, les rayons et la lueur du halo restent dans
+ * la scène, derrière la carte, sans passer sous les textes. Chaque texte garde, à chaque
+ * instant, le contraste qu'il a devant une carte commune, et le libellé « Mythique » se lit sur
+ * le fond clair. `seuils` : les textes dont on vérifie aussi le contraste en valeur.
+ */
+async function verifierLaMythiqueEnClair(
+  page: Page,
+  seuils = ['le titre', '« Contenu de fan non officiel »', 'l’aide'],
+) {
   await passerEnThemeClair(page);
   const pile = await ouvrirJusquALaPile(page);
   await pile.click();
@@ -67,15 +95,20 @@ async function verifierLaMythiqueEnClair(page: Page) {
     await carteSuivante(page);
   await expect(revelation(page)).toHaveAttribute('data-palier', 'mythique');
   await expect(revelation(page).locator('.fx-rev-voile')).toHaveCount(1);
+  await expect(revelation(page).locator('.fx-rev-rayons')).toHaveCount(1);
   await attendreLaCartePosee(page);
-  const mesures = await contrastes(page);
-  for (const [nom, contraste] of Object.entries(mesures)) {
-    expect(contraste, `${nom} : aussi lisible que devant une carte commune`).toBeGreaterThan(
-      (reference[nom] ?? 0) * 0.8,
-    );
+  for (const instant of INSTANTS_DES_RAYONS) {
+    await figerLesEffets(page, instant);
+    const mesures = await contrastes(page);
+    for (const [nom, contraste] of Object.entries(mesures)) {
+      expect(
+        contraste,
+        `${nom} : aussi lisible que devant une carte commune (rayons à ${String(instant)} ms)`,
+      ).toBeGreaterThan((reference[nom] ?? 0) * 0.95);
+    }
+    for (const nom of seuils)
+      expect(mesures[nom], `${nom} : contraste suffisant`).toBeGreaterThan(4.5);
   }
-  for (const nom of ['le titre', '« Contenu de fan non officiel »', 'l’aide'])
-    expect(mesures[nom], `${nom} : contraste suffisant`).toBeGreaterThan(4.5);
   // Le libellé de rareté, en grandes lettres : au moins 3 pour 1 sur le fond clair.
   const libelle = revelation(page).locator('.revelation__rarete');
   await expect(libelle).toHaveText(/^Mythique/);
@@ -97,6 +130,17 @@ test.describe('Mythique en thème clair, ordinateur', () => {
   test('les textes et les mentions restent lisibles', async ({ page, context }) => {
     await simulerScryfall(context, { mythiques: true });
     await verifierLaMythiqueEnClair(page);
+  });
+});
+
+test.describe('Mythique en thème clair, téléphone couché', () => {
+  // La rareté à gauche de la carte, l'aide à droite, la mention juste sous la scène.
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test('les textes et les mentions restent lisibles', async ({ page, context }) => {
+    await simulerScryfall(context, { mythiques: true });
+    // La mention, en très petites lettres à cette densité, se compare à la carte commune.
+    await verifierLaMythiqueEnClair(page, ['le titre', 'l’aide']);
   });
 });
 

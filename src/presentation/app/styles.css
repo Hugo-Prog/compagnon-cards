@@ -8971,6 +8971,14 @@ html:has(.fond-ecran) {
   color: var(--texte-doux);
 }
 
+/* La largeur de la scène, lue par les effets posés autour de la carte : une longueur, calculée
+   là où elle est écrite (`.revelation__place`) et transmise en pixels à ce qu'elle contient. */
+@property --scene-l {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* La scène mesure la place libre entre le titre et le pied : la carte s'y ajuste. */
 .revelation__scene {
   position: relative;
@@ -8982,8 +8990,9 @@ html:has(.fond-ecran) {
   container-type: size;
 }
 
-/* Les rayons et l'éclair d'une rare dépassent de la scène, derrière le reste de l'écran (qui,
-   lui, ne laisse rien sortir) : l'en-tête, le badge, le pied et la mention passent devant. */
+/* L'éclair d'une rare, le temps d'un éclat, dépasse de la scène, derrière le reste de l'écran
+   (qui, lui, ne laisse rien sortir) : l'en-tête, le badge, le pied et la mention passent
+   devant. Les rayons et la lueur du halo, qui durent, restent dans la scène (`.fx-rev`). */
 .scelle--revelation .scelle__entete,
 .scelle--revelation .scelle__simulation,
 .scelle--revelation .scelle__mention,
@@ -8999,12 +9008,17 @@ html:has(.fond-ecran) {
   --haut: calc(2rem + 7cqh);
   --bas: 0.75rem;
   --carte-l: max(7rem, min(87cqw, calc(min(100cqh - var(--haut) - var(--bas), 72dvh) * 63 / 88)));
+  /* La marge de droite, en part de la largeur de la carte, et la largeur de la scène, mesurée
+     ici (`@property` : une longueur, transmise telle quelle) : les rayons d'une rare s'arrêtent
+     aux bords de la scène. */
+  --part-pile: 0.075;
+  --scene-l: 100cqw;
 
   position: relative;
   z-index: 1;
   width: var(--carte-l);
   aspect-ratio: 63 / 88;
-  margin: var(--haut) calc(var(--carte-l) * 0.075) var(--bas) 0;
+  margin: var(--haut) calc(var(--carte-l) * var(--part-pile)) var(--bas) 0;
   container-type: inline-size;
 }
 
@@ -9244,8 +9258,7 @@ html:has(.fond-ecran) {
   .revelation__place {
     --haut: 0.75rem;
     --carte-l: max(7rem, min(40cqw, calc(min(100cqh - var(--haut) - var(--bas), 72dvh) * 63 / 88)));
-
-    margin-right: 0;
+    --part-pile: 0;
   }
 
   .revelation--deux-faces .revelation__place {
@@ -9680,25 +9693,90 @@ html:has(.fond-ecran) {
     rev-filet-mythique 2s ease-in-out 0.3s infinite;
 }
 
-/* Les rayons, derrière la carte : un cône de lumière qui tourne, fondu vers l'extérieur. */
+/* Les rayons, derrière la carte : un cône de lumière qui tourne, fondu vers l'extérieur. Le
+   dessin tourne dans un pseudo-élément ; le masque, lui, ne tourne pas : il peut ainsi suivre
+   les bords de la scène (plus bas). */
 .fx-rev-rayons {
+  --rayons: repeating-conic-gradient(rgb(242 193 78 / 55%) 0 7deg, transparent 7deg 18deg);
+  --tour: 9s;
+
   inset: -30% -55%;
   z-index: 0;
-  border-radius: 50%;
-  background: repeating-conic-gradient(rgb(242 193 78 / 55%) 0 7deg, transparent 7deg 18deg);
   mask-image: radial-gradient(circle, rgb(0 0 0) 18%, transparent 62%);
-  animation:
-    rev-apparait 0.5s ease 0.3s both,
-    rev-tourne 9s linear infinite;
+  animation: rev-apparait 0.5s ease 0.3s both;
+}
+
+.fx-rev-rayons::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: var(--rayons);
+  border-radius: 50%;
+  animation: rev-tourne var(--tour) linear infinite;
 }
 
 .fx-rev--mythique .fx-rev-rayons {
-  background: repeating-conic-gradient(
+  --rayons: repeating-conic-gradient(
     rgb(255 110 50 / 70%) 0 6deg,
     rgb(255 200 90 / 25%) 6deg 9deg,
     transparent 9deg 16deg
   );
-  animation-duration: 0.5s, 6s;
+  --tour: 6s;
+}
+
+/* En grand, les rayons et la lueur du halo restent dans la scène : ils s'éteignent à ses quatre
+   bords, en un rem. Tous les textes sont autour de la scène (la rareté et la place de la
+   carte, les points et l'aide, la mention ; à gauche et à droite sur un téléphone couché) :
+   ni rayon ni lueur ne passe plus derrière eux, ils gardent leur contraste à chaque instant,
+   dans les deux thèmes. Le masque est un rectangle de la taille de la scène (`--scene-l` de
+   large, `100cqh` de haut), posé sur elle depuis la carte : la carte et ses marges y sont
+   centrées, `--scene-haut` et `--scene-gauche` disent où sont ses bords, comptés du coin de la
+   carte. Le filet de la rareté, au ras de la carte, n'est pas masqué (`.fx-rev-filet`). */
+.revelation__place .fx-rev {
+  --scene-haut: calc(50cqh + (var(--haut) - var(--bas)) / 2 - 100cqw * 44 / 63);
+  --scene-gauche: calc(var(--scene-l) / 2 - 50cqw * (1 + var(--part-pile)));
+  --fenetre-haut: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(0 0 0) 1rem,
+    rgb(0 0 0) calc(100% - 1rem),
+    transparent
+  );
+  --fenetre-large: linear-gradient(
+    to right,
+    transparent,
+    rgb(0 0 0) 1rem,
+    rgb(0 0 0) calc(100% - 1rem),
+    transparent
+  );
+}
+
+.revelation__place .fx-rev-halo {
+  mask-image: var(--fenetre-haut), var(--fenetre-large);
+  mask-position: calc(0px - var(--scene-gauche)) calc(0px - var(--scene-haut));
+  mask-clip: no-clip;
+  mask-repeat: no-repeat;
+  mask-size: var(--scene-l) 100cqh;
+  mask-composite: intersect;
+}
+
+/* Les rayons dépassent de la carte de 55 % de sa largeur et de 30 % de sa hauteur. */
+.revelation__place .fx-rev-rayons {
+  --fenetre: calc(55cqw - var(--scene-gauche)) calc(100cqw * 26.4 / 63 - var(--scene-haut));
+
+  mask-image:
+    radial-gradient(circle, rgb(0 0 0) 18%, transparent 62%), var(--fenetre-haut),
+    var(--fenetre-large);
+  mask-position:
+    0 0,
+    var(--fenetre),
+    var(--fenetre);
+  mask-repeat: no-repeat;
+  mask-size:
+    auto,
+    var(--scene-l) 100cqh,
+    var(--scene-l) 100cqh;
+  mask-composite: intersect;
 }
 
 /* Le liseré arc-en-ciel d'une brillante : un dégradé qui tourne, derrière la carte. */
@@ -10405,6 +10483,10 @@ html:has(.fond-ecran) {
   box-shadow:
     0 0 0 2px rgb(255 122 60),
     0 0 28px 8px rgb(255 90 40 / 70%);
+}
+
+.scelle--fondu .fx-rev-rayons::before {
+  animation: none;
 }
 
 .scelle--fondu .fx-rev-eclair,
