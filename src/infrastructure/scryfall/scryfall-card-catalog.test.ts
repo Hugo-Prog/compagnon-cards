@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  CARDS_FORMAT,
-  EmptySetError,
-  createLoadSetCards,
-} from '../../application/cards/load-set-cards';
+import { CARDS_FORMAT, createLoadSetCards } from '../../application/cards/load-set-cards';
 import type { CachedCards } from '../../application/ports/card-store';
 import { makeCard } from '../../test/fixtures';
 import {
@@ -509,11 +505,13 @@ describe('ScryfallCardCatalog', () => {
 });
 
 /**
- * Scryfall change la forme de ses fiches : le schéma refuse chaque carte, le catalogue les
- * ignore une à une et rend une liste vide, sans erreur. Le cas d'usage ne doit ni garder ce
- * vide 7 jours, ni le mettre à la place des cartes de l'appareil.
+ * Deux façons de ne garder aucune carte, que le catalogue ne confond pas. Scryfall change la
+ * forme de ses fiches : le schéma les refuse une à une, et ce n'est pas une extension vide mais
+ * une réponse illisible, donc une erreur ; le cas d'usage ne garde rien et ne touche pas aux
+ * cartes de l'appareil. Scryfall ne trouve rien (deux réponses 404) : l'extension est vide, et
+ * cette liste vide se garde 7 jours comme une autre.
  */
-describe('fiches toutes refusées par le schéma (changement de format chez Scryfall)', () => {
+describe('aucune carte gardée : fiches toutes refusées, ou extension sans carte', () => {
   const maintenant = new Date('2026-12-23T10:00:00Z');
   const ilYaHuitJours = new Date(maintenant.getTime() - 8 * 24 * 60 * 60 * 1000);
   // La forme d'une fiche que le schéma ne connaît pas : l'identifiant a changé de nom.
@@ -521,12 +519,13 @@ describe('fiches toutes refusées par le schéma (changement de format chez Scry
     const { id, ...reste } = fakeScryfallCard({ collector_number: String(n) });
     return { ...reste, uuid: id };
   };
+  const toutesRefusees = [
+    fakeList([inconnue(1), inconnue(2), inconnue(3)]),
+    fakeList([inconnue(1)]),
+  ];
 
-  function setup(entry?: CachedCards) {
-    const { catalog, getJson } = fakeClient(
-      fakeList([inconnue(1), inconnue(2), inconnue(3)]),
-      fakeList([inconnue(1)]),
-    );
+  function setup(answers: unknown[], entry?: CachedCards) {
+    const { catalog, getJson } = fakeClient(...answers);
     const write = vi.fn(() => Promise.resolve());
     const charger = createLoadSetCards({
       catalog,
@@ -538,19 +537,27 @@ describe('fiches toutes refusées par le schéma (changement de format chez Scry
       },
       clock: { now: () => maintenant },
     });
-    return { charger, write, getJson };
+    return { catalog, charger, write, getJson };
   }
 
-  it('sans cache : le chargement échoue et rien n’est gardé', async () => {
-    const { charger, write, getJson } = setup();
-    await expect(charger('tst')).rejects.toBeInstanceOf(EmptySetError);
+  it('fiches toutes refusées : une erreur « invalid-response », pas une liste vide', async () => {
+    const { catalog } = setup(toutesRefusees);
+    const erreur: unknown = await catalog.fetchSetCards('tst').catch((e: unknown) => e);
+    expect(erreur).toBeInstanceOf(ScryfallError);
+    expect(erreur).toMatchObject({ kind: 'invalid-response' });
+    expect((erreur as ScryfallError).message).toContain('4 fiches reçues');
+  });
+
+  it('fiches toutes refusées, sans cache : le chargement échoue et rien n’est gardé', async () => {
+    const { charger, write, getJson } = setup(toutesRefusees);
+    await expect(charger('tst')).rejects.toMatchObject({ kind: 'invalid-response' });
     expect(getJson).toHaveBeenCalledTimes(2);
     expect(write).not.toHaveBeenCalled();
   });
 
-  it('avec un cache de plus de 7 jours : ses cartes restent, il n’est pas remplacé', async () => {
+  it('fiches toutes refusées, avec un cache de plus de 7 jours : ses cartes restent', async () => {
     const gardee = makeCard({ id: 'gardee' });
-    const { charger, write } = setup({
+    const { charger, write } = setup(toutesRefusees, {
       cards: [gardee],
       fetchedAt: ilYaHuitJours,
       format: CARDS_FORMAT,
@@ -561,5 +568,48 @@ describe('fiches toutes refusées par le schéma (changement de format chez Scry
       source: 'stale-cache',
     });
     expect(write).not.toHaveBeenCalled();
+  });
+
+  it('une seule fiche lisible suffit : les autres sont ignorées, sans erreur', async () => {
+    // Les anglaises toutes refusées, une française lisible : l'extension n'est pas illisible.
+    const { catalog } = setup([
+      fakeList([inconnue(1), inconnue(2)]),
+      fakeList([fakeFrenchCard({ collector_number: '1' })]),
+    ]);
+    const cards = await catalog.fetchSetCards('tst');
+    expect(cards.map((c) => [c.collectorNumber, c.lang])).toEqual([['1', 'fr']]);
+  });
+
+  it('rien trouvé chez Scryfall (deux réponses 404) : une liste vide, gardée 7 jours', async () => {
+    const { charger, write, getJson } = setup([introuvable, introuvable]);
+    await expect(charger('tst')).resolves.toEqual({
+      cards: [],
+      fetchedAt: maintenant,
+      source: 'network',
+    });
+    expect(getJson).toHaveBeenCalledTimes(2);
+    expect(write).toHaveBeenCalledWith(
+      'tst',
+      expect.objectContaining({ cards: [], fetchedAt: maintenant, format: CARDS_FORMAT }),
+    );
+  });
+
+  it('rien trouvé, avec des cartes sur l’appareil : elles ne sont pas remplacées', async () => {
+    const gardee = makeCard({ id: 'gardee' });
+    const { charger, write } = setup([introuvable, introuvable], {
+      cards: [gardee],
+      fetchedAt: ilYaHuitJours,
+      format: CARDS_FORMAT,
+    });
+    await expect(charger('tst')).resolves.toMatchObject({
+      cards: [gardee],
+      source: 'stale-cache',
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('une page de recherche vide n’est pas une réponse illisible', async () => {
+    const { catalog } = setup([fakeList([]), fakeList([])]);
+    await expect(catalog.fetchSetCards('tst')).resolves.toEqual([]);
   });
 });

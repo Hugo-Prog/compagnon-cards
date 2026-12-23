@@ -96,6 +96,11 @@ export function pairPrints(
  * Les extensions bonus sont cherchées en même temps : « (set:spm or set:mar) ».
  * Chaque française est ensuite appariée à sa jumelle anglaise (`pairPrints`), qui dit l'aspect
  * de la carte (`pickLocalized`) et lui laisse son identifiant (`englishId`).
+ *
+ * Deux façons de ne rendre aucune carte, à ne pas confondre : Scryfall ne trouve rien (deux
+ * réponses 404 : une extension numérique, ou sans impression anglaise ni française) et la liste
+ * est vide ; Scryfall envoie des fiches dont le schéma ne garde aucune, et c'est une erreur
+ * « invalid-response ».
  */
 export class ScryfallCardCatalog implements CardCatalog {
   private readonly client: ScryfallClient;
@@ -110,19 +115,34 @@ export class ScryfallCardCatalog implements CardCatalog {
       codes.length === 1 ? `set:${setCode}` : `(${codes.map((c) => `set:${c}`).join(' or ')})`;
     const english = await this.search(`${sets} lang:en game:paper`);
     const french = await this.search(`${sets} lang:fr game:paper`);
+    // Des fiches reçues et aucune de lisible : ce n'est pas une extension vide, c'est une réponse
+    // que l'appli ne sait plus lire (Scryfall a changé la forme de ses fiches). Rendre une liste
+    // vide la ferait passer pour une extension sans carte, gardée 7 jours.
+    const received = english.received + french.received;
+    if (received > 0 && english.cards.length + french.cards.length === 0) {
+      throw new ScryfallError(
+        'invalid-response',
+        `Aucune des ${String(received)} fiches reçues pour « ${setCode} » n'est lisible`,
+      );
+    }
 
-    return pairPrints(english, french, codes).flatMap(({ english: twin, french: print }) => {
-      const chosen = pickLocalized(twin, print);
-      if (!chosen) return [];
-      const card = toCard(chosen);
-      // La française montrée à la place de sa jumelle en garde l'identifiant : un lot ou un deck
-      // qui tenait l'anglaise retrouve sa carte.
-      return [twin && print ? { ...card, englishId: twin.id } : card];
-    });
+    return pairPrints(english.cards, french.cards, codes).flatMap(
+      ({ english: twin, french: print }) => {
+        const chosen = pickLocalized(twin, print);
+        if (!chosen) return [];
+        const card = toCard(chosen);
+        // La française montrée à la place de sa jumelle en garde l'identifiant : un lot ou un
+        // deck qui tenait l'anglaise retrouve sa carte.
+        return [twin && print ? { ...card, englishId: twin.id } : card];
+      },
+    );
   }
 
-  /** Toutes les pages d'une recherche ; une recherche sans résultat renvoie une liste vide. */
-  private async search(query: string): Promise<ScryfallCard[]> {
+  /**
+   * Toutes les pages d'une recherche : les fiches lisibles, et le nombre de fiches reçues. Une
+   * recherche sans résultat rend une liste vide et zéro fiche reçue.
+   */
+  private async search(query: string): Promise<{ cards: ScryfallCard[]; received: number }> {
     const params = new URLSearchParams({
       q: query,
       unique: 'prints',
@@ -130,6 +150,7 @@ export class ScryfallCardCatalog implements CardCatalog {
       include_extras: 'false',
     });
     const cards: ScryfallCard[] = [];
+    let received = 0;
     let next: string | undefined = `/cards/search?${params.toString()}`;
 
     for (let page = 0; next !== undefined; page++) {
@@ -137,12 +158,13 @@ export class ScryfallCardCatalog implements CardCatalog {
         throw new ScryfallError('invalid-response', 'Trop de pages dans la recherche de cartes');
       }
       const json = await this.getJsonOrEmpty(next);
-      if (json === null) return cards;
+      if (json === null) return { cards, received };
 
       const parsed = scryfallCardPageSchema.safeParse(json);
       if (!parsed.success) {
         throw new ScryfallError('invalid-response', 'Page de recherche de cartes invalide');
       }
+      received += parsed.data.data.length;
       for (const item of parsed.data.data) {
         const card = scryfallCardSchema.safeParse(item);
         // Une carte inattendue est ignorée plutôt que de bloquer toute l'extension.
@@ -150,7 +172,7 @@ export class ScryfallCardCatalog implements CardCatalog {
       }
       next = parsed.data.has_more ? parsed.data.next_page : undefined;
     }
-    return cards;
+    return { cards, received };
   }
 
   /** Scryfall répond 404 à une recherche sans résultat : ce n'est pas une erreur ici. */
