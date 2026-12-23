@@ -466,7 +466,7 @@ const SPIDER_MAN: ExtensionFictive = {
       de: 1,
       cartes: '59 common, 54 uncommon, 49 rare, 15 mythic',
     },
-    // Une carte de base dont la seule impression de l'extension principale est sans bordure.
+    // Une carte de base dont toutes les impressions sont sans bordure ; celle-ci est la principale.
     {
       nom: 'base-sans-bordure',
       de: 178,
@@ -614,13 +614,16 @@ function fiche(set: string): BoosterProfile {
 /**
  * Part d'un emplacement (en pourcentage) qui revient aux cartes choisies : chaque possibilité
  * qui a des cartes compte pour son poids, partagé également entre ses cartes. C'est le taux
- * « par emplacement » que publie la source, calculé sans tirage.
+ * « par emplacement » que publie la source, calculé sans tirage. Avec `brillant`, seules les
+ * sorties brillantes (ou seules les non brillantes) des cartes choisies sont comptées, toujours
+ * sur l'emplacement entier : « non-foil (13.3%) or traditional foil (3.3%) ».
  */
 function part(
   profil: BoosterProfile,
   cartes: readonly Card[],
   emplacement: string,
   choisie: (carte: Card) => boolean,
+  brillant?: boolean,
 ): number {
   const slot = profil.slots.find((s) => s.label === emplacement);
   if (slot === undefined) throw new Error(`pas d’emplacement ${emplacement}`);
@@ -628,12 +631,14 @@ function part(
     .map((option) => ({ option, admises: optionCandidates(option, profil.set, cartes) }))
     .filter((o) => o.admises.length > 0);
   const total = options.reduce((somme, o) => somme + o.option.weight, 0);
-  return options.reduce(
-    (somme, o) =>
-      somme +
-      (100 * o.option.weight * o.admises.filter(choisie).length) / (total * o.admises.length),
-    0,
-  );
+  return options
+    .filter((o) => brillant === undefined || (o.option.foil === true) === brillant)
+    .reduce(
+      (somme, o) =>
+        somme +
+        (100 * o.option.weight * o.admises.filter(choisie).length) / (total * o.admises.length),
+      0,
+    );
 }
 
 /**
@@ -671,6 +676,39 @@ function admisesParEmplacement(
 function attendre(taux: number, publie: number): void {
   expect(taux).toBeGreaterThan(publie - 0.1);
   expect(taux).toBeLessThan(publie + 0.1);
+}
+
+/** Les familles de l'extension principale (« from the main set »), terrains compris. */
+const PRINCIPALES = ['base', 'base-sans-bordure', 'terrains'];
+
+/** Une sélection de cartes, et le nom qui la désigne dans un message d'échec. */
+type Groupe = readonly [nom: string, choisie: (carte: Card) => boolean];
+
+/**
+ * Des groupes que la source dit tous « less than 1% » dans un emplacement, sans chiffre : la
+ * fiche leur donne le reste à 100 % des taux publiés, au prorata du nombre de cartes. Chaque
+ * groupe reste donc sous 1 %, leur somme est ce reste, et une carte y sort au même taux quel
+ * que soit son groupe (au millième de point près : les poids sont écrits à quatre décimales).
+ */
+function attendreAuProrata(
+  profil: BoosterProfile,
+  cartes: readonly Card[],
+  emplacement: string,
+  groupes: readonly Groupe[],
+  reste: number,
+): void {
+  const taux = groupes.map(([, choisie]) => part(profil, cartes, emplacement, choisie));
+  const total = taux.reduce((somme, t) => somme + t, 0);
+  const nombre = groupes.reduce((n, [, choisie]) => n + cartes.filter(choisie).length, 0);
+  attendre(total, reste);
+  groupes.forEach(([nom, choisie], rang) => {
+    const message = `${emplacement} : ${nom}`;
+    expect(taux[rang], message).toBeLessThan(1);
+    expect((taux[rang] ?? 0) / cartes.filter(choisie).length, message).toBeCloseTo(
+      total / nombre,
+      3,
+    );
+  });
 }
 
 describe('fiches de boosters livrées avec l’appli', () => {
@@ -840,14 +878,53 @@ describe('fiches de boosters livrées avec l’appli', () => {
       (carte: Card): boolean =>
         familleDe.get(carte.id)?.nom === nom && (rarity === undefined || carte.rarity === rarity);
     const numero = (n: number) => (carte: Card) => carte.collectorNumber === String(n);
+    const principale = (rarity: Rarity) => (carte: Card) =>
+      PRINCIPALES.includes(familleDe.get(carte.id)?.nom ?? '') && carte.rarity === rarity;
+    const groupe = (nom: string, rarity: Rarity): Groupe => [`${nom} ${rarity}`, de(nom, rarity)];
     attendre(part(profil, cartes, 'Communes', de('scene')), 7.8);
     attendre(part(profil, cartes, 'Peu communes', de('dragon-hoard')), 10.9);
     attendre(part(profil, cartes, 'Peu communes', de('scene')), 5.5);
+    // « A rare (82.9%) or mythic rare (11.1%) card from the main set ».
+    attendre(part(profil, cartes, 'Rare ou mythique', principale('rare')), 82.9);
+    attendre(part(profil, cartes, 'Rare ou mythique', principale('mythic')), 11.1);
     attendre(part(profil, cartes, 'Rare ou mythique', de('scene', 'rare')), 1.8);
     attendre(part(profil, cartes, 'Rare ou mythique', de('dragon-hoard', 'rare')), 2.3);
-    // Book cover : « less than 1% », rares et mythiques.
-    expect(part(profil, cartes, 'Rare ou mythique', de('book-cover', 'rare'))).toBeLessThan(1);
-    expect(part(profil, cartes, 'Rare ou mythique', de('book-cover', 'mythic'))).toBeLessThan(1);
+    // Mythiques Dragon hoard, rares et mythiques book cover : « less than 1% » ; le reste à
+    // 100 % (1,9 %) partagé au prorata, donc une rare book cover au taux d'une mythique.
+    attendreAuProrata(
+      profil,
+      cartes,
+      'Rare ou mythique',
+      [
+        groupe('dragon-hoard', 'mythic'),
+        groupe('book-cover', 'rare'),
+        groupe('book-cover', 'mythic'),
+      ],
+      1.9,
+    );
+    // Joker : « A common (74.17%), uncommon (3.9%), rare (17.3%), or mythic rare (2.3%) card
+    // from the main set » ; carte brillante : « common (59.8%), uncommon (29.3%), rare (7.1%),
+    // or mythic rare (1%) ». Toutes les variantes y sont « less than 1% », rareté par rareté.
+    const variantes = [
+      groupe('scene', 'common'),
+      groupe('scene', 'uncommon'),
+      groupe('scene', 'rare'),
+      groupe('dragon-hoard', 'uncommon'),
+      groupe('dragon-hoard', 'rare'),
+      groupe('dragon-hoard', 'mythic'),
+      groupe('book-cover', 'rare'),
+      groupe('book-cover', 'mythic'),
+    ];
+    attendre(part(profil, cartes, 'Joker', principale('common')), 74.17);
+    attendre(part(profil, cartes, 'Joker', principale('uncommon')), 3.9);
+    attendre(part(profil, cartes, 'Joker', principale('rare')), 17.3);
+    attendre(part(profil, cartes, 'Joker', principale('mythic')), 2.3);
+    attendreAuProrata(profil, cartes, 'Joker', variantes, 2.33);
+    attendre(part(profil, cartes, 'Carte brillante', principale('common')), 59.8);
+    attendre(part(profil, cartes, 'Carte brillante', principale('uncommon')), 29.3);
+    attendre(part(profil, cartes, 'Carte brillante', principale('rare')), 7.1);
+    attendre(part(profil, cartes, 'Carte brillante', principale('mythic')), 1);
+    attendreAuProrata(profil, cartes, 'Carte brillante', variantes, 2.8);
     // Terrain : « non-foil (13.3%) or traditional foil (3.3%) Middle-earth journey basic land »,
     // « non-foil (40%) or traditional foil (10%) common dual land », 5 terrains bicolores.
     attendre(part(profil, cartes, 'Terrain', de('journey')), 16.6);
@@ -855,6 +932,13 @@ describe('fiches de boosters livrées avec l’appli', () => {
     attendre(part(profil, cartes, 'Terrain', de('terrains')), 50);
     attendre(part(profil, cartes, 'Terrain', numero(182)), 10);
     expect(part(profil, cartes, 'Terrain', numero(184))).toBe(0);
+    // La part brillante de chaque famille : « default frame basic land » 26,7 et 6,7 %.
+    attendre(part(profil, cartes, 'Terrain', de('journey'), false), 13.3);
+    attendre(part(profil, cartes, 'Terrain', de('journey'), true), 3.3);
+    attendre(part(profil, cartes, 'Terrain', de('terrains-de-base'), false), 26.7);
+    attendre(part(profil, cartes, 'Terrain', de('terrains-de-base'), true), 6.7);
+    attendre(part(profil, cartes, 'Terrain', de('terrains'), false), 40);
+    attendre(part(profil, cartes, 'Terrain', de('terrains'), true), 10);
     // La soixantième commune sort avec les communes, au taux de chacune : 92,2 % / 60.
     attendre(part(profil, cartes, 'Communes', numero(184)), 92.2 / 60);
     attendre(part(profil, cartes, 'Communes', numero(1)), 92.2 / 60);
@@ -868,6 +952,9 @@ describe('fiches de boosters livrées avec l’appli', () => {
       (carte: Card): boolean =>
         familleDe.get(carte.id)?.nom === nom && (rarity === undefined || carte.rarity === rarity);
     const numero = (n: number) => (carte: Card) => carte.collectorNumber === String(n);
+    const principale = (rarity: Rarity) => (carte: Card) =>
+      PRINCIPALES.includes(familleDe.get(carte.id)?.nom ?? '') && carte.rarity === rarity;
+    const groupe = (nom: string, rarity: Rarity): Groupe => [`${nom} ${rarity}`, de(nom, rarity)];
     attendre(part(profil, cartes, 'Communes', de('klingon')), 2.9);
     attendre(part(profil, cartes, 'Communes', numero(303)), 97.1 / 81);
     attendre(part(profil, cartes, 'Commune ou Stardates', de('stardates')), 4);
@@ -875,7 +962,10 @@ describe('fiches de boosters livrées avec l’appli', () => {
     attendre(part(profil, cartes, 'Peu communes', de('lcars')), 4.6);
     attendre(part(profil, cartes, 'Peu communes', de('classic-enterprise')), 4.6);
     attendre(part(profil, cartes, 'Peu communes', de('klingon')), 5);
-    // « A rare (80.1%) … card from the main set » : 80 rares, terrains compris, 1 % chacune.
+    // « A rare (80.1%) or mythic rare (12.4%) card from the main set » : 80 rares, terrains
+    // compris, 1 % chacune.
+    attendre(part(profil, cartes, 'Rare ou mythique', principale('rare')), 80.1);
+    attendre(part(profil, cartes, 'Rare ou mythique', principale('mythic')), 12.4);
     const rareDeBase = cartes.find((c) => de('base', 'rare')(c));
     const terrainRare = cartes.find((c) => de('terrains', 'rare')(c));
     attendre(
@@ -893,10 +983,60 @@ describe('fiches de boosters livrées avec l’appli', () => {
     attendre(part(profil, cartes, 'Rare ou mythique', de('scene', 'rare')), 1);
     attendre(part(profil, cartes, 'Rare ou mythique', de('terrains-sans-bordure', 'rare')), 1);
     expect(part(profil, cartes, 'Rare ou mythique', de('klingon'))).toBeLessThan(1);
-    // Joker et carte brillante : aucune peu commune classic Enterprise d'après la source.
-    for (const emplacement of ['Joker', 'Carte brillante']) {
+    // Les mythiques des variantes : « less than 1% » pour chaque famille.
+    for (const famille of ['scene', 'lcars', 'classic-enterprise', 'terrains-sans-bordure']) {
+      const taux = part(profil, cartes, 'Rare ou mythique', de(famille, 'mythic'));
+      expect(taux, famille).toBeGreaterThan(0);
+      expect(taux, famille).toBeLessThan(1);
+    }
+    // Joker : « A common (20.8%), uncommon (54.1%), rare (16.7%), or mythic rare (2.6%) card
+    // from the main set » ; carte brillante : « common (51.2%), uncommon (34.7%), rare (6.3%),
+    // or mythic rare (1%) ». Peu communes des variantes : Klingon 1 %, scene 1,5 et 1,6 %, LCARS
+    // 1 et 1,1 % ; aucune peu commune classic Enterprise d'après la source.
+    const publies = {
+      Joker: { common: 20.8, uncommon: 54.1, rare: 16.7, mythic: 2.6, scene: 1.5, lcars: 1 },
+      'Carte brillante': {
+        common: 51.2,
+        uncommon: 34.7,
+        rare: 6.3,
+        mythic: 1,
+        scene: 1.6,
+        lcars: 1.1,
+      },
+    };
+    // Les onze groupes « less than 1% » (76 cartes) se partagent le reste à 100 % au prorata :
+    // 2,3 % au joker, 3,1 % à la carte brillante.
+    const sousUnPourCent = [
+      groupe('klingon', 'common'),
+      groupe('klingon', 'rare'),
+      groupe('scene', 'rare'),
+      groupe('scene', 'mythic'),
+      groupe('lcars', 'rare'),
+      groupe('lcars', 'mythic'),
+      groupe('classic-enterprise', 'rare'),
+      groupe('classic-enterprise', 'mythic'),
+      groupe('terrains-sans-bordure', 'rare'),
+      groupe('terrains-sans-bordure', 'mythic'),
+      groupe('choc-lcars', 'rare'),
+    ];
+    expect(sousUnPourCent.reduce((n, [, choisie]) => n + cartes.filter(choisie).length, 0)).toBe(
+      76,
+    );
+    for (const [emplacement, publie] of Object.entries(publies)) {
       expect(part(profil, cartes, emplacement, de('classic-enterprise', 'uncommon'))).toBe(0);
       attendre(part(profil, cartes, emplacement, de('klingon', 'uncommon')), 1);
+      attendre(part(profil, cartes, emplacement, de('scene', 'uncommon')), publie.scene);
+      attendre(part(profil, cartes, emplacement, de('lcars', 'uncommon')), publie.lcars);
+      for (const rarity of RARETES) {
+        attendre(part(profil, cartes, emplacement, principale(rarity)), publie[rarity]);
+      }
+      attendreAuProrata(
+        profil,
+        cartes,
+        emplacement,
+        sousUnPourCent,
+        emplacement === 'Joker' ? 2.3 : 3.1,
+      );
     }
     // Terrain : terrains de base au cadre normal 26,7 + 6,7 %, holodeck et away team
     // 6,7 + 1,7 % chacun, terrains bicolores communs 40 + 10 %.
@@ -905,6 +1045,15 @@ describe('fiches de boosters livrées avec l’appli', () => {
     attendre(part(profil, cartes, 'Terrain', de('away-team')), 8.4);
     attendre(part(profil, cartes, 'Terrain', de('terrains', 'common')), 50);
     expect(part(profil, cartes, 'Terrain', numero(303))).toBe(0);
+    // La part brillante de chaque famille.
+    attendre(part(profil, cartes, 'Terrain', de('terrains-de-base'), false), 26.7);
+    attendre(part(profil, cartes, 'Terrain', de('terrains-de-base'), true), 6.7);
+    for (const famille of ['holodeck', 'away-team']) {
+      attendre(part(profil, cartes, 'Terrain', de(famille), false), 6.7);
+      attendre(part(profil, cartes, 'Terrain', de(famille), true), 1.7);
+    }
+    attendre(part(profil, cartes, 'Terrain', de('terrains', 'common'), false), 40);
+    attendre(part(profil, cartes, 'Terrain', de('terrains', 'common'), true), 10);
   });
 
   it('tire chaque famille à son taux publié (Spider-Man)', () => {
@@ -928,6 +1077,13 @@ describe('fiches de boosters livrées avec l’appli', () => {
     attendre(part(profil, cartes, 'Terrain', de('spiderweb')), 25);
     attendre(part(profil, cartes, 'Terrain', de('terrains-de-base')), 25);
     expect(part(profil, cartes, 'Terrain', numero(188))).toBe(0);
+    // « This card is traditional foil 20% of the time » : 40 et 10 %, 20 et 5 %, 20 et 5 %.
+    attendre(part(profil, cartes, 'Terrain', de('terrains'), false), 40);
+    attendre(part(profil, cartes, 'Terrain', de('terrains'), true), 10);
+    for (const famille of ['spiderweb', 'terrains-de-base']) {
+      attendre(part(profil, cartes, 'Terrain', de(famille), false), 20);
+      attendre(part(profil, cartes, 'Terrain', de(famille), true), 5);
+    }
     // La soixantième commune sort avec les communes, au taux de chacune.
     attendre(part(profil, cartes, 'Communes', numero(188)), 100 / 60);
     attendre(part(profil, cartes, 'Communes', numero(1)), 100 / 60);
@@ -945,9 +1101,31 @@ describe('fiches de boosters livrées avec l’appli', () => {
     );
     const variantes = (carte: Card) =>
       ['scene', 'web-slinger', 'panel'].includes(familleDe.get(carte.id)?.nom ?? '');
+    const principale = (rarity: Rarity) => (carte: Card) =>
+      PRINCIPALES.includes(familleDe.get(carte.id)?.nom ?? '') && carte.rarity === rarity;
+    const variantesDe = (rarity: Rarity) => (carte: Card) =>
+      variantes(carte) && carte.rarity === rarity;
     expect(emptyOptions(profil, marquees)).toEqual([]);
+    // Rare ou mythique : « 53 rares (83.7%) and 15 mythic rares (11.7%) from the main set » ;
+    // rares des variantes 1,2 + 2,1 + 1 %, mythiques « less than 1% ».
+    attendre(part(profil, marquees, 'Rare ou mythique', principale('rare')), 83.7);
+    attendre(part(profil, marquees, 'Rare ou mythique', principale('mythic')), 11.7);
+    attendre(part(profil, marquees, 'Rare ou mythique', variantesDe('rare')), 4.3);
+    attendre(part(profil, marquees, 'Rare ou mythique', variantesDe('mythic')), 0.3);
     attendre(part(profil, marquees, 'Rare ou mythique', variantes), 4.6);
-    attendre(part(profil, marquees, 'Joker', variantes), 1.3);
+    // Joker : « 60 commons (70.8%), 55 uncommons (4.1%), 53 rares (20.9%), and 15 mythic rares
+    // (2.9%) » ; carte brillante : « 60 commons (65.8%), 55 uncommons (24.1%), 53 rares (7.8%),
+    // and 15 mythic rares (1.1%) ». Les variantes reçoivent le reste à 100 %.
+    const publies = {
+      Joker: { common: 70.8, uncommon: 4.1, rare: 20.9, mythic: 2.9, variantes: 1.3 },
+      'Carte brillante': { common: 65.8, uncommon: 24.1, rare: 7.8, mythic: 1.1, variantes: 1.2 },
+    };
+    for (const [emplacement, publie] of Object.entries(publies)) {
+      for (const rarity of RARETES) {
+        attendre(part(profil, marquees, emplacement, principale(rarity)), publie[rarity]);
+      }
+      attendre(part(profil, marquees, emplacement, variantes), publie.variantes);
+    }
     for (const emplacement of ['Peu communes', 'Joker', 'Rare ou mythique', 'Carte brillante']) {
       expect(
         part(profil, marquees, emplacement, (c) => familleDe.get(c.id)?.reservee === true),
