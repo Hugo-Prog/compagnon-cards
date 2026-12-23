@@ -59,7 +59,8 @@ describe('Card', () => {
     });
 
     it('n’écrit qu’une fois le titre entier que chaque moitié porte déjà', () => {
-      // Forme réelle de 16 cartes partagées françaises : chaque face répète le titre complet.
+      // Forme réelle de cartes partagées françaises (16 dans les extensions chargées le
+      // 23 décembre 2026) : chaque face répète le titre complet.
       const entier = 'Jour de test // Nuit de test';
       expect(displayName(jourNuit(entier, entier))).toBe(entier);
       expect(printedNameOf(jourNuit(entier, entier))).toBe(entier);
