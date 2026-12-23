@@ -4,7 +4,7 @@ import type { SetInfo } from '../../domain/sets/set-info';
 import type { CardCatalog } from '../ports/card-catalog';
 import type { CardStore } from '../ports/card-store';
 import type { Clock } from '../ports/clock';
-import { cacheFirst, type DataSource } from '../shared/cache-first';
+import { cacheFirst, DEFAULT_MAX_AGE_MS, type DataSource } from '../shared/cache-first';
 
 export interface LoadSetCardsResult {
   cards: Card[];
@@ -155,37 +155,30 @@ export function createLoadSetCards({
     // Liste des extensions indisponible (hors ligne sans cache) : pas de bonus.
     const sets = listSets ? await listSets().catch(() => []) : [];
     const bonus = bonusSetCodes(code, sets);
-    /** L'erreur du téléchargement, quand il échoue : `cacheFirst` la remplace par son repli. */
-    let failure: unknown;
     const { data, fetchedAt, source } = await cacheFirst({
       read: () => {
         if (!entry) return Promise.resolve(null);
         // Un cache d'un ancien format ou sans les bonus attendus est périmé :
         // il reste servi hors ligne.
         const complete = entry.format === CARDS_FORMAT && sameCodes(entry.bonusSets ?? [], bonus);
-        return Promise.resolve({
-          data: entry.cards,
-          fetchedAt: complete ? entry.fetchedAt : new Date(0),
-        });
+        const fetchedAt = complete ? entry.fetchedAt : new Date(0);
+        // Une liste vide n'est jamais un repli : périmée, elle est tenue pour absente. Si le
+        // chargement échoue, son erreur remonte ; s'il réussit, son résultat la remplace.
+        const fresh =
+          clock.now().getTime() - fetchedAt.getTime() < (maxAgeMs ?? DEFAULT_MAX_AGE_MS);
+        if (entry.cards.length === 0 && !fresh) return Promise.resolve(null);
+        return Promise.resolve({ data: entry.cards, fetchedAt });
       },
       write: ({ data, fetchedAt }) =>
         store.write(code, { cards: data, fetchedAt, bonusSets: bonus, format: CARDS_FORMAT }),
       fetch: async () => {
-        const cards = await download(code, bonus).catch((error: unknown) => {
-          failure = error;
-          throw error;
-        });
+        const cards = await download(code, bonus);
         if (cards.length === 0 && entry && entry.cards.length > 0) throw new EmptySetError(code);
         return cards;
       },
       clock,
       ...(maxAgeMs === undefined ? {} : { maxAgeMs }),
     });
-    // Le repli est une liste vide : il ne sauve aucune carte et cacherait l'échec. (Une
-    // `EmptySetError` n'arrive jamais ici : elle suppose des cartes sur l'appareil.)
-    if (source === 'stale-cache' && data.length === 0 && failure !== undefined) {
-      throw failure instanceof Error ? failure : new Error('Chargement des cartes échoué');
-    }
     // Cache servi faute de réseau : sa vraie date, pas celle qui le rendait périmé.
     return {
       cards: data,
