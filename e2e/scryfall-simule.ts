@@ -14,7 +14,8 @@
  *   brillant, en anglais seulement, d'une carte qui existe en français ;
  * - « Curiosités des Brumes » (cur), des cartes d'art fictives, décrites comme Scryfall décrit
  *   les siennes : deux faces du même nom, une illustration en paysage imprimée couchée au
- *   recto, et au verso une image de remplacement que l'appli ne doit jamais demander.
+ *   recto, et au verso une image de remplacement que l'appli ne doit jamais demander ; et deux
+ *   cartes jouables qui se lisent couchées : une bataille recto verso et une carte partagée.
  * « Aube des Cendres » porte les deux jeux d'images, comme l'API depuis le 14 octobre 2026
  * (anciennes clés JPEG et nouvelles clés WebP) ; les autres extensions n'ont que ce qui
  * reste après le 1er janvier 2027 (clés WebP, et `jpeg`).
@@ -195,7 +196,7 @@ const CARTES_FR_JUMELLES = [
  * « Curiosités des Brumes » : des cartes d'art (extensions « Art Series » de Scryfall), dans
  * une extension de souvenirs que la liste des extensions ne montre qu'avec « toutes ».
  */
-export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 2 };
+export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 4 };
 
 /** Une carte d'art fictive : son illustration couchée au recto, un verso de remplacement. */
 function carteArt(numero: number, nom: string) {
@@ -237,7 +238,86 @@ function carteArt(numero: number, nom: string) {
   };
 }
 
-const CARTES_CURIOSITES = [carteArt(1, 'Mist Ponies'), carteArt(2, 'Ash Harbor')];
+/** Le socle commun des deux cartes jouables de « Curiosités des Brumes ». */
+const carteCouchee = (numero: number, autres: Record<string, unknown>) => ({
+  object: 'card',
+  id: `cur-0000-0000-0000-${String(numero).padStart(12, '0')}`,
+  lang: 'en',
+  set: EXTENSION_CURIOSITES.code,
+  collector_number: String(numero),
+  cmc: 3,
+  colors: ['R'],
+  color_identity: ['R'],
+  keywords: [],
+  rarity: 'uncommon',
+  booster: true,
+  artist: 'Artiste Fictif',
+  image_status: 'highres_scan',
+  ...autres,
+});
+
+/**
+ * Une bataille fictive, comme Scryfall décrit les siennes : une carte `transform` dont la face
+ * avant, de type « Battle », est imprimée couchée, et dont le verso est en portrait.
+ */
+const BATAILLE = carteCouchee(3, {
+  name: 'Siege of the Mists // Mist Victor',
+  type_line: 'Battle — Siege // Creature — Beast',
+  layout: 'transform',
+  card_faces: [
+    {
+      object: 'card_face',
+      name: 'Siege of the Mists',
+      mana_cost: '{2}{R}',
+      type_line: 'Battle — Siege',
+      oracle_text: 'When this battle enters, deal 2 damage to any target.',
+      defense: '4',
+      image_uris: imagesWebp('couchee-cur-301'),
+    },
+    {
+      object: 'card_face',
+      name: 'Mist Victor',
+      mana_cost: '',
+      type_line: 'Creature — Beast',
+      oracle_text: 'Trample',
+      power: '4',
+      toughness: '4',
+      image_uris: imagesWebp('cur-302'),
+    },
+  ],
+});
+
+/** Une carte partagée fictive : ses deux moitiés sur une seule image, couchées. */
+const PARTAGEE = carteCouchee(4, {
+  name: 'Mist // Ash',
+  mana_cost: '{1}{R} // {2}{R}',
+  type_line: 'Instant // Sorcery',
+  layout: 'split',
+  image_uris: imagesWebp('couchee-cur-4'),
+  card_faces: [
+    {
+      object: 'card_face',
+      name: 'Mist',
+      mana_cost: '{1}{R}',
+      type_line: 'Instant',
+      oracle_text: 'Deal 2 damage to any target.',
+    },
+    {
+      object: 'card_face',
+      name: 'Ash',
+      mana_cost: '{2}{R}',
+      type_line: 'Sorcery',
+      oracle_text: 'Deal 3 damage to target creature.',
+    },
+  ],
+});
+
+const CARTES_CURIOSITES = [
+  carteArt(1, 'Mist Ponies'),
+  carteArt(2, 'Ash Harbor'),
+  BATAILLE,
+  PARTAGEE,
+];
 
 const NOMS_GRANDE = [
   'Braise Vive',

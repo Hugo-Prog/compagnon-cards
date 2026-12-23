@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
 import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
+import { quarterTurn } from '../../domain/cards/card-orientation';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { RARITY_LABELS } from '../labels';
 import { FROM_SHEET, isFromSheet } from './CardSheet';
@@ -97,7 +98,7 @@ export function CardPage() {
   return (
     <section className="card-page" aria-labelledby="titre-carte">
       {back}
-      {/* La clé remet la face visible au recto quand on change de carte. */}
+      {/* La clé remet la face visible au recto, et la carte en portrait, quand on change de carte. */}
       <div className="card-page__swipe" {...swipe}>
         <CardDetails key={card.id} card={card} />
       </div>
@@ -139,13 +140,27 @@ function CardDetails({ card }: { card: Card }) {
   // La face visible d'une carte qui se retourne ; sinon les faces qui se lisent ensemble
   // (cartes partagées, aventures), ou la carte.
   const textFaces: (CardFace | Card)[] = face ? [face] : readFaces(card);
+  // Toutes les cartes arrivent en portrait. Celles qui se lisent couchées (règle du domaine :
+  // cartes d'art, cartes partagées, plans, face avant d'une bataille) peuvent se tourner d'un
+  // quart de tour ; un second appui les remet en portrait.
+  const [turned, setTurned] = useState(false);
+  const turn = image ? quarterTurn(card, flippable ? faceIndex % faces.length : 0) : undefined;
+  const rotated = turn !== undefined && turned;
 
   return (
-    <div className="card-details">
+    <div className={rotated ? 'card-details card-details--tournee' : 'card-details'}>
       <div className="card-details__image">
         {image ? (
-          // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche.
-          <img src={image.normal} alt={face ? displayName(face) : title} width={488} height={680} />
+          // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche. Tournée,
+          // elle reste entière : une rotation, dans un cadre qui lui réserve sa place couchée.
+          <div className={`card-details__cadre${rotated ? ` card-details__cadre--${turn}` : ''}`}>
+            <img
+              src={image.normal}
+              alt={face ? displayName(face) : title}
+              width={488}
+              height={680}
+            />
+          </div>
         ) : (
           <p className="gallery__placeholder">Image indisponible</p>
         )}
@@ -154,9 +169,22 @@ function CardDetails({ card }: { card: Card }) {
             type="button"
             onClick={() => {
               setFaceIndex((i) => i + 1);
+              // L'autre face arrive en portrait, comme toute carte.
+              setTurned(false);
             }}
           >
             Retourner la carte
+          </button>
+        )}
+        {turn !== undefined && (
+          <button
+            type="button"
+            aria-pressed={turned}
+            onClick={() => {
+              setTurned((t) => !t);
+            }}
+          >
+            Tourner la carte
           </button>
         )}
       </div>

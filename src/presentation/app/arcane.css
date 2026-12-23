@@ -241,6 +241,19 @@ button:disabled {
   box-shadow: var(--image-ombre);
 }
 
+/* Carte tournée : l'ombre reste sous la carte. Elle passe au cadre, qui a alors exactement la
+   place de la carte couchée, au lieu de tourner avec l'image. */
+.card-details__cadre--horaire,
+.card-details__cadre--antihoraire {
+  border-radius: 3.5% / 4.75%;
+  box-shadow: var(--image-ombre);
+}
+
+.card-details__cadre--horaire img,
+.card-details__cadre--antihoraire img {
+  box-shadow: none;
+}
+
 .stars__full {
   text-shadow: 0 0 8px rgb(var(--lueur-rgb) / 60%);
 }
@@ -483,6 +496,11 @@ button:disabled {
     .sheet__image,
     .card-details__image img {
       animation: revele 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+
+    /* « Tourner la carte » : le quart de tour se voit ; sans animation, il est immédiat. */
+    .card-details__cadre img {
+      transition: rotate 0.25s ease-out;
     }
 
     .sheet__panel {

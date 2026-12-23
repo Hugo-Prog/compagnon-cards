@@ -108,6 +108,51 @@ const rectoVerso = (numero: string, layout: string) =>
       { name: 'Back Side', typeLine: 'Land', images: image(`${layout}-verso`) },
     ],
   });
+// Une seconde carte d'art, voisine de la première.
+const port = makeCard({
+  ...poneys,
+  id: 'c10',
+  collectorNumber: '10',
+  name: 'Test Harbor // Test Harbor',
+  faces: [
+    { name: 'Test Harbor', typeLine: 'Card', images: image('port') },
+    { name: 'Test Harbor', typeLine: 'Card', images: image('verso-indisponible') },
+  ],
+});
+// Une bataille fictive, comme Scryfall décrit les siennes : une carte `transform` dont la face
+// avant, de type « Battle », est imprimée couchée ; son verso est en portrait.
+const bataille = makeCard({
+  id: 'c11',
+  collectorNumber: '11',
+  name: 'Test Siege // Test Victor',
+  layout: 'transform',
+  typeLine: 'Battle — Siege // Creature — Bear',
+  images: undefined,
+  keywords: [],
+  faces: [
+    { name: 'Test Siege', typeLine: 'Battle — Siege', defense: '4', images: image('siege') },
+    {
+      name: 'Test Victor',
+      typeLine: 'Creature — Bear',
+      power: '4',
+      toughness: '4',
+      images: image('vainqueur'),
+    },
+  ],
+});
+const partagee = (numero: string, keywords: string[]) =>
+  makeCard({
+    id: `split-${numero}`,
+    collectorNumber: numero,
+    name: 'Test Fire // Test Ice',
+    layout: 'split',
+    typeLine: 'Instant // Sorcery',
+    keywords,
+    faces: [
+      { name: 'Test Fire', typeLine: 'Instant' },
+      { name: 'Test Ice', typeLine: 'Sorcery' },
+    ],
+  });
 const planeswalker = makeCard({
   id: 'c3',
   collectorNumber: '3',
@@ -267,6 +312,143 @@ describe('CardPage', () => {
     expect(await screen.findByText('Image indisponible')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
     expect(document.querySelectorAll('.face')).toHaveLength(1);
+  });
+
+  describe('« Tourner la carte »', () => {
+    const cadre = () => document.querySelector('.card-details__cadre');
+    const tourner = () => screen.getByRole('button', { name: 'Tourner la carte' });
+
+    it('tourne une carte d’art d’un quart de tour, puis la remet en portrait', async () => {
+      const user = userEvent.setup();
+      renderCard('9', [ours, poneys]);
+      const carte = await screen.findByRole('img', { name: 'Test Ponies' });
+      // À l'arrivée : en portrait, le bouton relâché.
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      // Le bouton est à la place de « Retourner la carte », dans le même style : un bouton
+      // ordinaire, sans classe, juste sous l'image.
+      expect(tourner()).toHaveAttribute('type', 'button');
+      expect(tourner()).not.toHaveAttribute('class');
+      expect(tourner().previousElementSibling).toBe(cadre());
+      expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
+
+      await user.click(tourner());
+      expect(tourner()).toHaveAttribute('aria-pressed', 'true');
+      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+      expect(document.querySelector('.card-details')).toHaveClass('card-details--tournee');
+      // La même image, entière : seule sa place tourne, sans style en ligne ni autre adresse.
+      expect(screen.getByRole('img', { name: 'Test Ponies' })).toBe(carte);
+      expect(carte).toHaveAttribute('src', image('poneys').normal);
+      expect(carte).not.toHaveAttribute('style');
+
+      await user.click(tourner());
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(document.querySelector('.card-details')).toHaveClass('card-details', {
+        exact: true,
+      });
+    });
+
+    it('se commande au clavier', async () => {
+      const user = userEvent.setup();
+      renderCard('9', [poneys]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      tourner().focus();
+      await user.keyboard('{Enter}');
+      expect(tourner()).toHaveAttribute('aria-pressed', 'true');
+      await user.keyboard(' ');
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('remet la carte suivante en portrait : l’état ne passe pas d’une carte à l’autre', async () => {
+      const user = userEvent.setup();
+      renderCard('9', [ours, poneys, port]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+
+      // Carte suivante, au clavier : une autre carte d'art, en portrait.
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      await screen.findByRole('img', { name: 'Test Harbor' });
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+
+      // Retour à la première, par son lien : elle aussi est revenue en portrait.
+      await user.click(tourner());
+      await user.click(screen.getByRole('link', { name: /Test Ponies/ }));
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('garde « Retourner la carte » à une bataille et lui ajoute « Tourner la carte »', async () => {
+      const user = userEvent.setup();
+      renderCard('11', [bataille]);
+      await screen.findByRole('img', { name: 'Test Siege' });
+      const retourner = screen.getByRole('button', { name: 'Retourner la carte' });
+      // Deux boutons distincts, l'un sous l'autre : « Retourner » garde sa place.
+      expect(retourner.previousElementSibling).toBe(cadre());
+      expect(tourner().previousElementSibling).toBe(retourner);
+
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+      expect(screen.getByRole('img', { name: 'Test Siege' })).toHaveAttribute(
+        'src',
+        image('siege').normal,
+      );
+
+      // Le verso, en portrait, arrive en portrait et ne se tourne pas.
+      await user.click(retourner);
+      expect(screen.getByRole('img', { name: 'Test Victor' })).toHaveAttribute(
+        'src',
+        image('vainqueur').normal,
+      );
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+
+      // De retour au recto : en portrait, prêt à être tourné de nouveau.
+      await user.click(retourner);
+      expect(screen.getByRole('img', { name: 'Test Siege' })).toBeVisible();
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+    });
+
+    it('tourne une carte partagée vers la droite, une carte à « Aftermath » vers la gauche', async () => {
+      const user = userEvent.setup();
+      const { unmount } = renderCard('20', [partagee('20', [])]);
+      await screen.findByRole('heading', { level: 3, name: 'Test Fire' });
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+      unmount();
+
+      renderCard('21', [partagee('21', ['Aftermath'])]);
+      await screen.findByRole('heading', { level: 3, name: 'Test Fire' });
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre--antihoraire');
+    });
+
+    it('ne propose rien aux cartes en portrait, ni à une carte sans image', async () => {
+      const { unmount } = renderCard('1');
+      await screen.findByRole('img', { name: 'Ours de test' });
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      unmount();
+
+      // Une vraie carte recto verso en portrait : « Retourner la carte » seulement.
+      const deux = renderCard('2');
+      await screen.findByRole('img', { name: 'Villager' });
+      expect(screen.getByRole('button', { name: 'Retourner la carte' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      deux.unmount();
+
+      const sansImage = {
+        ...poneys,
+        faces: poneys.faces?.map((f) => ({ ...f, images: undefined })),
+      };
+      renderCard('9', [sansImage]);
+      expect(await screen.findByText('Image indisponible')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+    });
   });
 
   it('affiche la loyauté d’un planeswalker', async () => {
