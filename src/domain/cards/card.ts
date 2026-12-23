@@ -178,8 +178,8 @@ function facePrintedName(face: NamedFace): string | undefined {
  * - une face sans nom imprimé (la seconde moitié de 106 cartes à aventure ou « prepare », que
  *   Scryfall n'a pas traduite) garde son nom de référence, pour que le titre reste entier ;
  * - une face non traduite dont le nom imprimé n'est pas fiable aussi (voir `facePrintedName`) ;
- * - 16 cartes partagées portent le titre entier sur chacune de leurs moitiés (« Jour // Nuit »
- *   deux fois) : il n'est écrit qu'une fois.
+ * - 16 cartes partagées des extensions chargées portent le titre entier sur chacune de leurs
+ *   moitiés (« Recto de test // Verso de test » deux fois) : il n'est écrit qu'une fois.
  *
  * Si aucune face n'a de nom imprimé fiable, la carte n'en a pas.
  */

@@ -60,11 +60,12 @@ describe('Card', () => {
 
     it('n’écrit qu’une fois le titre entier que chaque moitié porte déjà', () => {
       // Forme réelle de 16 cartes partagées françaises : chaque face répète le titre complet.
-      expect(displayName(jourNuit('Jour // Nuit', 'Jour // Nuit'))).toBe('Jour // Nuit');
-      expect(printedNameOf(jourNuit('Jour // Nuit', 'Jour // Nuit'))).toBe('Jour // Nuit');
+      const entier = 'Jour de test // Nuit de test';
+      expect(displayName(jourNuit(entier, entier))).toBe(entier);
+      expect(printedNameOf(jourNuit(entier, entier))).toBe(entier);
       // Deux titres entiers différents ne se devinent pas : ils sont joints tels quels.
-      expect(displayName(jourNuit('Jour // Nuit', 'Aube // Soir'))).toBe(
-        'Jour // Nuit // Aube // Soir',
+      expect(displayName(jourNuit(entier, 'Recto de test // Verso de test'))).toBe(
+        'Jour de test // Nuit de test // Recto de test // Verso de test',
       );
     });
 
