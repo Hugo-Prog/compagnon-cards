@@ -83,6 +83,8 @@ export const NOTICE_HEIGHT_PROPERTY = '--hauteur-annulation';
  * la feuille de style (`--hauteur-annulation` sur `<html>`) : la page s'allonge d'autant, pour
  * que sa fin et le pied de page remontent au-dessus de la bande, et un bouton qui prend le focus
  * au clavier s'arrête au-dessus d'elle, quelle que soit la longueur du nom affiché.
+ *
+ * Échap ferme le message, comme la croix : la suppression reste.
  */
 export function useDeletion(zone: RefObject<HTMLElement | null>): {
   remove: (request: DeletionRequest) => Promise<void>;
@@ -210,6 +212,23 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
       root.style.removeProperty(NOTICE_HEIGHT_PROPERTY);
     };
   }, [visible, shown, failure]);
+
+  // Échap ferme le message, où que soit le focus. Une fenêtre ouverte par-dessus (elle a son
+  // propre Échap) ou un champ qui l'a déjà pris pour lui passent d'abord.
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      // Marqué comme traité : l'écran dessous ne réagit pas aussi.
+      event.preventDefault();
+      close();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [visible, close]);
 
   // Après « Annuler », le focus revient sur la ligne remise (ou sur l'écran, si elle est repliée).
   useEffect(() => {

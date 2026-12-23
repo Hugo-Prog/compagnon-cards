@@ -335,6 +335,48 @@ test.describe('sur ordinateur', () => {
     expect(bouton.y).toBeGreaterThanOrEqual(0);
   });
 
+  test('Échap ferme le message : la suppression reste, le focus va à la ligne voisine', async ({
+    page,
+    context,
+  }) => {
+    await simulerScryfall(context);
+    await saisirUnLot(page, EXTENSION, 'Avant-première', ['1', '2']);
+    await saisirUnLot(page, EXTENSION, 'Boosters entre amis', ['5']);
+    await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
+    const lignes = page.locator('.my-cards__list > li');
+    await expect(lignes).toHaveCount(2);
+    const annuler = page.getByRole('button', { name: 'Annuler' });
+    await lignes
+      .first()
+      .getByRole('button', { name: /^Supprimer le lot/ })
+      .click();
+    await expect(annuler).toBeFocused();
+    const defilement = await page.evaluate(() => scrollY);
+
+    await page.keyboard.press('Escape');
+    await expect(annuler).toHaveCount(0);
+    await expect(lignes).toHaveCount(1);
+    await expect(lignes.first().getByRole('link')).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(defilement);
+    // La suppression est définitive : un rechargement ne ramène pas le lot.
+    await page.reload();
+    await expect(lignes).toHaveCount(1);
+
+    // Le focus ailleurs dans la page : Échap ferme quand même, sans déplacer le focus.
+    await saisirUnLot(page, EXTENSION, 'Scellé du vendredi', ['3']);
+    await page.goto(`./#/extensions/${EXTENSION.code}/mes-cartes`);
+    await lignes
+      .first()
+      .getByRole('button', { name: /^Supprimer le lot/ })
+      .click();
+    await expect(annuler).toBeFocused();
+    const champ = page.getByLabel('Nom du lot');
+    await champ.focus();
+    await page.keyboard.press('Escape');
+    await expect(annuler).toHaveCount(0);
+    await expect(champ).toBeFocused();
+  });
+
   test('double clic sur une poubelle : un seul lot part ; « Annuler » remet tout ce qui est parti', async ({
     page,
     context,
