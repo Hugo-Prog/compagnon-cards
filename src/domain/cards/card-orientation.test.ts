@@ -111,6 +111,69 @@ describe('sens d’une carte', () => {
     expect(quarterTurn(makeCard({ typeLine: 'Creature — Battlemage' }))).toBeUndefined();
   });
 
+  describe('cartes imprimées en portrait que leur disposition ferait coucher', () => {
+    const faces = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        name: `Moitié ${String(i + 1)}`,
+        typeLine: 'Instant',
+      }));
+    const partagee = (autres: Partial<Card> = {}): Card =>
+      makeCard({
+        layout: 'split',
+        typeLine: 'Instant // Instant',
+        faces: faces(2),
+        keywords: [],
+        ...autres,
+      });
+
+    it.each(['cmb1', 'cmb2', 'unk', 'CMB1'])(
+      'laisse en portrait les cartes partagées et les batailles de l’extension d’essai « %s »',
+      (set) => {
+        // Les cartes d'essai sont dessinées droites, les moitiés l'une sous l'autre.
+        for (const carte of [
+          partagee({ set }),
+          partagee({ set, keywords: ['Fuse'] }),
+          partagee({ set, keywords: ['Aftermath'] }),
+          bataille({ set }),
+          makeCard({ set, layout: 'normal', typeLine: 'Battle — Siege', keywords: [] }),
+        ]) {
+          expect(quarterTurn(carte)).toBeUndefined();
+          expect(quarterTurn(carte, 1)).toBeUndefined();
+          expect(canRotate(carte)).toBe(false);
+        }
+      },
+    );
+
+    it('couche toujours un plan, même venu d’une extension d’essai', () => {
+      for (const set of ['unk', 'ounk', 'cmb1']) {
+        const plan = makeCard({ set, layout: 'planar', typeLine: 'Plane — Test', keywords: [] });
+        expect(quarterTurn(plan)).toBe('horaire');
+      }
+    });
+
+    it('ne tient pour extension d’essai que celles de la liste', () => {
+      for (const set of ['mb2', 'ounk', 'cmb', 'unknown', 'tst']) {
+        expect(quarterTurn(partagee({ set }))).toBe('horaire');
+        expect(quarterTurn(bataille({ set }))).toBe('horaire');
+      }
+    });
+
+    it('laisse en portrait une carte « partagée » qui n’a pas exactement deux moitiés', () => {
+      // Trois moitiés (une carte d'essai hors des extensions d'essai) ou cinq : dessinées droites.
+      for (const n of [1, 3, 5]) {
+        expect(quarterTurn(partagee({ faces: faces(n) }))).toBeUndefined();
+        expect(canRotate(partagee({ faces: faces(n) }))).toBe(false);
+        expect(quarterTurn(partagee({ faces: faces(n), keywords: ['Aftermath'] }))).toBeUndefined();
+      }
+      // Deux moitiés, ou des moitiés que la carte gardée ne dit pas : une carte partagée ordinaire.
+      expect(quarterTurn(partagee())).toBe('horaire');
+      expect(quarterTurn(partagee({ faces: undefined }))).toBe('horaire');
+      expect(quarterTurn(partagee({ faces: undefined, keywords: ['Aftermath'] }))).toBe(
+        'antihoraire',
+      );
+    });
+  });
+
   it.each([
     'normal',
     'transform',

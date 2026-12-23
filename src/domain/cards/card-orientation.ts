@@ -16,18 +16,25 @@ import { isArtCard } from './card-faces';
  *   y compris celles dont l'illustration est en portrait, déjà droite (environ un tiers, à
  *   l'œil, sur 60 rectos tirés au hasard) : le bouton les couche. Faire mieux demanderait une
  *   liste tenue à la main ; à valider par Hugo (`docs/versions/v0.5.0.md`, « Points ouverts ») ;
- * - `split` (351 cartes : cartes partagées, à fusion, pièces de Duskmourn) : les moitiés se
- *   lisent haut à gauche. Avec le mot-clé « Aftermath » (97 cartes), la moitié du haut est
- *   droite et celle du bas couchée dans l'autre sens, haut à droite : c'est vrai des 71
- *   impressions papier, pas des 26 numériques (voir `DIGITAL_AFTERMATH`) ;
- * - `planar` (394 cartes : plans et phénomènes) : haut à gauche ;
+ * - `split` (351 cartes : cartes partagées, à fusion, pièces de Duskmourn) : les moitiés de
+ *   240 d'entre elles se lisent haut à gauche. Avec le mot-clé « Aftermath » (97 cartes), la
+ *   moitié du haut est droite et celle du bas couchée dans l'autre sens, haut à droite : c'est
+ *   vrai des 71 impressions papier, pas des 26 numériques (voir `DIGITAL_AFTERMATH`). Quinze
+ *   sont dessinées en portrait : les 13 cartes partagées d'essai (voir `PLAYTEST_SETS`) et les
+ *   2 impressions d'une carte à cinq moitiés ;
+ * - `planar` (394 cartes : plans et phénomènes) : haut à gauche, cartes d'essai comprises ;
  * - `battle` : décrite par la documentation de Scryfall (« Battle-type cards »), mais portée
- *   par aucune carte à cette date. Les 54 batailles réelles ont la disposition `transform`, et
- *   deux cartes d'essai `normal` : elles se reconnaissent au type « Battle » de leur face
- *   avant, seule face couchée (haut à gauche) ; leur verso est en portrait.
+ *   par aucune carte à cette date. Les 53 batailles réelles ont la disposition `transform` :
+ *   elles se reconnaissent au type « Battle » de leur face avant, seule face couchée (haut à
+ *   gauche) ; leur verso est en portrait. Trois cartes d'essai ont ce type (une `transform`,
+ *   deux `normal`) et sont dessinées en portrait.
  * Les autres dispositions sont en portrait (`scheme`, `vanguard`, `saga`, `class`, `case`,
  * `leveler`, `adventure`, `prepare`, `mutate`…). Une carte `flip` se lit après un demi-tour,
  * pas un quart : elle n'est pas concernée.
+ *
+ * Rejouée le 23 décembre 2026 sur les 120 314 impressions du fichier groupé, hors cartes
+ * d'art : aucun écart avec le sens constaté famille par famille (18 avant que les cartes
+ * d'essai et les cartes à plus de deux moitiés soient laissées en portrait).
  */
 
 /** Le quart de tour qui met une carte couchée à l'endroit : vers la droite ou vers la gauche. */
@@ -36,8 +43,25 @@ export type QuarterTurn = 'horaire' | 'antihoraire';
 /** Ce que la règle lit d'une carte. */
 type OrientedCard = Pick<Card, 'set' | 'layout' | 'typeLine' | 'faces' | 'keywords'>;
 
-/** Dispositions de Scryfall dont la carte entière se lit couchée, haut à gauche. */
-const SIDEWAYS_LAYOUTS: ReadonlySet<string> = new Set(['split', 'planar']);
+/**
+ * Les extensions de cartes d'essai (« Mystery Booster Playtest Cards » de 2019 et de 2021,
+ * « Unknown Event ») : leurs cartes partagées et leurs batailles sont dessinées droites, les
+ * moitiés l'une sous l'autre (13 cartes partagées et 3 batailles, toutes regardées hors dépôt).
+ * La carte ne garde pas la marque « playtest » de Scryfall (`promo_types`) : ces impressions se
+ * reconnaissent à leur extension. Une extension d'essai à venir serait à ajouter ici ; celle
+ * de 2024 (`mb2`) n'y est pas, sa seule carte partagée d'essai a trois moitiés et relève de la
+ * règle suivante.
+ */
+const PLAYTEST_SETS: ReadonlySet<string> = new Set(['cmb1', 'cmb2', 'unk']);
+
+/**
+ * Vrai si la carte « partagée » n'a pas les deux moitiés côte à côte des cartes partagées
+ * ordinaires : trois ou cinq moitiés sont dessinées sur une carte droite. Une carte gardée sans
+ * ses faces est tenue pour ordinaire.
+ */
+function hasUnusualHalves(card: Pick<Card, 'faces'>): boolean {
+  return card.faces !== undefined && card.faces.length !== 2;
+}
 
 /**
  * Les cartes à « Aftermath » des extensions numériques ne sont pas dessinées comme celles de
@@ -70,12 +94,17 @@ function isBattle(card: Pick<Card, 'layout' | 'typeLine' | 'faces'>): boolean {
  * Le quart de tour à proposer pour la face montrée d'une carte (la face avant par défaut), ou
  * `undefined` si elle se lit en portrait. Toutes les cartes d'art en ont un, faute de savoir
  * lesquelles sont en paysage ; le verso d'une bataille, en portrait, n'en a pas, ni une carte à
- * « Aftermath » d'Arena.
+ * « Aftermath » d'Arena, ni une carte partagée ou une bataille d'essai, ni une carte
+ * « partagée » à trois ou cinq moitiés.
  */
 export function quarterTurn(card: OrientedCard, faceIndex = 0): QuarterTurn | undefined {
   if (isArtCard(card)) return 'horaire';
-  if (card.layout === 'split' && card.keywords.includes('Aftermath')) return aftermathTurn(card);
-  if (SIDEWAYS_LAYOUTS.has(card.layout)) return 'horaire';
+  if (card.layout === 'planar') return 'horaire';
+  if (PLAYTEST_SETS.has(card.set.toLowerCase())) return undefined;
+  if (card.layout === 'split') {
+    if (hasUnusualHalves(card)) return undefined;
+    return card.keywords.includes('Aftermath') ? aftermathTurn(card) : 'horaire';
+  }
   if (isBattle(card) && faceIndex === 0) return 'horaire';
   return undefined;
 }
