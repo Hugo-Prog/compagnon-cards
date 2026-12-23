@@ -195,7 +195,7 @@ export function MyCardsPage() {
             <strong>Mes vraies cartes</strong>
             <small>Une avant-première, des boosters ouverts entre amis…</small>
             <label htmlFor="nom-lot">Nom du lot</label>
-            {/* Sur ordinateur, le champ et son bouton côte à côte ; sur téléphone, l'un sous l'autre. */}
+            {/* Le champ et son bouton l'un sous l'autre, à la largeur de la tuile. */}
             <div className="my-cards__saisie">
               <input
                 id="nom-lot"

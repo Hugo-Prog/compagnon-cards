@@ -9815,20 +9815,67 @@ html:has(.fond-ecran) {
   color: var(--texte);
 }
 
-/* --- Suppression avec « Annuler » : le bandeau reste 8 secondes au bas de l'écran --- */
-.annulation {
-  position: sticky;
-  /* Sur téléphone, juste au-dessus de la barre d'onglets fixée en bas. */
-  bottom: calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+/* --- Suppression avec « Annuler » : le message reste 8 secondes en bas au centre de la fenêtre
+   (choix de Hugo, 22 décembre 2026), sur téléphone comme sur ordinateur.
+
+   Pour ne rien cacher à moitié, il a sa propre bande au bas de la fenêtre, opaque comme le menu
+   du téléphone : la page défile dessous et y est coupée net, aucun bouton ne dépasse de sous une
+   bulle. `useDeletion` pose `annulation--bande` tant que le message est là (sans lui, la zone
+   d'annonce est vide et ne prend aucune place) et mesure la hauteur de la bande, donnée ici par
+   `--hauteur-annulation`. --- */
+.annulation--bande {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 5;
   display: grid;
   gap: 0.5rem;
-  max-width: var(--largeur-liste);
+  /* Le message a la taille de son texte, au centre : jamais étiré sur la largeur de la bande. */
+  justify-items: center;
+  /* Sur téléphone, la bande descend derrière la barre d'onglets fixée en bas, qui passe devant
+     elle : aucun jour entre les deux, quelle que soit la hauteur réelle de la barre. Le message,
+     lui, reste 12 px au-dessus de la barre. */
+  padding: 0.75rem 1rem calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  background: var(--fond);
+  border-top: 1px solid var(--bordure);
 }
 
+/* Un nom très long passe à la ligne au lieu d'élargir le message (576 px au plus). */
+.annulation--bande > * {
+  max-width: min(100%, 36rem);
+}
+
+/* Tant que la bande est là, le contenu de la page s'allonge de sa hauteur : la fin de l'écran et
+   le pied de page (la mention « contenu de fan non officiel ») remontent au-dessus d'elle en
+   défilant. Une page qui tient au-dessus de la bande ne se met pas à défiler pour autant. Sur
+   téléphone, la hauteur mesurée va jusqu'au bas de la fenêtre : on en retire la place du menu,
+   que la page réserve déjà. */
+html:has(.annulation--bande) .layout__content {
+  padding-bottom: calc(
+    var(--hauteur-annulation, 0px) - var(--hauteur-menu) - env(safe-area-inset-bottom, 0px)
+  );
+}
+
+/* Au clavier, un bouton, un lien ou un champ qui prend le focus s'arrête au-dessus de la bande :
+   sa hauteur est mesurée, un nom sur six lignes compte autant qu'un nom court. Les boutons du
+   message, fixés avec lui, ne font rien défiler. */
+html:has(.annulation--bande) {
+  scroll-padding-bottom: var(--hauteur-annulation, 0px);
+}
+
+/* Sur ordinateur, la bande va du menu de gauche (16rem) au bord droit, tout en bas. Le message
+   se centre sur la fenêtre, pas sur l'écran que le menu décale : sa place va de 8 px après le
+   menu à la même distance du bord droit, si bien qu'il ne passe jamais sur le menu. Dessous,
+   18 px jusqu'au bas de la fenêtre. */
 @media (min-width: 64rem) {
-  .annulation {
-    bottom: 1.125rem;
+  .annulation--bande {
+    left: 16rem;
+    padding: 0.75rem calc(16rem + 0.5rem) 1.125rem 0.5rem;
+  }
+
+  html:has(.annulation--bande) .layout__content {
+    padding-bottom: var(--hauteur-annulation, 0px);
   }
 }
 
@@ -9838,7 +9885,6 @@ html:has(.fond-ecran) {
   gap: 0.75rem;
   align-items: center;
   padding: 0.75rem 0.75rem 0.75rem 1rem;
-  margin-top: 1rem;
   overflow: hidden;
   color: var(--texte);
   background: var(--surface-pleine);
@@ -9856,6 +9902,20 @@ html:has(.fond-ecran) {
 
 .annulation__detail {
   color: var(--texte-doux);
+}
+
+/* Écran très étroit (moins de 360 px) : « Annuler » et la croix passent sous le texte, qui garde
+   toute la largeur. Un nom de 80 caractères tient alors sur quatre lignes au lieu de dix. */
+@media (max-width: 22.49rem) {
+  .annulation__boite {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+    justify-content: flex-end;
+  }
+
+  .annulation__texte {
+    flex-basis: 100%;
+  }
 }
 
 .annulation__annuler {
@@ -9975,6 +10035,24 @@ section[tabindex='-1']:focus {
   font-weight: 400;
 }
 
+/* Sur téléphone, ce qui mène aux decks proposés (« Decks proposés » de Mes cartes, « Voir les
+   decks proposés » de l'onglet Decks) a la largeur des tuiles et des lignes de lots (demande de
+   Hugo, 22 décembre 2026). Sur ordinateur, ces boutons gardent la taille de leur texte. */
+@media (max-width: 63.99rem) {
+  .my-cards__decks .button-like,
+  .decks__vers-proposes .button-like {
+    display: flex;
+  }
+
+  .my-cards__decks .button-like {
+    justify-content: center;
+  }
+
+  .decks__proposes {
+    justify-content: space-between;
+  }
+}
+
 /* --- Largeurs sur ordinateur (maquette « Largeurs », validée le 21 décembre 2026) ---
  * À partir de 1024 px, plus rien ne court jusqu'au bord droit : les textes, les listes de
  * lignes, les champs et les tuiles prennent les largeurs communes (variables --largeur-…,
@@ -10044,25 +10122,30 @@ section[tabindex='-1']:focus {
     white-space: nowrap;
   }
 
-  /* « Nouveau lot » : ses deux tuiles (mes vraies cartes, scellé simulé) l'une sous l'autre, à
-     la largeur des lots ; dans la première, le champ du nom et son bouton côte à côte. */
+  /* « Nouveau lot » : ses deux tuiles (mes vraies cartes, scellé simulé) côte à côte, de même
+     hauteur (demande de Hugo, 22 décembre 2026). Deux tuiles de la largeur commune et 16 px
+     entre elles : exactement la largeur des lots. Plus à l'étroit (1024 px), elles se partagent
+     la place. */
   .nouveau-lot__tuiles {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, var(--largeur-tuile)));
+    gap: 1rem;
   }
 
-  .my-cards__saisie {
-    flex-direction: row;
-    gap: 0.5rem;
-    align-items: stretch;
+  /* Côte à côte, les deux titres ont la même taille : les textes en dessous s'alignent. */
+  .nouveau-lot__tuile > strong {
+    font-size: 1.05rem;
   }
 
-  .my-cards__saisie > input {
-    flex: none;
-    width: var(--largeur-champ);
-  }
-
+  /* Dans une tuile de 352 px, le champ du nom et son bouton ne tiennent pas côte à côte : le
+     bouton reste sous le champ, sur toute la largeur, comme sur téléphone (avec son « + »). */
   .my-cards__saisie > button svg {
     display: block;
+  }
+
+  /* La tuile du scellé a la hauteur de sa voisine : « Simulation approximative » se pose en
+     bas, à la hauteur de « Créer le lot ». */
+  .nouveau-lot__simulation {
+    margin-top: auto;
   }
 
   /* Tuiles d'extension (Mes cartes, Decks) : une largeur fixe, elles ne s'étirent plus. Un
