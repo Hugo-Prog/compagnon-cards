@@ -150,7 +150,8 @@ function CardDetails({ card }: { card: Card }) {
   // cartes d'art, cartes partagées, plans, face avant d'une bataille) peuvent se tourner d'un
   // quart de tour ; un second appui les remet en portrait.
   const [turned, setTurned] = useState(false);
-  const turn = image ? quarterTurn(card, flippable ? faceIndex % faces.length : 0) : undefined;
+  const shownIndex = flippable ? faceIndex % faces.length : 0;
+  const turn = image ? quarterTurn(card, shownIndex) : undefined;
   const rotated = turn !== undefined && turned;
 
   return (
@@ -160,7 +161,10 @@ function CardDetails({ card }: { card: Card }) {
           // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche. Tournée,
           // elle reste entière : une rotation, dans un cadre qui lui réserve sa place couchée.
           <div className={`card-details__cadre${rotated ? ` card-details__cadre--${turn}` : ''}`}>
+            {/* Une balise par face : l'autre face d'une carte tournée arrive droite, d'un coup.
+                Dans la même balise, elle hériterait de la transition et se redresserait à vue. */}
             <img
+              key={shownIndex}
               src={image.normal}
               alt={face ? displayName(face) : title}
               width={488}

@@ -453,7 +453,7 @@ describe('CardPage', () => {
     it('garde « Retourner la carte » à une bataille et lui ajoute « Tourner la carte »', async () => {
       const user = userEvent.setup();
       renderCard('11', [bataille]);
-      await screen.findByRole('img', { name: 'Test Siege' });
+      const recto = await screen.findByRole('img', { name: 'Test Siege' });
       const retourner = screen.getByRole('button', { name: 'Retourner la carte' });
       // Deux boutons distincts, l'un sous l'autre : « Retourner » garde sa place.
       expect(retourner.previousElementSibling).toBe(cadre());
@@ -474,6 +474,10 @@ describe('CardPage', () => {
       );
       expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
       expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      // Le verso est une autre balise que le recto tourné : il n'hérite pas de sa transition, et
+      // n'arrive donc pas couché pour se redresser à vue.
+      expect(screen.getByRole('img', { name: 'Test Victor' })).not.toBe(recto);
+      expect(recto).not.toBeInTheDocument();
 
       // De retour au recto : en portrait, prêt à être tourné de nouveau.
       await user.click(retourner);

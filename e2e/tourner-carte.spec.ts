@@ -139,6 +139,65 @@ test('bataille : « Retourner la carte » et « Tourner la carte », l’un sous
   await expect(tourner(page)).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('bataille tournée puis retournée : le verso arrive droit, sans se redresser à vue', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // Animations actives : c'est la transition du quart de tour qui pouvait rejouer sur le verso.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(fiche(3));
+  await expect(image(page)).toHaveAttribute('src', /couchee-cur-301\.webp/);
+  expect((await rendu(page)).rotation).toBe('none');
+  await tourner(page).click();
+  await expect.poll(async () => (await rendu(page)).rotation).toBe('90deg');
+  await expect
+    .poll(() => image(page).evaluate((img) => img.getAnimations().length), {
+      message: 'le quart de tour du recto est fini',
+    })
+    .toBe(0);
+
+  // L'appui et la mesure se font dans la page, sans aller-retour : l'image est lue telle que le
+  // verso arrive, avant la fin d'une transition d'un quart de seconde.
+  const arrivee = await page.evaluate(async () => {
+    const retourner = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Retourner la carte',
+    );
+    retourner?.click();
+    await new Promise((suite) => setTimeout(suite, 0));
+    const img = document.querySelector('.card-details__image img');
+    if (!img) return undefined;
+    return {
+      src: img.getAttribute('src') ?? '',
+      rotation: getComputedStyle(img).rotate,
+      animations: img.getAnimations().length,
+    };
+  });
+  expect(arrivee?.src).toMatch(/cur-302\.webp/);
+  expect(arrivee?.rotation).toBe('none');
+  expect(arrivee?.animations).toBe(0);
+  const verso = await boite(image(page));
+  expect(verso.width / verso.height).toBeCloseTo(488 / 680, 2);
+  await expect(tourner(page)).toHaveCount(0);
+
+  // Sur une même face, le quart de tour reste animé.
+  await page.getByRole('button', { name: 'Retourner la carte' }).click();
+  await expect(image(page)).toHaveAttribute('src', /couchee-cur-301\.webp/);
+  expect((await rendu(page)).rotation).toBe('none');
+  const enCours = await page.evaluate(async () => {
+    const bouton = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Tourner la carte',
+    );
+    bouton?.click();
+    await new Promise((suite) => setTimeout(suite, 0));
+    const img = document.querySelector('.card-details__image img');
+    // La lecture du style lance la transition ; elle est alors en cours.
+    return img ? [getComputedStyle(img).rotate, img.getAnimations().length] : undefined;
+  });
+  expect(enCours?.[1]).toBe(1);
+  await expect.poll(async () => (await rendu(page)).rotation).toBe('90deg');
+});
+
 test('carte partagée : elle se tourne aussi ; une carte en portrait n’a pas le bouton', async ({
   page,
   context,
