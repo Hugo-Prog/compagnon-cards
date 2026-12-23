@@ -1,21 +1,25 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
 import { formatDuCache, perimerLaListe, perimerLeCache } from './outils.ts';
 import { EXTENSION_BONUS, GRANDE_EXTENSION, simulerScryfall } from './scryfall-simule.ts';
 
 /**
  * Cartes montrées tout de suite, renouvelées en arrière-plan : une extension dont les cartes
- * sont déjà sur l'appareil, mais périmées (ici, gardées dans un ancien format), se montre sans
- * attendre Scryfall. Les cartes fraîches remplacent ensuite celles de l'appareil, sans que
- * l'écran saute.
+ * sont déjà sur l'appareil, mais périmées (ici, gardées dans un ancien format, avec des adresses
+ * d'images JPEG), se montre sans attendre Scryfall. Les cartes fraîches remplacent ensuite celles
+ * de l'appareil, sans que l'écran saute. Un arrêt des appels à Scryfall (réponse 429) pendant le
+ * renouvellement laisse les cartes de l'appareil à l'écran.
  */
 
 const TOUTES = GRANDE_EXTENSION.cartes + EXTENSION_BONUS.cartes;
+/** Le format des cartes en cache (`CARDS_FORMAT`), et celui du cache périmé des tests. */
+const FORMAT_COURANT = '7';
+const FORMAT_PERIME = '6';
 
 /** Ouvre l'extension une première fois, puis rend son cache périmé. */
 async function garderUnCachePerime(page: Page, renommer: Record<string, string>) {
   await page.goto(`./#/extensions/${GRANDE_EXTENSION.code}`);
   await expect(page.getByText(`${String(TOUTES)} cartes sur ${String(TOUTES)}`)).toBeVisible();
-  expect(await formatDuCache(page, GRANDE_EXTENSION)).toBe('6');
+  expect(await formatDuCache(page, GRANDE_EXTENSION)).toBe(FORMAT_COURANT);
   await perimerLeCache(page, GRANDE_EXTENSION, renommer);
 }
 
@@ -58,6 +62,28 @@ const marquer = (page: Page, selecteur: string) =>
     return element.offsetTop;
   }, selecteur);
 
+/**
+ * Attend les images des premières tuiles de la galerie. Une tuile réserve sa place d'après la
+ * taille de la vignette (146 × 204) et prend, l'image arrivée, ses proportions exactes : avec
+ * les fausses images des tests (488 × 680), une rangée change alors d'une fraction de pixel. Le
+ * témoin se pose donc une fois les rangées du dessus chargées, pour ne mesurer que ce que fait
+ * l'arrivée des cartes.
+ */
+const attendreLesImages = (page: Page, tuiles: number) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        (n) =>
+          [
+            ...document.querySelectorAll<HTMLImageElement>(
+              `.gallery__grid > li:nth-child(-n+${String(n)}) img`,
+            ),
+          ].every((image) => image.complete && image.naturalWidth > 0),
+        tuiles,
+      ),
+    )
+    .toBe(true);
+
 const temoin = (page: Page) =>
   page.evaluate(
     () => document.querySelector<HTMLElement>('[data-temoin="gardé"]')?.offsetTop ?? null,
@@ -77,7 +103,10 @@ test('galerie : les cartes de l’appareil tout de suite, les fraîches ensuite,
   await page.reload();
   await expect(page.getByText(`${String(TOUTES)} cartes sur ${String(TOUTES)}`)).toBeVisible();
   const grille = page.locator('.gallery__grid');
-  await expect(grille.getByRole('img', { name: 'Nom Perime BBB-1' })).toBeVisible();
+  const perimee = grille.getByRole('img', { name: 'Nom Perime BBB-1' });
+  await expect(perimee).toBeVisible();
+  // Telle que l'appareil la garde : avec son adresse d'image JPEG d'avant.
+  await expect(perimee).toHaveAttribute('src', /\.jpg\?/);
   test.info().annotations.push({
     type: 'cartes visibles',
     description: `${String(Date.now() - depart)} ms après le rechargement, Scryfall retenu`,
@@ -86,7 +115,7 @@ test('galerie : les cartes de l’appareil tout de suite, les fraîches ensuite,
   await expect.poll(() => demandes.length).toBeGreaterThan(0);
   await expect(page.getByText('Chargement des cartes…')).toHaveCount(0);
   await expect(page.getByText(/Scryfall est injoignable/)).toHaveCount(0);
-  expect(await formatDuCache(page, GRANDE_EXTENSION)).toBe('5');
+  expect(await formatDuCache(page, GRANDE_EXTENSION)).toBe(FORMAT_PERIME);
 
   // La personne cherche, change la taille des cartes et descend dans la page.
   await page.getByRole('button', { name: 'Recherche et filtres', exact: true }).tap();
@@ -102,13 +131,17 @@ test('galerie : les cartes de l’appareil tout de suite, les fraîches ensuite,
   });
   const defilement = await page.evaluate(() => window.scrollY);
   expect(defilement).toBeGreaterThan(300);
+  await attendreLesImages(page, 12);
   const haut = await marquer(page, '.gallery__grid > li:nth-child(12)');
 
-  // Scryfall répond enfin : la carte renommée retrouve son nom, le cache son format.
+  // Scryfall répond enfin : la carte renommée retrouve son nom et prend son image WebP, le
+  // cache son format.
   liberer();
-  await expect(grille.getByRole('img', { name: 'Braise Vive BBB-1' })).toBeAttached();
+  const fraiche = grille.getByRole('img', { name: 'Braise Vive BBB-1' });
+  await expect(fraiche).toBeAttached();
+  await expect(fraiche).toHaveAttribute('src', /\.webp\?/);
   await expect(grille.getByRole('img', { name: 'Nom Perime BBB-1' })).toHaveCount(0);
-  await expect.poll(() => formatDuCache(page, GRANDE_EXTENSION)).toBe('6');
+  await expect.poll(() => formatDuCache(page, GRANDE_EXTENSION)).toBe(FORMAT_COURANT);
 
   // Rien n'a sauté : même défilement, même tuile au même endroit, recherche, focus et taille gardés.
   expect(await page.evaluate(() => window.scrollY)).toBe(defilement);
@@ -122,6 +155,64 @@ test('galerie : les cartes de l’appareil tout de suite, les fraîches ensuite,
   // directement sur un écran chargé à la demande n'a pas réclamé d'élément d'attente.
   expect(demandes.filter((url) => url.includes('lang%3Aen'))).toHaveLength(1);
   expect(console.filter((message) => message.includes('HydrateFallback'))).toEqual([]);
+});
+
+test('galerie : un 429 pendant le renouvellement laisse les cartes de l’appareil, et plus rien ne part avant la fin de l’arrêt', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  await garderUnCachePerime(page, { '1': 'Nom Perime BBB-1' });
+  // Scryfall répond « trop de requêtes » à la recherche de cartes.
+  const recherches: string[] = [];
+  const tropDeRequetes = async (route: Route) => {
+    recherches.push(route.request().url());
+    await route.fulfill({
+      status: 429,
+      json: { object: 'error', status: 429, code: 'rate_limited', details: 'Fictif' },
+      headers: { 'retry-after': '40', 'access-control-allow-origin': '*' },
+    });
+  };
+  await context.route('https://api.scryfall.com/cards/search**', tropDeRequetes);
+  const grille = page.locator('.gallery__grid');
+  const compte = page.getByText(`${String(TOUTES)} cartes sur ${String(TOUTES)}`);
+  const finDeLArret = () =>
+    page.evaluate(() => Number(localStorage.getItem('compagnon-cards.scryfall.pause-jusqu-a')));
+
+  // L'appli rouverte sur l'extension : ses cartes sont là, et le renouvellement reçoit le 429.
+  await page.reload();
+  await expect(compte).toBeVisible();
+  await expect(grille.getByRole('img', { name: 'Nom Perime BBB-1' })).toBeVisible();
+  await expect.poll(() => recherches.length).toBe(1);
+  // Les cartes de l'appareil restent, avec le message des cartes servies faute de mieux : ni
+  // écran vide, ni message d'erreur à leur place.
+  await expect(page.getByText(/Scryfall est injoignable : cartes en cache du/)).toBeVisible();
+  await expect(compte).toBeVisible();
+  await expect(grille.getByRole('img', { name: 'Nom Perime BBB-1' })).toBeVisible();
+  await expect(page.getByText('ne répond pas ou demande de ralentir')).toHaveCount(0);
+  await expect(page.getByText('Chargement des cartes…')).toHaveCount(0);
+  expect(await formatDuCache(page, GRANDE_EXTENSION)).toBe(FORMAT_PERIME);
+  // L'arrêt est gardé sur l'appareil, pour au moins 30 secondes.
+  expect((await finDeLArret()) - Date.now()).toBeGreaterThan(25_000);
+
+  // La page rechargée pendant l'arrêt : toujours les cartes de l'appareil, et aucune requête.
+  await page.reload();
+  await expect(compte).toBeVisible();
+  await expect(grille.getByRole('img', { name: 'Nom Perime BBB-1' })).toBeVisible();
+  await expect(page.getByText(/Scryfall est injoignable : cartes en cache du/)).toBeVisible();
+  expect(recherches).toHaveLength(1);
+
+  // L'arrêt fini (sa fin est ramenée dans le passé) et Scryfall rétabli : à l'ouverture
+  // suivante, les cartes fraîches remplacent celles de l'appareil.
+  await context.unroute('https://api.scryfall.com/cards/search**', tropDeRequetes);
+  await page.evaluate(() => {
+    localStorage.setItem('compagnon-cards.scryfall.pause-jusqu-a', String(Date.now() - 1_000));
+  });
+  await page.reload();
+  await expect(grille.getByRole('img', { name: 'Braise Vive BBB-1' })).toBeAttached();
+  await expect(grille.getByRole('img', { name: 'Nom Perime BBB-1' })).toHaveCount(0);
+  await expect(page.getByText(/Scryfall est injoignable/)).toHaveCount(0);
+  await expect.poll(() => formatDuCache(page, GRANDE_EXTENSION)).toBe(FORMAT_COURANT);
 });
 
 test('galerie : des cartes à jour se montrent sans attendre la liste des extensions', async ({
@@ -160,6 +251,7 @@ test('galerie : des cartes à jour se montrent sans attendre la liste des extens
   await expect.poll(() => listes.length).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { name: GRANDE_EXTENSION.nom })).toHaveCount(0);
   await expect(page.getByText('Chargement des cartes…')).toHaveCount(0);
+  await attendreLesImages(page, 12);
   const haut = await marquer(page, '.gallery__grid > li:nth-child(12)');
 
   // La liste arrive : rien ne manquait aux cartes, elles restent telles quelles, sans

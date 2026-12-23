@@ -85,9 +85,10 @@ export async function semerUnDeck(
 
 /**
  * Rend périmé le cache des cartes d'une extension, écrit directement dans la mémoire de
- * l'appareil (IndexedDB) : il passe à un ancien format (5 : avant la grande image), ses cartes
- * perdent leur grande image, et celles de `renommer` (numéro → nom) changent de nom, pour voir à
- * l'écran quand les cartes fraîches les remplacent. L'appli doit déjà avoir ouvert l'extension.
+ * l'appareil (IndexedDB) : il passe à un ancien format (6 : celui de la v0.5 avant les images
+ * WebP), ses cartes reprennent des adresses d'images JPEG, et celles de `renommer` (numéro → nom)
+ * changent de nom, pour voir à l'écran quand les cartes fraîches les remplacent. L'appli doit
+ * déjà avoir ouvert l'extension.
  */
 export async function perimerLeCache(
   page: Page,
@@ -107,17 +108,27 @@ export async function perimerLeCache(
       });
       await new Promise<void>((resolve, reject) => {
         const ecriture = base.transaction(['cards', 'meta'], 'readwrite');
-        ecriture.objectStore('meta').put({ key: `cards.${code}.format`, value: '5' });
+        ecriture.objectStore('meta').put({ key: `cards.${code}.format`, value: '6' });
+        // L'adresse JPEG d'avant, à la place de l'adresse WebP (« …/thumb/….webp » → « …/small/….jpg »).
+        const enJpeg = (adresse: string) =>
+          adresse
+            .replace('/thumb/', '/small/')
+            .replace('/grid/', '/normal/')
+            .replace('/display/', '/large/')
+            .replace('/art/', '/art_crop/')
+            .replace('.webp?', '.jpg?');
         const cartes = ecriture.objectStore('cards');
         const lecture = cartes.index('set').getAll(code);
         lecture.onsuccess = () => {
           const lues = lecture.result as {
             collectorNumber: string;
             name: string;
-            images?: { large?: string };
+            images?: Record<string, string>;
           }[];
           for (const carte of lues) {
-            if (carte.images) delete carte.images.large;
+            for (const [usage, adresse] of Object.entries(carte.images ?? {})) {
+              if (carte.images) carte.images[usage] = enJpeg(adresse);
+            }
             carte.name = renommer[carte.collectorNumber] ?? carte.name;
             cartes.put(carte);
           }
