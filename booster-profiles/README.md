@@ -134,7 +134,10 @@ numéros seulement, aucune carte réelle). Il échoue si une possibilité n'y tr
 si une impression réservée à un autre produit peut sortir, si une impression des Play Boosters
 ne sort jamais, si un emplacement n'admet pas exactement les cartes de chaque famille que la
 source y met (leur nombre, écrit à la main d'après l'article), ou si une famille n'est pas tirée
-à son taux publié : à chaque nouvelle fiche, y décrire la forme de l'extension.
+à son taux publié : à chaque nouvelle fiche, y décrire la forme de l'extension, et y écrire les
+taux de l'article emplacement par emplacement, joker et carte brillante compris (cartes de
+l'extension principale par rareté, variantes chiffrées, groupes « less than 1% » au prorata, part
+brillante de l'emplacement Terrain). Compter les cartes ne voit pas un poids faux.
 
 Seules sortent les cartes que Scryfall marque « dans les boosters » (`booster`), jamais un
 jeton. Deux précautions, parce que cette marque peut manquer sur une extension récente :
