@@ -11,8 +11,9 @@ import { useTapGuard } from './tap-guard';
  * Le résumé d'un booster : ses cartes en grille, qui arrivent en cascade, chacune avec l'effet
  * de sa rareté autour d'elle (jamais sur elle). Toucher une carte ouvre sa fiche ; une carte
  * recto verso se retourne avec son bouton. En bas : « Revoir une à une » et le booster suivant
- * (ou le bilan, après le dernier). Ces deux boutons arrivent là où l'on vient d'appuyer sur
- * « Tout dévoiler » : un appui trop rapproché de l'arrivée du résumé ne compte pas (`tap-guard`).
+ * (ou le bilan, après le dernier). Tout cela arrive là où l'on vient d'appuyer, sur « Tout
+ * dévoiler » ou sur la dernière carte : un appui trop rapproché de l'arrivée du résumé ne
+ * compte pas, ni sur ses boutons ni sur ses cartes (`tap-guard`).
  */
 
 export function BoosterSummary({
@@ -31,7 +32,8 @@ export function BoosterSummary({
   const title = useRef<HTMLHeadingElement>(null);
   const legend = rarityLegend(cards.map((c) => c.rarity));
   // Faux juste après l'arrivée du résumé : le second appui d'un double appui sur « Tout
-  // dévoiler » ne passe pas au booster suivant, et ne relance pas la révélation.
+  // dévoiler » ou sur la dernière carte ne passe pas au booster suivant, ne relance pas la
+  // révélation, et n'ouvre la fiche d'aucune carte.
   const tapReady = useTapGuard(0);
 
   // On arrive sur le résumé : le focus va à son titre, pour le lire puis parcourir les cartes.
@@ -78,6 +80,7 @@ export function BoosterSummary({
             key={item.key}
             item={item}
             index={i}
+            tapReady={tapReady}
             onOpen={
               item.card
                 ? () => {
@@ -130,10 +133,13 @@ export function BoosterSummary({
 function SummaryTile({
   item,
   index,
+  tapReady,
   onOpen,
 }: {
   item: RevealCard;
   index: number;
+  /** Faux juste après l'arrivée du résumé : un appui sur la carte ne compte pas encore. */
+  tapReady: boolean;
   onOpen: (() => void) | undefined;
 }) {
   const [side, setSide] = useState(0);
@@ -153,7 +159,9 @@ function SummaryTile({
           className="resume__image"
           aria-label={`${name}, ${label}`}
           disabled={!onOpen}
-          onClick={onOpen}
+          onClick={() => {
+            if (tapReady) onOpen?.();
+          }}
         >
           <span key={side} className="carte3d__face">
             <CardFace item={item} side={side} />
@@ -166,7 +174,7 @@ function SummaryTile({
           className="button-secondary resume__autre-face"
           aria-label={`Voir l’autre face de ${name} (face ${String(side + 1)} sur ${String(sides)})`}
           onClick={() => {
-            setSide((side + 1) % sides);
+            if (tapReady) setSide((side + 1) % sides);
           }}
         >
           <span aria-hidden="true">↻</span>

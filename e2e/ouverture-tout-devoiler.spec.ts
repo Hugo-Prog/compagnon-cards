@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   allerJusquA,
   attendreLAppui,
+  attendreLaPile,
   attendreLeResume,
   carteRevelee,
   carteSuivante,
@@ -22,14 +23,6 @@ const toutDevoiler = (page: Page) => page.getByRole('button', { name: /^Tout dé
 const resume = (page: Page) => page.getByRole('region', { name: /^Les \d+ cartes du booster$/ });
 const titreDuResume = (page: Page) =>
   page.getByRole('heading', { name: /^Les \d+ cartes du booster$/ });
-
-/** La pile est posée : « Tout dévoiler » répond (un appui trop tôt après « Passer » est ignoré). */
-async function attendreLaPile(page: Page) {
-  await expect(page.getByRole('region', { name: 'Cartes face cachée' })).toHaveAttribute(
-    'data-appui',
-    'pret',
-  );
-}
 
 /** Le nombre de cartes du booster, lu sur le nom de la pile face cachée. */
 async function cartesDeLaPile(page: Page) {

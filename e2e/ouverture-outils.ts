@@ -36,6 +36,14 @@ export async function ouvrirJusquALaPile(page: Page) {
   return ouvrirLeBooster(page);
 }
 
+/** La pile est posée : « Tout dévoiler » répond (un appui trop tôt après « Passer » est ignoré). */
+export async function attendreLaPile(page: Page) {
+  await expect(page.getByRole('region', { name: 'Cartes face cachée' })).toHaveAttribute(
+    'data-appui',
+    'pret',
+  );
+}
+
 /**
  * La carte révélée est posée : un appui compte de nouveau. L'appli ignore un appui trop
  * rapproché du précédent, pour qu'un double clic ou un double toucher ne passe aucune carte.
@@ -45,9 +53,9 @@ export async function attendreLAppui(page: Page) {
 }
 
 /**
- * Le résumé du booster est posé : ses boutons (« Revoir une à une », le booster suivant)
- * répondent. L'appli ignore un appui trop rapproché de son arrivée : il est là où l'on vient de
- * toucher « Tout dévoiler » ou la dernière carte.
+ * Le résumé du booster est posé : ses cartes et ses boutons (« Revoir une à une », le booster
+ * suivant) répondent. L'appli ignore un appui trop rapproché de son arrivée : il est là où l'on
+ * vient de toucher « Tout dévoiler » ou la dernière carte.
  */
 export async function attendreLeResume(page: Page) {
   await expect(page.getByRole('region', { name: /^Les \d+ cartes du booster$/ })).toHaveAttribute(

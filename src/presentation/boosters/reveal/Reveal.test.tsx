@@ -547,6 +547,22 @@ function resume(cards: RevealCard[] = booster) {
 }
 
 describe('résumé d’un booster', () => {
+  // Le résumé compte ses appuis à l'horloge (un appui trop tôt après son arrivée ne compte
+  // pas) : elle est simulée, comme dans les tests de la révélation.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Le résumé, une fois posé : ses cartes et ses boutons répondent. */
+  const resumePose = (cards?: RevealCard[]) => {
+    const rendu = resume(cards);
+    attendre();
+    return rendu;
+  };
+
   it('montre les cartes en grille, avec la légende des raretés et l’effet de chacune', () => {
     resume();
     const legende = screen.getByRole('list', { name: 'Raretés du booster' });
@@ -565,7 +581,7 @@ describe('résumé d’un booster', () => {
   });
 
   it('ouvre la fiche d’une carte touchée, et passe aux voisines', () => {
-    resume();
+    resumePose();
     fireEvent.click(screen.getByRole('button', { name: 'Peter, Rare' }));
     const fiche = screen.getByRole('dialog', { name: 'Peter' });
     expect(within(fiche).getByText('5 / 6')).toBeVisible();
@@ -575,8 +591,34 @@ describe('résumé d’un booster', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('retourne une carte recto verso du résumé', () => {
+  it('ignore un appui sur une carte trop rapproché de l’arrivée du résumé', () => {
     resume();
+    const image = () =>
+      document.querySelector('.resume__carte:nth-child(3) .carte-image')?.getAttribute('src');
+    // Le résumé arrive là où l'on vient de toucher « Tout dévoiler » ou la dernière carte : le
+    // second appui d'un double appui tombe sur une de ses cartes. Il n'ouvre aucune fiche et
+    // ne retourne aucune carte recto verso.
+    fireEvent.click(screen.getByRole('button', { name: 'Peter, Rare' }));
+    fireEvent.click(screen.getByRole('button', { name: /Voir l’autre face de Loup \/\/ Homme/ }));
+    act(() => {
+      vi.advanceTimersByTime(TAP_DELAY_MS - 1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Miles, Mythique' }));
+    fireEvent.click(screen.getByRole('button', { name: /Voir l’autre face de Loup \/\/ Homme/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(image()).toBe('https://cards.example.test/normal/d1.jpg');
+    // Le délai passé, les cartes répondent.
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Voir l’autre face de Loup \/\/ Homme/ }));
+    expect(image()).toBe('https://cards.example.test/normal/d2.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Miles, Mythique' }));
+    expect(screen.getByRole('dialog', { name: 'Miles' })).toBeVisible();
+  });
+
+  it('retourne une carte recto verso du résumé', () => {
+    resumePose();
     const bouton = screen.getByRole('button', { name: /Voir l’autre face de Loup \/\/ Homme/ });
     const image = () =>
       document.querySelector('.resume__carte:nth-child(3) .carte-image')?.getAttribute('src');
