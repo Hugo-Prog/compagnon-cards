@@ -8,10 +8,84 @@ import { ScryfallError } from './scryfall-error';
 /** Garde-fou contre une pagination sans fin (175 cartes par page). */
 const MAX_PAGES = 30;
 
+/** Un emplacement de collection : l'impression française, sa jumelle anglaise, ou les deux. */
+interface PrintPair {
+  english: ScryfallCard | undefined;
+  french: ScryfallCard | undefined;
+}
+
+/** Signes typographiques en fin de numéro (« 177† », « 12★ ») : tout sauf lettres et chiffres. */
+const TRAILING_SIGNS = /[^0-9A-Za-z]+$/;
+
+/** Deux extensions peuvent avoir le même numéro : la clé est « extension/numéro ». */
+const slotKey = (set: string, collectorNumber: string) => `${set}/${collectorNumber}`;
+const slotOf = (card: ScryfallCard) => slotKey(card.set, card.collector_number);
+
+/**
+ * Apparie chaque impression française à sa jumelle anglaise, pour que `pickLocalized` lise
+ * l'aspect de la carte sur la fiche anglaise.
+ *
+ * - La jumelle est l'anglaise de même extension et de même numéro de collection.
+ * - À défaut, celle du même numéro sans signe typographique final (« 177† » → « 177 »), si
+ *   aucune française ne porte déjà ce numéro. Jamais une lettre retirée : « 551a » et « 551b »
+ *   sont deux cartes.
+ * - Dans les deux cas, elle n'est retenue que si c'est la même carte (même `oracle_id`).
+ * - Un seul emplacement par paire : l'anglaise appariée n'est jamais rendue à part. Une anglaise
+ *   de même numéro qu'une française mais d'une autre carte ne l'est pas non plus : un numéro de
+ *   collection ne désigne qu'une carte, et la française garde alors ses propres champs.
+ *
+ * L'ordre : l'extension demandée d'abord, puis ses bonus, chacune dans l'ordre de Scryfall
+ * (les anglaises, la française prenant la place de sa jumelle, puis les françaises seules).
+ */
+export function pairPrints(
+  english: readonly ScryfallCard[],
+  french: readonly ScryfallCard[],
+  codes: readonly string[],
+): PrintPair[] {
+  const englishBySlot = new Map(english.map((card) => [slotOf(card), card]));
+  const frenchBySlot = new Map(french.map((card) => [slotOf(card), card]));
+
+  /** Les françaises appariées par le repli, rangées à l'emplacement de leur jumelle. */
+  const fallbackFrench = new Map<string, ScryfallCard[]>();
+  const viaFallback = new Set<ScryfallCard>();
+  for (const print of frenchBySlot.values()) {
+    if (englishBySlot.has(slotOf(print))) continue;
+    const bare = print.collector_number.replace(TRAILING_SIGNS, '');
+    const slot = slotKey(print.set, bare);
+    if (bare === print.collector_number || frenchBySlot.has(slot)) continue;
+    if (englishBySlot.get(slot)?.oracle_id !== print.oracle_id) continue;
+    fallbackFrench.set(slot, [...(fallbackFrench.get(slot) ?? []), print]);
+    viaFallback.add(print);
+  }
+
+  const pairs: PrintPair[] = [];
+  for (const [slot, card] of englishBySlot) {
+    const print = frenchBySlot.get(slot);
+    if (print) {
+      const twin = card.oracle_id === print.oracle_id ? card : undefined;
+      pairs.push({ english: twin, french: print });
+    } else {
+      const prints = fallbackFrench.get(slot);
+      if (prints) for (const french of prints) pairs.push({ english: card, french });
+      else pairs.push({ english: card, french: undefined });
+    }
+  }
+  for (const [slot, print] of frenchBySlot) {
+    if (!englishBySlot.has(slot) && !viaFallback.has(print)) {
+      pairs.push({ english: undefined, french: print });
+    }
+  }
+
+  const rank = (pair: PrintPair) => codes.indexOf((pair.french ?? pair.english)?.set ?? '');
+  return pairs.sort((a, b) => rank(a) - rank(b));
+}
+
 /**
  * Adaptateur : réalise le port CardCatalog avec la recherche de Scryfall.
  * Deux recherches par extension : les impressions anglaises, puis les françaises.
  * Les extensions bonus sont cherchées en même temps : « (set:spm or set:mar) ».
+ * Chaque française est ensuite appariée à sa jumelle anglaise (`pairPrints`), qui dit l'aspect
+ * de la carte (`pickLocalized`).
  */
 export class ScryfallCardCatalog implements CardCatalog {
   private readonly client: ScryfallClient;
@@ -27,20 +101,10 @@ export class ScryfallCardCatalog implements CardCatalog {
     const english = await this.search(`${sets} lang:en game:paper`);
     const french = await this.search(`${sets} lang:fr game:paper`);
 
-    // Deux extensions peuvent avoir le même numéro : la clé est « extension/numéro ».
-    const keyOf = (card: ScryfallCard) => `${card.set}/${card.collector_number}`;
-    const frenchByKey = new Map(french.map((card) => [keyOf(card), card]));
-    const englishByKey = new Map(english.map((card) => [keyOf(card), card]));
-    const keys = new Set([...english, ...french].map(keyOf));
-    const rank = (key: string) => codes.indexOf(key.split('/')[0] ?? '');
-
-    // L'extension demandée d'abord, puis ses bonus, chacune dans l'ordre de Scryfall.
-    return [...keys]
-      .sort((a, b) => rank(a) - rank(b))
-      .flatMap((key) => {
-        const chosen = pickLocalized(englishByKey.get(key), frenchByKey.get(key));
-        return chosen ? [toCard(chosen)] : [];
-      });
+    return pairPrints(english, french, codes).flatMap(({ english: twin, french: print }) => {
+      const chosen = pickLocalized(twin, print);
+      return chosen ? [toCard(chosen)] : [];
+    });
   }
 
   /** Toutes les pages d'une recherche ; une recherche sans résultat renvoie une liste vide. */

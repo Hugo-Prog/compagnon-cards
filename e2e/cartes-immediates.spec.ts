@@ -12,7 +12,7 @@ import { EXTENSION_BONUS, GRANDE_EXTENSION, simulerScryfall } from './scryfall-s
 
 const TOUTES = GRANDE_EXTENSION.cartes + EXTENSION_BONUS.cartes;
 /** Le format des cartes en cache (`CARDS_FORMAT`), et celui du cache périmé des tests. */
-const FORMAT_COURANT = '7';
+const FORMAT_COURANT = '8';
 const FORMAT_PERIME = '6';
 
 /** Ouvre l'extension une première fois, puis rend son cache périmé. */

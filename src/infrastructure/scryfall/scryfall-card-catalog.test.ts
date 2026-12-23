@@ -100,8 +100,8 @@ describe('ScryfallCardCatalog', () => {
   });
 
   it('marque « dans les boosters » une carte dont l’une des deux impressions l’est', async () => {
-    // La marque appartient à l'emplacement de collection, pas à la langue : une impression
-    // française laissée à `false` prend celle de son impression anglaise.
+    // La marque appartient à l'emplacement de collection, pas à la langue : il suffit qu'une
+    // des deux impressions la porte.
     const { catalog } = fakeClient(
       fakeList([
         fakeScryfallCard({ collector_number: '1', booster: true }),
@@ -221,9 +221,9 @@ describe('ScryfallCardCatalog', () => {
     expect(cards[0]?.attractionLights).toBeUndefined();
   });
 
-  it('donne à l’impression française l’illustration et le cadre que seule l’anglaise connaît', async () => {
-    // Une impression française pas encore scannée n'a pas toujours son illustration : c'est
-    // celle de l'impression anglaise du même numéro (le même emplacement de collection).
+  it('donne à l’impression française l’illustration et le cadre de son impression anglaise', async () => {
+    // L'aspect d'une carte se lit sur sa fiche anglaise, en bloc (voir
+    // `french-english-pairs.test.ts`) : ce que la fiche française en dit n'est pas gardé.
     const { catalog } = fakeClient(
       fakeList([
         fakeScryfallCard({
@@ -242,8 +242,8 @@ describe('ScryfallCardCatalog', () => {
         fakeScryfallCard({ collector_number: '9', illustration_id: 'illu-en-1', frame: '2015' }),
       ]),
       fakeList([
+        // Une impression française pas encore scannée n'a pas toujours son illustration.
         fakeFrenchCard({ collector_number: '1', image_status: 'placeholder' }),
-        // Ce que l'impression française dit elle-même est gardé.
         fakeFrenchCard({
           collector_number: '2',
           illustration_id: 'illu-fr-2',
@@ -256,10 +256,10 @@ describe('ScryfallCardCatalog', () => {
 
     expect(cards.map((c) => [c.collectorNumber, c.lang, c.illustrationId, c.frame])).toEqual([
       ['1', 'fr', 'illu-en-1', '2015'],
-      ['2', 'fr', 'illu-fr-2', '1997'],
+      ['2', 'fr', 'illu-en-2', '2015'],
       ['9', 'en', 'illu-en-1', '2015'],
     ]);
-    expect(cards.map((c) => c.frameEffects)).toEqual([['showcase'], ['extendedart'], undefined]);
+    expect(cards.map((c) => c.frameEffects)).toEqual([['showcase'], ['legendary'], undefined]);
   });
 
   it('donne à une recto verso française l’illustration de sa face avant anglaise', async () => {

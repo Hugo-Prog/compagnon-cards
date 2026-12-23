@@ -146,8 +146,8 @@ describe('createLoadSetCards', () => {
 
   it('renouvelle un cache du format 3 : la marque « dans les boosters » a changé de sens', async () => {
     // Depuis le format 4, la marque d'une carte française vaut aussi celle de son impression
-    // anglaise. Le cache est renouvelé au format courant (7 : voir plus bas).
-    expect(CARDS_FORMAT).toBe(7);
+    // anglaise. Le cache est renouvelé au format courant (8 : voir plus bas).
+    expect(CARDS_FORMAT).toBe(8);
     const fetchSetCards = vi.fn(() => Promise.resolve([makeCard({ id: 'neuve', booster: true })]));
     const store = memoryStore({
       tst: {
@@ -178,8 +178,8 @@ describe('createLoadSetCards', () => {
 
   it('renouvelle un cache du format 4 : les cartes gagnent leur cadre et ses effets', async () => {
     // Format 5 : de quoi reconnaître les impressions d'une même version (galerie). Le cache
-    // est renouvelé au format courant (7 : voir plus bas).
-    expect(CARDS_FORMAT).toBe(7);
+    // est renouvelé au format courant (8 : voir plus bas).
+    expect(CARDS_FORMAT).toBe(8);
     const fetchSetCards = vi.fn(() =>
       Promise.resolve([makeCard({ id: 'neuve', frame: '2015', frameEffects: ['showcase'] })]),
     );
@@ -211,8 +211,8 @@ describe('createLoadSetCards', () => {
 
   it('renouvelle un cache du format 5 : les cartes gagnent leur grande image', async () => {
     // Format 6 : la grande image de Scryfall, pour les plus grands crans de la galerie. Le cache
-    // est renouvelé au format courant (7 : voir plus bas).
-    expect(CARDS_FORMAT).toBe(7);
+    // est renouvelé au format courant (8 : voir plus bas).
+    expect(CARDS_FORMAT).toBe(8);
     const images = {
       small: 'https://cards.example.test/small/c001.jpg',
       normal: 'https://cards.example.test/normal/c001.jpg',
@@ -249,8 +249,9 @@ describe('createLoadSetCards', () => {
   });
 
   it('renouvelle un cache du format 6 de la v0.5 : ses adresses sont encore celles des JPEG', async () => {
-    // Format 7 : les images WebP du correctif 0.4.0-beta.2 et les champs de la v0.5 réunis.
-    expect(CARDS_FORMAT).toBe(7);
+    // Format 7 : les images WebP du correctif 0.4.0-beta.2 et les champs de la v0.5 réunis. Le
+    // cache est renouvelé au format courant (8 : voir plus bas).
+    expect(CARDS_FORMAT).toBe(8);
     const jpeg = {
       small: 'https://cards.example.test/small/c001.jpg',
       normal: 'https://cards.example.test/normal/c001.jpg',
@@ -280,6 +281,57 @@ describe('createLoadSetCards', () => {
     })('tst');
 
     expect(result).toMatchObject({ source: 'stale-cache', cards: [{ id: 'vieille' }] });
+  });
+
+  it('renouvelle un cache du format 7 : ses caractéristiques étaient celles des fiches françaises', async () => {
+    // Format 8 : l'illustration, le cadre, ses effets, la bordure et l'illustration intégrale
+    // d'une carte française sont lus sur son impression anglaise. Au format 7, la fiche
+    // française disait une bordure noire et aucun effet là où la carte est une vitrine sans
+    // bordure : la galerie la montrait à côté de sa propre impression brillante.
+    expect(CARDS_FORMAT).toBe(8);
+    const fetchSetCards = vi.fn(() =>
+      Promise.resolve([
+        makeCard({
+          id: 'neuve',
+          lang: 'fr',
+          borderColor: 'borderless',
+          frameEffects: ['showcase'],
+        }),
+      ]),
+    );
+    const store = memoryStore({
+      tst: {
+        cards: [makeCard({ id: 'vieille', lang: 'fr', borderColor: 'black' })],
+        fetchedAt: maintenant,
+        format: 7,
+      },
+    });
+    const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
+
+    expect(fetchSetCards).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      source: 'network',
+      cards: [{ id: 'neuve', borderColor: 'borderless', frameEffects: ['showcase'] }],
+    });
+    expect(store.entries.tst?.format).toBe(CARDS_FORMAT);
+  });
+
+  it('sert hors ligne un cache du format 7, faute de mieux, et le dit ancien', async () => {
+    const store = memoryStore({
+      tst: { cards: [makeCard({ id: 'vieille' })], fetchedAt: maintenant, format: 7 },
+    });
+    const result = await createLoadSetCards({
+      catalog: { fetchSetCards: () => Promise.reject(new Error('hors ligne')) },
+      store,
+      clock,
+    })('tst');
+
+    expect(result).toMatchObject({
+      source: 'stale-cache',
+      outdated: true,
+      cards: [{ id: 'vieille' }],
+    });
+    expect(store.entries.tst?.format).toBe(7);
   });
 
   it('ne renouvelle pas un cache récent du format courant', async () => {
@@ -563,8 +615,8 @@ describe('createLoadSetCards', () => {
       const aLArret = () =>
         Object.assign(new Error('Appels à Scryfall à l’arrêt'), { retryAfterMs: 45_000 });
 
-      it('remet tout de suite un cache du format 6, puis le renouvelle au format 7', async () => {
-        expect(CARDS_FORMAT).toBe(7);
+      it('remet tout de suite un cache du format 6, puis le renouvelle au format courant', async () => {
+        expect(CARDS_FORMAT).toBe(8);
         const reseau = differe<ReturnType<typeof makeCard>[]>();
         const fetchSetCards = vi.fn(() => reseau.promise);
         // Récent : seul son format le rend périmé.
@@ -698,8 +750,8 @@ describe('createLoadSetCards', () => {
     const hier = new Date(maintenant.getTime() - JOUR);
     const cacheBeta1 = () => memoryStore({ tst: { cards: [jpeg], fetchedAt: hier, format: 2 } });
 
-    it('le format des cartes a dépassé celui du correctif (3) et ceux de la v0.5 (jusqu’à 6)', () => {
-      expect(CARDS_FORMAT).toBe(7);
+    it('le format des cartes a dépassé celui du correctif (3) et ceux de la v0.5 (jusqu’à 7)', () => {
+      expect(CARDS_FORMAT).toBe(8);
     });
 
     it('en ligne, recharge les cartes même si le cache a moins de 7 jours', async () => {

@@ -11,7 +11,8 @@
  *   recto verso. Elle existe aussi en français, et ses impressions françaises ne sont pas
  *   marquées « dans les boosters » : ses boosters doivent s'ouvrir pleins quand même ;
  * - « Reflets Jumeaux » (jum), 7 cartes écrites à la main, dont trois ne sont que le double
- *   brillant, en anglais seulement, d'une carte qui existe en français.
+ *   brillant, en anglais seulement, d'une carte qui existe en français. Ses fiches françaises
+ *   sont incomplètes, comme celles de Scryfall : l'aspect d'une carte se lit sur l'anglaise.
  * « Aube des Cendres » porte les deux jeux d'images, comme l'API depuis le 14 octobre 2026
  * (anciennes clés JPEG et nouvelles clés WebP) ; les autres extensions n'ont que ce qui
  * reste après le 1er janvier 2027 (clés WebP, et `jpeg`).
@@ -122,6 +123,8 @@ export const DOS_SIMULE = 'd05d05d0-0000-4000-8000-00000000d05e';
  * la tour ; et, plus loin dans la numérotation, le double de chacune des trois premières : la
  * même carte, la même illustration, le même cadre, mais en anglais seulement et en finition
  * brillante. La galerie n'en montre qu'une par version (`versions`), sauf réglage contraire.
+ * Les fiches françaises décrivent mal l'aspect, comme le font celles de Scryfall (un effet de
+ * cadre oublié, une illustration intégrale dite à tort) : l'appli le lit sur la fiche anglaise.
  */
 export const EXTENSION_VERSIONS = { code: 'jum', nom: 'Reflets Jumeaux', cartes: 7, versions: 4 };
 
@@ -153,7 +156,7 @@ function carteJumelle(numero: number, oeuvre: number, autres: Record<string, unk
     artist: 'Artiste Fictif',
     layout: 'normal',
     frame: '2015',
-    ...(tour ? { frame_effects: ['legendary'] } : {}),
+    ...(tour ? { frame_effects: ['legendary', 'inverted'] } : {}),
     border_color: 'black',
     full_art: false,
     image_status: 'highres_scan',
@@ -167,7 +170,7 @@ const CARTES_JUMELLES = [
   carteJumelle(2, 2),
   carteJumelle(3, 3),
   // Une vraie variante visuelle de la tour (cadre « vitrine ») : elle reste dans la galerie.
-  carteJumelle(4, 3, { frame_effects: ['legendary', 'showcase'] }),
+  carteJumelle(4, 3, { frame_effects: ['legendary', 'inverted', 'showcase'] }),
   carteJumelle(11, 1),
   carteJumelle(12, 2),
   carteJumelle(13, 3),
@@ -182,10 +185,12 @@ const jumelleFrancaise = (numero: number, nom: string, autres: Record<string, un
   ...autres,
 });
 const CARTES_FR_JUMELLES = [
-  jumelleFrancaise(1, 'Plaine'),
+  // Sa fiche française la dit à tort en illustration intégrale.
+  jumelleFrancaise(1, 'Plaine', { full_art: true }),
   // Comme une impression pas encore scannée : son illustration n'est dite que par l'anglaise.
   jumelleFrancaise(2, 'Plaine', { illustration_id: undefined }),
-  jumelleFrancaise(3, 'Tour Argentée'),
+  // Sa fiche française oublie l'effet « inverted » que disent les deux anglaises (n° 3 et 13).
+  jumelleFrancaise(3, 'Tour Argentée', { frame_effects: ['legendary'] }),
 ];
 
 const NOMS_GRANDE = [

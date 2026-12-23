@@ -428,7 +428,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
       Object.assign(new Error('Appels à Scryfall à l’arrêt'), { retryAfterMs: 45_000 });
 
     it('montre tout de suite un cache du format 6, puis ses cartes aux adresses WebP', async () => {
-      expect(CARDS_FORMAT).toBe(7);
+      expect(CARDS_FORMAT).toBe(8);
       const { store, reseau, tst } = magasin({ cards: [jpeg], fetchedAt: hier, format: 6 });
       const chargement = store.getState().load('tst');
       await unInstant();

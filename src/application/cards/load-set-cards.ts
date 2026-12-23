@@ -42,9 +42,15 @@ export interface LoadSetCardsDependencies {
  *   anglaise, cadre et effets du cadre, grande image (21 et 22 décembre 2026) ;
  * - 7 : les deux lignées réunies (22 décembre 2026). Un cache au format 3 de la 0.4.0-beta.2
  *   n'a pas les champs de la v0.5, un cache aux formats 3 à 6 de la branche a encore des
- *   adresses JPEG : tous sont renouvelés.
+ *   adresses JPEG : tous sont renouvelés ;
+ * - 8 : caractéristiques lues sur la fiche anglaise (23 décembre 2026). L'illustration, le
+ *   cadre, ses effets, la bordure, l'illustration intégrale, « sans texte » et les numéros
+ *   allumés d'une carte française sont ceux de son impression anglaise, plus fiable ; un
+ *   artiste vide sur la fiche française est celui de l'anglaise. Un cache au format 7 garde
+ *   les caractéristiques des fiches françaises, qui faisaient montrer deux fois la même carte
+ *   et masquaient de vraies variantes : il est renouvelé.
  */
-export const CARDS_FORMAT = 7;
+export const CARDS_FORMAT = 8;
 
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {
