@@ -225,6 +225,12 @@ describe('fond tiré des cartes : illustration et crédit', () => {
     expect(backdropForCard(carte(2, { images: undefined }), TEST.name, false)).toBeUndefined();
   });
 
+  it('tient un nom d’artiste vide pour un artiste inconnu : la carte entière', () => {
+    // Certaines fiches françaises de Scryfall portent un nom vide : pas de crédit sans nom.
+    const sansNom = carte(1, { artist: '' });
+    expect(backdropForCard(sansNom, TEST.name, false)).toMatchObject({ kind: 'vedette' });
+  });
+
   it('montre la carte entière quand Scryfall ne donne pas d’illustration seule', () => {
     const sansIllustration = carte(3, {
       artist: 'Artiste Fictif',

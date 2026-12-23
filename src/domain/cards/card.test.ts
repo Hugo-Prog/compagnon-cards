@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
-import { collectorLabel, displayName, frontImages, gameName, isToken } from './card';
+import { artistOf, collectorLabel, displayName, frontImages, gameName, isToken } from './card';
 
 describe('Card', () => {
   it('affiche le nom imprimé (français) en priorité', () => {
@@ -36,6 +36,14 @@ describe('Card', () => {
     expect(displayName(carte)).toBe('Pieuvre armée');
     expect(gameName(carte)).toBe('Seigneur des marées');
     expect(gameName(makeCard({ printedName: 'Ours' }))).toBeUndefined();
+  });
+
+  it('tient un nom d’artiste vide pour une absence', () => {
+    expect(artistOf({ artist: 'Artiste Fictif' })).toBe('Artiste Fictif');
+    expect(artistOf({ artist: undefined })).toBeUndefined();
+    // Certaines fiches françaises de Scryfall portent un nom vide.
+    expect(artistOf({ artist: '' })).toBeUndefined();
+    expect(artistOf({ artist: '  ' })).toBeUndefined();
   });
 
   it('reconnaît les jetons et autres cartes annexes', () => {

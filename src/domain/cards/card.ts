@@ -153,6 +153,14 @@ export function gameName(
   return card.flavorName === undefined ? undefined : (card.printedName ?? card.name);
 }
 
+/**
+ * L'artiste d'une carte, s'il est connu. Un nom vide vaut absence : certaines fiches françaises
+ * de Scryfall en portent un, et un crédit « Illustration : » sans nom n'en est pas un.
+ */
+export function artistOf(card: Pick<Card, 'artist'>): string | undefined {
+  return card.artist === undefined || card.artist.trim() === '' ? undefined : card.artist;
+}
+
 /** Images de la face visible : celles de la carte, sinon celles de sa première face. */
 export function frontImages(card: Card): CardImages | undefined {
   return card.images ?? card.faces?.[0]?.images;

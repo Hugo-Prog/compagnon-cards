@@ -218,7 +218,13 @@ describe('bandeau : le choix des illustrations', () => {
 
   it('liste chaque artiste une fois', () => {
     expect(
-      artistsOf([carte(1), carte(2, { artist: 'Artiste 1' }), carte(3, { artist: undefined })]),
+      artistsOf([
+        carte(1),
+        carte(2, { artist: 'Artiste 1' }),
+        carte(3, { artist: undefined }),
+        // Un nom vide vaut absence.
+        carte(4, { artist: '' }),
+      ]),
     ).toEqual(['Artiste 1']);
   });
 });
