@@ -498,8 +498,10 @@ button:disabled {
       animation: revele 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
     }
 
-    /* « Tourner la carte » : le quart de tour se voit ; sans animation, il est immédiat. */
-    .card-details__cadre img {
+    /* « Tourner la carte » : le quart de tour se voit ; sans animation, il est immédiat. La
+       transition n'est posée qu'après un appui sur ce bouton : l'autre face d'une carte tournée
+       (« Retourner la carte ») arrive droite d'un coup, sans se redresser à vue. */
+    .card-details__cadre .card-details__quart-de-tour {
       transition: rotate 0.25s ease-out;
     }
 

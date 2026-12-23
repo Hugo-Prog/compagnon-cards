@@ -150,8 +150,11 @@ function CardDetails({ card }: { card: Card }) {
   // cartes d'art, cartes partagées, plans, face avant d'une bataille) peuvent se tourner d'un
   // quart de tour ; un second appui les remet en portrait.
   const [turned, setTurned] = useState(false);
-  const shownIndex = flippable ? faceIndex % faces.length : 0;
-  const turn = image ? quarterTurn(card, shownIndex) : undefined;
+  // Le quart de tour ne se fait à vue (transition) qu'après un appui sur « Tourner la carte ».
+  // « Retourner la carte » l'éteint : l'autre face d'une carte tournée arrive droite d'un coup,
+  // au lieu d'arriver couchée et de se redresser sous les yeux.
+  const [turningInView, setTurningInView] = useState(false);
+  const turn = image ? quarterTurn(card, flippable ? faceIndex % faces.length : 0) : undefined;
   const rotated = turn !== undefined && turned;
 
   return (
@@ -161,10 +164,8 @@ function CardDetails({ card }: { card: Card }) {
           // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche. Tournée,
           // elle reste entière : une rotation, dans un cadre qui lui réserve sa place couchée.
           <div className={`card-details__cadre${rotated ? ` card-details__cadre--${turn}` : ''}`}>
-            {/* Une balise par face : l'autre face d'une carte tournée arrive droite, d'un coup.
-                Dans la même balise, elle hériterait de la transition et se redresserait à vue. */}
             <img
-              key={shownIndex}
+              className={turningInView ? 'card-details__quart-de-tour' : undefined}
               src={image.normal}
               alt={face ? displayName(face) : title}
               width={488}
@@ -179,8 +180,9 @@ function CardDetails({ card }: { card: Card }) {
             type="button"
             onClick={() => {
               setFaceIndex((i) => i + 1);
-              // L'autre face arrive en portrait, comme toute carte.
+              // L'autre face arrive en portrait, comme toute carte, et sans transition.
               setTurned(false);
+              setTurningInView(false);
             }}
           >
             Retourner la carte
@@ -192,6 +194,7 @@ function CardDetails({ card }: { card: Card }) {
             aria-pressed={turned}
             onClick={() => {
               setTurned((t) => !t);
+              setTurningInView(true);
             }}
           >
             Tourner la carte

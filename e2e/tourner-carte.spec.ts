@@ -271,12 +271,16 @@ test('animation : le quart de tour se voit, sauf si les animations sont réduite
       return { propriete: s.transitionProperty, duree: s.transitionDuration };
     });
 
-  // Animations réduites par le système : aucune transition.
+  // Animations réduites par le système : aucune transition, même la carte une fois tournée.
   await page.goto(fiche(1));
   await expect(image(page)).toBeVisible();
   expect((await transition()).duree).toBe('0s');
+  await tourner(page).click();
+  expect((await rendu(page)).rotation).toBe('90deg');
+  expect((await transition()).duree).toBe('0s');
 
-  // Animations acceptées : la rotation, et elle seule, dure un quart de seconde.
+  // Animations acceptées : après un appui sur « Tourner la carte », la rotation, et elle
+  // seule, dure un quart de seconde.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   expect(await transition()).toEqual({ propriete: 'rotate', duree: '0.25s' });
   // Le réglage « Animations réduites » de l'appli la coupe aussi.
@@ -290,12 +294,20 @@ test('animation : le quart de tour se voit, sauf si les animations sont réduite
   expect((await transition()).duree).toBe('0s');
   await reglage(avant);
   expect((await transition()).duree).toBe('0.25s');
+  // Remise en portrait, puis tournée de nouveau : la carte finit bien son quart de tour.
+  const proportions = async () => {
+    const b = await boite(image(page));
+    return Math.round((b.width / b.height) * 100);
+  };
+  await tourner(page).click();
+  await expect.poll(async () => (await rendu(page)).rotation).toBe('none');
+  await expect.poll(proportions).toBe(Math.round((488 / 680) * 100));
   await tourner(page).click();
   await expect.poll(async () => (await rendu(page)).rotation).toBe('90deg');
-  await expect
-    .poll(async () => {
-      const b = await boite(image(page));
-      return Math.round((b.width / b.height) * 100);
-    })
-    .toBe(Math.round((680 / 488) * 100));
+  await expect.poll(proportions).toBe(Math.round((680 / 488) * 100));
+
+  // Une carte qui arrive n'a pas encore de transition : elle n'est posée qu'au premier appui.
+  await page.goto(fiche(4));
+  await expect(image(page)).toBeVisible();
+  expect((await transition()).duree).toBe('0s');
 });
