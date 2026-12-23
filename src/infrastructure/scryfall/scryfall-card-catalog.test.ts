@@ -592,6 +592,26 @@ describe('aucune carte gardée : fiches toutes refusées, ou extension sans cart
     expect(cards.map((c) => [c.collectorNumber, c.lang])).toEqual([['1', 'fr']]);
   });
 
+  it('refus partiel : les fiches lisibles remplacent un cache de plus de 7 jours (limite connue)', async () => {
+    // La règle ne voit que le refus complet. Ici toutes les anglaises sont refusées et une
+    // seule française est lisible : elle remplace les trois cartes gardées, sans erreur. Ce
+    // n'est pas le comportement souhaité à terme, c'est la limite écrite dans
+    // `docs/versions/v0.5.0.md` (points ouverts, « Cartes refusées par le schéma ») : ce test la
+    // fixe pour qu'elle ne change pas sans décision.
+    const gardees = [1, 2, 3].map((n) => makeCard({ id: `gardee-${String(n)}` }));
+    const { charger, write } = setup(
+      [
+        fakeList([inconnue(1), inconnue(2), inconnue(3)]),
+        fakeList([fakeFrenchCard({ collector_number: '1' })]),
+      ],
+      { cards: gardees, fetchedAt: ilYaHuitJours, format: CARDS_FORMAT },
+    );
+    const result = await charger('tst');
+    expect(result.source).toBe('network');
+    expect(result.cards.map((c) => [c.collectorNumber, c.lang])).toEqual([['1', 'fr']]);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it('rien trouvé chez Scryfall (deux réponses 404) : une liste vide, gardée 7 jours', async () => {
     const { charger, write, getJson } = setup([introuvable, introuvable]);
     await expect(charger('tst')).resolves.toEqual({
