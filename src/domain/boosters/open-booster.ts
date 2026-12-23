@@ -59,10 +59,11 @@ function byId(a: Card, b: Card): number {
 /**
  * Extensions dont Scryfall marque au moins une carte (hors jetons) « dans les boosters », parmi
  * les cartes chargées. Dans ces extensions, la marque fait foi. Dans les autres, elle ne dit
- * rien : pour une extension récente, ou pour ses impressions françaises, Scryfall peut laisser
- * toutes les cartes à `booster: false`. Plutôt que d'ouvrir des boosters vides, toutes les
- * cartes (hors jetons) d'une telle extension comptent alors, cartes réservées aux Collector
- * Boosters comprises (comme le repli de `recurringNames`).
+ * rien : Scryfall laisse toutes les cartes de certaines extensions à `booster: false`, en
+ * anglais comme en français (The Hobbit, Star Trek et Reality Fracture au 22 décembre 2026).
+ * Plutôt que d'ouvrir des boosters vides, toutes les cartes (hors jetons) d'une telle extension
+ * comptent alors, cartes réservées aux Collector Boosters comprises (comme le repli de
+ * `recurringNames`).
  */
 export function boosterMarkedSets(cards: readonly Card[]): Set<string> {
   const marked = new Set<string>();
