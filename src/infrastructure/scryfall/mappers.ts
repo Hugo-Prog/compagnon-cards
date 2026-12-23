@@ -153,6 +153,18 @@ function saysIllustration(card: ScryfallCard): boolean {
 }
 
 /**
+ * L'illustration que l'anglaise donne à la racine de la française. Une anglaise réversible ne la
+ * porte que sur ses faces : si la française est une fiche ordinaire, sans faces, elle reçoit celle
+ * de la première face, au lieu de perdre la sienne.
+ */
+function rootIllustration(english: ScryfallCard, frenchPrint: ScryfallCard): string | undefined {
+  if (english.illustration_id !== undefined || frenchPrint.card_faces) {
+    return english.illustration_id;
+  }
+  return english.card_faces?.[0]?.illustration_id;
+}
+
+/**
  * Choisit l'impression à afficher : la française si elle existe, sinon l'anglaise.
  * `english` est la jumelle anglaise de l'impression française, c'est-à-dire la même carte au
  * même emplacement de collection (voir `ScryfallCardCatalog`, qui les apparie).
@@ -180,6 +192,10 @@ function saysIllustration(card: ScryfallCard): boolean {
  *   le repli du domaine, « aucune carte marquée dans l'extension : toutes comptent », qui les
  *   remplit. Voir `boosterMarkedSets`.)
  *
+ * Une anglaise réversible (deux faces, rien à la racine) dont la française est une fiche ordinaire
+ * (9 paires réelles relevées le 23 décembre 2026) : l'illustration et, s'il le faut, les images
+ * données à la française sont celles de la première face de l'anglaise.
+ *
  * Sans jumelle anglaise, la française garde ses propres champs.
  */
 export function pickLocalized(
@@ -195,7 +211,9 @@ export function pickLocalized(
     booster: frenchPrint.booster || english.booster,
     artist: artistOf(frenchPrint) ?? english.artist,
     // L'aspect, en bloc : ce que dit la fiche anglaise, y compris quand elle ne dit rien.
-    illustration_id: englishArt ? english.illustration_id : frenchPrint.illustration_id,
+    illustration_id: englishArt
+      ? rootIllustration(english, frenchPrint)
+      : frenchPrint.illustration_id,
     frame: english.frame,
     frame_effects: english.frame_effects,
     border_color: english.border_color,
@@ -211,7 +229,10 @@ export function pickLocalized(
   return {
     ...french,
     image_status: english.image_status,
-    image_uris: english.image_uris,
+    // Une anglaise réversible n'a d'images que sur ses faces : une française ordinaire, sans
+    // faces, prend celles de la première.
+    image_uris:
+      english.image_uris ?? (french.card_faces ? undefined : english.card_faces?.[0]?.image_uris),
     card_faces: french.card_faces?.map((face, i) => ({
       ...face,
       image_uris: english.card_faces?.[i]?.image_uris,

@@ -22,6 +22,13 @@ const slotKey = (set: string, collectorNumber: string) => `${set}/${collectorNum
 const slotOf = (card: ScryfallCard) => slotKey(card.set, card.collector_number);
 
 /**
+ * La carte (son texte de règles) que dit une fiche : l'`oracle_id` de la racine, sinon celui de sa
+ * première face. Une carte réversible ne le porte que sur ses faces, et son impression française
+ * peut être une fiche ordinaire, qui le porte à la racine : c'est pourtant la même carte.
+ */
+const oracleOf = (card: ScryfallCard) => card.oracle_id ?? card.card_faces?.[0]?.oracle_id;
+
+/**
  * Apparie chaque impression française à sa jumelle anglaise, pour que `pickLocalized` lise
  * l'aspect de la carte sur la fiche anglaise.
  *
@@ -29,7 +36,8 @@ const slotOf = (card: ScryfallCard) => slotKey(card.set, card.collector_number);
  * - À défaut, celle du même numéro sans signe typographique final (« 177† » → « 177 »), si
  *   aucune française ne porte déjà ce numéro. Jamais une lettre retirée : « 551a » et « 551b »
  *   sont deux cartes.
- * - Dans les deux cas, elle n'est retenue que si c'est la même carte (même `oracle_id`).
+ * - Dans les deux cas, elle n'est retenue que si c'est la même carte : même `oracle_id`, lu à la
+ *   racine de la fiche ou, à défaut, sur sa première face (`oracleOf`).
  * - Un seul emplacement par paire : l'anglaise appariée n'est jamais rendue à part. Une anglaise
  *   de même numéro qu'une française mais d'une autre carte ne l'est pas non plus : un numéro de
  *   collection ne désigne qu'une carte, et la française garde alors ses propres champs.
@@ -53,7 +61,8 @@ export function pairPrints(
     const bare = print.collector_number.replace(TRAILING_SIGNS, '');
     const slot = slotKey(print.set, bare);
     if (bare === print.collector_number || frenchBySlot.has(slot)) continue;
-    if (englishBySlot.get(slot)?.oracle_id !== print.oracle_id) continue;
+    const candidate = englishBySlot.get(slot);
+    if (!candidate || oracleOf(candidate) !== oracleOf(print)) continue;
     fallbackFrench.set(slot, [...(fallbackFrench.get(slot) ?? []), print]);
     viaFallback.add(print);
   }
@@ -62,7 +71,7 @@ export function pairPrints(
   for (const [slot, card] of englishBySlot) {
     const print = frenchBySlot.get(slot);
     if (print) {
-      const twin = card.oracle_id === print.oracle_id ? card : undefined;
+      const twin = oracleOf(card) === oracleOf(print) ? card : undefined;
       pairs.push({ english: twin, french: print });
     } else {
       const prints = fallbackFrench.get(slot);

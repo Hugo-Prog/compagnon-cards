@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Card } from '../../domain/cards/card';
 import { hiddenVersions } from '../../domain/cards/card-versions';
-import { fakeFrenchCard, fakeList, fakeScryfallCard } from '../../test/scryfall-fakes';
+import {
+  fakeFrenchCard,
+  fakeList,
+  fakeScryfallCard,
+  fakeWebpImageUris,
+} from '../../test/scryfall-fakes';
 import type { ScryfallClient } from './scryfall-client';
 import { ScryfallCardCatalog } from './scryfall-card-catalog';
 
@@ -335,6 +340,79 @@ describe('doublons français / anglais : l’aspect se lit sur la fiche anglaise
       frameEffects: ['legendary'],
     });
     expect(cards[0]?.flavorName).toBeUndefined();
+  });
+
+  describe('anglaise réversible, française ordinaire', () => {
+    // La forme relevée sur 9 paires réelles : l'anglaise est une carte réversible, sans
+    // `oracle_id`, illustration ni images à la racine (tout est sur ses deux faces) ; la
+    // française est une fiche « normal », qui porte tout à la racine.
+    const reversible = (overrides: Record<string, unknown> = {}) => {
+      const face = (cote: string) => ({
+        name: 'Test Bear',
+        oracle_id: 'oracle-ours',
+        illustration_id: `illu-ours-${cote}`,
+        image_uris: fakeWebpImageUris('en', `21-${cote}`),
+      });
+      return {
+        ...anglaise('21', {
+          layout: 'reversible_card',
+          border_color: 'borderless',
+          frame_effects: ['showcase'],
+          card_faces: [face('recto'), face('verso')],
+          ...overrides,
+        }),
+        oracle_id: undefined,
+        illustration_id: undefined,
+        image_uris: undefined,
+      };
+    };
+
+    it('est appariée par l’oracle_id de sa première face : l’aspect se lit sur elle', async () => {
+      const cards = await charger(
+        [reversible()],
+        [francaise('21', { oracle_id: 'oracle-ours', illustration_id: 'illu-fr' })],
+      );
+
+      expect(emplacements(cards)).toEqual(['21 fr']);
+      expect(cards[0]).toMatchObject({
+        id: 'id-fr-21',
+        layout: 'normal',
+        oracleId: 'oracle-ours',
+        borderColor: 'borderless',
+        frameEffects: ['showcase'],
+        // L'illustration de la première face de l'anglaise, pas une illustration perdue.
+        illustrationId: 'illu-ours-recto',
+      });
+      // La française garde ses images.
+      expect(cards[0]?.images?.normal).toContain('/fr/');
+    });
+
+    it('la française pas encore scannée, ou sans artiste, prend l’image et l’artiste de l’anglaise', async () => {
+      const cards = await charger(
+        [reversible({ artist: 'Artiste Anglais' })],
+        [
+          francaise('21', {
+            oracle_id: 'oracle-ours',
+            artist: '',
+            image_status: 'placeholder',
+          }),
+        ],
+      );
+
+      expect(cards).toHaveLength(1);
+      expect(cards[0]?.artist).toBe('Artiste Anglais');
+      expect(cards[0]?.images?.normal).toContain('/en/21-recto');
+    });
+
+    it('une autre carte au même numéro (autre oracle_id sur la face) n’est toujours pas sa jumelle', async () => {
+      const cards = await charger(
+        [reversible()],
+        [francaise('21', { oracle_id: 'oracle-autre', frame_effects: ['legendary'] })],
+      );
+
+      expect(emplacements(cards)).toEqual(['21 fr']);
+      expect(cards[0]).toMatchObject({ borderColor: 'black', frameEffects: ['legendary'] });
+    });
   });
 
   it('sans jumelle anglaise, la française garde ses propres champs et reste montrée', async () => {
