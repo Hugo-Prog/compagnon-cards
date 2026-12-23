@@ -3,6 +3,7 @@
  * Fonctions pures, sans navigateur ni réseau.
  */
 import type { Card, CardImages } from '../cards/card';
+import { shownFaces } from '../cards/card-faces';
 
 /**
  * Images gardées hors ligne : la vignette de la galerie (`small`) et la carte de la fiche
@@ -74,7 +75,8 @@ function imagesOf(images: CardImages | undefined): OfflineImage[] {
 /**
  * Vignette et carte de toutes les cartes, faces comprises, et leurs dos, sans doublon (un
  * même dos sert à presque toutes les cartes), dans l'ordre des cartes. L'illustration seule
- * et la grande image ne sont jamais gardées.
+ * et la grande image ne sont jamais gardées, ni le verso d'une carte d'art, que l'appli ne
+ * montre nulle part (`shownFaces`).
  */
 export function offlineImagesOf(cards: readonly Card[]): OfflineImage[] {
   const seen = new Set<string>();
@@ -82,7 +84,7 @@ export function offlineImagesOf(cards: readonly Card[]): OfflineImage[] {
   for (const card of cards) {
     const all = [
       ...imagesOf(card.images),
-      ...(card.faces ?? []).flatMap((f) => imagesOf(f.images)),
+      ...shownFaces(card).flatMap((f) => imagesOf(f.images)),
       ...(card.backImage === undefined ? [] : [{ url: card.backImage, kind: 'back' as const }]),
     ];
     for (const image of all) {

@@ -112,6 +112,32 @@ describe('GalleryPage', () => {
     expect(screen.getByRole('button', { name: 'Cartes plus grandes' })).toBeVisible();
   });
 
+  it('nomme une carte d’art une seule fois, sous son image comme à sa place', async () => {
+    // Des cartes d'art fictives, décrites comme Scryfall décrit les siennes : « Nom // Nom ».
+    const art = (id: string, nom: string, numero: string, avecImage: boolean) =>
+      makeCard({
+        id,
+        collectorNumber: numero,
+        name: `${nom} // ${nom}`,
+        layout: 'art_series',
+        typeLine: 'Card // Card',
+        images: undefined,
+        faces: [
+          { name: nom, typeLine: 'Card', images: avecImage ? imagesOf(id) : undefined },
+          { name: nom, typeLine: 'Card', images: avecImage ? imagesOf(`${id}-verso`) : undefined },
+        ],
+      });
+    const cards = [art('a1', 'Test Ponies', '1', true), art('a2', 'Test Harbor', '2', false)];
+    renderGallery(() => Promise.resolve(result({ cards })));
+    expect(await screen.findByRole('img', { name: 'Test Ponies' })).toBeVisible();
+    // Sans image, le nom écrit à la place de la carte.
+    expect(screen.getByText('Test Harbor')).toBeVisible();
+    expect(screen.getByRole('list')).not.toHaveTextContent('//');
+    expect(screen.getByRole('list').querySelector('img[alt*="//"]')).toBeNull();
+    // Seule la face avant est montrée.
+    expect(screen.getByRole('list').querySelector('img[src*="verso"]')).toBeNull();
+  });
+
   it('combine les filtres, puis les efface', async () => {
     const user = userEvent.setup();
     renderGallery(() => Promise.resolve(result()));

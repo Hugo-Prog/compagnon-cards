@@ -561,11 +561,49 @@ a {
   justify-items: center;
 }
 
+/* Le cadre de l'image : la place de la carte, en portrait à l'arrivée. */
+.card-details__cadre {
+  display: grid;
+  width: 100%;
+  max-width: 488px;
+}
+
 .card-details__image img {
   width: 100%;
   max-width: 488px;
   height: auto;
   border-radius: 4.75% / 3.5%;
+}
+
+/* Carte tournée d'un quart de tour (« Tourner la carte ») : le cadre prend la place de la carte
+   couchée, et l'image entière y tourne autour de son centre, sans être rognée ni déformée. Sa
+   largeur vaut la hauteur du cadre (488 / 680 de sa largeur). */
+.card-details__cadre--horaire,
+.card-details__cadre--antihoraire {
+  position: relative;
+  max-width: 680px;
+  aspect-ratio: 680 / 488;
+}
+
+.card-details__cadre--horaire img,
+.card-details__cadre--antihoraire img {
+  position: absolute;
+  inset: 0;
+  width: calc(100% * 488 / 680);
+  margin: auto;
+  rotate: 90deg;
+}
+
+.card-details__cadre--antihoraire img {
+  rotate: -90deg;
+}
+
+/* Sur grand écran, la colonne de l'image s'élargit pour la carte couchée, sans prendre beaucoup
+   plus de la moitié de la fiche. */
+@media (min-width: 48rem) {
+  .card-details--tournee {
+    grid-template-columns: minmax(0, clamp(488px, 55%, 680px)) 1fr;
+  }
 }
 
 .card-details__text h2 {

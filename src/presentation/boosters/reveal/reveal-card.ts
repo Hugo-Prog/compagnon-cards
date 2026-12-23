@@ -1,6 +1,7 @@
 import type { CardBack } from '../../../domain/boosters/card-back';
 import type { LegendGroup, RevealRarity } from '../../../domain/boosters/reveal-rarity';
 import type { Card, CardImages, Rarity } from '../../../domain/cards/card';
+import { shownImages } from '../../../domain/cards/card-faces';
 
 /*
  * Une carte d'un booster ouvert, telle que la révélation et le résumé la montrent : son dos
@@ -21,11 +22,11 @@ export interface RevealCard {
 /**
  * Les images de chaque face visible d'une carte : une seule pour une carte ordinaire (une carte
  * partagée ou à aventure a ses deux moitiés sur la même image), deux pour une carte recto verso.
+ * La règle est celle du domaine (`shownImages`), la même que dans la fiche d'une carte : une
+ * carte d'art, si elle arrivait un jour dans un booster, n'aurait pas d'« autre face ».
  */
 export function cardSides(card: Card | undefined): CardImages[] {
-  if (!card) return [];
-  if (card.images) return [card.images];
-  return (card.faces ?? []).flatMap((face) => (face.images ? [face.images] : []));
+  return card ? shownImages(card) : [];
 }
 
 /** Le libellé de rareté d'une carte révélée (« Rare », « Brillante », « Mythique brillante »). */

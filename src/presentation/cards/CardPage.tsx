@@ -1,21 +1,19 @@
 import { CardsLoadError } from './CardsLoadError';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
-import {
-  displayName,
-  gameName,
-  type Card,
-  type CardFace,
-  type CardImages,
-} from '../../domain/cards/card';
+import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
+import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
+import { quarterTurn } from '../../domain/cards/card-orientation';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
-import { RARITY_LABELS } from '../labels';
+import { cardCopyright, isUniversesBeyondSet } from '../../domain/game/card-backdrop';
+import { ART_CARD_TYPE, RARITY_LABELS } from '../labels';
 import { FROM_SHEET, isFromSheet } from './CardSheet';
 import { KeywordList } from './KeywordList';
 import { CardText, ManaCost } from './ManaSymbols';
 import { useCardSwipe } from './swipe';
 import { useGalleryCards } from './use-set-cards';
 import { cardPath } from '../app/paths';
+import { useSetsStore } from '../app/services';
 
 /** Écran « Fiche » : une carte en grand, avec tout son texte. */
 export function CardPage() {
@@ -113,7 +111,7 @@ export function CardPage() {
   return (
     <section className="card-page" aria-labelledby="titre-carte">
       {back}
-      {/* La clé remet la face visible au recto quand on change de carte. */}
+      {/* La clé remet la face visible au recto, et la carte en portrait, quand on change de carte. */}
       <div className="card-page__swipe" {...swipe}>
         <CardDetails key={card.id} card={card} />
       </div>
@@ -126,12 +124,12 @@ export function CardPage() {
       <nav className="card-page__nav" aria-label="Cartes voisines">
         {previous && (
           <Link to={cardPath(previous, setCode)} rel="prev">
-            ← {displayName(previous)}
+            ← {cardTitle(previous)}
           </Link>
         )}
         {next && (
           <Link to={cardPath(next, setCode)} rel="next">
-            {displayName(next)} →
+            {cardTitle(next)} →
           </Link>
         )}
       </nav>
@@ -139,43 +137,85 @@ export function CardPage() {
   );
 }
 
-/** Les faces à montrer une à une : celles qui ont leur propre image (cartes recto verso). */
-function flippableFaces(card: Card): (CardFace & { images: CardImages })[] {
-  return (card.faces ?? []).filter((f): f is CardFace & { images: CardImages } => !!f.images);
-}
-
 function CardDetails({ card }: { card: Card }) {
   const [faceIndex, setFaceIndex] = useState(0);
-  const faces = flippableFaces(card);
-  const face = faces.length > 1 ? faces[faceIndex % faces.length] : undefined;
-  const image = face?.images ?? card.images;
-  // Faces décrites ensemble (cartes partagées, aventures) ou une seule face visible.
-  const textFaces: (CardFace | Card)[] = face ? [face] : (card.faces ?? [card]);
+  // Les faces à montrer une à une (règle du domaine) : deux ou plus, la carte se retourne. Une
+  // carte d'art n'a que sa face avant : pas de bouton, une image, un seul bloc de texte.
+  const faces = shownFaces(card);
+  const flippable = faces.length > 1;
+  const face = flippable ? faces[faceIndex % faces.length] : undefined;
+  const image = face?.images ?? card.images ?? faces[0]?.images;
+  const art = isArtCard(card);
+  const title = cardTitle(card);
+  // Le recto d'une carte d'art est une illustration nue : la ligne de l'artiste et le copyright
+  // sont imprimés à son verso, que la fiche ne montre pas. Ils sont donc écrits dans la fiche :
+  // Wizards et, pour Universes Beyond, l'ayant droit de la licence (CLAUDE.md, « Images des
+  // cartes »). L'extension de la carte, lue dans la liste, dit de quelle licence il s'agit.
+  const setName = useSetsStore((s) => s.sets.find((set) => set.code === card.set)?.name) ?? '';
+  const set = { code: card.set, name: setName };
+  const copyright = art ? cardCopyright(card, set, isUniversesBeyondSet([card], set)) : undefined;
+  // La face visible d'une carte qui se retourne ; sinon les faces qui se lisent ensemble
+  // (cartes partagées, aventures), ou la carte.
+  const textFaces: (CardFace | Card)[] = face ? [face] : readFaces(card);
+  // Toutes les cartes arrivent en portrait. Celles qui se lisent couchées (règle du domaine :
+  // cartes d'art, cartes partagées, plans, face avant d'une bataille) peuvent se tourner d'un
+  // quart de tour ; un second appui les remet en portrait.
+  const [turned, setTurned] = useState(false);
+  // Le quart de tour ne se fait à vue (transition) qu'après un appui sur « Tourner la carte ».
+  // « Retourner la carte » l'éteint : l'autre face d'une carte tournée arrive droite d'un coup,
+  // au lieu d'arriver couchée et de se redresser sous les yeux.
+  const [turningInView, setTurningInView] = useState(false);
+  const turn = image ? quarterTurn(card, flippable ? faceIndex % faces.length : 0) : undefined;
+  const rotated = turn !== undefined && turned;
 
   return (
-    <div className="card-details">
+    <div className={rotated ? 'card-details card-details--tournee' : 'card-details'}>
       <div className="card-details__image">
         {image ? (
-          // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche.
-          <img src={image.normal} alt={displayName(face ?? card)} width={488} height={680} />
+          // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche. Tournée,
+          // elle reste entière : une rotation, dans un cadre qui lui réserve sa place couchée.
+          <div className={`card-details__cadre${rotated ? ` card-details__cadre--${turn}` : ''}`}>
+            <img
+              className={turningInView ? 'card-details__quart-de-tour' : undefined}
+              src={image.normal}
+              alt={face ? displayName(face) : title}
+              width={488}
+              height={680}
+            />
+          </div>
         ) : (
           <p className="gallery__placeholder">Image indisponible</p>
         )}
-        {faces.length > 1 && (
+        {flippable && (
           <button
             type="button"
             onClick={() => {
               setFaceIndex((i) => i + 1);
+              // L'autre face arrive en portrait, comme toute carte, et sans transition.
+              setTurned(false);
+              setTurningInView(false);
             }}
           >
             Retourner la carte
+          </button>
+        )}
+        {turn !== undefined && (
+          <button
+            type="button"
+            aria-pressed={turned}
+            onClick={() => {
+              setTurned((t) => !t);
+              setTurningInView(true);
+            }}
+          >
+            Tourner la carte
           </button>
         )}
       </div>
 
       <div className="card-details__text">
         <h2 id="titre-carte">
-          {displayName(card)}
+          {title}
           {card.lang !== 'fr' && (
             <>
               {/* Pour un lecteur d'écran : « …, en anglais » plutôt que « …BBB-3EN ». */}
@@ -196,7 +236,13 @@ function CardDetails({ card }: { card: Card }) {
           </p>
         )}
         {textFaces.map((f, i) => (
-          <FaceText key={i} face={f} showName={textFaces.length > 1 || f !== card} />
+          // Le nom d'une face ne se répète pas sous le titre quand il n'y a qu'elle à lire.
+          <FaceText
+            key={i}
+            face={f}
+            showName={flippable || textFaces.length > 1}
+            typeLine={art ? ART_CARD_TYPE : undefined}
+          />
         ))}
         {card.printedText !== undefined && card.oracleText !== undefined && (
           <details className="oracle">
@@ -223,13 +269,28 @@ function CardDetails({ card }: { card: Card }) {
               <dd>{card.artist}</dd>
             </>
           )}
+          {copyright !== undefined && (
+            <>
+              <dt>Copyright</dt>
+              <dd>{copyright}</dd>
+            </>
+          )}
         </dl>
       </div>
     </div>
   );
 }
 
-function FaceText({ face, showName }: { face: CardFace | Card; showName: boolean }) {
+function FaceText({
+  face,
+  showName,
+  typeLine,
+}: {
+  face: CardFace | Card;
+  showName: boolean;
+  /** Le type à afficher à la place de celui de la face (carte d'art). */
+  typeLine?: string | undefined;
+}) {
   const stats =
     face.power !== undefined
       ? `${face.power}/${face.toughness ?? ''}`
@@ -244,7 +305,7 @@ function FaceText({ face, showName }: { face: CardFace | Card; showName: boolean
       <p className="face__cost">
         <ManaCost cost={face.manaCost} />
       </p>
-      <p className="face__type">{face.printedTypeLine ?? face.typeLine}</p>
+      <p className="face__type">{typeLine ?? face.printedTypeLine ?? face.typeLine}</p>
       <CardText text={face.printedText ?? face.oracleText} />
       {stats && <p className="face__stats">{stats}</p>}
     </div>

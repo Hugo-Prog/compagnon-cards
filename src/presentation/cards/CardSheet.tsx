@@ -1,17 +1,13 @@
 import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import {
-  collectorLabel,
-  displayName,
-  frontImages,
-  gameName,
-  type Card,
-} from '../../domain/cards/card';
+import { collectorLabel, frontImages, gameName, type Card } from '../../domain/cards/card';
+import { cardTitle, isArtCard } from '../../domain/cards/card-faces';
 import { evaluateCard, ROLE_LABELS } from '../../domain/recommendation/card-evaluation';
 import { KeywordList } from './KeywordList';
 import { ManaCost } from './ManaSymbols';
 import { useCardSwipe } from './swipe';
 import { cardPath } from '../app/paths';
+import { ART_CARD_TYPE } from '../labels';
 
 /**
  * État de navigation posé par les liens de la fiche vers la fiche complète : la page de la
@@ -82,7 +78,8 @@ export function CardSheet({
   const setCode = (useParams().code ?? card.set).toLowerCase();
   const evaluation = useMemo(() => evaluateCard(card), [card]);
   const images = frontImages(card);
-  const name = displayName(card);
+  // Le nom d'une carte d'art une seule fois (et non « Nom // Nom »), comme dans sa fiche complète.
+  const name = cardTitle(card);
   const shown = reasons ?? evaluation.reasons;
 
   const panel = useRef<HTMLElement>(null);
@@ -143,7 +140,7 @@ export function CardSheet({
               type="button"
               className="button-secondary"
               disabled={!previous}
-              aria-label={previous ? `Carte précédente : ${displayName(previous.card)}` : undefined}
+              aria-label={previous ? `Carte précédente : ${cardTitle(previous.card)}` : undefined}
               onClick={previous?.open}
             >
               ← Précédente
@@ -153,7 +150,7 @@ export function CardSheet({
               type="button"
               className="button-secondary"
               disabled={!next}
-              aria-label={next ? `Carte suivante : ${displayName(next.card)}` : undefined}
+              aria-label={next ? `Carte suivante : ${cardTitle(next.card)}` : undefined}
               onClick={next?.open}
             >
               Suivante →
@@ -191,7 +188,7 @@ export function CardSheet({
               <ManaCost cost={card.manaCost ?? card.faces?.[0]?.manaCost} />
             </p>
             <p className="sheet__meta">
-              {card.typeLine} · n° {collectorLabel(card, setCode)}
+              {isArtCard(card) ? ART_CARD_TYPE : card.typeLine} · n° {collectorLabel(card, setCode)}
             </p>
             {evaluation.kind !== 'land' && <Stars value={evaluation.score} />}
             {evaluation.roles.length > 0 && (

@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LoadSetCards } from '../../application/cards/load-set-cards';
 import type { Card } from '../../domain/cards/card';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
-import { makeCard } from '../../test/fixtures';
+import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, never, renderRoute } from '../../test/render-app';
+import { createSetsStore } from '../sets/sets-store';
 import { reloadAllVersions } from './all-versions';
 import { createCardsStore } from './cards-store';
 
@@ -60,6 +61,100 @@ const loup = makeCard({
     },
   ],
 });
+// Une carte d'art fictive, décrite comme Scryfall décrit les siennes : deux faces du même nom,
+// de type « Card », sans texte ; le verso est une image de remplacement.
+const poneys = makeCard({
+  id: 'c9',
+  collectorNumber: '9',
+  name: 'Test Ponies // Test Ponies',
+  layout: 'art_series',
+  typeLine: 'Card // Card',
+  manaCost: undefined,
+  oracleText: undefined,
+  power: undefined,
+  toughness: undefined,
+  cmc: 0,
+  colors: [],
+  colorIdentity: [],
+  keywords: [],
+  booster: false,
+  images: undefined,
+  faces: [
+    {
+      name: 'Test Ponies',
+      manaCost: '',
+      typeLine: 'Card',
+      oracleText: '',
+      images: image('poneys'),
+    },
+    {
+      name: 'Test Ponies',
+      manaCost: '',
+      typeLine: 'Card',
+      oracleText: '',
+      images: image('verso-indisponible'),
+    },
+  ],
+});
+// De vraies cartes à deux faces, sous les autres dispositions de Scryfall.
+const rectoVerso = (numero: string, layout: string) =>
+  makeCard({
+    id: `dfc-${layout}`,
+    collectorNumber: numero,
+    name: 'Front Side // Back Side',
+    layout,
+    images: undefined,
+    keywords: [],
+    faces: [
+      { name: 'Front Side', typeLine: 'Creature — Bear', images: image(`${layout}-recto`) },
+      { name: 'Back Side', typeLine: 'Land', images: image(`${layout}-verso`) },
+    ],
+  });
+// Une seconde carte d'art, voisine de la première.
+const port = makeCard({
+  ...poneys,
+  id: 'c10',
+  collectorNumber: '10',
+  name: 'Test Harbor // Test Harbor',
+  faces: [
+    { name: 'Test Harbor', typeLine: 'Card', images: image('port') },
+    { name: 'Test Harbor', typeLine: 'Card', images: image('verso-indisponible') },
+  ],
+});
+// Une bataille fictive, comme Scryfall décrit les siennes : une carte `transform` dont la face
+// avant, de type « Battle », est imprimée couchée ; son verso est en portrait.
+const bataille = makeCard({
+  id: 'c11',
+  collectorNumber: '11',
+  name: 'Test Siege // Test Victor',
+  layout: 'transform',
+  typeLine: 'Battle — Siege // Creature — Bear',
+  images: undefined,
+  keywords: [],
+  faces: [
+    { name: 'Test Siege', typeLine: 'Battle — Siege', defense: '4', images: image('siege') },
+    {
+      name: 'Test Victor',
+      typeLine: 'Creature — Bear',
+      power: '4',
+      toughness: '4',
+      images: image('vainqueur'),
+    },
+  ],
+});
+const partagee = (numero: string, keywords: string[]) =>
+  makeCard({
+    id: `split-${numero}`,
+    collectorNumber: numero,
+    name: 'Test Fire // Test Ice',
+    layout: 'split',
+    typeLine: 'Instant // Sorcery',
+    keywords,
+    faces: [
+      { name: 'Test Fire', typeLine: 'Instant' },
+      { name: 'Test Ice', typeLine: 'Sorcery' },
+    ],
+  });
 const planeswalker = makeCard({
   id: 'c3',
   collectorNumber: '3',
@@ -70,13 +165,28 @@ const planeswalker = makeCard({
   keywords: [],
 });
 
-function renderCard(number: string, cards: Card[] = [ours, loup, planeswalker]) {
+function renderCard(
+  number: string,
+  cards: Card[] = [ours, loup, planeswalker],
+  /** Le nom de l'extension « tst » dans la liste des extensions ; sans lui, la liste ne charge pas. */
+  setName?: string,
+) {
   const cardsStore = createCardsStore(() =>
     Promise.resolve({ cards, fetchedAt: new Date(), source: 'cache' as const }),
   );
+  const setsStore =
+    setName === undefined
+      ? createSetsStore(never)
+      : createSetsStore(() =>
+          Promise.resolve({
+            sets: [makeSet({ code: 'tst', name: setName, setType: 'memorabilia' })],
+            fetchedAt: new Date(),
+            source: 'cache' as const,
+          }),
+        );
   return renderRoute(
     `/extensions/tst/cartes/${number}`,
-    makeServices({ cardsStore, keywords: [vol] }),
+    makeServices({ cardsStore, setsStore, keywords: [vol] }),
   );
 }
 
@@ -161,6 +271,271 @@ describe('CardPage', () => {
       image('verso').normal,
     );
     expect(screen.getByText('4/4')).toBeInTheDocument();
+  });
+
+  it.each(['transform', 'modal_dfc', 'reversible_card', 'double_faced_token'])(
+    'garde « Retourner la carte » pour une vraie carte à deux faces (%s)',
+    async (layout) => {
+      const user = userEvent.setup();
+      renderCard('5', [rectoVerso('5', layout)]);
+      expect(await screen.findByRole('img', { name: 'Front Side' })).toHaveAttribute(
+        'src',
+        image(`${layout}-recto`).normal,
+      );
+      await user.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+      expect(screen.getByRole('img', { name: 'Back Side' })).toHaveAttribute(
+        'src',
+        image(`${layout}-verso`).normal,
+      );
+      expect(screen.getByRole('heading', { level: 3, name: 'Back Side' })).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+      expect(screen.getByRole('img', { name: 'Front Side' })).toBeVisible();
+    },
+  );
+
+  it('ne retourne pas une carte d’art : sa face avant, un seul nom, un seul bloc', async () => {
+    renderCard('9', [ours, poneys]);
+    // Le nom une seule fois, pas « Test Ponies // Test Ponies ».
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Test Ponies, en anglais' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(screen.queryByText(/Test Ponies \/\/ Test Ponies/, { selector: 'h2, h3' })).toBeNull();
+    // Une seule image, celle de la face avant, et aucun moyen de voir le verso.
+    const images = within(
+      document.querySelector<HTMLElement>('.card-details__image') ?? document.body,
+    ).getAllByRole('img');
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveAccessibleName('Test Ponies');
+    expect(images[0]).toHaveAttribute('src', image('poneys').normal);
+    expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
+    expect(document.body.innerHTML).not.toContain('verso-indisponible');
+    // Un seul bloc de texte : « Carte d'art » à la place du type « Card » de Scryfall.
+    expect(document.querySelectorAll('.face')).toHaveLength(1);
+    expect(screen.getByText('Carte d’art')).toBeVisible();
+    expect(screen.queryByText('Card')).toBeNull();
+    expect(screen.queryByText('Card // Card')).toBeNull();
+    // Le reste de la fiche ne change pas : rareté, numéro, artiste.
+    expect(screen.getByText('TST 9')).toBeVisible();
+    expect(screen.getByText('Artiste Fictif')).toBeVisible();
+  });
+
+  it('nomme une carte d’art voisine une seule fois dans les liens précédent et suivant', async () => {
+    const user = userEvent.setup();
+    renderCard('9', [poneys, port]);
+    await screen.findByRole('heading', { level: 2, name: 'Test Ponies, en anglais' });
+    const voisines = screen.getByRole('navigation', { name: 'Cartes voisines' });
+    expect(within(voisines).getByRole('link')).toHaveTextContent(/^Test Harbor →$/);
+    await user.click(within(voisines).getByRole('link'));
+    await screen.findByRole('heading', { level: 2, name: 'Test Harbor, en anglais' });
+    expect(within(voisines).getByRole('link')).toHaveTextContent(/^← Test Ponies$/);
+    expect(voisines).not.toHaveTextContent('//');
+  });
+
+  describe('copyright d’une carte d’art', () => {
+    // Le recto montré est une illustration nue : la fiche écrit le crédit que portait le verso.
+    const copyright = () => screen.getByText('Copyright').nextElementSibling;
+
+    it('écrit celui de Wizards à côté de l’artiste', async () => {
+      renderCard('9', [poneys], 'Souvenirs de test');
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      expect(screen.getByText('Illustration').nextElementSibling).toHaveTextContent(
+        'Artiste Fictif',
+      );
+      expect(copyright()).toHaveTextContent(/^™ & © Wizards of the Coast$/);
+    });
+
+    it('l’écrit aussi tant que la liste des extensions n’est pas chargée', async () => {
+      renderCard('9', [poneys]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      expect(copyright()).toHaveTextContent(/^™ & © Wizards of the Coast$/);
+    });
+
+    it('ajoute l’ayant droit de la licence pour une extension Universes Beyond', async () => {
+      renderCard('9', [poneys], 'Marvel de test, série d’art');
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      await screen.findByText('© MARVEL, ™ & © Wizards of the Coast');
+      expect(copyright()).toHaveTextContent(/^© MARVEL, ™ & © Wizards of the Coast$/);
+    });
+
+    it('le dit sans le nommer quand l’ayant droit n’est pas connu de l’appli', async () => {
+      renderCard('9', [{ ...poneys, securityStamp: 'triangle' }], 'Souvenirs de test');
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      expect(copyright()).toHaveTextContent(
+        /^™ & © Wizards of the Coast, © leurs ayants droit respectifs$/,
+      );
+    });
+
+    it('n’ajoute rien à une carte ordinaire, dont l’image porte son crédit', async () => {
+      renderCard('1', [ours, loup], 'Marvel de test');
+      await screen.findByRole('img', { name: 'Ours de test' });
+      expect(screen.queryByText('Copyright')).toBeNull();
+    });
+  });
+
+  it('montre « Image indisponible » pour une carte d’art pas encore scannée', async () => {
+    const sansImage = {
+      ...poneys,
+      faces: poneys.faces?.map((f) => ({ ...f, images: undefined })),
+    };
+    renderCard('9', [sansImage]);
+    expect(await screen.findByText('Image indisponible')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
+    expect(document.querySelectorAll('.face')).toHaveLength(1);
+  });
+
+  describe('« Tourner la carte »', () => {
+    const cadre = () => document.querySelector('.card-details__cadre');
+    const tourner = () => screen.getByRole('button', { name: 'Tourner la carte' });
+
+    it('tourne une carte d’art d’un quart de tour, puis la remet en portrait', async () => {
+      const user = userEvent.setup();
+      renderCard('9', [ours, poneys]);
+      const carte = await screen.findByRole('img', { name: 'Test Ponies' });
+      // À l'arrivée : en portrait, le bouton relâché.
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      // Le bouton est à la place de « Retourner la carte », dans le même style : un bouton
+      // ordinaire, sans classe, juste sous l'image.
+      expect(tourner()).toHaveAttribute('type', 'button');
+      expect(tourner()).not.toHaveAttribute('class');
+      expect(tourner().previousElementSibling).toBe(cadre());
+      expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
+
+      await user.click(tourner());
+      expect(tourner()).toHaveAttribute('aria-pressed', 'true');
+      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+      expect(document.querySelector('.card-details')).toHaveClass('card-details--tournee');
+      // La même image, entière : seule sa place tourne, sans style en ligne ni autre adresse.
+      expect(screen.getByRole('img', { name: 'Test Ponies' })).toBe(carte);
+      expect(carte).toHaveAttribute('src', image('poneys').normal);
+      expect(carte).not.toHaveAttribute('style');
+
+      await user.click(tourner());
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(document.querySelector('.card-details')).toHaveClass('card-details', {
+        exact: true,
+      });
+    });
+
+    it('se commande au clavier', async () => {
+      const user = userEvent.setup();
+      renderCard('9', [poneys]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      tourner().focus();
+      await user.keyboard('{Enter}');
+      expect(tourner()).toHaveAttribute('aria-pressed', 'true');
+      await user.keyboard(' ');
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('remet la carte suivante en portrait : l’état ne passe pas d’une carte à l’autre', async () => {
+      const user = userEvent.setup();
+      renderCard('9', [ours, poneys, port]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+
+      // Carte suivante, au clavier : une autre carte d'art, en portrait.
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      await screen.findByRole('img', { name: 'Test Harbor' });
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+
+      // Retour à la première, par son lien : elle aussi est revenue en portrait.
+      await user.click(tourner());
+      await user.click(screen.getByRole('link', { name: /Test Ponies/ }));
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('garde « Retourner la carte » à une bataille et lui ajoute « Tourner la carte »', async () => {
+      const user = userEvent.setup();
+      renderCard('11', [bataille]);
+      const recto = await screen.findByRole('img', { name: 'Test Siege' });
+      // À l'arrivée, aucune transition n'est posée : rien n'a encore été tourné.
+      expect(recto).not.toHaveAttribute('class');
+      const retourner = screen.getByRole('button', { name: 'Retourner la carte' });
+      // Deux boutons distincts, l'un sous l'autre : « Retourner » garde sa place.
+      expect(retourner.previousElementSibling).toBe(cadre());
+      expect(tourner().previousElementSibling).toBe(retourner);
+
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+      expect(recto).toHaveClass('card-details__quart-de-tour', { exact: true });
+      expect(screen.getByRole('img', { name: 'Test Siege' })).toHaveAttribute(
+        'src',
+        image('siege').normal,
+      );
+
+      // Le verso, en portrait, arrive en portrait et ne se tourne pas.
+      await user.click(retourner);
+      expect(screen.getByRole('img', { name: 'Test Victor' })).toHaveAttribute(
+        'src',
+        image('vainqueur').normal,
+      );
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      // Le verso arrive droit d'un coup : la transition du quart de tour, posée par « Tourner la
+      // carte », est retirée dans le même rendu (sinon il arriverait couché et se redresserait).
+      expect(screen.getByRole('img', { name: 'Test Victor' })).not.toHaveAttribute('class');
+
+      // De retour au recto : en portrait, prêt à être tourné de nouveau, à vue.
+      await user.click(retourner);
+      expect(screen.getByRole('img', { name: 'Test Siege' })).toBeVisible();
+      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(screen.getByRole('img', { name: 'Test Siege' })).not.toHaveAttribute('class');
+      await user.click(tourner());
+      expect(screen.getByRole('img', { name: 'Test Siege' })).toHaveClass(
+        'card-details__quart-de-tour',
+      );
+      // Remise en portrait sur la même face : le quart de tour retour se voit aussi.
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(screen.getByRole('img', { name: 'Test Siege' })).toHaveClass(
+        'card-details__quart-de-tour',
+      );
+    });
+
+    it('tourne une carte partagée vers la droite, une carte à « Aftermath » vers la gauche', async () => {
+      const user = userEvent.setup();
+      const { unmount } = renderCard('20', [partagee('20', [])]);
+      await screen.findByRole('heading', { level: 3, name: 'Test Fire' });
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+      unmount();
+
+      renderCard('21', [partagee('21', ['Aftermath'])]);
+      await screen.findByRole('heading', { level: 3, name: 'Test Fire' });
+      await user.click(tourner());
+      expect(cadre()).toHaveClass('card-details__cadre--antihoraire');
+    });
+
+    it('ne propose rien aux cartes en portrait, ni à une carte sans image', async () => {
+      const { unmount } = renderCard('1');
+      await screen.findByRole('img', { name: 'Ours de test' });
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      unmount();
+
+      // Une vraie carte recto verso en portrait : « Retourner la carte » seulement.
+      const deux = renderCard('2');
+      await screen.findByRole('img', { name: 'Villager' });
+      expect(screen.getByRole('button', { name: 'Retourner la carte' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      deux.unmount();
+
+      const sansImage = {
+        ...poneys,
+        faces: poneys.faces?.map((f) => ({ ...f, images: undefined })),
+      };
+      renderCard('9', [sansImage]);
+      expect(await screen.findByText('Image indisponible')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+    });
   });
 
   it('affiche la loyauté d’un planeswalker', async () => {
