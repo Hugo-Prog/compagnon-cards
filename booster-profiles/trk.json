@@ -2,23 +2,37 @@
   "set": "trk",
   "version": 1,
   "source": "https://magic.wizards.com/en/news/feature/collecting-star-trek",
-  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. Impressions : chaque groupe « de base » ne prend que l'impression principale de chaque carte (printing « main », le plus petit numéro de collection de la carte dans TRK, calculé par l'appli). Les variantes LCARS, classic Enterprise et Klingon, supposées imprimées avec bordure, forment les groupes printing « variant » avec bordure ; les variantes scene et les terrains sans bordure, les groupes « variant » sans bordure. Une carte qui a une variante ne sort donc plus deux fois plus souvent qu'une autre. Communes : « 6–7 communes, dans 1 booster sur 25 une carte Stardates remplace une commune » devient 6 communes et un emplacement « Commune ou Stardates » ; la commune au cadre Klingon a son taux publié, 2,9 % (97,1 et 2,9 dans les 6 communes ; 23,3, 0,7 et 1 avec Stardates). Elle ne sort pas deux fois dans un booster : quand elle, ou sa version de base, est déjà sortie, l'emplacement tire une autre possibilité (une commune de base, ou Stardates). Les cartes Stardates (30 mythiques, non brillantes dans les Play Boosters) sont prises dans l'extension SDS. Peu communes : de base 78,1 % (déduit) ; variantes avec bordure 14,2 % (LCARS 4,6 + classic Enterprise 4,6 + Klingon 5 %, publiés), tirées au même taux dans le groupe, 0,79 % chacune (publiés : LCARS 0,66 %, classic Enterprise 0,92 %, Klingon 0,83 % chacune) ; scene sans bordure 7,7 %. Terrains choc LCARS (10 rares) : seule impression de chaque terrain choc dans TRK, ce sont des impressions principales, que rien ne distingue des terrains rares de l'extension principale. Dans les emplacements rare, joker et brillant, les rares de base sont séparées en sorts (filtre « nonland ») et terrains non de base. Le groupe des terrains reçoit le taux des terrains choc (1,4 % publiés dans l'emplacement rare ; estimés au prorata, 0,3 % dans le joker et 0,41 % dans la brillante) plus la part des 5 terrains rares de l'extension principale (ceux qui ont une version sans bordure), au taux d'une rare de base (5 × 80,1/80 = 5 %, 5 × 16,7/80 = 1,04 % et 5 × 6,3/80 = 0,39 %), soit 6,41, 1,35 et 0,8 ; les sorts rares reçoivent le reste. Terrains choc et terrains de l'extension y sont tirés au même taux : dans l'emplacement rare, terrains choc 4,3 % au lieu de 1,4 %, terrains rares de l'extension 2,1 % au lieu de 5 %, mais le total des terrains rares, 6,4 %, est juste. On suppose que l'extension principale n'a pas d'autre terrain rare ; s'il y en a, il rejoint ce groupe. Rare ou mythique : rares variantes avec bordure 3,4 % (LCARS 1,8 + classic Enterprise 1,5 % publiés, Klingon 0,1 % estimé), 0,11 % chacune (LCARS 0,13 %, classic Enterprise 0,12 %, Klingon 0,03 % estimé) ; mythiques variantes avec bordure 0,45 % (estimé) ; rares variantes sans bordure 2 % (scene 1 + terrains sans bordure 1 %, publiés), 0,15 % chacune (scene 0,13 %, terrains 0,2 %) ; mythiques variantes sans bordure 0,26 % (estimé). Joker et carte brillante : la source ne cite pas de peu commune classic Enterprise dans ces emplacements, mais le groupe des peu communes variantes avec bordure les admet (18 cartes au lieu de 13 se partagent les 2 % et 2,1 % publiés). Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,3 %, rare ou mythique 0,8 %, brillante 3,1 %), puis additionné dans le groupe d'impression, de rareté et de bordure correspondant. Terrain : taux publiés, brillant compris ; terrains de base holodeck et away team (illustration intégrale) réunis (6,7 + 6,7 % et 1,7 + 1,7 %). L'article se contredit sur l'away team brillant (présent dans l'emplacement terrain, réservé aux Collector Boosters et Bundles ailleurs) : le taux de l'emplacement terrain est gardé. Ce qui reste approché, outre ces regroupements : les cartes réservées aux Collector Boosters (version en écriture klingonne, cartes Commander sans bordure…) rejoindraient, si Scryfall les marquait « booster », le groupe de variantes de leur bordure, ou le groupe de base si c'est la seule impression de leur carte dans TRK.",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté. « Play Boosters contain cards from TRK and SDS. » Impressions : chaque groupe « de base » ne prend que l'impression principale de chaque carte (printing « main », le plus petit numéro de collection de la carte dans TRK, calculé par l'appli) ; une carte qui a une variante ne sort donc pas deux fois plus souvent qu'une autre. Plages de numéros (collectorNumbers) : Scryfall ne marque aucune carte de TRK ni de SDS « dans les boosters » (relevé le 23 décembre 2026) et la plupart des impressions réservées à d'autres produits ont exactement les attributs d'une impression des Play Boosters (les doubles « surge foil » ont le cadre et la bordure de leur carte, les promos de Bundle sont sans bordure comme les cartes scene). Chaque famille est donc bornée par ses numéros de collection, lus dans les légendes des images de l'article (« 0366_MTGTRK_LCARS » : numéro 366, cadre LCARS), recoupés avec le nombre de cartes que l'article annonce pour la famille et avec les fiches anglaises de Scryfall, où chaque plage est une suite de fiches de mêmes attributs aux raretés annoncées. Dans les Play Boosters : terrains de base away team 307 à 311 (légendes 0307 à 0311 « BMULands ») et holodeck 312 à 316 (légendes 0312 à 0316 « HoloLand »), à illustration intégrale ; terrains de base au cadre normal 317 à 326 (« 10 default frame basic lands », sans légende : plage lue sur les fiches) ; terrains sans bordure 332 à 337 (légendes 0336 et 0337 « BdlsLds » ; « 5 rare borderless lands and 1 mythic rare borderless land ») ; scene 338 à 362 (légendes 0338, 0346, 0353 et 0359 « SceneBst » ; « 10 uncommon, 8 rare, and 7 mythic rare scene cards ») ; LCARS 363 à 391 (légendes 0366 et 0383 « LCARS » ; « 7 uncommon, 14 rare, and 8 mythic rare LCARS frame cards ») ; terrains choc LCARS 392 à 401 (légendes 0393, 0398, 0399 et 0401 « LCARSLnd » ; « 10 rare LCARS shock lands ») ; classic Enterprise 402 à 425 (légendes 0417 et 0418 « SCLobby » ; « 5 uncommon, 13 rare, and 6 mythic rare ») ; cadre Klingon 426 à 435 (légendes 0431 et 0433 « ShwKlngn » ; « 1 common, 6 uncommon, and 3 rare »). Hors de ces plages, donc jamais tirés : l'écriture klingonne (436 à 445, légendes 0441 et 0443 « Klingon », Collector Boosters ; Scryfall ne les sert ni en anglais ni en français) ; l'illustration étendue (446 à 481, Collector Boosters) ; les surge foil (482 à 549 : « Surge foil versions of these cards appear only in Collector Boosters ») ; les promos Beam Me Up Bundle (550 à 557, légendes 0550, 0555 et 0557 « BundleBF ») et la promo de Bundle (558) ; les cartes signées (1701 à 1706, légendes « HeadSign », Collector Boosters). L'article ne cite pas les numéros 327 à 331 ni 559 à 579, qui n'existent qu'en brillant sur les fiches : ils ne figurent dans aucun emplacement de Play Booster et ne sont pas tirés. Terrains choc : les 10 terrains choc sont aussi dans l'extension principale, au cadre normal (parmi les numéros 278 à 306), où l'on compte 15 terrains rares : ce sont des rares « from the main set » comme les autres, au taux de toute rare de base (80,1 % pour 80 rares, soit 1 % chacune). Les terrains choc LCARS (392 à 401) sont leurs variantes et ont leur propre taux, 1,4 % publié. Quatre-vingt-unième commune : l'article compte « 81 common » dans l'extension principale et, à part, « 10 common dual lands » ; les fiches comptent 80 communes hors terrains et 11 terrains communs non de base, dont 10 bicolores (neuf entre 275 et 302, et le 305, seul terrain commun des numéros 304 à 306). Le onzième, le numéro 303, est donc la quatre-vingt-unième commune : il sort avec les communes de base (1/81 de leur taux), pas de l'emplacement Terrain. C'est une déduction par les nombres : l'article ne nomme pas la carte. Communes : « 6–7 communes, dans 1 booster sur 25 une carte Stardates remplace une commune » devient 6 communes et un emplacement « Commune ou Stardates » (24 et 1) ; la commune au cadre Klingon a son taux publié, 2,9 %. Elle ne sort pas deux fois dans un booster : quand elle, ou sa version de base, est déjà sortie, l'emplacement tire une autre possibilité. Les cartes Stardates (30 mythiques, non brillantes dans les Play Boosters) sont toutes celles de l'extension SDS. Peu communes : de base 78,1 % (déduit) ; LCARS 4,6 %, classic Enterprise 4,6 %, Klingon 5 %, scene 7,7 % (publiés), chaque famille dans son groupe. Rare ou mythique : de base 80,1 et 12,4 % ; terrains choc LCARS 1,4 %, rares LCARS 1,8 %, classic Enterprise 1,5 %, scene 1 %, terrains sans bordure 1 % (publiés) ; les groupes « less than 1% » se partagent le reste à 100 % (0,8 %, arrondis compris) au prorata du nombre de cartes : rares Klingon 0,1 %, mythiques LCARS et classic Enterprise 0,45 %, mythiques scene et terrain sans bordure 0,26 % (estimés). Joker et carte brillante : taux de base et taux chiffrés publiés (peu communes Klingon 1 %, scene 1,5 et 1,6 %, LCARS 1 et 1,1 %) ; les 76 cartes des groupes « less than 1% » se partagent le reste à 100 % (joker 2,3 %, brillante 3,1 %) au même taux par carte : la commune Klingon, les rares LCARS, classic Enterprise et Klingon (30 cartes, 363 à 435 hors terrains), les terrains choc LCARS (10), les mythiques LCARS et classic Enterprise (14), les rares (13) et mythiques (8) scene et terrains sans bordure. La source n'y cite aucune peu commune classic Enterprise : elles n'y sortent pas. Terrain : taux publiés, brillant compris ; « common dual land » = les 10 terrains bicolores communs ; holodeck et away team réunis (6,7 + 6,7 % et 1,7 + 1,7 %). L'article se contredit sur l'away team brillant (présent dans l'emplacement Terrain, réservé aux Collector Boosters et aux Bundles ailleurs) : le taux de l'emplacement est gardé. Ce qui reste approché : les taux « less than 1% », estimés au prorata ; la quatre-vingt-unième commune, déduite ; et la répartition entre cartes d'un même groupe, supposée égale.",
   "slots": [
     {
       "label": "Communes",
       "count": 6,
       "options": [
         {
-          "weight": 97.1,
+          "weight": 95.9012,
           "rarity": ["common"],
           "filter": "nonland",
           "printing": "main"
         },
         {
+          "weight": 1.1988,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 303,
+            "to": 303
+          }
+        },
+        {
           "weight": 2.9,
           "rarity": ["common"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 426,
+            "to": 435
+          }
         }
       ]
     },
@@ -27,16 +41,30 @@
       "count": 1,
       "options": [
         {
-          "weight": 23.3,
+          "weight": 23.0163,
           "rarity": ["common"],
           "filter": "nonland",
           "printing": "main"
         },
         {
-          "weight": 0.7,
+          "weight": 0.2877,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 303,
+            "to": 303
+          }
+        },
+        {
+          "weight": 0.696,
           "rarity": ["common"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 426,
+            "to": 435
+          }
         },
         {
           "weight": 1,
@@ -54,16 +82,44 @@
           "printing": "main"
         },
         {
-          "weight": 14.2,
+          "weight": 4.6,
           "rarity": ["uncommon"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 391
+          }
+        },
+        {
+          "weight": 4.6,
+          "rarity": ["uncommon"],
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 402,
+            "to": 425
+          }
+        },
+        {
+          "weight": 5,
+          "rarity": ["uncommon"],
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 426,
+            "to": 435
+          }
         },
         {
           "weight": 7.7,
           "rarity": ["uncommon"],
           "printing": "variant",
-          "border": "borderless"
+          "border": "borderless",
+          "collectorNumbers": {
+            "from": 338,
+            "to": 362
+          }
         }
       ]
     },
@@ -72,10 +128,20 @@
       "count": 1,
       "options": [
         {
-          "weight": 20.8,
+          "weight": 20.5432,
           "rarity": ["common"],
           "filter": "nonland",
           "printing": "main"
+        },
+        {
+          "weight": 0.2568,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 303,
+            "to": 303
+          }
         },
         {
           "weight": 54.1,
@@ -83,15 +149,8 @@
           "printing": "main"
         },
         {
-          "weight": 15.66,
+          "weight": 16.7,
           "rarity": ["rare"],
-          "filter": "nonland",
-          "printing": "main"
-        },
-        {
-          "weight": 1.35,
-          "rarity": ["rare"],
-          "filter": "nonbasic-land",
           "printing": "main"
         },
         {
@@ -100,46 +159,96 @@
           "printing": "main"
         },
         {
-          "weight": 0.03,
+          "weight": 0.0303,
           "rarity": ["common"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 426,
+            "to": 435
+          }
         },
         {
-          "weight": 2,
+          "weight": 1,
           "rarity": ["uncommon"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 426,
+            "to": 435
+          }
         },
         {
-          "weight": 0.91,
-          "rarity": ["rare"],
+          "weight": 1,
+          "rarity": ["uncommon"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 391
+          }
         },
         {
-          "weight": 0.42,
+          "weight": 0.9079,
+          "rarity": ["rare"],
+          "filter": "nonland",
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 435
+          }
+        },
+        {
+          "weight": 0.3026,
+          "rarity": ["rare"],
+          "filter": "nonbasic-land",
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 392,
+            "to": 401
+          }
+        },
+        {
+          "weight": 0.4237,
           "rarity": ["mythic"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 425
+          }
         },
         {
           "weight": 1.5,
           "rarity": ["uncommon"],
           "printing": "variant",
-          "border": "borderless"
+          "border": "borderless",
+          "collectorNumbers": {
+            "from": 338,
+            "to": 362
+          }
         },
         {
-          "weight": 0.39,
+          "weight": 0.3934,
           "rarity": ["rare"],
           "printing": "variant",
-          "border": "borderless"
+          "border": "borderless",
+          "collectorNumbers": {
+            "from": 332,
+            "to": 362
+          }
         },
         {
-          "weight": 0.24,
+          "weight": 0.2421,
           "rarity": ["mythic"],
           "printing": "variant",
-          "border": "borderless"
+          "border": "borderless",
+          "collectorNumbers": {
+            "from": 332,
+            "to": 362
+          }
         }
       ]
     },
@@ -148,15 +257,8 @@
       "count": 1,
       "options": [
         {
-          "weight": 75.09,
+          "weight": 80.1,
           "rarity": ["rare"],
-          "filter": "nonland",
-          "printing": "main"
-        },
-        {
-          "weight": 6.41,
-          "rarity": ["rare"],
-          "filter": "nonbasic-land",
           "printing": "main"
         },
         {
@@ -165,28 +267,85 @@
           "printing": "main"
         },
         {
-          "weight": 3.4,
+          "weight": 1.4,
+          "rarity": ["rare"],
+          "filter": "nonbasic-land",
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 392,
+            "to": 401
+          }
+        },
+        {
+          "weight": 1.8,
           "rarity": ["rare"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 391
+          }
+        },
+        {
+          "weight": 1.5,
+          "rarity": ["rare"],
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 402,
+            "to": 425
+          }
+        },
+        {
+          "weight": 0.1,
+          "rarity": ["rare"],
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 426,
+            "to": 435
+          }
         },
         {
           "weight": 0.45,
           "rarity": ["mythic"],
           "printing": "variant",
-          "border": "bordered"
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 425
+          }
         },
         {
-          "weight": 2,
+          "weight": 1,
           "rarity": ["rare"],
           "printing": "variant",
-          "border": "borderless"
+          "border": "borderless",
+          "collectorNumbers": {
+            "from": 338,
+            "to": 362
+          }
+        },
+        {
+          "weight": 1,
+          "rarity": ["rare"],
+          "printing": "variant",
+          "border": "borderless",
+          "collectorNumbers": {
+            "from": 332,
+            "to": 337
+          }
         },
         {
           "weight": 0.26,
           "rarity": ["mythic"],
           "printing": "variant",
-          "border": "borderless"
+          "border": "borderless",
+          "collectorNumbers": {
+            "from": 332,
+            "to": 362
+          }
         }
       ]
     },
@@ -195,10 +354,21 @@
       "count": 1,
       "options": [
         {
-          "weight": 51.2,
+          "weight": 50.5679,
           "rarity": ["common"],
           "filter": "nonland",
           "printing": "main",
+          "foil": true
+        },
+        {
+          "weight": 0.6321,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 303,
+            "to": 303
+          },
           "foil": true
         },
         {
@@ -208,16 +378,8 @@
           "foil": true
         },
         {
-          "weight": 5.91,
+          "weight": 6.3,
           "rarity": ["rare"],
-          "filter": "nonland",
-          "printing": "main",
-          "foil": true
-        },
-        {
-          "weight": 0.8,
-          "rarity": ["rare"],
-          "filter": "nonbasic-land",
           "printing": "main",
           "foil": true
         },
@@ -228,31 +390,71 @@
           "foil": true
         },
         {
-          "weight": 0.04,
+          "weight": 0.0408,
           "rarity": ["common"],
           "printing": "variant",
           "border": "bordered",
+          "collectorNumbers": {
+            "from": 426,
+            "to": 435
+          },
           "foil": true
         },
         {
-          "weight": 2.1,
+          "weight": 1,
           "rarity": ["uncommon"],
           "printing": "variant",
           "border": "bordered",
+          "collectorNumbers": {
+            "from": 426,
+            "to": 435
+          },
           "foil": true
         },
         {
-          "weight": 1.22,
-          "rarity": ["rare"],
+          "weight": 1.1,
+          "rarity": ["uncommon"],
           "printing": "variant",
           "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 391
+          },
           "foil": true
         },
         {
-          "weight": 0.57,
+          "weight": 1.2237,
+          "rarity": ["rare"],
+          "filter": "nonland",
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 435
+          },
+          "foil": true
+        },
+        {
+          "weight": 0.4079,
+          "rarity": ["rare"],
+          "filter": "nonbasic-land",
+          "printing": "variant",
+          "border": "bordered",
+          "collectorNumbers": {
+            "from": 392,
+            "to": 401
+          },
+          "foil": true
+        },
+        {
+          "weight": 0.5711,
           "rarity": ["mythic"],
           "printing": "variant",
           "border": "bordered",
+          "collectorNumbers": {
+            "from": 363,
+            "to": 425
+          },
           "foil": true
         },
         {
@@ -260,20 +462,32 @@
           "rarity": ["uncommon"],
           "printing": "variant",
           "border": "borderless",
+          "collectorNumbers": {
+            "from": 338,
+            "to": 362
+          },
           "foil": true
         },
         {
-          "weight": 0.53,
+          "weight": 0.5303,
           "rarity": ["rare"],
           "printing": "variant",
           "border": "borderless",
+          "collectorNumbers": {
+            "from": 332,
+            "to": 362
+          },
           "foil": true
         },
         {
-          "weight": 0.33,
+          "weight": 0.3263,
           "rarity": ["mythic"],
           "printing": "variant",
           "border": "borderless",
+          "collectorNumbers": {
+            "from": 332,
+            "to": 362
+          },
           "foil": true
         }
       ]
@@ -283,38 +497,83 @@
       "count": 1,
       "options": [
         {
-          "weight": 40,
-          "rarity": ["common"],
-          "filter": "nonbasic-land",
-          "printing": "main"
-        },
-        {
-          "weight": 10,
+          "weight": 36,
           "rarity": ["common"],
           "filter": "nonbasic-land",
           "printing": "main",
+          "collectorNumbers": {
+            "from": 275,
+            "to": 302
+          }
+        },
+        {
+          "weight": 4,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 304,
+            "to": 306
+          }
+        },
+        {
+          "weight": 9,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 275,
+            "to": 302
+          },
+          "foil": true
+        },
+        {
+          "weight": 1,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 304,
+            "to": 306
+          },
           "foil": true
         },
         {
           "weight": 26.7,
           "filter": "basic-land",
-          "fullArt": false
+          "fullArt": false,
+          "collectorNumbers": {
+            "from": 317,
+            "to": 326
+          }
         },
         {
           "weight": 6.7,
           "filter": "basic-land",
           "fullArt": false,
+          "collectorNumbers": {
+            "from": 317,
+            "to": 326
+          },
           "foil": true
         },
         {
           "weight": 13.4,
           "filter": "basic-land",
-          "fullArt": true
+          "fullArt": true,
+          "collectorNumbers": {
+            "from": 307,
+            "to": 316
+          }
         },
         {
           "weight": 3.4,
           "filter": "basic-land",
           "fullArt": true,
+          "collectorNumbers": {
+            "from": 307,
+            "to": 316
+          },
           "foil": true
         }
       ]

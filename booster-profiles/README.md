@@ -50,8 +50,8 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
 
 - `source` : l'adresse exacte de la fiche ou de l'article d'où viennent les taux.
 - `notes` (facultatif) : ce que le profil approche, dit honnêtement (taux non publiés estimés,
-  variantes de taux différents réunies dans un groupe, cartes que les attributs ne distinguent
-  pas).
+  variantes de taux différents réunies dans un groupe), et la source de chaque plage de numéros
+  (voir « Plages de numéros » plus bas).
 - `slots` : les emplacements du booster, dans l'ordre ; `count` : combien de cartes.
 - `options` : ce qui peut sortir, au prorata de `weight` (strictement positif). Une possibilité
   est un groupe de cartes ; la carte est tirée au hasard dans le groupe. Les poids peuvent être
@@ -77,22 +77,63 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
   base « full art »), `false` pour les autres (attribut inconnu compris).
 - `set` (facultatif) : extension d'une feuille bonus ou de cartes invitées, si ce n'est pas celle
   du profil. Ses cartes doivent être chargées avec celles de l'extension du profil.
-- `collectorNumbers` (facultatif) : plage de numéros de collection admis, par exemple
-  `{ "from": 1, "to": 271 }`. Elle retient la part d'une feuille partagée entre plusieurs
-  extensions ; pour écarter les variantes, `printing` suffit.
+- `collectorNumbers` (facultatif) : plage de numéros de collection admis, bornes comprises, par
+  exemple `{ "from": 214, "to": 238 }`. Elle s'ajoute aux autres conditions. Voir « Plages de
+  numéros » : elle n'est permise que là où les attributs ne suffisent pas.
 
-Les variantes d'impression se décrivent par leurs **attributs** (`printing`, `border`,
-`frameEffect`, `fullArt`) plutôt que par leurs numéros : l'appli fait elle-même le lien avec
-les cartes chargées, et la fiche n'a besoin d'aucune donnée Scryfall ni d'aucun numéro vérifié
-à la main.
+Les variantes d'impression se décrivent d'abord par leurs **attributs** (`printing`, `border`,
+`frameEffect`, `fullArt`) : l'appli fait elle-même le lien avec les cartes chargées, sans
+numéro vérifié à la main.
+
+## Plages de numéros
+
+Une plage de numéros (`collectorNumbers`) est permise **quand aucun attribut gardé par l'appli ne
+distingue les impressions**, et seulement alors. La carte ne garde ni ses finitions ni ses
+marques de promotion : pour l'appli, un double « surge foil » réservé aux Collector Boosters est
+la même carte que l'impression des Play Boosters dont il a le cadre et la bordure. Les cas
+rencontrés (vérifiés sur les vraies fiches le 23 décembre 2026) :
+
+- les doubles brillants d'une famille de variantes (« surge foil » des cadres Dragon hoard, book
+  cover, LCARS, classic Enterprise), de mêmes bordure et cadre que leur carte ;
+- deux familles de mêmes attributs et de taux différents (« scene » et « book cover », toutes
+  deux `inverted` et sans bordure) ;
+- des terrains de base d'un autre produit (terrains saisonniers des Bundles, terrains « surge
+  foil »), que rien ne sépare de ceux des Play Boosters ;
+- une feuille bonus dont Scryfall range sous un même code les cartes de plusieurs extensions
+  (MAR : 1 à 40 pour Spider-Man, 41 à 100 pour une autre extension) ;
+- une carte à sortir à part : le terrain commun qui n'est pas bicolore, que la source compte
+  parmi les communes et non parmi les terrains bicolores de l'emplacement Terrain.
+
+Règles :
+
+- la plage **s'ajoute** aux attributs, elle ne les remplace pas : `printing`, `border`,
+  `frameEffect` et `fullArt` restent écrits, ils disent ce qu'est la famille ;
+- **chaque plage a sa source dans `notes`** : la légende des images de l'article de Wizards
+  (« 0217_MTGHOB_Hoard » : numéro 217, cadre Dragon hoard), le nombre de cartes que l'article
+  annonce pour la famille, et la phrase qui dit dans quel produit elle sort. Les bornes exactes
+  se recoupent sur les fiches anglaises de Scryfall, où une famille est une suite de fiches de
+  mêmes attributs. Le test des fiches livrées refuse une borne que les `notes` ne citent pas ;
+- une plage ne contient **que des nombres** : aucun nom de carte, aucune donnée Scryfall ;
+- les impressions réservées à un autre produit restent hors de toute plage : elles ne sortent
+  jamais, que Scryfall marque ou non l'extension « dans les boosters ».
+
+Une extension sortie depuis mars 2026 n'a en général aucune carte marquée « dans les
+boosters » chez Scryfall (32 des 85 extensions et feuilles bonus du périmètre au 22 décembre 2026) : toutes ses cartes comptent alors, et seules les plages écartent les impressions des
+autres produits. Tout nouveau profil d'une extension récente en a donc besoin.
+
+## Bordure, cadre et marque « dans les boosters »
 
 La bordure et le cadre d'une variante sont ceux que dit sa **fiche anglaise** chez Scryfall,
 pas ceux qu'on lui suppose : une possibilité qui demande une bordure ou un effet que les fiches
 ne disent pas ne trouve aucune carte, et son poids est perdu. Le test
 `src/infrastructure/boosters/bundled-booster-profiles.test.ts` ouvre chaque fiche livrée sur une
-extension fictive de la forme de la vraie (ses familles de variantes, leur bordure, leurs
-effets de cadre, les cartes marquées « dans les boosters ») et échoue si une possibilité n'y
-trouve aucune carte : à chaque nouvelle fiche, y décrire la forme de l'extension.
+extension fictive de la forme de la vraie : pour chaque famille d'impressions, ses numéros de
+collection, son nombre de cartes par rareté, sa bordure, ses effets de cadre, si Scryfall la
+marque « dans les boosters » et si la source la met dans un Play Booster (des nombres et des
+numéros seulement, aucune carte réelle). Il échoue si une possibilité n'y trouve aucune carte,
+si une impression réservée à un autre produit peut sortir, si une impression des Play Boosters
+ne sort jamais, ou si une famille n'est pas tirée à son taux publié : à chaque nouvelle fiche, y
+décrire la forme de l'extension.
 
 Seules sortent les cartes que Scryfall marque « dans les boosters » (`booster`), jamais un
 jeton. Deux précautions, parce que cette marque peut manquer sur une extension récente :
@@ -100,8 +141,8 @@ jeton. Deux précautions, parce que cette marque peut manquer sur une extension 
 - une carte vue en français est marquée dès que l'une de ses deux impressions (anglaise ou
   française) l'est : la marque tient au numéro de collection, pas à la langue ;
 - si **aucune** carte (hors jetons) d'une extension n'est marquée, toutes ses cartes comptent,
-  cartes réservées aux Collector Boosters comprises (elles rejoignent les groupes que décrivent
-  les `notes` de la fiche). La règle vaut extension par extension, feuille bonus comprise.
+  cartes réservées aux Collector Boosters comprises : c'est aux plages de numéros de la fiche de
+  les écarter. La règle vaut extension par extension, feuille bonus comprise.
 
 Règle de `printing`, calculée par l'appli à chaque tirage (`src/domain/boosters/printing.ts`) :
 
@@ -122,8 +163,8 @@ variantes. Une variante à cadre particulier qui garde sa bordure (« LCARS ») 
 cartes de base : une rare qui a une variante ne sort pas deux fois plus souvent qu'une autre.
 Deux familles de même bordure se séparent par leur effet de cadre (« Dragon hoard » :
 `"frameEffect": "showcase"` ; « scene » : `"frameEffect": "inverted"`). Celles que rien ne
-distingue (« scene » et « book cover », toutes deux `inverted` et sans bordure) restent tirées
-au même taux dans leur groupe : l'écart est chiffré dans `notes`.
+distingue (« scene » et « book cover », toutes deux `inverted` et sans bordure) se séparent par
+leurs numéros (voir « Plages de numéros »).
 
 Traduire un article de Wizards :
 
@@ -135,10 +176,17 @@ Traduire un article de Wizards :
   bordure, et un cadre qu'on croit bordé peut y être sans bordure).
 - Plusieurs groupes de même attribut (toutes les rares variantes sans bordure d'un emplacement)
   peuvent être réunis : on additionne leurs pourcentages publiés.
-- Des terrains rares d'une autre provenance mêlés aux rares (terrains choc à cadre spécial, seule
-  impression de leur carte dans l'extension, donc principaux) :
-  `"filter": "nonland"` sur le groupe des rares, et un groupe `"filter": "nonbasic-land"` à
-  part, qui reçoit leur taux publié plus la part des terrains rares de l'extension.
+- Des terrains rares à cadre spécial cités à part (« An LCARS shock land (1.4%) ») : vérifier sur
+  les fiches s'ils sont la seule impression de leur carte dans l'extension (principaux) ou les
+  variantes de terrains de l'extension principale. Dans Star Trek ce sont des variantes : un
+  groupe `"printing": "variant"` borné à leurs numéros, à leur taux publié, et les terrains rares
+  de l'extension restent avec les rares de base.
+- « 60 commons » dans l'emplacement des communes et « 5 common dual lands » dans l'emplacement
+  Terrain, quand les fiches comptent 59 communes hors terrains et 6 terrains communs : le
+  terrain commun qui n'est pas bicolore est la soixantième commune. Une possibilité
+  `"filter": "nonbasic-land"` bornée à son numéro, de poids 1/60 du taux des communes, dans
+  chaque emplacement où sortent des communes ; les terrains bicolores de l'emplacement Terrain
+  sont bornés aux leurs. C'est une déduction : le dire dans `notes`.
 - Un taux non publié (« less than 1% », poids des cartes « scene » parmi les peu communes) est
   estimé au prorata du nombre de cartes, et signalé dans `notes`.
 - « Brillante 20 % du temps » : chaque possibilité est dédoublée, 80 % non brillante et 20 %
@@ -152,5 +200,9 @@ seule variante, comme la commune Klingon de TRK, dont la carte ou sa version de 
 sortie), une autre possibilité de l'emplacement est tirée à sa place, au prorata des poids. Le
 tirage ne dépend pas de l'ordre dans lequel les cartes ont été chargées.
 
-Seules les cartes que Scryfall marque `booster: true` peuvent sortir ; jetons et cartes
-d'illustration jamais. Aucune donnée Scryfall n'est rangée ici : seulement des taux.
+Jetons et cartes d'illustration ne sortent jamais. Aucune donnée Scryfall n'est rangée ici :
+seulement des taux, des noms d'attributs et des numéros de collection.
+
+Corriger une fiche change ce qu'une graine tire : un lot de scellé simulé ouvert avec l'ancienne
+fiche garde ses cartes, mais ses boosters ne se rejouent plus à l'identique (l'appli le dit :
+« Ces boosters ne peuvent plus être rouverts à l'identique »).
