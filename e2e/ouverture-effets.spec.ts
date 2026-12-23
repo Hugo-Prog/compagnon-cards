@@ -306,9 +306,9 @@ test('La première carte : son image est demandée avant qu’on touche la pile,
   // Devant la pile, l'image de la première carte est déjà en route (une seule : pas tout le
   // booster), en grand format.
   await expect
-    .poll(() => demandees.filter((url) => /\/(large|normal)\//.test(url)).length)
+    .poll(() => demandees.filter((url) => /\/(display|grid)\//.test(url)).length)
     .toBeGreaterThan(0);
-  const avant = demandees.filter((url) => /\/(large|normal)\//.test(url));
+  const avant = demandees.filter((url) => /\/(display|grid)\//.test(url));
   expect(avant).toHaveLength(1);
   await pile.click();
   const image = revelation(page).locator('.carte-image');
@@ -342,7 +342,7 @@ test('La première carte : son image est demandée avant qu’on touche la pile,
   // Ensuite, comme avant : l'image de la carte suivante se charge pendant qu'on regarde.
   await attendreLAppui(page);
   await expect
-    .poll(() => demandees.filter((url) => /\/(large|normal)\//.test(url)).length)
+    .poll(() => demandees.filter((url) => /\/(display|grid)\//.test(url)).length)
     .toBeGreaterThan(1);
 });
 
