@@ -1,4 +1,4 @@
-import { frontTypeLine, isToken, type Card } from '../cards/card';
+import { frontTypeLine, isToken, printedNameOf, type Card } from '../cards/card';
 import { normalizeText } from './select-sets';
 import type { SetStyleSheet, SignatureOpening } from './set-style';
 
@@ -308,15 +308,15 @@ function containsTokens(haystack: readonly string[], needle: readonly string[]):
  * Un test « le nom de cette carte contient-il un mot-clé ? », préparé une fois pour toute une
  * liste de cartes. Les mots se comparent entiers, sans accents ni majuscules : « Thor » ne
  * reconnaît pas « Thorin », « Spider » reconnaît « Spider-Man ». Le nom de référence, le nom
- * imprimé et le nom de collection comptent tous.
+ * imprimé (celui de la carte, sinon ceux de ses faces) et le nom de collection comptent tous.
  */
 export function keywordMatcher(
   keywords: readonly string[],
-): (card: Pick<Card, 'name' | 'printedName' | 'flavorName'>) => boolean {
+): (card: Pick<Card, 'name' | 'printedName' | 'flavorName' | 'faces'>) => boolean {
   const needles = keywords.map(tokens).filter((t) => t.length > 0);
   if (needles.length === 0) return () => false;
   return (card) => {
-    const names = [card.name, card.printedName, card.flavorName]
+    const names = [card.name, printedNameOf(card), card.flavorName]
       .filter((n): n is string => n !== undefined)
       .map(tokens);
     return needles.some((needle) => names.some((name) => containsTokens(name, needle)));

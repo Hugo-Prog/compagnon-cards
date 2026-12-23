@@ -147,6 +147,22 @@ describe('saisie', () => {
     });
     expect(searchByName([recto], 'nuit')).toEqual([recto]);
   });
+
+  it('cherche et liste une carte à plusieurs faces sous son titre français', () => {
+    const recto = makeCard({
+      id: 'rv',
+      name: 'Test Day // Test Night',
+      faces: [
+        { name: 'Test Day', printedName: 'Jour de test', typeLine: 'Creature' },
+        { name: 'Test Night', printedName: 'Nuit de test', typeLine: 'Creature' },
+      ],
+    });
+    // Le titre que la galerie affiche se retrouve en le tapant tel quel.
+    expect(searchByName([recto], 'jour de test // nuit')).toEqual([recto]);
+    expect(toTextList(resolvePool([{ cardId: 'rv', qty: 2 }], [recto]))).toBe(
+      '2 Jour de test // Nuit de test',
+    );
+  });
 });
 
 describe('affichage du lot', () => {

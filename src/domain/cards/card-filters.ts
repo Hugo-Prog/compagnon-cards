@@ -1,5 +1,5 @@
 import { normalizeText } from '../sets/select-sets';
-import { type Card, type Color, type Rarity } from './card';
+import { printedNameOf, type Card, type Color, type Rarity } from './card';
 
 /** Filtre de couleur : une des cinq couleurs, « incolore » ou « multicolore ». */
 export type ColorFilter = Color | 'colorless' | 'multicolor';
@@ -54,9 +54,11 @@ function matchesColor(card: Card, filter: ColorFilter): boolean {
 function matchesQuery(card: Card, query: string): boolean {
   const wanted = normalizeText(query);
   if (wanted === '') return true;
+  // Le nom imprimé entier (celui des faces réunies, pour une carte à plusieurs faces) : le
+  // titre que la galerie affiche se retrouve en le tapant tel quel.
   const names = [
     card.name,
-    card.printedName,
+    printedNameOf(card),
     card.flavorName,
     ...(card.faces ?? []).map((f) => f.printedName),
   ];

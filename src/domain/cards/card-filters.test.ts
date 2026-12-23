@@ -78,6 +78,18 @@ describe('matchesFilters', () => {
     expect(matchesFilters(recto, filtres({ query: 'jour' }))).toBe(true);
   });
 
+  it('cherche le titre français entier d’une carte à plusieurs faces', () => {
+    const recto = makeCard({
+      name: 'Test Day // Test Night',
+      faces: [
+        { name: 'Test Day', printedName: 'Jour de test', typeLine: 'Creature' },
+        { name: 'Test Night', printedName: 'Nuit de test', typeLine: 'Creature' },
+      ],
+    });
+    expect(matchesFilters(recto, filtres({ query: 'jour de test // nuit' }))).toBe(true);
+    expect(matchesFilters(recto, filtres({ query: 'test day // test' }))).toBe(true);
+  });
+
   it('combine tous les filtres', () => {
     const f = filtres({ colors: ['W'], rarities: ['mythic'], manaValues: [5], query: 'sphi' });
     expect(selectCards(toutes, f)).toEqual([sphinx]);

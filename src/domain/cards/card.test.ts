@@ -1,11 +1,67 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
-import { artistOf, collectorLabel, displayName, frontImages, gameName, isToken } from './card';
+import {
+  artistOf,
+  collectorLabel,
+  displayName,
+  frontImages,
+  gameName,
+  isToken,
+  printedNameOf,
+} from './card';
 
 describe('Card', () => {
   it('affiche le nom imprimé (français) en priorité', () => {
     expect(displayName({ name: 'Test Bear', printedName: 'Ours de test' })).toBe('Ours de test');
     expect(displayName({ name: 'Test Bear' })).toBe('Test Bear');
+  });
+
+  describe('carte à plusieurs faces dont la fiche française ne nomme que les faces', () => {
+    // La forme des fiches françaises de Scryfall : aucun nom imprimé à la racine d'une carte à
+    // plusieurs faces, un nom imprimé sur chaque face (ou sur la première seulement).
+    const jourNuit = (premiere?: string, seconde?: string, racine?: string) =>
+      makeCard({
+        name: 'Test Day // Test Night',
+        printedName: racine,
+        faces: [
+          { name: 'Test Day', printedName: premiere, typeLine: 'Creature' },
+          { name: 'Test Night', printedName: seconde, typeLine: 'Creature' },
+        ],
+      });
+
+    it('compose le nom à afficher avec les noms imprimés de ses faces', () => {
+      expect(displayName(jourNuit('Jour de test', 'Nuit de test'))).toBe(
+        'Jour de test // Nuit de test',
+      );
+      expect(printedNameOf(jourNuit('Jour de test', 'Nuit de test'))).toBe(
+        'Jour de test // Nuit de test',
+      );
+    });
+
+    it('garde le nom anglais de la face qui n’a pas de nom imprimé', () => {
+      expect(displayName(jourNuit('Jour de test', undefined))).toBe('Jour de test // Test Night');
+      expect(displayName(jourNuit(undefined, 'Nuit de test'))).toBe('Test Day // Nuit de test');
+    });
+
+    it('garde le nom de référence quand aucune face n’a de nom imprimé', () => {
+      expect(displayName(jourNuit())).toBe('Test Day // Test Night');
+      expect(printedNameOf(jourNuit())).toBeUndefined();
+      expect(printedNameOf(makeCard())).toBeUndefined();
+    });
+
+    it('laisse passer d’abord le nom imprimé à la racine, puis le nom de collection', () => {
+      expect(displayName(jourNuit('Jour de test', 'Nuit de test', 'Jour et nuit'))).toBe(
+        'Jour et nuit',
+      );
+      const collection = { ...jourNuit('Jour de test', 'Nuit de test'), flavorName: 'Éclipse' };
+      expect(displayName(collection)).toBe('Éclipse');
+      expect(gameName(collection)).toBe('Jour de test // Nuit de test');
+    });
+
+    it('nomme une face seule par son propre nom imprimé', () => {
+      const [premiere] = jourNuit('Jour de test', 'Nuit de test').faces ?? [];
+      expect(premiere && displayName(premiere)).toBe('Jour de test');
+    });
   });
 
   it('prend les images de la première face pour une carte recto verso', () => {

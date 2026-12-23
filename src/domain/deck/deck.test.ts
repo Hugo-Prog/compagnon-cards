@@ -25,6 +25,17 @@ describe('deck', () => {
       '2 Ours\n9 Montagne\n8 Forêt',
     );
   });
+
+  it('écrit une carte à plusieurs faces sous son titre français', () => {
+    const card = makeCard({
+      name: 'Test Day // Test Night',
+      faces: [
+        { name: 'Test Day', printedName: 'Jour de test', typeLine: 'Creature' },
+        { name: 'Test Night', printedName: 'Nuit de test', typeLine: 'Creature' },
+      ],
+    });
+    expect(deckToText([{ card, qty: 1 }], NO_COLORS)).toBe('1 Jour de test // Nuit de test');
+  });
 });
 
 describe('sameCards et findSameDeck', () => {
