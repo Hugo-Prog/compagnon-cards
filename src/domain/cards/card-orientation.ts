@@ -20,8 +20,9 @@ import { isArtCard } from './card-faces';
  *   240 d'entre elles se lisent haut à gauche. Avec le mot-clé « Aftermath » (97 cartes), la
  *   moitié du haut est droite et celle du bas couchée dans l'autre sens, haut à droite : c'est
  *   vrai des 71 impressions papier, pas des 26 numériques (voir `DIGITAL_AFTERMATH`). Quinze
- *   sont dessinées en portrait : les 13 cartes partagées d'essai (voir `PLAYTEST_SETS`) et les
- *   2 impressions d'une carte à cinq moitiés ;
+ *   sont dessinées en portrait : les 13 cartes partagées d'essai (12 dans les extensions de
+ *   `PLAYTEST_SETS`, une à trois moitiés dans `mb2`) et les 2 impressions d'une carte à cinq
+ *   moitiés ;
  * - `planar` (394 cartes : plans et phénomènes) : haut à gauche, cartes d'essai comprises ;
  * - `battle` : décrite par la documentation de Scryfall (« Battle-type cards »), mais portée
  *   par aucune carte à cette date. Les 53 batailles réelles ont la disposition `transform` :
@@ -46,7 +47,7 @@ type OrientedCard = Pick<Card, 'set' | 'layout' | 'typeLine' | 'faces' | 'keywor
 /**
  * Les extensions de cartes d'essai (« Mystery Booster Playtest Cards » de 2019 et de 2021,
  * « Unknown Event ») : leurs cartes partagées et leurs batailles sont dessinées droites, les
- * moitiés l'une sous l'autre (13 cartes partagées et 3 batailles, toutes regardées hors dépôt).
+ * moitiés l'une sous l'autre (12 cartes partagées et 3 batailles, images regardées hors dépôt).
  * La carte ne garde pas la marque « playtest » de Scryfall (`promo_types`) : ces impressions se
  * reconnaissent à leur extension. Une extension d'essai à venir serait à ajouter ici ; celle
  * de 2024 (`mb2`) n'y est pas, sa seule carte partagée d'essai a trois moitiés et relève de la
