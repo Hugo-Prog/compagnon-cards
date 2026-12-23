@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { FaceDownPile, type PileCard } from './FaceDownPile';
+import { ignoreKeyRepeat } from './reveal/tap-guard';
 
 /*
  * Les cartes d'un booster ouvert, face cachée, en grand (maquette « La pile face cachée ») : la
@@ -44,6 +45,8 @@ export function PileScreen({
           className="pile__bouton"
           aria-label={pileName(count)}
           onClick={onReveal}
+          // Entrée maintenue depuis « Passer » ne retourne pas la première carte toute seule.
+          onKeyDown={ignoreKeyRepeat}
         >
           <span className="pile__halo" aria-hidden="true" />
           <span className="pile__cartes">

@@ -52,6 +52,14 @@ describe('pile face cachée, en grand', () => {
     expect(onReveal).toHaveBeenCalledTimes(2);
   });
 
+  it('ne s’active pas par la répétition d’une touche maintenue', () => {
+    pile(14);
+    const bouton = screen.getByRole('button');
+    // Entrée maintenue depuis « Passer » : la répétition est annulée, la pile attend un appui.
+    expect(fireEvent.keyDown(bouton, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(bouton, { key: 'Enter' })).toBe(true);
+  });
+
   it('s’atteint à la tabulation', async () => {
     const user = userEvent.setup();
     pile(3);

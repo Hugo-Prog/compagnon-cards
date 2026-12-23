@@ -10,6 +10,7 @@ import {
   revealName,
   type RevealCard,
 } from './reveal-card';
+import { ignoreKeyRepeat, useTapGuard } from './tap-guard';
 
 /*
  * La révélation d'un booster, une carte à la fois et en grand, dans l'ordre de révélation (la
@@ -40,6 +41,8 @@ export function RevealView({
   const item = cards[index];
   const remaining = total - index - 1;
   const last = remaining <= 0;
+  // Faux juste après l'arrivée d'une carte : un second appui trop rapproché ne la passe pas.
+  const tapReady = useTapGuard(index);
 
   // Le focus du clavier va à la carte : Entrée retourne la suivante.
   useEffect(() => {
@@ -67,6 +70,7 @@ export function RevealView({
 
   /** La carte ou la pile est touchée : la carte suivante se retourne ; après la dernière, le résumé. */
   const next = () => {
+    if (!tapReady) return;
     const following = cards[index + 1];
     if (!following) {
       onFinish();
@@ -80,6 +84,9 @@ export function RevealView({
   };
 
   const otherSide = () => {
+    // Sur un téléphone couché, « Voir l'autre face » est là où l'on vient de toucher la pile : le
+    // second appui d'un double toucher ne retourne pas la carte qui arrive.
+    if (!tapReady) return;
     const following = (side + 1) % sides;
     setSide(following);
     onAnnounce(`Face ${String(following + 1)} sur ${String(sides)} : ${name}.`);
@@ -90,6 +97,7 @@ export function RevealView({
       className={`revelation${sides > 1 ? ' revelation--deux-faces' : ''}`}
       aria-label="Révélation des cartes"
       data-palier={item.rarity.tier}
+      data-appui={tapReady ? 'pret' : 'attente'}
     >
       <div className="revelation__tete">
         {/* La clé rejoue l'apparition du libellé à chaque carte. */}
@@ -108,6 +116,7 @@ export function RevealView({
             className="revelation__carte"
             aria-label={`${name}, ${label}. ${last ? 'Voir le résumé' : 'Carte suivante'}`}
             onClick={next}
+            onKeyDown={ignoreKeyRepeat}
           >
             {/* La clé rejoue l'arrivée et le retournement de chaque carte ; le bouton, lui, reste. */}
             <span key={item.key} className="revelation__entree">
@@ -143,6 +152,7 @@ export function RevealView({
               className="revelation__reste"
               aria-label={`${remainingLabel(remaining)} : retourner la suivante`}
               onClick={next}
+              onKeyDown={ignoreKeyRepeat}
             >
               <span className="revelation__reste-cartes">
                 <FaceDownPile cards={cards.slice(index + 1)} decorative />

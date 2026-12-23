@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { revealRarity } from '../../../domain/boosters/reveal-rarity';
 import type { Card, CardImages } from '../../../domain/cards/card';
 import { makeCard } from '../../../test/fixtures';
@@ -10,6 +10,7 @@ import { ServicesProvider } from '../../app/services';
 import { BoosterSummary } from './BoosterSummary';
 import type { RevealCard } from './reveal-card';
 import { RevealView } from './RevealView';
+import { TAP_DELAY_MS } from './tap-guard';
 
 /*
  * La révélation et le résumé d'un booster, avec des cartes fictives écrites à la main : une
@@ -76,13 +77,28 @@ function revelation(cards: RevealCard[] = booster) {
 }
 
 const carte = () => screen.getByRole('button', { name: /Carte suivante$|Voir le résumé$/ });
+/** Laisse passer le délai après lequel un appui compte (voir `tap-guard`). */
+const attendre = () => {
+  act(() => {
+    vi.advanceTimersByTime(TAP_DELAY_MS);
+  });
+};
+/** Un toucher de la carte, une fois qu'elle est posée. */
 const toucher = () => {
+  attendre();
   fireEvent.click(carte());
 };
 /** La pile des cartes encore face cachée (absente quand il n'en reste plus). */
 const pile = () => screen.queryByRole('button', { name: /restantes? : retourner la suivante$/ });
 
 describe('révélation, une carte à la fois', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('montre la première carte déjà retournée, puis retourne la suivante à chaque toucher', () => {
     const { onAnnounce } = revelation();
     // La pile vient d'être touchée : la première carte est retournée, sans autre toucher.
@@ -132,6 +148,7 @@ describe('révélation, une carte à la fois', () => {
     for (let restantes = 4; restantes >= 1; restantes -= 1) {
       const bouton = pile();
       if (!bouton) throw new Error('pile absente');
+      attendre();
       fireEvent.click(bouton);
       expect(screen.getByText(`Carte ${String(6 - restantes)} sur 6`)).toBeVisible();
       expect(pile()).toHaveTextContent(
@@ -146,6 +163,7 @@ describe('révélation, une carte à la fois', () => {
     const derniere = pile();
     if (!derniere) throw new Error('pile absente');
     derniere.focus();
+    attendre();
     fireEvent.click(derniere);
     expect(pile()).toBeNull();
     expect(screen.queryByText(/restante/)).toBeNull();
@@ -156,11 +174,15 @@ describe('révélation, une carte à la fois', () => {
   });
 
   it('retourne la carte suivante au clavier, depuis la carte comme depuis la pile', async () => {
-    const user = userEvent.setup();
+    // Les frappes simulées attendent de vrais minuteurs : l'horloge factice avance avec le temps.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     revelation();
     expect(carte()).toHaveFocus();
+    attendre();
     await user.keyboard('{Enter}');
     expect(screen.getByText('Carte 2 sur 6')).toBeVisible();
+    attendre();
     await user.keyboard(' ');
     expect(screen.getByText('Carte 3 sur 6')).toBeVisible();
     // La carte recto verso : la tabulation passe par « Voir l'autre face », puis par la pile.
@@ -168,9 +190,67 @@ describe('révélation, une carte à la fois', () => {
     expect(screen.getByRole('button', { name: /Voir l’autre face/ })).toHaveFocus();
     await user.tab();
     expect(pile()).toHaveFocus();
+    attendre();
     await user.keyboard('{Enter}');
     expect(screen.getByText('Carte 4 sur 6')).toBeVisible();
     expect(pile()).toHaveFocus();
+  });
+
+  it('ignore un second appui trop rapproché : la carte qui arrive est toujours vue', () => {
+    const { onAnnounce, onFinish } = revelation(booster.slice(0, 3));
+    const zone = screen.getByRole('region', { name: 'Révélation des cartes' });
+    // La carte vient d'arriver là où était la pile : le second appui d'un double clic ou d'un
+    // double toucher tombe sur elle, et ne la passe pas.
+    expect(zone).toHaveAttribute('data-appui', 'attente');
+    fireEvent.click(carte());
+    expect(screen.getByText('Carte 1 sur 3')).toBeVisible();
+    act(() => {
+      vi.advanceTimersByTime(TAP_DELAY_MS - 1);
+    });
+    fireEvent.click(pile() ?? carte());
+    expect(screen.getByText('Carte 1 sur 3')).toBeVisible();
+    expect(onAnnounce).not.toHaveBeenCalled();
+    // Le délai passé, l'appui compte.
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(zone).toHaveAttribute('data-appui', 'pret');
+    fireEvent.click(carte());
+    expect(screen.getByText('Carte 2 sur 3')).toBeVisible();
+    // Un double clic sur la carte : le second clic tombe sur la carte suivante, et ne la passe
+    // pas non plus, ni par la carte ni par la pile restante.
+    expect(zone).toHaveAttribute('data-appui', 'attente');
+    fireEvent.click(carte());
+    fireEvent.click(pile() ?? carte());
+    expect(screen.getByText('Carte 2 sur 3')).toBeVisible();
+    expect(onAnnounce).toHaveBeenCalledOnce();
+    // La dernière carte aussi reste en vue : le résumé ne vient pas d'un appui en trop.
+    toucher();
+    expect(screen.getByText('Carte 3 sur 3')).toBeVisible();
+    fireEvent.click(carte());
+    expect(onFinish).not.toHaveBeenCalled();
+    // « Voir l'autre face » attend aussi (sur un téléphone couché, il est là où était la pile) :
+    // la carte qui arrive montre d'abord sa première face.
+    fireEvent.click(screen.getByRole('button', { name: /Voir l’autre face/ }));
+    expect(screen.getByText('Face 1 sur 2')).toBeVisible();
+    attendre();
+    fireEvent.click(screen.getByRole('button', { name: /Voir l’autre face/ }));
+    expect(screen.getByText('Face 2 sur 2')).toBeVisible();
+    fireEvent.click(carte());
+    expect(onFinish).toHaveBeenCalledOnce();
+  });
+
+  it('ne retourne pas les cartes à la chaîne quand Entrée reste enfoncée', () => {
+    revelation();
+    attendre();
+    // La répétition automatique de la touche est annulée : le bouton n'est pas activé.
+    for (const key of ['Enter', ' ']) {
+      expect(fireEvent.keyDown(carte(), { key, repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(pile() ?? carte(), { key, repeat: true })).toBe(false);
+    }
+    // Un vrai appui, lui, passe ; les autres touches ne sont pas retenues.
+    expect(fireEvent.keyDown(carte(), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(carte(), { key: 'Tab', repeat: true })).toBe(true);
   });
 
   it('avance les points de progression avec les cartes retournées', () => {
@@ -226,6 +306,7 @@ describe('révélation, une carte à la fois', () => {
     expect(image()).toHaveAttribute('src', 'https://cards.example.test/normal/d1.jpg');
     expect(screen.getByText('Face 1 sur 2')).toBeVisible();
 
+    attendre();
     fireEvent.click(screen.getByRole('button', { name: /Voir l’autre face/ }));
     expect(image()).toHaveAttribute('src', 'https://cards.example.test/normal/d2.jpg');
     expect(screen.getByText('Face 2 sur 2')).toBeVisible();

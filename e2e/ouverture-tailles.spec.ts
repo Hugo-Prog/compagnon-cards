@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { captures, ORDINATEUR } from './outils.ts';
-import { EXTENSION_SCELLEE, simulerScryfall } from './scryfall-simule.ts';
+import { attendreLAppui, carteSuivante, ouvrirJusquALaPile } from './ouverture-outils.ts';
+import { simulerScryfall } from './scryfall-simule.ts';
 
 /*
  * L'ouverture d'un booster « en grand » : la pile face cachée (qui est le bouton) et la carte
@@ -13,23 +14,6 @@ interface Boite {
   y: number;
   largeur: number;
   hauteur: number;
-}
-
-/** Ouvre un scellé simulé et le booster du milieu : ses cartes attendent en pile. */
-async function ouvrirJusquALaPile(page: Page) {
-  await page.goto(`./#/extensions/${EXTENSION_SCELLEE.code}/mes-cartes`);
-  await page
-    .getByRole('region', { name: 'Nouveau lot' })
-    .getByRole('button', { name: /Scellé simulé/ })
-    .click();
-  await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
-  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-  await page.getByRole('button', { name: 'Passer', exact: true }).click();
-  const pile = page.getByRole('button', { name: /cartes face cachée : retourner la première/ });
-  await expect(pile).toBeVisible();
-  // La pile arrive en grandissant : on la mesure une fois posée.
-  await pile.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-  return pile;
 }
 
 /**
@@ -266,8 +250,10 @@ async function parcourir(page: Page, nom: string) {
     if (n === 1 && captures)
       await page.screenshot({ path: `${captures}/ouverture-${nom}-carte.png` });
     // La carte suivante : en touchant la carte, ou la pile des cartes restantes (son compte).
-    if (n === 2) await revelation.getByText(/^\d+ cartes restantes$/).click();
-    else if (n < 5) await carte.click();
+    if (n === 2) {
+      await attendreLAppui(page);
+      await revelation.getByText(/^\d+ cartes restantes$/).click();
+    } else if (n < 5) await carteSuivante(page);
   }
   // La taille de référence : celle d'une carte ordinaire (le tirage peut sortir une carte recto
   // verso, qui cède un peu de hauteur à « Voir l'autre face » sur un petit écran).
@@ -283,7 +269,7 @@ async function parcourir(page: Page, nom: string) {
   const total = Number(
     /sur (\d+)$/.exec((await revelation.getByText(/^Carte 5 sur/).textContent()) ?? '')?.[1],
   );
-  for (let i = 5; i < total; i += 1) await carte.click();
+  for (let i = 5; i < total; i += 1) await carteSuivante(page);
   await expect(carte).toHaveAccessibleName(/Voir le résumé$/);
   await expect(revelation.getByText(/restante/)).toHaveCount(0);
   const derniere = await mesurerCarte(page);

@@ -8976,6 +8976,19 @@ html:has(.fond-ecran) {
   outline-offset: 6px;
 }
 
+/* L'enfoncement des boutons du thème (`button:active`) rétrécirait le bouton sous le doigt : un
+   appui près du bord serait relâché hors de lui, et perdu. Le bouton garde donc sa taille ;
+   c'est ce qu'il montre qui s'enfonce (`scale` : les animations de `transform` continuent). */
+.revelation__carte:active:not(:disabled),
+.revelation__reste:active:not(:disabled) {
+  transform: none;
+}
+
+.revelation__carte:active .revelation__entree,
+.revelation__reste:active .revelation__reste-cartes {
+  scale: 0.985;
+}
+
 .revelation__entree {
   position: absolute;
   inset: 0;

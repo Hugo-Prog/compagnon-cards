@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { attendreLAppui } from './ouverture-outils.ts';
 import { DOS_SIMULE, EXTENSION, EXTENSION_SCELLEE, simulerScryfall } from './scryfall-simule.ts';
 
 /** Captures d'écran facultatives, pour montrer l'écran (dossier donné par la variable). */
@@ -110,7 +111,8 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   if (captures) await page.screenshot({ path: `${captures}/scelle-carte-revelee.png` });
   for (let i = 0; i < 3; i += 1) {
     // Une fois sur la carte, une fois sur la pile (son compte : sur téléphone, la carte la
-    // recouvre en partie), puis au clavier.
+    // recouvre en partie), puis au clavier. Un appui compte une fois la carte posée.
+    await attendreLAppui(page);
     if (i === 0) await carteRevelee(page).click();
     else if (i === 1)
       await pileRestante(page)
@@ -262,6 +264,7 @@ test('Scellé simulé : en animations réduites, des fondus, sans retournement e
   expect(await carte.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   await expect(carte).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.carte3d__recto')).toHaveCSS('opacity', '1');
+  await attendreLAppui(page);
   await carteRevelee(page).click();
   await expect(carte).toHaveCount(1);
   expect(await carte.evaluate((el) => getComputedStyle(el).transform)).toBe('none');

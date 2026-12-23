@@ -16,6 +16,7 @@ import { createCardsStore } from '../cards/cards-store';
 import { createCollectionStore } from '../collection/collection-store';
 import { createSetsStore } from '../sets/sets-store';
 import { FADE_EFFECT_MS, MAX_EFFECT_MS } from './effects/effects';
+import { TAP_DELAY_MS } from './reveal/tap-guard';
 import { SKIP_DELAY_MS } from './SealedOpeningPage';
 import { hasSeenGestureGuide, markGestureGuideSeen } from './gesture-guide';
 import { hasOpenedBooster, markBoosterOpened } from './opened-sets';
@@ -561,6 +562,13 @@ describe('écran d’ouverture', () => {
       name: /restantes? : retourner la suivante$/,
     });
 
+  /** Laisse passer le délai après lequel un appui sur la carte révélée compte. */
+  function poserLaCarte() {
+    act(() => {
+      vi.advanceTimersByTime(TAP_DELAY_MS);
+    });
+  }
+
   it('révèle les cartes une à une, la rare ou la mythique en dernier, puis le résumé', async () => {
     await ouvrir();
     vi.useFakeTimers();
@@ -578,6 +586,9 @@ describe('écran d’ouverture', () => {
     // première carte, sans bouton « Révéler les cartes ».
     fireEvent.click(passer);
     fireEvent.click(pile());
+    // Le second appui d'un double appui sur la pile tombe sur la carte, qui vient d'arriver à sa
+    // place : il est ignoré, la première carte reste en vue.
+    fireEvent.click(carteRevelee());
 
     expect(screen.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
     // « Simulation approximative » reste en vue pendant la révélation, à côté de « Résumé ».
@@ -597,7 +608,9 @@ describe('écran d’ouverture', () => {
       expect(pileRestante()).toHaveTextContent(
         i === 3 ? '1 carte restante' : `${String(4 - i)} cartes restantes`,
       );
-      // Toucher la carte ou la pile revient au même : une fois sur deux, la pile.
+      // Toucher la carte ou la pile revient au même : une fois sur deux, la pile. Un appui ne
+      // compte qu'une fois la carte posée (`TAP_DELAY_MS`).
+      poserLaCarte();
       fireEvent.click(i === 2 ? (pileRestante() ?? carteRevelee()) : carteRevelee());
     }
     expect(screen.getByText('Carte 4 sur 4')).toBeVisible();
@@ -606,6 +619,7 @@ describe('écran d’ouverture', () => {
     // La dernière carte : plus de pile, ni de compte à zéro.
     expect(pileRestante()).toBeNull();
     expect(screen.queryByText(/restante/)).toBeNull();
+    poserLaCarte();
     fireEvent.click(carteRevelee());
 
     // Le résumé : 4 cartes, la légende, le booster suivant.
