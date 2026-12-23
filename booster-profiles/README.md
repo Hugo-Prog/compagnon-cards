@@ -132,8 +132,9 @@ collection, son nombre de cartes par rareté, sa bordure, ses effets de cadre, s
 marque « dans les boosters » et si la source la met dans un Play Booster (des nombres et des
 numéros seulement, aucune carte réelle). Il échoue si une possibilité n'y trouve aucune carte,
 si une impression réservée à un autre produit peut sortir, si une impression des Play Boosters
-ne sort jamais, ou si une famille n'est pas tirée à son taux publié : à chaque nouvelle fiche, y
-décrire la forme de l'extension.
+ne sort jamais, si un emplacement n'admet pas exactement les cartes de chaque famille que la
+source y met (leur nombre, écrit à la main d'après l'article), ou si une famille n'est pas tirée
+à son taux publié : à chaque nouvelle fiche, y décrire la forme de l'extension.
 
 Seules sortent les cartes que Scryfall marque « dans les boosters » (`booster`), jamais un
 jeton. Deux précautions, parce que cette marque peut manquer sur une extension récente :
@@ -156,9 +157,9 @@ Règle de `printing`, calculée par l'appli à chaque tirage (`src/domain/booste
   de chaque terrain de base, toutes principales (`fullArt` les distingue déjà) ;
 - le résultat ne dépend pas de l'ordre de chargement des cartes.
 
-Une carte qui n'existe dans l'extension qu'en version sans bordure (la version principale de
-Spectacular Spider-Man) est donc principale : elle sort avec les cartes de base, pas avec les
-variantes. Une variante à cadre particulier qui garde sa bordure (« LCARS ») se range avec
+Une carte qui n'existe dans l'extension principale qu'en version sans bordure (le numéro 14 de
+Spider-Man, une rare) est donc principale : elle sort avec les cartes de base de sa rareté, pas
+avec les variantes. Une variante à cadre particulier qui garde sa bordure (« LCARS ») se range avec
 `"printing": "variant", "border": "bordered"` et sort à son propre taux, sans s'ajouter aux
 cartes de base : une rare qui a une variante ne sort pas deux fois plus souvent qu'une autre.
 Deux familles de même bordure se séparent par leur effet de cadre (« Dragon hoard » :
@@ -204,5 +205,6 @@ Jetons et cartes d'illustration ne sortent jamais. Aucune donnée Scryfall n'est
 seulement des taux, des noms d'attributs et des numéros de collection.
 
 Corriger une fiche change ce qu'une graine tire : un lot de scellé simulé ouvert avec l'ancienne
-fiche garde ses cartes, mais ses boosters ne se rejouent plus à l'identique (l'appli le dit :
-« Ces boosters ne peuvent plus être rouverts à l'identique »).
+fiche garde ses cartes, mais ses boosters ne se rejouent en général plus à l'identique (l'appli
+le dit alors : « Ces boosters ne peuvent plus être rouverts à l'identique »). Un lot dont aucun
+tirage ne passait par ce qui a changé se rouvre comme avant, avec les mêmes cartes.

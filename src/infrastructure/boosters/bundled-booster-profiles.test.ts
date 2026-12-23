@@ -58,6 +58,12 @@ interface ExtensionFictive {
   /** Vrai pour les familles que Scryfall marque « dans les boosters ». */
   marquee: (famille: Famille) => boolean;
   /**
+   * Ce que la source met dans chaque emplacement : le nombre de cartes de chaque famille, écrit
+   * à la main d'après l'article (« base 59, scene 2 »). Les possibilités brillantes d'un
+   * emplacement qui en a des deux sortes ont leur ligne (« Terrain (brillant) »).
+   */
+  parEmplacement: Record<string, string>;
+  /**
    * Possibilités qu'on sait sans carte sur les vraies fiches, en attendant une décision (voir
    * `docs/versions/v0.5.0.md`) : emplacement et poids. Toute autre possibilité vide est une
    * faute de la fiche.
@@ -256,6 +262,17 @@ const HOBBIT: ExtensionFictive = {
     { nom: 'promo-bundle', de: 321, cartes: '1 rare', variante: true, reservee: true },
   ],
   marquee: () => false,
+  // « terrains 1 » : la soixantième commune ; « terrains 2 » et « 3 » : avec les deux terrains
+  // rares de l'extension principale ; « terrains 5 » : les cinq terrains bicolores communs.
+  parEmplacement: {
+    Communes: 'base 59, terrains 1, scene 2',
+    'Peu communes': 'base 55, scene 4, dragon-hoard 6',
+    Joker: 'base 180, terrains 3, scene 15, dragon-hoard 25, book-cover 10',
+    'Rare ou mythique': 'base 66, terrains 2, scene 9, dragon-hoard 19, book-cover 10',
+    'Carte brillante': 'base 180, terrains 3, scene 15, dragon-hoard 25, book-cover 10',
+    Terrain: 'terrains 5, terrains-de-base 5, journey 5',
+    'Terrain (brillant)': 'terrains 5, terrains-de-base 5, journey 5',
+  },
 };
 
 /*
@@ -417,6 +434,22 @@ const STAR_TREK: ExtensionFictive = {
     },
   ],
   marquee: () => false,
+  // « terrains » : la quatre-vingt-unième commune (1), les cinq terrains peu communs, les
+  // quinze rares et le mythique de l'extension principale (22 avec elle), ou les dix terrains
+  // bicolores communs. Joker et carte brillante : aucune peu commune classic Enterprise.
+  parEmplacement: {
+    Communes: 'base 80, terrains 1, klingon 1',
+    'Commune ou Stardates': 'base 80, terrains 1, klingon 1, stardates 30',
+    'Peu communes': 'base 105, terrains 5, scene 10, lcars 7, classic-enterprise 5, klingon 6',
+    Joker:
+      'base 274, terrains 22, terrains-sans-bordure 6, scene 25, lcars 29, choc-lcars 10, classic-enterprise 19, klingon 10',
+    'Rare ou mythique':
+      'base 89, terrains 16, terrains-sans-bordure 6, scene 15, lcars 22, choc-lcars 10, classic-enterprise 19, klingon 3',
+    'Carte brillante':
+      'base 274, terrains 22, terrains-sans-bordure 6, scene 25, lcars 29, choc-lcars 10, classic-enterprise 19, klingon 10',
+    Terrain: 'terrains 10, away-team 5, holodeck 5, terrains-de-base 10',
+    'Terrain (brillant)': 'terrains 10, away-team 5, holodeck 5, terrains-de-base 10',
+  },
 };
 
 /*
@@ -546,6 +579,28 @@ const SPIDER_MAN: ExtensionFictive = {
     'Rare ou mythique 0.3',
     'Carte brillante 1.2',
   ],
+  // Sans les variantes, que Scryfall ne marque pas (voir `SPIDER_MAN_MARQUE`). « terrains » :
+  // la soixantième commune (1), le terrain peu commun, les trois rares (5 avec eux), ou les
+  // cinq terrains bicolores communs.
+  parEmplacement: {
+    Communes: 'base 59, terrains 1',
+    'Commune ou source material': 'base 59, terrains 1, source-material 40',
+    'Peu communes': 'base 54, terrains 1',
+    Joker: 'base 177, base-sans-bordure 1, terrains 5',
+    'Rare ou mythique': 'base 64, base-sans-bordure 1, terrains 3',
+    'Carte brillante': 'base 177, base-sans-bordure 1, terrains 5',
+    Terrain: 'terrains 5, spiderweb 5, terrains-de-base 5',
+    'Terrain (brillant)': 'terrains 5, spiderweb 5, terrains-de-base 5',
+  },
+};
+
+/** Ce que la source met dans chaque emplacement de Spider-Man, variantes comprises. */
+const SPIDER_MAN_MARQUE: Record<string, string> = {
+  ...SPIDER_MAN.parEmplacement,
+  'Peu communes': 'base 54, terrains 1, scene 3',
+  Joker: 'base 177, base-sans-bordure 1, terrains 5, scene 9, web-slinger 10, panel 14',
+  'Rare ou mythique': 'base 64, base-sans-bordure 1, terrains 3, scene 6, web-slinger 10, panel 14',
+  'Carte brillante': 'base 177, base-sans-bordure 1, terrains 5, scene 9, web-slinger 10, panel 14',
 };
 
 const EXTENSIONS = [HOBBIT, STAR_TREK, SPIDER_MAN];
@@ -581,6 +636,37 @@ function part(
   );
 }
 
+/**
+ * Les cartes que chaque emplacement admet, comptées par famille : « base 59, scene 2 ». Les
+ * possibilités brillantes d'un emplacement qui en a des deux sortes sont comptées à part
+ * (« Terrain (brillant) »).
+ */
+function admisesParEmplacement(
+  profil: BoosterProfile,
+  ext: ExtensionFictive,
+  { cartes, familleDe }: Fictive,
+): Record<string, string> {
+  const lu: Record<string, string> = {};
+  for (const slot of profil.slots) {
+    const mixte = new Set(slot.options.map((option) => option.foil === true)).size > 1;
+    for (const foil of [false, true]) {
+      const options = slot.options.filter((option) => (option.foil === true) === foil);
+      if (options.length === 0) continue;
+      const admises = new Set(options.flatMap((o) => optionCandidates(o, profil.set, cartes)));
+      const compte = new Map<string, number>();
+      for (const carte of admises) {
+        const nom = familleDe.get(carte.id)?.nom ?? 'inconnue';
+        compte.set(nom, (compte.get(nom) ?? 0) + 1);
+      }
+      lu[mixte && foil ? `${slot.label} (brillant)` : slot.label] = ext.familles
+        .filter((famille) => compte.has(famille.nom))
+        .map((famille) => `${famille.nom} ${String(compte.get(famille.nom))}`)
+        .join(', ');
+    }
+  }
+  return lu;
+}
+
 /** Le taux calculé est le taux publié, aux arrondis de la source près. */
 function attendre(taux: number, publie: number): void {
   expect(taux).toBeGreaterThan(publie - 0.1);
@@ -595,7 +681,8 @@ describe('fiches de boosters livrées avec l’appli', () => {
 
   describe.each(EXTENSIONS)('$set', (ext) => {
     const profil = fiche(ext.set);
-    const { cartes, familleDe } = extensionFictive(ext);
+    const fictive = extensionFictive(ext);
+    const { cartes, familleDe } = fictive;
     const parId = new Map(cartes.map((c) => [c.id, c]));
     const reservee = (carte: Card) => familleDe.get(carte.id)?.reservee === true;
     const candidates = (lot: readonly Card[]) =>
@@ -647,6 +734,14 @@ describe('fiches de boosters livrées avec l’appli', () => {
       // Seules manquent les variantes des possibilités qu'on sait vides.
       const attendues = ext.videsConnues === undefined ? [] : ['scene', 'web-slinger', 'panel'];
       expect([...new Set(absentes.map((c) => familleDe.get(c.id)?.nom))]).toEqual(attendues);
+    });
+
+    it('admet dans chaque emplacement toutes les cartes de chaque famille que la source y met', () => {
+      // « Admet chaque impression » se contente d'une possibilité n'importe où dans la fiche,
+      // et les taux se vérifient par famille : une plage qui ampute une famille dans un seul
+      // emplacement (Dragon hoard à partir de 217 au lieu de 214 dans « Peu communes »)
+      // passait les deux. Ici, chaque emplacement est compté carte par carte.
+      expect(admisesParEmplacement(profil, ext, fictive)).toEqual(ext.parEmplacement);
     });
 
     it('range chaque carte dans une seule possibilité par emplacement', () => {
@@ -818,8 +913,8 @@ describe('fiches de boosters livrées avec l’appli', () => {
     const de = (nom: string) => (carte: Card) => familleDe.get(carte.id)?.nom === nom;
     const numero = (n: number) => (carte: Card) =>
       carte.set === 'spm' && carte.collectorNumber === String(n);
-    // « A non-foil source material card appears in every 1 of 24 Play Boosters. There are 40
-    // different source material cards. »
+    // « A non-foil source material card appears in every 1 of 24 Play Boosters. […] There are
+    // 40 different source material cards. »
     attendre(part(profil, cartes, 'Commune ou source material', de('source-material')), 100 / 24);
     expect(
       part(profil, cartes, 'Commune ou source material', de('source-material-autre-extension')),
@@ -842,8 +937,12 @@ describe('fiches de boosters livrées avec l’appli', () => {
     // Le jour où les numéros 199 à 231 sortent, la plage écarte les impressions sans bordure
     // des Collector Boosters (232 à 243), que rien d'autre ne distingue.
     const profil = fiche('spm');
-    const { cartes, familleDe } = extensionFictive(SPIDER_MAN);
+    const fictive = extensionFictive(SPIDER_MAN);
+    const { cartes, familleDe } = fictive;
     const marquees = cartes.map((c) => (c.set === 'spm' ? { ...c, booster: true } : c));
+    expect(admisesParEmplacement(profil, SPIDER_MAN, { ...fictive, cartes: marquees })).toEqual(
+      SPIDER_MAN_MARQUE,
+    );
     const variantes = (carte: Card) =>
       ['scene', 'web-slinger', 'panel'].includes(familleDe.get(carte.id)?.nom ?? '');
     expect(emptyOptions(profil, marquees)).toEqual([]);
