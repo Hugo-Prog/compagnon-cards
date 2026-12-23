@@ -58,6 +58,67 @@ describe('Card', () => {
       expect(gameName(collection)).toBe('Jour de test // Nuit de test');
     });
 
+    it('n’écrit qu’une fois le titre entier que chaque moitié porte déjà', () => {
+      // Forme réelle de 16 cartes partagées françaises : chaque face répète le titre complet.
+      expect(displayName(jourNuit('Jour // Nuit', 'Jour // Nuit'))).toBe('Jour // Nuit');
+      expect(printedNameOf(jourNuit('Jour // Nuit', 'Jour // Nuit'))).toBe('Jour // Nuit');
+      // Deux titres entiers différents ne se devinent pas : ils sont joints tels quels.
+      expect(displayName(jourNuit('Jour // Nuit', 'Aube // Soir'))).toBe(
+        'Jour // Nuit // Aube // Soir',
+      );
+    });
+
+    describe('face que la fiche française n’a pas traduite', () => {
+      // Forme réelle de 8 cartes à aventure : la face a un texte de référence et aucun texte
+      // imprimé, et son « nom imprimé » est une ligne de mots-clés ou le nom de l'autre face.
+      const aventure = (premiere: string, seconde: string, textePremiere?: string) =>
+        makeCard({
+          name: 'Test Drake // Test Dive',
+          layout: 'adventure',
+          faces: [
+            {
+              name: 'Test Drake',
+              printedName: premiere,
+              typeLine: 'Creature — Drake',
+              oracleText: 'Flying',
+              printedText: textePremiere,
+            },
+            {
+              name: 'Test Dive',
+              printedName: seconde,
+              typeLine: 'Sorcery — Omen',
+              oracleText: 'Draw a card.',
+            },
+          ],
+        });
+
+      it('lui garde son nom de référence, pas la ligne de mots-clés saisie à sa place', () => {
+        expect(displayName(aventure('Test Drake', 'Vol, célérité', 'Vol'))).toBe(
+          'Test Drake // Test Dive',
+        );
+        expect(displayName(aventure('Drakôn de test', 'Vol', 'Vol'))).toBe(
+          'Drakôn de test // Test Dive',
+        );
+      });
+
+      it('n’a pas de nom imprimé quand aucune de ses faces n’est traduite', () => {
+        const carte = aventure('Test Drake', 'Test Drake');
+        expect(printedNameOf(carte)).toBeUndefined();
+        expect(displayName(carte)).toBe('Test Drake // Test Dive');
+      });
+
+      it('garde le nom imprimé d’une face sans texte du tout (rien à traduire)', () => {
+        const carte = makeCard({
+          name: 'Test Day // Test Night',
+          faces: [
+            { name: 'Test Day', printedName: 'Jour de test', typeLine: 'Creature' },
+            { name: 'Test Night', printedName: 'Nuit de test', typeLine: 'Land', oracleText: '' },
+          ],
+        });
+        expect(displayName(carte)).toBe('Jour de test // Nuit de test');
+      });
+    });
+
     it('nomme une face seule par son propre nom imprimé', () => {
       const [premiere] = jourNuit('Jour de test', 'Nuit de test').faces ?? [];
       expect(premiere && displayName(premiere)).toBe('Jour de test');

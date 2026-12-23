@@ -144,11 +144,26 @@ export function collectorLabel(
     : `${card.set.toUpperCase()} ${card.collectorNumber}`;
 }
 
+/** Ce qu'il faut d'une face pour la nommer, et pour savoir si sa fiche est traduite. */
+type NamedFace = Pick<CardFace, 'name' | 'printedName' | 'oracleText' | 'printedText'>;
+
 /** Ce qu'il faut d'une carte, ou d'une de ses faces, pour la nommer. */
 type Named = Pick<Card, 'name' | 'printedName'> & {
   flavorName?: string | undefined;
-  faces?: readonly Pick<CardFace, 'name' | 'printedName'>[] | undefined;
+  faces?: readonly NamedFace[] | undefined;
 };
+
+/**
+ * Le nom imprimé d'une face, s'il est fiable. Une face qui a un texte de règles de référence et
+ * aucun texte imprimé n'a pas été traduite sur sa fiche : ce qu'elle porte comme nom imprimé
+ * n'en est pas un (une ligne de mots-clés, « Vol, célérité », ou le nom de l'autre face, sur
+ * les 8 fiches françaises dans ce cas le 23 décembre 2026, toutes des cartes à aventure d'une
+ * même extension ; aucune fiche saine n'a cette forme). Elle garde son nom de référence.
+ */
+function facePrintedName(face: NamedFace): string | undefined {
+  const untranslated = (face.oracleText ?? '') !== '' && (face.printedText ?? '') === '';
+  return untranslated ? undefined : face.printedName;
+}
 
 /**
  * Le nom imprimé de la carte, dans sa langue : celui de la fiche, sinon celui que composent les
@@ -158,15 +173,24 @@ type Named = Pick<Card, 'name' | 'printedName'> & {
  * Les fiches françaises de Scryfall ne portent aucun nom imprimé à la racine d'une carte à
  * plusieurs faces (recto verso, aventure, partagée… : 755 fiches sur 755 dans les extensions
  * chargées le 23 décembre 2026) : il est sur chaque face. Sans cette règle, ces cartes étaient
- * titrées en anglais. Une face sans nom imprimé (la seconde moitié de 106 cartes à aventure ou
- * « prepare », que Scryfall n'a pas traduite) garde son nom de référence, pour que le titre
- * reste entier. Si aucune face n'a de nom imprimé, la carte n'en a pas.
+ * titrées en anglais. Trois formes de fiches sont à part :
+ *
+ * - une face sans nom imprimé (la seconde moitié de 106 cartes à aventure ou « prepare », que
+ *   Scryfall n'a pas traduite) garde son nom de référence, pour que le titre reste entier ;
+ * - une face non traduite dont le nom imprimé n'est pas fiable aussi (voir `facePrintedName`) ;
+ * - 16 cartes partagées portent le titre entier sur chacune de leurs moitiés (« Jour // Nuit »
+ *   deux fois) : il n'est écrit qu'une fois.
+ *
+ * Si aucune face n'a de nom imprimé fiable, la carte n'en a pas.
  */
 export function printedNameOf(card: Named): string | undefined {
   if (card.printedName !== undefined) return card.printedName;
   const faces = card.faces ?? [];
-  if (!faces.some((face) => face.printedName !== undefined)) return undefined;
-  return faces.map((face) => face.printedName ?? face.name).join(' // ');
+  const printed = faces.map(facePrintedName);
+  const [first] = printed;
+  if (printed.every((name) => name === undefined)) return undefined;
+  if (first?.includes(' // ') === true && printed.every((name) => name === first)) return first;
+  return faces.map((face, index) => printed[index] ?? face.name).join(' // ');
 }
 
 /**
