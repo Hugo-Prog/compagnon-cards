@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeCard, makeSet } from '../../test/fixtures';
 import type { CachedCards, CardStore } from '../ports/card-store';
-import { CARDS_FORMAT, createLoadSetCards } from './load-set-cards';
+import { CARDS_FORMAT, EmptySetError, createLoadSetCards } from './load-set-cards';
 
 const JOUR = 24 * 60 * 60 * 1000;
 const maintenant = new Date('2026-12-10T12:00:00Z');
@@ -62,11 +62,85 @@ describe('createLoadSetCards', () => {
 
   it('respecte une durée de cache personnalisée', async () => {
     const store = memoryStore({
-      tst: { cards: [], fetchedAt: new Date(maintenant.getTime() - 2 * JOUR) },
+      tst: {
+        cards: [makeCard({ id: 'en-cache' })],
+        fetchedAt: new Date(maintenant.getTime() - 2 * JOUR),
+        format: CARDS_FORMAT,
+      },
     });
     const catalog = { fetchSetCards: () => Promise.resolve([makeCard()]) };
     const result = await createLoadSetCards({ catalog, store, clock, maxAgeMs: JOUR })('tst');
     expect(result.source).toBe('network');
+  });
+
+  describe('extension revenue sans aucune carte', () => {
+    // Ce qui arriverait si Scryfall changeait de format : toutes les cartes refusées par le
+    // schéma, et le catalogue rend une liste vide, sans erreur.
+    const vide = () => vi.fn(() => Promise.resolve<ReturnType<typeof makeCard>[]>([]));
+    const gardee = makeCard({ id: 'gardee' });
+    const ilYaHuitJours = new Date(maintenant.getTime() - 8 * JOUR);
+
+    it('ne la garde pas : le chargement échoue, rien n’est écrit', async () => {
+      const store = memoryStore();
+      const fetchSetCards = vide();
+      const charger = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+
+      await expect(charger('tst')).rejects.toBeInstanceOf(EmptySetError);
+      expect(store.entries.tst).toBeUndefined();
+      // Rien n'étant gardé, la prochaine visite redemande les cartes.
+      await expect(charger('tst')).rejects.toBeInstanceOf(EmptySetError);
+      expect(fetchSetCards).toHaveBeenCalledTimes(2);
+    });
+
+    it('ne remplace pas un cache périmé : ses cartes restent servies, avec leur vraie date', async () => {
+      const avant = { cards: [gardee], fetchedAt: ilYaHuitJours, format: CARDS_FORMAT };
+      const store = memoryStore({ tst: avant });
+      const result = await createLoadSetCards({
+        catalog: { fetchSetCards: vide() },
+        store,
+        clock,
+      })('tst');
+
+      expect(result).toEqual({ cards: [gardee], fetchedAt: ilYaHuitJours, source: 'stale-cache' });
+      expect(store.entries.tst).toBe(avant);
+    });
+
+    it('ne remplace pas non plus un cache d’un ancien format, qu’il dit ancien', async () => {
+      const avant = { cards: [gardee], fetchedAt: ilYaHuitJours, format: 5 };
+      const store = memoryStore({ tst: avant });
+      const onDeviceCards = vi.fn();
+      const result = await createLoadSetCards({
+        catalog: { fetchSetCards: vide() },
+        store,
+        clock,
+      })('tst', { onDeviceCards });
+
+      expect(onDeviceCards).toHaveBeenCalledWith({ cards: [gardee], fetchedAt: ilYaHuitJours });
+      expect(result).toMatchObject({ cards: [gardee], source: 'stale-cache', outdated: true });
+      expect(store.entries.tst).toBe(avant);
+    });
+
+    it('ne sert pas un cache vide écrit avant cette règle : il est redemandé, même récent', async () => {
+      const hier = new Date(maintenant.getTime() - JOUR);
+      const store = memoryStore({ tst: { cards: [], fetchedAt: hier, format: CARDS_FORMAT } });
+      const fetchSetCards = vi.fn(() => Promise.resolve([gardee]));
+      const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
+
+      expect(fetchSetCards).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ cards: [gardee], source: 'network' });
+      expect(store.entries.tst?.cards).toEqual([gardee]);
+    });
+
+    it('un cache vide ne fait pas passer pour réussi un chargement qui échoue', async () => {
+      const hier = new Date(maintenant.getTime() - JOUR);
+      const store = memoryStore({ tst: { cards: [], fetchedAt: hier, format: CARDS_FORMAT } });
+      const panne = new Error('hors ligne');
+      const charger = (fetchSetCards: () => Promise<ReturnType<typeof makeCard>[]>) =>
+        createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
+
+      await expect(charger(() => Promise.reject(panne))).rejects.toBe(panne);
+      await expect(charger(vide())).rejects.toBeInstanceOf(EmptySetError);
+    });
   });
 
   const sets = [
@@ -121,7 +195,7 @@ describe('createLoadSetCards', () => {
   });
 
   it('sans liste des extensions, charge l’extension seule', async () => {
-    const fetchSetCards = vi.fn(() => Promise.resolve([]));
+    const fetchSetCards = vi.fn(() => Promise.resolve([makeCard()]));
     const load = createLoadSetCards({
       catalog: { fetchSetCards },
       store: memoryStore(),
@@ -510,13 +584,13 @@ describe('createLoadSetCards', () => {
         );
         expect(result.source).toBe('network');
       }
-      // Une extension sans carte, à jour : rien à montrer d'avance, le résultat suffit.
+      // Un cache sans carte au format courant, même récent : rien à montrer, il est redemandé.
       const vide = memoryStore({ tst: { cards: [], fetchedAt: hier, format: CARDS_FORMAT } });
       const servi = await createLoadSetCards({ catalog: { fetchSetCards }, store: vide, clock })(
         'tst',
         { onDeviceCards },
       );
-      expect(servi).toMatchObject({ source: 'cache', cards: [] });
+      expect(servi).toMatchObject({ source: 'network', cards: [{ id: 'neuve' }] });
       expect(onDeviceCards).not.toHaveBeenCalled();
     });
 

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  CARDS_FORMAT,
+  EmptySetError,
+  createLoadSetCards,
+} from '../../application/cards/load-set-cards';
+import type { CachedCards } from '../../application/ports/card-store';
+import { makeCard } from '../../test/fixtures';
+import {
   fakeFrenchCard,
   fakeJpegImageUris,
   fakeList,
@@ -498,5 +505,61 @@ describe('ScryfallCardCatalog', () => {
     const getJson = vi.fn(() => Promise.resolve(boucle));
     const catalog = new ScryfallCardCatalog({ getJson } as unknown as ScryfallClient);
     await expect(catalog.fetchSetCards('tst')).rejects.toThrow('Trop de pages');
+  });
+});
+
+/**
+ * Scryfall change la forme de ses fiches : le schéma refuse chaque carte, le catalogue les
+ * ignore une à une et rend une liste vide, sans erreur. Le cas d'usage ne doit ni garder ce
+ * vide 7 jours, ni le mettre à la place des cartes de l'appareil.
+ */
+describe('fiches toutes refusées par le schéma (changement de format chez Scryfall)', () => {
+  const maintenant = new Date('2026-12-23T10:00:00Z');
+  const ilYaHuitJours = new Date(maintenant.getTime() - 8 * 24 * 60 * 60 * 1000);
+  // La forme d'une fiche que le schéma ne connaît pas : l'identifiant a changé de nom.
+  const inconnue = (n: number) => {
+    const { id, ...reste } = fakeScryfallCard({ collector_number: String(n) });
+    return { ...reste, uuid: id };
+  };
+
+  function setup(entry?: CachedCards) {
+    const { catalog, getJson } = fakeClient(
+      fakeList([inconnue(1), inconnue(2), inconnue(3)]),
+      fakeList([inconnue(1)]),
+    );
+    const write = vi.fn(() => Promise.resolve());
+    const charger = createLoadSetCards({
+      catalog,
+      store: {
+        read: () => Promise.resolve(entry ?? null),
+        list: () => Promise.resolve([]),
+        write,
+        readAll: () => Promise.resolve(entry?.cards ?? []),
+      },
+      clock: { now: () => maintenant },
+    });
+    return { charger, write, getJson };
+  }
+
+  it('sans cache : le chargement échoue et rien n’est gardé', async () => {
+    const { charger, write, getJson } = setup();
+    await expect(charger('tst')).rejects.toBeInstanceOf(EmptySetError);
+    expect(getJson).toHaveBeenCalledTimes(2);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('avec un cache de plus de 7 jours : ses cartes restent, il n’est pas remplacé', async () => {
+    const gardee = makeCard({ id: 'gardee' });
+    const { charger, write } = setup({
+      cards: [gardee],
+      fetchedAt: ilYaHuitJours,
+      format: CARDS_FORMAT,
+    });
+    await expect(charger('tst')).resolves.toEqual({
+      cards: [gardee],
+      fetchedAt: ilYaHuitJours,
+      source: 'stale-cache',
+    });
+    expect(write).not.toHaveBeenCalled();
   });
 });

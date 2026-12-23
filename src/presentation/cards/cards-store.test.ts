@@ -389,6 +389,34 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     expect(tst()).toMatchObject({ status: 'error', errorMessage: CARDS_ERROR_MESSAGE });
   });
 
+  it('une extension revenue sans aucune carte est un chargement échoué, sans autre message', async () => {
+    // Sans cache : l'erreur déjà prévue, pas une galerie vide gardée 7 jours.
+    const sansCache = magasin();
+    const premier = sansCache.store.getState().load('tst');
+    sansCache.reseau.resolve([]);
+    await premier;
+    expect(sansCache.tst()).toMatchObject({
+      status: 'error',
+      cards: [],
+      errorMessage: CARDS_ERROR_MESSAGE,
+    });
+
+    // Avec des cartes sur l'appareil : elles restent, comme quand le réseau échoue.
+    const avecCache = magasin({ cards: [ancienne], fetchedAt: hier, format: 5 });
+    const second = avecCache.store.getState().load('tst');
+    await unInstant();
+    avecCache.reseau.resolve([]);
+    await second;
+    expect(avecCache.tst()).toEqual({
+      status: 'ready',
+      cards: [ancienne],
+      fetchedAt: hier,
+      source: 'stale-cache',
+      refreshing: false,
+      errorMessage: null,
+    });
+  });
+
   it('garde aussi les cartes montrées si le chargement plante après coup', async () => {
     const fin = differe<LoadSetCardsResult>();
     const load: LoadSetCards = (_code, options) => {

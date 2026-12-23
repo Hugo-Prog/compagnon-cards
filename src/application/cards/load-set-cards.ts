@@ -54,6 +54,23 @@ export interface LoadSetCardsDependencies {
  */
 export const CARDS_FORMAT = 8;
 
+/**
+ * L'extension est revenue sans aucune carte. Ce n'est pas une réponse à garder : une extension
+ * que l'appli propose a des cartes, et une liste vide est ce que rend le catalogue quand il
+ * refuse chaque fiche une à une (Scryfall a changé de format) ou quand la recherche ne trouve
+ * rien. La tenir pour un chargement échoué laisse en place les cartes de l'appareil, et fait
+ * redemander l'extension à la prochaine visite au lieu de montrer du vide pendant 7 jours.
+ */
+export class EmptySetError extends Error {
+  readonly setCode: string;
+
+  constructor(setCode: string) {
+    super(`Aucune carte reçue pour l'extension « ${setCode} »`);
+    this.name = 'EmptySetError';
+    this.setCode = setCode;
+  }
+}
+
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((code, i) => code === b[i]);
@@ -92,6 +109,10 @@ export type LoadSetCards = (
  * Un cache périmé est renouvelé en ligne, et le résultat attend ce téléchargement (plusieurs
  * requêtes à la suite pour une grosse extension). Les écrans qui ne font que montrer les cartes
  * donnent `onDeviceCards` : ils reçoivent d'abord les cartes de l'appareil, puis le résultat.
+ *
+ * Une extension revenue sans aucune carte n'est ni gardée ni rendue (`EmptySetError`) : c'est
+ * un chargement échoué. Les cartes de l'appareil, s'il y en a, restent servies (« stale-cache »)
+ * et leur cache n'est pas remplacé ; sinon l'erreur remonte, comme une panne de réseau.
  */
 export function createLoadSetCards({
   catalog,
@@ -130,7 +151,9 @@ export function createLoadSetCards({
     const bonus = bonusSetCodes(code, sets);
     const { data, fetchedAt, source } = await cacheFirst({
       read: () => {
-        if (!entry) return Promise.resolve(null);
+        // Un cache sans aucune carte (écrit avant que le vide soit refusé) ne vaut pas un
+        // cache : ni servi 7 jours, ni rendu à la place d'un chargement qui échoue.
+        if (!entry || entry.cards.length === 0) return Promise.resolve(null);
         // Un cache d'un ancien format ou sans les bonus attendus est périmé :
         // il reste servi hors ligne.
         const complete = entry.format === CARDS_FORMAT && sameCodes(entry.bonusSets ?? [], bonus);
@@ -141,7 +164,11 @@ export function createLoadSetCards({
       },
       write: ({ data, fetchedAt }) =>
         store.write(code, { cards: data, fetchedAt, bonusSets: bonus, format: CARDS_FORMAT }),
-      fetch: () => download(code, bonus),
+      fetch: async () => {
+        const cards = await download(code, bonus);
+        if (cards.length === 0) throw new EmptySetError(code);
+        return cards;
+      },
       clock,
       ...(maxAgeMs === undefined ? {} : { maxAgeMs }),
     });
