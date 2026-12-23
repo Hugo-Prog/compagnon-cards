@@ -12,10 +12,14 @@ import { isArtCard } from './card-faces';
  * « default cards » du 22 décembre, hors dépôt), et sur une image réelle de chaque sorte pour
  * le sens du quart de tour :
  * - `art_series` (2 841 cartes) : beaucoup d'illustrations en paysage imprimées couchées,
- *   haut à gauche. Scryfall ne dit pas lesquelles : toutes les cartes d'art peuvent se tourner ;
+ *   haut à gauche. Scryfall ne dit pas lesquelles : toutes les cartes d'art peuvent se tourner,
+ *   y compris celles dont l'illustration est en portrait, déjà droite (environ un tiers, à
+ *   l'œil, sur 60 rectos tirés au hasard) : le bouton les couche. Faire mieux demanderait une
+ *   liste tenue à la main ; à valider par Hugo (`docs/versions/v0.5.0.md`, « Points ouverts ») ;
  * - `split` (351 cartes : cartes partagées, à fusion, pièces de Duskmourn) : les moitiés se
  *   lisent haut à gauche. Avec le mot-clé « Aftermath » (97 cartes), la moitié du haut est
- *   droite et celle du bas couchée dans l'autre sens, haut à droite ;
+ *   droite et celle du bas couchée dans l'autre sens, haut à droite : c'est vrai des 71
+ *   impressions papier, pas des 26 numériques (voir `DIGITAL_AFTERMATH`) ;
  * - `planar` (394 cartes : plans et phénomènes) : haut à gauche ;
  * - `battle` : décrite par la documentation de Scryfall (« Battle-type cards »), mais portée
  *   par aucune carte à cette date. Les 54 batailles réelles ont la disposition `transform`, et
@@ -29,8 +33,33 @@ import { isArtCard } from './card-faces';
 /** Le quart de tour qui met une carte couchée à l'endroit : vers la droite ou vers la gauche. */
 export type QuarterTurn = 'horaire' | 'antihoraire';
 
+/** Ce que la règle lit d'une carte. */
+type OrientedCard = Pick<Card, 'set' | 'layout' | 'typeLine' | 'faces' | 'keywords'>;
+
 /** Dispositions de Scryfall dont la carte entière se lit couchée, haut à gauche. */
 const SIDEWAYS_LAYOUTS: ReadonlySet<string> = new Set(['split', 'planar']);
+
+/**
+ * Les cartes à « Aftermath » des extensions numériques ne sont pas dessinées comme celles de
+ * papier (les 26 impressions numériques vérifiées le 23 décembre 2026, images regardées hors
+ * dépôt). Le quart de tour de chaque extension, `undefined` quand la carte se lit en portrait :
+ * - `akr` (« Amonkhet Remastered », Arena, 25 cartes) : les deux moitiés sont droites ;
+ * - `prm` (promos de Magic Online, une carte) : dessinée comme une carte partagée ordinaire,
+ *   haut à gauche.
+ * La carte ne dit pas son support (ni `digital` ni `games` de Scryfall ne sont gardés) : ces
+ * impressions se reconnaissent à leur extension, numérique tout entière. Une extension numérique
+ * à venir qui reprendrait ces cartes serait à ajouter ici.
+ */
+const DIGITAL_AFTERMATH: ReadonlyMap<string, QuarterTurn | undefined> = new Map([
+  ['akr', undefined],
+  ['prm', 'horaire'],
+]);
+
+/** Le quart de tour d'une carte partagée à « Aftermath » : celui du papier, sauf en numérique. */
+function aftermathTurn(card: Pick<Card, 'set'>): QuarterTurn | undefined {
+  const set = card.set.toLowerCase();
+  return DIGITAL_AFTERMATH.has(set) ? DIGITAL_AFTERMATH.get(set) : 'antihoraire';
+}
 
 /** Vrai pour une bataille : sa disposition, ou le type de sa face avant. */
 function isBattle(card: Pick<Card, 'layout' | 'typeLine' | 'faces'>): boolean {
@@ -40,20 +69,18 @@ function isBattle(card: Pick<Card, 'layout' | 'typeLine' | 'faces'>): boolean {
 /**
  * Le quart de tour à proposer pour la face montrée d'une carte (la face avant par défaut), ou
  * `undefined` si elle se lit en portrait. Toutes les cartes d'art en ont un, faute de savoir
- * lesquelles sont en paysage ; le verso d'une bataille, en portrait, n'en a pas.
+ * lesquelles sont en paysage ; le verso d'une bataille, en portrait, n'en a pas, ni une carte à
+ * « Aftermath » d'Arena.
  */
-export function quarterTurn(
-  card: Pick<Card, 'layout' | 'typeLine' | 'faces' | 'keywords'>,
-  faceIndex = 0,
-): QuarterTurn | undefined {
+export function quarterTurn(card: OrientedCard, faceIndex = 0): QuarterTurn | undefined {
   if (isArtCard(card)) return 'horaire';
-  if (card.layout === 'split' && card.keywords.includes('Aftermath')) return 'antihoraire';
+  if (card.layout === 'split' && card.keywords.includes('Aftermath')) return aftermathTurn(card);
   if (SIDEWAYS_LAYOUTS.has(card.layout)) return 'horaire';
   if (isBattle(card) && faceIndex === 0) return 'horaire';
   return undefined;
 }
 
 /** Vrai si la carte peut se tourner dans sa fiche (au moins sa face avant se lit couchée). */
-export function canRotate(card: Pick<Card, 'layout' | 'typeLine' | 'faces' | 'keywords'>): boolean {
+export function canRotate(card: OrientedCard): boolean {
   return quarterTurn(card) !== undefined;
 }

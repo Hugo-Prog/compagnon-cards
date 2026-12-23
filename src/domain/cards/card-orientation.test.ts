@@ -65,6 +65,27 @@ describe('sens d’une carte', () => {
     expect(quarterTurn(makeCard({ keywords: ['Aftermath'] }))).toBeUndefined();
   });
 
+  it('suit le dessin des impressions numériques d’une carte à « Aftermath »', () => {
+    const aftermath = (set: string) =>
+      makeCard({ set, layout: 'split', typeLine: 'Instant // Sorcery', keywords: ['Aftermath'] });
+    // Arena (« Amonkhet Remastered ») : les deux moitiés sont droites, rien à tourner.
+    expect(quarterTurn(aftermath('akr'))).toBeUndefined();
+    expect(canRotate(aftermath('akr'))).toBe(false);
+    // Magic Online : dessinée comme une carte partagée ordinaire, haut à gauche.
+    expect(quarterTurn(aftermath('prm'))).toBe('horaire');
+    expect(quarterTurn(aftermath('PRM'))).toBe('horaire');
+    // Le papier, quelle que soit l'extension : vers la gauche.
+    for (const set of ['akh', 'hou', 'mh2', 'ncc', 'sld']) {
+      expect(quarterTurn(aftermath(set))).toBe('antihoraire');
+    }
+    // L'exception ne vaut que pour « Aftermath » : une carte partagée ordinaire de ces
+    // extensions se lit haut à gauche, comme les autres.
+    for (const set of ['akr', 'prm']) {
+      const partagee = makeCard({ set, layout: 'split', typeLine: 'Instant // Sorcery' });
+      expect(quarterTurn(partagee)).toBe('horaire');
+    }
+  });
+
   it('tourne la face avant d’une bataille, pas son verso en portrait', () => {
     // Les batailles réelles sont des cartes `transform` : seul le type de la face avant le dit.
     expect(quarterTurn(bataille())).toBe('horaire');
