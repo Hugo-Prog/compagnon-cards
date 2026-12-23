@@ -2,10 +2,11 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { KeepSetOffline } from '../../application/offline/keep-set-offline';
-import type { OfflineSet } from '../../domain/offline/offline-set';
+import { OFFLINE_IMAGE_FORMAT, type OfflineSet } from '../../domain/offline/offline-set';
 import { makeCard } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { createCardsStore } from '../cards/cards-store';
+import { REDOWNLOAD_MESSAGE } from './KeepOffline';
 import { createOfflineStore } from './offline-store';
 
 const carte = (n: string) =>
@@ -13,12 +14,28 @@ const carte = (n: string) =>
     id: `c${n}`,
     collectorNumber: n,
     images: {
-      small: `https://images.test/small/${n}.jpg`,
-      normal: `https://images.test/normal/${n}.jpg`,
-      artCrop: `https://images.test/art/${n}.jpg`,
+      small: `https://images.test/thumb/${n}.webp`,
+      normal: `https://images.test/grid/${n}.webp`,
+      artCrop: `https://images.test/art/${n}.webp`,
     },
   });
 const cartes = [carte('1'), carte('2')];
+
+/** Extension gardée avec la version courante : images WebP. */
+const gardee: OfflineSet = {
+  set: 'tst',
+  downloadedAt: new Date(2026, 11, 22),
+  imageCount: 4,
+  bytes: 236_000,
+  imageFormat: OFFLINE_IMAGE_FORMAT,
+};
+/** Extension gardée par la 0.4.0-beta.1 : images JPEG, pas de version. */
+const gardeeEnJpeg: OfflineSet = {
+  set: 'tst',
+  downloadedAt: new Date(2026, 11, 11),
+  imageCount: 4,
+  bytes: 400_000,
+};
 
 function renderGallery(keepSetOffline: KeepSetOffline, sets: OfflineSet[] = []) {
   let gardees = sets;
@@ -55,7 +72,7 @@ describe('Garder hors ligne (galerie)', () => {
 
     const fenetre = await ouvrir(user);
     expect(within(fenetre).getByRole('button', { name: 'Garder hors ligne' })).toBeInTheDocument();
-    expect(screen.getByText(/Environ 200 Ko : les images des 2 cartes/)).toBeInTheDocument();
+    expect(screen.getByText(/Environ 118 Ko : les images des 2 cartes/)).toBeInTheDocument();
   });
 
   it('montre la progression, permet d’annuler puis de reprendre', async () => {
@@ -99,6 +116,7 @@ describe('Garder hors ligne (galerie)', () => {
         downloadedAt: new Date(2026, 11, 11),
         imageCount: 4,
         bytes: 28_400_000,
+        imageFormat: OFFLINE_IMAGE_FORMAT,
       }),
     );
 
@@ -114,6 +132,78 @@ describe('Garder hors ligne (galerie)', () => {
       'href',
       '/reglages?onglet=hors-ligne',
     );
+  });
+
+  it('n’annonce pas complète une extension gardée avant les images WebP', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.reject(new Error('inutile')), [gardeeEnJpeg]);
+
+    const fenetre = await ouvrir(user);
+    expect(
+      await within(fenetre).findByRole('button', { name: 'Retélécharger les images' }),
+    ).toBeInTheDocument();
+    expect(within(fenetre).getByText(REDOWNLOAD_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText(/Gardée hors ligne le/)).not.toBeInTheDocument();
+    expect(
+      within(fenetre).queryByRole('button', { name: 'Garder hors ligne' }),
+    ).not.toBeInTheDocument();
+    // Le bouton du bandeau ne porte pas la coche non plus.
+    expect(screen.getByRole('button', { name: 'Hors ligne' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Hors ligne : extension gardée' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('retélécharge ses images, puis l’annonce de nouveau gardée', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.resolve(gardee), [gardeeEnJpeg]);
+
+    const fenetre = await ouvrir(user);
+    await user.click(
+      await within(fenetre).findByRole('button', { name: 'Retélécharger les images' }),
+    );
+
+    expect(
+      await screen.findByText(/Gardée hors ligne le 22\/12\/2026 \(236 Ko\)/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(REDOWNLOAD_MESSAGE)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hors ligne : extension gardée' }),
+    ).toBeInTheDocument();
+  });
+
+  it('si le retéléchargement échoue, garde l’erreur et propose de reprendre', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.reject(new Error('réseau')), [gardeeEnJpeg]);
+
+    const fenetre = await ouvrir(user);
+    await user.click(
+      await within(fenetre).findByRole('button', { name: 'Retélécharger les images' }),
+    );
+
+    expect(await within(fenetre).findByRole('alert')).toHaveTextContent(
+      'Le téléchargement a échoué',
+    );
+    expect(
+      within(fenetre).getByRole('button', { name: 'Reprendre le téléchargement' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Gardée hors ligne le/)).not.toBeInTheDocument();
+  });
+
+  it('annonce gardée une extension téléchargée avec la version courante', async () => {
+    const user = userEvent.setup();
+    renderGallery(() => Promise.reject(new Error('inutile')), [gardee]);
+
+    const fenetre = await ouvrir(user);
+    expect(
+      await within(fenetre).findByText(/Gardée hors ligne le 22\/12\/2026/),
+    ).toBeInTheDocument();
+    expect(
+      within(fenetre).queryByRole('button', { name: /Garder hors ligne|Retélécharger/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Hors ligne : extension gardée' }),
+    ).toBeInTheDocument();
   });
 
   it('affiche l’erreur et propose de reprendre', async () => {

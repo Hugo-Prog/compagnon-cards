@@ -128,7 +128,7 @@ test('réglages : quatre onglets, et les mots des cartes représentatives', asyn
   );
   // La carte trouvée : entière, en petit, jamais déformée ; son artiste et le copyright dessous.
   const carte = aube.getByRole('link', { name: 'Bête des Cendres' });
-  await expect(carte.locator('img')).toHaveAttribute('src', /\/small\/1\.svg$/);
+  await expect(carte.locator('img')).toHaveAttribute('src', /\/thumb\/.+\/aaa-1\.webp/);
   expect(await proportionsGardees(carte.locator('img'))).toBe(true);
   await expect(
     aube.getByText('Illustrations : Artiste Fictif · ™ & © Wizards of the Coast'),
@@ -196,7 +196,10 @@ test('réglages : quatre onglets, et les mots des cartes représentatives', asyn
     name: `Cartes trouvées pour ${EXTENSION_SCELLEE.nom}`,
   });
   await expect(trouvees.getByRole('link')).toHaveCount(4);
-  await expect(trouvees.locator('img').first()).toHaveAttribute('src', /\/small\/hob-\d+\.svg$/);
+  await expect(trouvees.locator('img').first()).toHaveAttribute(
+    'src',
+    /\/thumb\/.+\/hob-\d+\.webp/,
+  );
   await expect(
     scellee.getByText(/^Illustrations : Artiste Fictif · .*Wizards of the Coast$/),
   ).toBeVisible();

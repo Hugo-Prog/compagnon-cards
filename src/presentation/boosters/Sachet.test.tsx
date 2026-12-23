@@ -27,7 +27,7 @@ describe('sachet d’un booster simulé', () => {
     const { container } = dessiner();
     expect(container.querySelector('.sachet__image')).toHaveAttribute(
       'src',
-      'https://cards.example.test/art_crop/c001.jpg',
+      'https://cards.example.test/art/front/c/0/c001.webp?1700000000',
     );
     expect(container.querySelector('.sachet__degrade')).toBeInTheDocument();
     expect(

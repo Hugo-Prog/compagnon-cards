@@ -1,16 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { EXTENSION, simulerScryfall } from './scryfall-simule.ts';
-
-/** Vrai si chaque image visible dans `main` est bien affichée. */
-async function imagesAffichees(page: Page, selecteur: string): Promise<boolean[]> {
-  return page.locator(selecteur).evaluateAll(async (images: HTMLImageElement[]) => {
-    for (const image of images) {
-      image.loading = 'eager';
-      await image.decode().catch(() => undefined);
-    }
-    return images.map((image) => image.naturalWidth > 0);
-  });
-}
+import { expect, test } from '@playwright/test';
+import { EXTENSION, imagesAffichees, simulerScryfall } from './scryfall-simule.ts';
 
 test('parcours : liste, galerie, fiche puis définition d’un mot-clé', async ({ page, context }) => {
   const erreurs: string[] = [];
@@ -43,7 +32,7 @@ test('parcours : liste, galerie, fiche puis définition d’un mot-clé', async 
   // Les filtres ouverts poussent la grille sous l'écran : une illustration n'est demandée
   // qu'une fois à l'écran ou tout près (file d'attente des images).
   await illustrations.locator('.illustrations__cadre').first().scrollIntoViewIfNeeded();
-  await expect(illustrations.locator('img').first()).toHaveAttribute('src', /art_crop\//);
+  await expect(illustrations.locator('img').first()).toHaveAttribute('src', /\/art\//);
   await expect(illustrations.getByText('Illustration : Artiste Fictif').first()).toBeVisible();
   // Le pied reste visible au-dessus de la barre d'onglets.
   await expect(page.getByText(/^Illustrations seules, non modifiées · /)).toBeInViewport();
@@ -77,7 +66,7 @@ test('illustrations injoignables : chaque tuile montre la carte entière, sans i
   // Comme derrière certains proxys d'entreprise : chaque illustration seule est coupée net.
   // (Route posée après celles de Scryfall simulé : elle passe avant elles.)
   const illustrationsDemandees: string[] = [];
-  await context.route('https://cards.scryfall.io/art_crop/**', (route) => {
+  await context.route('https://cards.scryfall.io/art/**', (route) => {
     illustrationsDemandees.push(route.request().url());
     return route.abort('connectionclosed');
   });
@@ -100,7 +89,7 @@ test('illustrations injoignables : chaque tuile montre la carte entière, sans i
     await cadre.scrollIntoViewIfNeeded();
     await expect(cadre).toHaveAttribute('data-image', 'carte', { timeout: 20_000 });
     await expect(cadre).toHaveClass(/illustrations__cadre--entiere/);
-    await expect(cadre.locator('img')).toHaveAttribute('src', /\/small\//);
+    await expect(cadre.locator('img')).toHaveAttribute('src', /\/thumb\//);
   }
   await expect(illustrations.getByText('Illustration : Artiste Fictif')).toHaveCount(
     EXTENSION.cartes,
@@ -137,6 +126,15 @@ test('garder une extension hors ligne, puis la consulter en mode avion', async (
   await page.getByRole('button', { name: 'Garder hors ligne' }).click();
   await expect(page.getByText(/Gardée hors ligne le/)).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press('Escape');
+
+  // L'extension porte les deux jeux d'images : seules les images WebP sont demandées. La
+  // vignette et la carte sont gardées ; le bandeau de l'extension peut y ajouter des illustrations.
+  const versions = new Set(imagesServies.map((url) => new URL(url).pathname.split('/')[1]));
+  expect(versions.has('thumb') && versions.has('grid')).toBe(true);
+  expect(
+    [...versions].filter((v) => !['thumb', 'grid', 'display', 'art'].includes(v ?? '')),
+  ).toEqual([]);
+  expect(imagesServies.every((url) => new URL(url).pathname.endsWith('.webp'))).toBe(true);
 
   // Mode avion : plus de Scryfall simulé, plus de réseau du tout.
   await context.unrouteAll({ behavior: 'ignoreErrors' });

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { Card } from '../../domain/cards/card';
+import { needsRedownload } from '../../domain/offline/offline-set';
 import { useOfflineStore } from '../app/services';
 import { offlineSetOf } from './offline-store';
 import { KeepOffline } from './KeepOffline';
@@ -80,7 +81,12 @@ export function OfflineButton(props: {
   onOpen: () => void;
 }) {
   const download = useOfflineStore((s) => s.downloads[props.setCode]);
-  const kept = useOfflineStore((s) => offlineSetOf(s, props.setCode));
+  // Gardée sous d'anciennes adresses d'images (avant le WebP) : pas de coche tant qu'elles ne
+  // sont pas retéléchargées.
+  const kept = useOfflineStore((s) => {
+    const set = offlineSetOf(s, props.setCode);
+    return set !== undefined && !needsRedownload(set);
+  });
   const downloading = download?.status === 'downloading';
   const ratio = downloading && download.total > 0 ? download.done / download.total : 0;
   const label = downloading

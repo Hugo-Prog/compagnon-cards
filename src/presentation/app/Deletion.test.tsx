@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { REPEAT_GUARD_MS, UNDO_DELAY_MS, useDeletion } from './Deletion';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOTICE_HEIGHT_PROPERTY, REPEAT_GUARD_MS, UNDO_DELAY_MS, useDeletion } from './Deletion';
 import { RowChevron, TrashButton } from './ListRow';
 
 interface Ligne {
@@ -488,5 +488,247 @@ describe('suppression avec « Annuler »', () => {
     });
     expect(restore).toHaveBeenCalledTimes(1);
     expect(noms()).toEqual(['Avant-première', 'Boosters', 'Scellé']);
+  });
+
+  it('ferme le bandeau avec Échap : la suppression reste, le focus va à la ligne voisine', async () => {
+    const user = userEvent.setup();
+    const restore = vi.fn(() => Promise.resolve());
+    render(<Ecran restore={restore} />);
+    await user.click(poubelle('Boosters'));
+    expect(annuler()).toHaveFocus();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(restore).not.toHaveBeenCalled();
+    expect(noms()).toEqual(['Avant-première', 'Scellé']);
+    // Comme avec la croix : la ligne qui suivait celle supprimée, sans faire défiler la page.
+    const voisine = screen.getByRole('link', { name: 'Scellé' });
+    expect(voisine).toHaveFocus();
+    expect(focus.mock.contexts).toEqual([voisine]);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    focus.mockRestore();
+  });
+
+  it('ferme avec Échap même quand le focus est ailleurs dans la page, sans le déplacer', async () => {
+    const user = userEvent.setup();
+    render(<Ecran />);
+    await user.click(poubelle('Boosters'));
+    const ailleurs = screen.getByRole('link', { name: 'Avant-première' });
+    act(() => {
+      ailleurs.focus();
+    });
+    const touche = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => {
+      ailleurs.dispatchEvent(touche);
+    });
+    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    expect(ailleurs).toHaveFocus();
+    // Marqué comme traité : l'écran dessous ne réagit pas aussi à cette touche.
+    expect(touche.defaultPrevented).toBe(true);
+  });
+
+  it('laisse Échap à une fenêtre ouverte par-dessus, et à qui l’a déjà pris pour lui', async () => {
+    const user = userEvent.setup();
+    render(<Ecran />);
+    await user.click(poubelle('Boosters'));
+    const appuyer = (init: KeyboardEventInit, dejaPris = false) => {
+      const touche = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      if (dejaPris) touche.preventDefault();
+      act(() => {
+        document.body.dispatchEvent(touche);
+      });
+      return touche;
+    };
+
+    // Une fenêtre (fiche d'une carte, menu du bandeau…) est ouverte : Échap est pour elle.
+    const fenetre = document.createElement('div');
+    fenetre.setAttribute('role', 'dialog');
+    fenetre.setAttribute('aria-modal', 'true');
+    document.body.append(fenetre);
+    expect(appuyer({ key: 'Escape' }).defaultPrevented).toBe(false);
+    expect(annuler()).toBeVisible();
+    fenetre.remove();
+    // Un champ de recherche a déjà vidé sa saisie avec cet Échap.
+    appuyer({ key: 'Escape' }, true);
+    expect(annuler()).toBeVisible();
+    // Une saisie assistée (IME) s'annule avec Échap : il n'est pas pour nous.
+    appuyer({ key: 'Escape', isComposing: true });
+    expect(annuler()).toBeVisible();
+    // Une autre touche ne ferme rien.
+    appuyer({ key: 'Enter' });
+    appuyer({ key: 'a' });
+    expect(annuler()).toBeVisible();
+
+    appuyer({ key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+  });
+
+  it('n’écoute Échap que tant que le message est là, et ferme aussi le message d’échec', async () => {
+    const user = userEvent.setup();
+    const ecoute = vi.spyOn(document, 'addEventListener');
+    const retire = vi.spyOn(document, 'removeEventListener');
+    const touches = () => ecoute.mock.calls.filter(([type]) => type === 'keydown').length;
+    const retraits = () => retire.mock.calls.filter(([type]) => type === 'keydown').length;
+    let panne = true;
+    render(
+      <Ecran remove={() => (panne ? Promise.reject(new Error('IndexedDB')) : Promise.resolve())} />,
+    );
+    const avant = touches();
+    // Sans message, Échap ne fait rien et n'est pas marqué comme traité.
+    const libre = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(libre);
+    expect(libre.defaultPrevented).toBe(false);
+
+    await user.click(poubelle('Boosters'));
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(touches()).toBe(avant + 1);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(retraits()).toBeGreaterThanOrEqual(1);
+    expect(noms()).toEqual(['Avant-première', 'Boosters', 'Scellé']);
+
+    panne = false;
+    await user.click(poubelle('Boosters'));
+    await user.click(screen.getByRole('button', { name: 'Fermer' }));
+    const fermee = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(fermee);
+    expect(fermee.defaultPrevented).toBe(false);
+    ecoute.mockRestore();
+    retire.mockRestore();
+  });
+});
+
+/*
+ * La bande du message : fixée au bas de la fenêtre tant qu'il est là, sa hauteur mesurée et donnée
+ * à la feuille de style. jsdom ne met rien en page : les mesures sont données à la main.
+ */
+describe('bande du message « Annuler »', () => {
+  /** La hauteur de la bande à l'écran, telle que le navigateur la mesurerait. */
+  let hauteur = 0;
+
+  const zone = () => {
+    const element = document.querySelector<HTMLElement>('.annulation');
+    if (!element) throw new Error('zone du message absente');
+    return element;
+  };
+  const reserve = () => document.documentElement.style.getPropertyValue(NOTICE_HEIGHT_PROPERTY);
+  const supprimer = async (nom: string) => {
+    await act(async () => {
+      fireEvent.click(poubelle(nom));
+      await Promise.resolve();
+    });
+  };
+
+  beforeEach(() => {
+    hauteur = 90.4;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return new DOMRect(0, 0, 1000, this.classList.contains('annulation--bande') ? hauteur : 0);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('sans message, la zone d’annonce est là, vide, sans bande ni place réservée', () => {
+    render(<Ecran />);
+    expect(NOTICE_HEIGHT_PROPERTY).toBe('--hauteur-annulation');
+    expect(zone()).toHaveClass('annulation');
+    expect(zone()).not.toHaveClass('annulation--bande');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(reserve()).toBe('');
+  });
+
+  it('donne sa bande au message et la hauteur de celle-ci à la feuille de style, puis les retire', async () => {
+    render(<Ecran />);
+    await supprimer('Boosters');
+    expect(zone()).toHaveClass('annulation', 'annulation--bande');
+    // Arrondie au pixel du dessus : la page réserve au moins la hauteur de la bande.
+    expect(reserve()).toBe('91px');
+    // La zone d'annonce n'a pas été refaite : les lecteurs d'écran la suivent toujours.
+    expect(zone()).toContainElement(screen.getByRole('status'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+    expect(zone()).not.toHaveClass('annulation--bande');
+    expect(reserve()).toBe('');
+  });
+
+  it('met le focus sur « Annuler » sans faire défiler la page : sa bande est déjà à l’écran', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    render(<Ecran />);
+    await supprimer('Boosters');
+    expect(annuler()).toHaveFocus();
+    expect(focus.mock.contexts).toEqual([annuler()]);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it('suit la bande qui change de hauteur pendant que le message est là', async () => {
+    const observes: Element[] = [];
+    let prevenir: () => void = () => undefined;
+    const arreter = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(rappel: () => void) {
+          prevenir = rappel;
+        }
+        observe(element: Element) {
+          observes.push(element);
+        }
+        disconnect = arreter;
+      },
+    );
+    render(<Ecran />);
+    await supprimer('Boosters');
+    expect(reserve()).toBe('91px');
+    // C'est la bande elle-même qui est surveillée.
+    expect(observes).toEqual([zone()]);
+    // La fenêtre rétrécit : le nom passe sur quatre lignes, la bande grandit.
+    hauteur = 156;
+    act(() => {
+      prevenir();
+    });
+    expect(reserve()).toBe('156px');
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+    expect(arreter).toHaveBeenCalled();
+    expect(reserve()).toBe('');
+  });
+
+  it('sans ResizeObserver, la mesure est refaite à chaque suppression', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('ResizeObserver', undefined);
+    render(<Ecran />);
+    await supprimer('Avant-première');
+    expect(reserve()).toBe('91px');
+    // « 2 lots supprimés » est plus court que le nom du lot : une ligne de moins.
+    hauteur = 69;
+    act(() => {
+      vi.advanceTimersByTime(REPEAT_GUARD_MS);
+    });
+    await supprimer('Boosters');
+    expect(screen.getByRole('status')).toHaveTextContent(/^2 lots supprimés/);
+    expect(reserve()).toBe('69px');
+    vi.useRealTimers();
+  });
+
+  it('donne aussi sa bande au message d’échec, quand la suppression n’a pas pu se faire', async () => {
+    render(<Ecran remove={() => Promise.reject(new Error('IndexedDB'))} />);
+    await supprimer('Boosters');
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(zone()).toHaveClass('annulation--bande');
+    expect(reserve()).toBe('91px');
+  });
+
+  it('rend la place réservée quand on quitte l’écran avec le message encore là', async () => {
+    const { unmount } = render(<Ecran />);
+    await supprimer('Boosters');
+    expect(reserve()).toBe('91px');
+    unmount();
+    expect(reserve()).toBe('');
   });
 });

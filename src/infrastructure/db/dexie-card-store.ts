@@ -1,4 +1,5 @@
 import type { CachedCards, CachedSet, CardStore } from '../../application/ports/card-store';
+import type { Card } from '../../domain/cards/card';
 import type { CompagnonDatabase } from './database';
 
 /** Clé de la date du dernier téléchargement des cartes d'une extension, dans `meta`. */
@@ -52,6 +53,10 @@ export class DexieCardStore implements CardStore {
       if (setCode === undefined || Number.isNaN(new Date(value).getTime())) return [];
       return [{ setCode, bonusSets: parseCodes(values.get(cardsBonusSetsKey(setCode))) ?? [] }];
     });
+  }
+
+  async readAll(): Promise<Card[]> {
+    return this.db.cards.toArray();
   }
 
   async write(

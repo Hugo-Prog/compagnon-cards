@@ -10,15 +10,24 @@ export const COLORS: readonly Color[] = ['W', 'U', 'B', 'R', 'G'];
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic' | 'special' | 'bonus';
 
+/**
+ * Adresses des images d'une carte, par usage. Les noms des champs datent des images JPEG de
+ * Scryfall (`small`, `normal`, `art_crop`) ; ils sont gardés pour que les cartes déjà en
+ * cache restent lisibles. Depuis la 0.4.0-beta.2, ils portent les versions WebP (`thumb`,
+ * `grid`, `display`, `art`), les seules que Scryfall sert après le 1er janvier 2027.
+ */
 export interface CardImages {
+  /** Vignette de la carte entière (146 × 204) : galerie et listes. */
   small: string;
+  /** Carte entière (488 × 680) : fiche. */
   normal: string;
   /**
    * La grande image (672 × 936), pour les plus grands crans de la galerie. Absente des cartes
    * gardées en cache avant le 22 décembre 2026 : on retombe alors sur `normal`.
    */
   large?: string | undefined;
-  artCrop: string;
+  /** Illustration seule ; artiste et copyright sont alors affichés ailleurs dans l'écran. */
+  artCrop?: string | undefined;
 }
 
 /** Une face d'une carte recto verso (ou d'une carte partagée, à double face…). */

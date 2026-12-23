@@ -48,6 +48,61 @@ describe('offline-store', () => {
     expect(store.getState().status).toBe('ready');
   });
 
+  it('fait relire les cartes de l’extension avant de l’annoncer gardée', async () => {
+    const journal: string[] = [];
+    const store = createOfflineStore({
+      keepSetOffline: () => {
+        journal.push('téléchargement');
+        return Promise.resolve(kept);
+      },
+      removeOfflineSet: () => Promise.resolve(),
+      getOfflineOverview: () => {
+        journal.push('extensions gardées relues');
+        return Promise.resolve(overview());
+      },
+      onKept: (setCode) => {
+        // Le téléchargement est encore affiché : pas de « ✓ Gardée » sur d'anciennes cartes.
+        expect(store.getState().downloads[setCode]?.status).toBe('downloading');
+        journal.push(`cartes relues : ${setCode}`);
+        return Promise.resolve();
+      },
+    });
+
+    await store.getState().keep('tst');
+
+    expect(journal).toEqual(['téléchargement', 'cartes relues : tst', 'extensions gardées relues']);
+    expect(store.getState().downloads.tst).toBeUndefined();
+  });
+
+  it('une relecture des cartes en échec ne fait pas échouer le téléchargement réussi', async () => {
+    const store = createOfflineStore({
+      keepSetOffline: () => Promise.resolve(kept),
+      removeOfflineSet: () => Promise.resolve(),
+      getOfflineOverview: () => Promise.resolve(overview()),
+      onKept: () => Promise.reject(new Error('technique')),
+    });
+
+    await store.getState().keep('tst');
+
+    expect(store.getState().downloads.tst).toBeUndefined();
+    expect(offlineSetOf(store.getState(), 'tst')).toEqual(kept);
+  });
+
+  it('ne fait pas relire les cartes après un téléchargement en échec', async () => {
+    const onKept = vi.fn(() => Promise.resolve());
+    const store = createOfflineStore({
+      keepSetOffline: () => Promise.reject(new Error('réseau')),
+      removeOfflineSet: () => Promise.resolve(),
+      getOfflineOverview: () => Promise.resolve(overview()),
+      onKept,
+    });
+
+    await store.getState().keep('tst');
+
+    expect(onKept).not.toHaveBeenCalled();
+    expect(store.getState().downloads.tst?.status).toBe('error');
+  });
+
   it('ne lance pas deux fois le même téléchargement', () => {
     const keepSetOffline = vi.fn<KeepSetOffline>(never);
     const { store } = setup(keepSetOffline);

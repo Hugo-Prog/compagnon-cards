@@ -5,6 +5,7 @@ import { createListDeviceSets } from './list-device-sets';
 const store = (cached: CachedSet[]): CardStore => ({
   read: () => Promise.resolve(null),
   list: () => Promise.resolve(cached),
+  readAll: () => Promise.resolve([]),
   write: () => Promise.resolve(),
 });
 

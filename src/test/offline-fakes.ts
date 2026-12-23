@@ -28,6 +28,10 @@ export class MemoryImageCache implements ImageCache {
     for (const url of urls) this.stored.delete(url);
     return Promise.resolve();
   }
+
+  keys(): Promise<string[]> {
+    return Promise.resolve([...this.stored.keys()]);
+  }
 }
 
 export class MemoryOfflineSetStore implements OfflineSetStore {

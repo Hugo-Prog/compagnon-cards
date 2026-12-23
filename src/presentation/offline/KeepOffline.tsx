@@ -1,16 +1,22 @@
 import { Link } from 'react-router';
 import type { Card } from '../../domain/cards/card';
-import { estimateOfflineBytes } from '../../domain/offline/offline-set';
+import { estimateOfflineBytes, needsRedownload } from '../../domain/offline/offline-set';
 import { settingsTabPath } from '../app/paths';
 import { useOfflineStore, useServices } from '../app/services';
 import { formatBytes, formatShortDate } from '../format';
 import { offlineSetOf } from './offline-store';
+
+/** Extension gardée avant le passage aux images WebP : elle ne s'annonce plus complète. */
+export const REDOWNLOAD_MESSAGE =
+  'Les images gardées pour cette extension sont à retélécharger : Scryfall change le format de ses images. Tant que ce n’est pas fait, elle peut s’afficher sans images hors ligne.';
 
 /** Bloc « Garder hors ligne » de la galerie : estimation, progression, annulation. */
 export function KeepOffline({ setCode, cards }: { setCode: string; cards: readonly Card[] }) {
   const { offlineStore } = useServices();
   const kept = useOfflineStore((s) => offlineSetOf(s, setCode));
   const download = useOfflineStore((s) => s.downloads[setCode]);
+  // Gardée sous d'anciennes adresses d'images : le bouton revient, pour les retélécharger.
+  const outdated = kept !== undefined && needsRedownload(kept);
 
   if (download?.status === 'downloading') {
     const label =
@@ -36,7 +42,7 @@ export function KeepOffline({ setCode, cards }: { setCode: string; cards: readon
     );
   }
 
-  if (kept && !download) {
+  if (kept && !outdated && !download) {
     return (
       <div className="offline offline--kept">
         <p>
@@ -55,13 +61,22 @@ export function KeepOffline({ setCode, cards }: { setCode: string; cards: readon
           {download.message}
         </p>
       )}
+      {outdated && !resume && (
+        <p role="status" className="offline__message">
+          {REDOWNLOAD_MESSAGE}
+        </p>
+      )}
       <button
         type="button"
         onClick={() => {
           void offlineStore.getState().keep(setCode);
         }}
       >
-        {resume ? 'Reprendre le téléchargement' : 'Garder hors ligne'}
+        {resume
+          ? 'Reprendre le téléchargement'
+          : outdated
+            ? 'Retélécharger les images'
+            : 'Garder hors ligne'}
       </button>
       <p className="offline__hint">
         Environ {formatBytes(estimateOfflineBytes(cards))} : les images des {cards.length} cartes,

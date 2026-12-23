@@ -42,14 +42,14 @@ test.describe('sur ordinateur', () => {
     await expect(curseur).toHaveAttribute('max', '6');
     expect(await tailleGardee(page)).toBeNull();
     expect(await cartesParRangee(page)).toBe(7);
-    await expect(premiere).toHaveAttribute('src', /\/normal\//);
-    expect(images.some((url) => url.includes('/large/'))).toBe(false);
+    await expect(premiere).toHaveAttribute('src', /\/grid\//);
+    expect(images.some((url) => url.includes('/display/'))).toBe(false);
 
     // Deux crans au-dessus : 5 puis 4 cartes par rangée, avec la grande image pour rester net.
     await plus.click();
     await expect(grille).toHaveAttribute('data-zoom', '5');
     expect(await cartesParRangee(page)).toBe(5);
-    await expect(premiere).toHaveAttribute('src', /\/large\//);
+    await expect(premiere).toHaveAttribute('src', /\/display\//);
     await plus.click();
     await expect(grille).toHaveAttribute('data-zoom', '6');
     expect(await cartesParRangee(page)).toBe(4);
@@ -184,10 +184,10 @@ test.describe('sur ordinateur', () => {
     };
     await toutesChargees();
     for (const image of await tuiles.all()) {
-      await expect(image).toHaveAttribute('src', /\/large\//);
+      await expect(image).toHaveAttribute('src', /\/display\//);
     }
-    expect(servies.some((url) => url.includes('/large/'))).toBe(true);
-    expect(servies.some((url) => url.includes('/normal/'))).toBe(false);
+    expect(servies.some((url) => url.includes('/display/'))).toBe(true);
+    expect(servies.some((url) => url.includes('/grid/'))).toBe(false);
 
     // Plus de réseau du tout. L'extension n'est pas « gardée hors ligne » : seules les grandes
     // images, vues tout à l'heure, sont en cache.
@@ -200,7 +200,7 @@ test.describe('sur ordinateur', () => {
     // Hors ligne, la galerie demande d'abord la normale, qui manque : la grande prend sa place.
     await toutesChargees();
     for (const image of await tuiles.all()) {
-      await expect(image).toHaveAttribute('src', /\/large\//);
+      await expect(image).toHaveAttribute('src', /\/display\//);
     }
     if (captures) await page.screenshot({ path: `${captures}/galerie-hors-ligne-cran-5.png` });
 
@@ -213,7 +213,7 @@ test.describe('sur ordinateur', () => {
   test('galerie : sans la grande image, la normale prend sa place', async ({ page, context }) => {
     await simulerScryfall(context);
     // Le réseau refuse les grandes images, comme hors ligne (elles n'y sont pas gardées).
-    await context.route('https://cards.scryfall.io/large/**', (route) => route.abort());
+    await context.route('https://cards.scryfall.io/display/**', (route) => route.abort());
     await page.goto(`./#/extensions/${EXTENSION.code}`);
     const plus = page.getByRole('button', { name: 'Cartes plus grandes' });
     await plus.click();
@@ -224,7 +224,7 @@ test.describe('sur ordinateur', () => {
     await expect(tuiles).toHaveCount(EXTENSION.cartes);
     for (const image of await tuiles.all()) {
       await image.scrollIntoViewIfNeeded();
-      await expect(image).toHaveAttribute('src', /\/normal\//);
+      await expect(image).toHaveAttribute('src', /\/grid\//);
       await expect
         .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth > 0))
         .toBe(true);
@@ -242,7 +242,7 @@ test('sur téléphone : cran 1 au départ, cran 4 au plus', async ({ page, conte
   await expect(grille).toHaveAttribute('data-zoom', '1');
   await expect(curseur).toHaveAttribute('max', '4');
   expect(await cartesParRangee(page)).toBe(3);
-  await expect(grille.locator('img').first()).toHaveAttribute('src', /\/small\//);
+  await expect(grille.locator('img').first()).toHaveAttribute('src', /\/thumb\//);
   expect(await tailleGardee(page)).toBeNull();
   // Un cran 6 choisi sur l'ordinateur et relu ici vaut le cran 4 : une carte par rangée.
   await page.evaluate(() => {
