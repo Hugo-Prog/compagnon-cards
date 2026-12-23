@@ -43,6 +43,24 @@ describe('loadKeywordGlossary', () => {
     expect(new Set(noms).size).toBe(noms.length);
   });
 
+  // Les termes des cartes françaises, vérifiés le 23 décembre 2026 sur le texte imprimé des
+  // fiches françaises de Scryfall (hors du dépôt) et dans le glossaire français de Wizards :
+  // « contrecarrez » et ses formes 622 fois, « contrez » jamais ; « incitez », « incitée ».
+  it('nomme les actions par le verbe imprimé sur les cartes françaises', () => {
+    const terme = (en: string) => glossary.find((k) => k.en === en);
+    expect(terme('Counter')).toMatchObject({ fr: 'Contrecarrer', famille: 'action' });
+    expect(terme('Goad')).toMatchObject({ fr: 'Inciter', famille: 'action' });
+    expect(glossary.map((k) => k.fr)).not.toContain('Contrer');
+  });
+
+  it('n’emploie « contrer » que pour dire que c’est le mot de l’oral', () => {
+    const verbe = /\bcontre[rsz]\b|\bcontrée?s?\b/i;
+    const fautifs = glossary.filter((k) =>
+      verbe.test(`${k.definition} ${k.example}`.replace('on dit souvent « contrer »', '')),
+    );
+    expect(fautifs.map((k) => k.en)).toEqual([]);
+  });
+
   it('refuse un fichier malformé', () => {
     expect(() => loadKeywordGlossary([{ en: 'Flying' }])).toThrow();
   });

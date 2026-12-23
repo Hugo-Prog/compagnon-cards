@@ -428,10 +428,17 @@
   },
   {
     "en": "Counter",
-    "fr": "Contrer",
+    "fr": "Contrecarrer",
     "famille": "action",
-    "definition": "Annuler un sort sur la pile : il ne fait rien et va au cimetière.",
-    "example": "Tu contres la créature adverse avant qu'elle arrive sur le champ de bataille."
+    "definition": "Annuler un sort ou une capacité qui attend sur la pile : rien ne se passe, et le sort va au cimetière. À l'oral, on dit souvent « contrer ».",
+    "example": "Tu contrecarres la créature adverse pendant qu'elle est lancée : elle n'arrive jamais sur le champ de bataille."
+  },
+  {
+    "en": "Goad",
+    "fr": "Inciter",
+    "famille": "action",
+    "definition": "Pousser une créature à l'attaque : jusqu'à ton prochain tour, la créature incitée doit attaquer à chaque combat si elle le peut, et attaquer quelqu'un d'autre que toi si c'est possible.",
+    "example": "À plusieurs, tu incites le dragon d'un adversaire : il part attaquer un autre joueur. À deux, il n'a que toi à attaquer : il y est seulement obligé."
   },
   {
     "en": "Discard",
