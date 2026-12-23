@@ -16,7 +16,7 @@
  * - en-tête et menu : --entete…, --barre-onglets…, --onglet-actif… ;
  * - polices et formes : --police-texte, --police-titres, --rayon… ;
  * - décor : --fond-decor (calques sur le fond), --etoiles, --flou-verre… ;
- * - lueurs et halos : --lueur, --lueur-rgb, --halo-… (raretés), --fiche-ombre… ;
+ * - lueurs et halos : --lueur, --lueur-rgb, --halo-…, --rarete-… et --filet-… (raretés), --fiche-ombre… ;
  * - boutons principaux : --bouton-fond, --bouton-reflet, --bouton-texte (voir styles.css) ;
  * - mana : --mana-W, --mana-U, --mana-B, --mana-R, --mana-G, --mana-C.
  */
@@ -129,6 +129,16 @@
   --halo-survol:
     0 12px 24px rgb(0 0 0 / 45%), 0 0 0 1px rgb(var(--lueur-rgb) / 60%),
     0 0 22px rgb(var(--lueur-rgb) / 40%);
+  /* Le libellé de rareté d'une carte révélée (« Rare », « Mythique »…), lisible sur le fond. */
+  --rarete-peu-commune: rgb(223 231 247);
+  --rarete-rare: rgb(242 193 78);
+  --rarete-mythique: rgb(255 154 92);
+  /* Le filet argenté autour d'une peu commune révélée, et son éclat quand il respire. */
+  --filet-peu-commune: rgb(201 211 230);
+  --filet-peu-commune-vif: rgb(238 243 255);
+  /* Les éclats d'une carte brillante : leur couleur et leur lueur. */
+  --eclat: rgb(255 244 194);
+  --eclat-lueur: rgb(255 227 138);
   --fiche-bordure: var(--bordure-forte);
   --fiche-ombre: 0 -10px 40px rgb(0 0 0 / 60%), 0 0 30px rgb(var(--lueur-rgb) / 12%);
   --image-ombre: 0 10px 30px rgb(0 0 0 / 55%), 0 0 24px rgb(var(--lueur-rgb) / 18%);
@@ -235,6 +245,13 @@
   --lueur: 0 0 0 2px #b7862f;
   --halo-peu-commune: 0 0 0 1px rgb(120 140 170 / 45%);
   --halo-survol: 0 10px 20px rgb(27 34 48 / 25%), 0 0 0 2px rgb(var(--lueur-rgb) / 70%);
+  --rarete-peu-commune: rgb(86 101 128);
+  --rarete-rare: rgb(138 98 20);
+  --rarete-mythique: rgb(176 68 18);
+  --filet-peu-commune: rgb(120 140 170);
+  --filet-peu-commune-vif: rgb(150 168 196);
+  --eclat: rgb(183 134 47);
+  --eclat-lueur: rgb(226 183 92 / 70%);
   --fiche-bordure: var(--bordure);
   --fiche-ombre: 0 -6px 24px rgb(0 0 0 / 20%);
   --image-ombre: 0 6px 18px rgb(27 34 48 / 30%);

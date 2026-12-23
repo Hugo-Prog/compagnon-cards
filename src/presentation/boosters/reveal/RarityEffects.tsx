@@ -10,18 +10,21 @@ import type { RevealRarity } from '../../../domain/boosters/reveal-rarity';
  * - rare : un éclair doré derrière la carte, des rayons qui tournent, un halo qui respire ;
  * - mythique : un éclair orangé, la scène s'assombrit, rayons et braises ;
  * - brillante (en plus) : un liseré arc-en-ciel qui tourne et des éclats autour.
+ * En grand (révélation), ils sont en trois couches : la scène (`RarityBackdrop`), les effets
+ * derrière la carte et la pile restante (`RarityFrame`), et le cerne au ras de la carte, devant
+ * la pile restante (`RarityRing`). En vignette (résumé), `RarityFrame` porte tout.
  * En animations réduites, tout apparaît en fondu, sans mouvement (CSS, `.scelle--fondu`).
  */
 
-/** Les éclats d'une carte brillante : leur place, hors de la carte. */
-const SPARKS: readonly CSSProperties[] = [
-  { left: '-16%', top: '8%' },
-  { left: '108%', top: '20%' },
-  { left: '-13%', top: '70%' },
-  { left: '109%', top: '82%' },
-  { left: '46%', top: '-12%' },
-  { left: '40%', top: '104%' },
-];
+/**
+ * Les éclats d'une carte brillante révélée en grand : six au plus. Leur place est dans la
+ * feuille de style (`.fx-rev-eclat--1` à `--6`) : elle dépend de la place libre à l'écran, et
+ * un petit écran en montre moins.
+ */
+const SPARK_COUNT = 6;
+
+/** L'éclat d'une carte brillante en vignette (résumé) : un seul, au coin de la carte. */
+const SMALL_SPARK: CSSProperties = { left: '108%', top: '20%' };
 
 /** Les braises d'une mythique : leur place (en largeur) et leur décalage. */
 const EMBERS: readonly CSSProperties[] = [
@@ -52,8 +55,9 @@ export function RarityBackdrop({ rarity }: { rarity: RevealRarity }) {
 }
 
 /**
- * Les effets autour de la carte : rayons (rare, mythique), halo, onde (peu commune), liseré
- * arc-en-ciel et éclats (brillante). `small` : la version du résumé, en vignette.
+ * Les effets autour de la carte, derrière elle : rayons (rare, mythique), halo, onde (peu
+ * commune) et éclats (brillante). `small` : la version du résumé, en vignette, qui porte aussi
+ * le liseré arc-en-ciel (en grand, il est dans le cerne : `RarityRing`).
  */
 export function RarityFrame({ rarity, small = false }: { rarity: RevealRarity; small?: boolean }) {
   const { tier, foil } = rarity;
@@ -66,23 +70,50 @@ export function RarityFrame({ rarity, small = false }: { rarity: RevealRarity; s
       data-palier={tier}
     >
       {rays && <span className="fx-rev-rayons" />}
-      {foil && (
+      {foil && small && (
         <span className="fx-rev-arc">
           <span />
         </span>
       )}
       {tier !== 'commune' && <span className="fx-rev-halo" />}
       {tier === 'peu-commune' && !small && <span className="fx-rev-onde" />}
+      {foil && small && (
+        <span className="fx-rev-eclat" style={SMALL_SPARK}>
+          ✦
+        </span>
+      )}
       {foil &&
-        (small ? SPARKS.slice(1, 2) : SPARKS).map((style, i) => (
+        !small &&
+        Array.from({ length: SPARK_COUNT }, (_, i) => (
           <span
             key={i}
-            className="fx-rev-eclat"
-            style={{ ...style, animationDelay: `${String(i * 0.3)}s` }}
+            className={`fx-rev-eclat fx-rev-eclat--${String(i + 1)}`}
+            style={{ animationDelay: `${String(i * 0.3)}s` }}
           >
             ✦
           </span>
         ))}
+    </span>
+  );
+}
+
+/**
+ * Le cerne d'une carte révélée en grand : le liseré arc-en-ciel d'une brillante et le filet de
+ * sa rareté, au ras de la carte. Il est dessiné entre la pile des cartes restantes et la carte :
+ * il fait le tour de la carte même là où la pile dépasse derrière elle, et la carte, au-dessus
+ * de lui, n'est jamais touchée.
+ */
+export function RarityRing({ rarity }: { rarity: RevealRarity }) {
+  const { tier, foil } = rarity;
+  if (tier === 'commune' && !foil) return null;
+  return (
+    <span className={`fx-rev-cerne fx-rev-cerne--${tier}`} aria-hidden="true">
+      {foil && (
+        <span className="fx-rev-arc">
+          <span />
+        </span>
+      )}
+      {tier !== 'commune' && <span className="fx-rev-filet" />}
     </span>
   );
 }

@@ -270,15 +270,51 @@ describe('révélation, une carte à la fois', () => {
     expect(effet?.querySelector('.fx-rev-onde')).not.toBeNull();
     expect(effet?.querySelector('.fx-rev-halo')).not.toBeNull();
     // Les effets sont à côté du bouton de la carte, jamais dedans ; ni dans la pile.
-    expect(carte().querySelector('.fx-rev, .fx-rev-scene')).toBeNull();
-    expect(pile()?.querySelector('.fx-rev, .fx-rev-scene')).toBeNull();
+    expect(carte().querySelector('[class*="fx-rev"]')).toBeNull();
+    expect(pile()?.querySelector('[class*="fx-rev"]')).toBeNull();
+  });
+
+  it('dessine le filet de rareté entre la pile restante et la carte', () => {
+    revelation(booster.slice(1));
+    // Le filet de la peu commune est dans une couche à part (le cerne), placée après la pile
+    // restante : il fait le tour de la carte même là où la pile dépasse derrière elle.
+    const cerne = document.querySelector('.fx-rev-cerne');
+    expect(cerne).toHaveClass('fx-rev-cerne--peu-commune');
+    expect(cerne).toHaveAttribute('aria-hidden', 'true');
+    expect(cerne?.querySelector('.fx-rev-filet')).not.toBeNull();
+    const reste = pile();
+    if (!cerne || !reste) throw new Error('cerne ou pile absents');
+    expect(reste.compareDocumentPosition(cerne) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cerne.parentElement).toBe(reste.parentElement);
+    // Il n'est ni dans la carte ni dans la pile, et le halo diffus reste derrière (`.fx-rev`).
+    expect(carte().contains(cerne)).toBe(false);
+    expect(document.querySelector('.fx-rev .fx-rev-filet')).toBeNull();
+    expect(document.querySelector('.fx-rev-cerne .fx-rev-halo')).toBeNull();
+  });
+
+  it('ne dessine aucun cerne autour d’une commune', () => {
+    revelation();
+    expect(document.querySelector('.fx-rev-cerne')).toBeNull();
   });
 
   it('donne à chaque rareté son effet : brillante, rare, mythique', () => {
     revelation(booster.slice(3));
     expect(screen.getByText('Brillante')).toBeVisible();
-    expect(document.querySelector('.fx-rev-arc')).not.toBeNull();
-    expect(document.querySelectorAll('.fx-rev-eclat')).toHaveLength(6);
+    // Le liseré arc-en-ciel est dans le cerne, au ras de la carte ; une commune brillante n'a pas
+    // de filet de rareté.
+    expect(document.querySelector('.fx-rev-cerne--commune .fx-rev-arc')).not.toBeNull();
+    expect(document.querySelector('.fx-rev .fx-rev-arc')).toBeNull();
+    expect(document.querySelector('.fx-rev-filet')).toBeNull();
+    // Six éclats, placés par la feuille de style selon la place libre à l'écran (aucune place
+    // écrite sur l'élément : un petit écran en montre moins, ailleurs).
+    const eclats = [...document.querySelectorAll<HTMLElement>('.fx-rev .fx-rev-eclat')];
+    expect(eclats.map((e) => e.className)).toEqual(
+      [1, 2, 3, 4, 5, 6].map((n) => `fx-rev-eclat fx-rev-eclat--${String(n)}`),
+    );
+    for (const eclat of eclats) {
+      expect(eclat.style.left).toBe('');
+      expect(eclat.style.top).toBe('');
+    }
 
     toucher();
     expect(screen.getByText('Rare')).toBeVisible();
@@ -293,6 +329,7 @@ describe('révélation, une carte à la fois', () => {
     expect(document.querySelector('.fx-rev-scene--mythique .fx-rev-voile')).not.toBeNull();
     expect(document.querySelectorAll('.fx-rev-braise')).toHaveLength(8);
     expect(document.querySelector('.fx-rev--mythique .fx-rev-rayons')).not.toBeNull();
+    expect(document.querySelector('.fx-rev-cerne--mythique .fx-rev-filet')).not.toBeNull();
   });
 
   describe('images demandées d’avance', () => {

@@ -8913,16 +8913,18 @@ html:has(.fond-ecran) {
   animation: rev-apparait 0.4s ease 0.25s both;
 }
 
+/* Les couleurs des raretés viennent du thème : claires sur un fond sombre, soutenues sur un
+   fond clair. */
 .revelation__rarete[data-palier='peu-commune'] {
-  color: rgb(223 231 247);
+  color: var(--rarete-peu-commune);
 }
 
 .revelation__rarete[data-palier='rare'] {
-  color: rgb(242 193 78);
+  color: var(--rarete-rare);
 }
 
 .revelation__rarete[data-palier='mythique'] {
-  color: rgb(255 154 92);
+  color: var(--rarete-mythique);
 }
 
 .revelation__position {
@@ -8976,7 +8978,8 @@ html:has(.fond-ecran) {
 .revelation__carte {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  /* Au-dessus de tout : des effets (0), de la pile restante (1) et du filet de rareté (2). */
+  z-index: 3;
   display: block;
   width: 100%;
   min-height: 0;
@@ -9109,11 +9112,22 @@ html:has(.fond-ecran) {
   border-radius: 999px;
 }
 
+/* « Face 1 sur 2 » : une pastille opaque, comme le compte de la pile. Les rayons et le voile
+   d'une rare ou d'une mythique passent derrière elle sans gêner sa lecture. */
+.revelation__faces small {
+  padding: 0.1rem 0.6rem;
+  color: var(--texte);
+  background: color-mix(in srgb, var(--fond) 84%, var(--texte));
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.75rem;
+}
+
 /* Les cartes encore face cachée : un bouton, lui aussi, qui retourne la suivante. Sur un écran
-   étroit, la pile dépasse derrière la carte, en haut à droite (la carte est au-dessus d'elle,
-   les effets de rareté en dessous : rien n'est posé sur un dos). Elle est décalée par sa
-   position, pas par `transform` : l'enfoncement des boutons (`button:active`) le remplacerait,
-   et la pile sauterait sous le doigt. */
+   étroit, la pile dépasse derrière la carte, en haut à droite : la carte est au-dessus d'elle,
+   les halos, les rayons et les éclats en dessous ; seul le filet de rareté, au ras de la carte,
+   passe devant ses dos (`.fx-rev-cerne`). Elle est décalée par sa position, pas par
+   `transform` : l'enfoncement des boutons (`button:active`) le remplacerait, et la pile
+   sauterait sous le doigt. */
 .revelation__reste {
   position: absolute;
   inset: -3.8cqi -3.8cqi 3.8cqi 3.8cqi;
@@ -9513,6 +9527,40 @@ html:has(.fond-ecran) {
   }
 }
 
+/* Le filet seul (sans la lueur du halo), au même rythme que lui. */
+@keyframes rev-filet-argent {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1.5px var(--filet-peu-commune);
+  }
+
+  50% {
+    box-shadow: 0 0 0 2px var(--filet-peu-commune-vif);
+  }
+}
+
+@keyframes rev-filet-or {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(242 193 78);
+  }
+
+  50% {
+    box-shadow: 0 0 0 2px rgb(255 217 120);
+  }
+}
+
+@keyframes rev-filet-mythique {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(255 122 60);
+  }
+
+  50% {
+    box-shadow: 0 0 0 3px rgb(255 176 112);
+  }
+}
+
 /* Les effets autour de la carte : jamais sur elle (le bouton de la carte est au-dessus). */
 .fx-rev {
   position: absolute;
@@ -9551,6 +9599,47 @@ html:has(.fond-ecran) {
   border: 2px solid rgb(223 231 247);
   border-radius: 1rem;
   animation: rev-onde 0.9s ease-out 0.3s both;
+}
+
+/* Le cerne de la carte révélée en grand : le filet de sa rareté et le liseré d'une brillante,
+   au ras de la carte, dans une couche placée entre la pile restante et la carte. Le filet fait
+   ainsi le tour de la carte, pile comprise, sans jamais toucher l'image de la carte ; le halo
+   diffus, lui, reste derrière la pile (`.fx-rev-halo`). Il apparaît une fois la carte posée. */
+.fx-rev-cerne {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.fx-rev-cerne > * {
+  position: absolute;
+}
+
+.fx-rev-cerne > .fx-rev-arc {
+  animation-delay: 0.7s;
+}
+
+.fx-rev-filet {
+  inset: 0;
+  /* Par-dessus le liseré d'une brillante, comme le halo. */
+  z-index: 1;
+  border-radius: 4.5% / 3.2%;
+  animation:
+    rev-apparait 0.4s ease 0.7s both,
+    rev-filet-argent 2.4s ease-in-out 0.3s infinite;
+}
+
+.fx-rev-cerne--rare .fx-rev-filet {
+  animation:
+    rev-apparait 0.4s ease 0.7s both,
+    rev-filet-or 2.4s ease-in-out 0.3s infinite;
+}
+
+.fx-rev-cerne--mythique .fx-rev-filet {
+  animation:
+    rev-apparait 0.4s ease 0.7s both,
+    rev-filet-mythique 2s ease-in-out 0.3s infinite;
 }
 
 /* Les rayons, derrière la carte : un cône de lumière qui tourne, fondu vers l'extérieur. */
@@ -9603,9 +9692,109 @@ html:has(.fond-ecran) {
   z-index: 3;
   font-size: max(0.9rem, 6cqi);
   line-height: 1;
-  color: rgb(255 244 194);
-  text-shadow: 0 0 6px rgb(255 227 138);
+  /* Clairs sur un fond sombre, dorés sur un fond clair (où des éclats clairs ne se voient pas). */
+  color: var(--eclat);
+  text-shadow: 0 0 6px var(--eclat-lueur);
   animation: rev-scintille 1.8s ease-in-out infinite;
+}
+
+/* La place des éclats d'une carte révélée en grand : là où l'écran est libre, jamais sur un
+   texte ni hors de l'écran. Sur un écran étroit, la carte va presque d'un bord à l'autre : trois
+   éclats, dans la bande au-dessus d'elle, à gauche du compte des cartes restantes (`--libre` :
+   la largeur de cette bande) et au-dessus de la pile. */
+.fx-rev-eclat--1,
+.fx-rev-eclat--2,
+.fx-rev-eclat--3 {
+  --libre: max(0px, 100% - 12rem);
+}
+
+.fx-rev-eclat--1 {
+  top: -13.5%;
+  left: calc(var(--libre) * 0.04);
+}
+
+.fx-rev-eclat--2 {
+  top: -11.5%;
+  left: calc(var(--libre) * 0.5);
+}
+
+.fx-rev-eclat--3 {
+  top: -13%;
+  left: var(--libre);
+}
+
+.fx-rev-eclat--4,
+.fx-rev-eclat--5,
+.fx-rev-eclat--6 {
+  display: none;
+}
+
+/* Écran large : six éclats, de part et d'autre de la carte (« Voir l'autre face » est à
+   mi-hauteur à gauche, la pile restante plus loin à droite). */
+@media (min-width: 48rem) and (min-height: 32.0625rem) and (min-aspect-ratio: 5 / 4) {
+  .fx-rev-eclat--4,
+  .fx-rev-eclat--5,
+  .fx-rev-eclat--6 {
+    display: block;
+  }
+
+  .fx-rev-eclat--1 {
+    top: 8%;
+    left: -16%;
+  }
+
+  .fx-rev-eclat--2 {
+    top: 20%;
+    left: 108%;
+  }
+
+  .fx-rev-eclat--3 {
+    top: 70%;
+    left: -13%;
+  }
+
+  .fx-rev-eclat--4 {
+    top: 82%;
+    left: 109%;
+  }
+
+  .fx-rev-eclat--5 {
+    top: 31%;
+    left: -10%;
+  }
+
+  .fx-rev-eclat--6 {
+    top: 52%;
+    left: 105%;
+  }
+}
+
+/* Téléphone couché : quatre éclats, de part et d'autre de la carte, hors de la pile qui dépasse
+   à droite et du bouton « Voir l'autre face », à mi-hauteur à gauche. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .fx-rev-eclat--4 {
+    display: block;
+  }
+
+  .fx-rev-eclat--1 {
+    top: 8%;
+    left: -16%;
+  }
+
+  .fx-rev-eclat--2 {
+    top: 30%;
+    left: 111%;
+  }
+
+  .fx-rev-eclat--3 {
+    top: 78%;
+    left: -13%;
+  }
+
+  .fx-rev-eclat--4 {
+    top: 80%;
+    left: 110%;
+  }
 }
 
 /* Les effets de la scène, derrière la carte : voile, éclair, braises. */
@@ -9620,15 +9809,19 @@ html:has(.fond-ecran) {
   position: absolute;
 }
 
-/* Le voile d'une mythique assombrit tout l'écran derrière la carte, pas seulement la scène
-   (les rayons en dépassent) : son dégradé garde la taille de la scène. */
+/* Le voile d'une mythique assombrit la scène derrière la carte, et elle seule : aucun texte
+   n'est dans la scène (l'en-tête, le badge, le libellé, l'aide et la mention sont autour), ils
+   gardent donc leur contraste, en thème clair comme en thème sombre. Il se fond en ovale vers
+   ses bords, pour ne dessiner ni bande ni rectangle, et sur un écran large il reste autour de
+   la carte (deux fois et demie sa largeur) au lieu d'aller d'un bord à l'autre. */
 .fx-rev-voile {
-  inset: -100vmax;
+  inset: 0 max(0px, 50% - 78cqh);
   background: radial-gradient(
     circle calc(max(50cqw, 50cqh) * 1.1) at 50% 50%,
     rgb(120 30 10 / 55%),
     rgb(0 0 0 / 75%) 70%
   );
+  mask-image: radial-gradient(ellipse closest-side at 50% 50%, rgb(0 0 0) 45%, transparent);
   animation: rev-apparait 0.5s ease 0.25s both;
 }
 
@@ -10140,9 +10333,22 @@ html:has(.fond-ecran) {
 
 /* Les effets apparaissent en fondu et restent immobiles. */
 .scelle--fondu .fx-rev > *,
+.scelle--fondu .fx-rev-cerne > *,
 .scelle--fondu .fx-rev-arc > span,
 .scelle--fondu .fx-rev-scene > * {
   animation: rev-apparait 0.5s ease both;
+}
+
+.scelle--fondu .fx-rev-filet {
+  box-shadow: 0 0 0 2px var(--filet-peu-commune);
+}
+
+.scelle--fondu .fx-rev-cerne--rare .fx-rev-filet {
+  box-shadow: 0 0 0 2px rgb(242 193 78);
+}
+
+.scelle--fondu .fx-rev-cerne--mythique .fx-rev-filet {
+  box-shadow: 0 0 0 2px rgb(255 122 60);
 }
 
 .scelle--fondu .fx-rev-halo {

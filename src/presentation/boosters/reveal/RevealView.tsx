@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CardBackFace, FaceDownPile } from '../FaceDownPile';
 import { CardFace } from './CardFace';
 import { usePreloadedImage } from './preload-image';
-import { RarityBackdrop, RarityFrame } from './RarityEffects';
+import { RarityBackdrop, RarityFrame, RarityRing } from './RarityEffects';
 import {
   cardSides,
   rarityLabel,
@@ -17,11 +17,14 @@ import { ignoreKeyRepeat, useTapGuard } from './tap-guard';
  * La révélation d'un booster, une carte à la fois et en grand, dans l'ordre de révélation (la
  * rare ou la mythique en dernier). La première carte est déjà retournée à l'arrivée : c'est le
  * toucher de la pile qui l'a demandée. Ensuite, chaque toucher (ou Entrée) retourne la carte
- * suivante : elle arrive avec le dos de l'ouverture et se retourne aussitôt. Les cartes encore
- * face cachée restent en vue, en pile (derrière la carte sur un écran étroit, à côté sur un
- * écran large), avec leur compte ; toucher la pile retourne aussi la suivante. Les effets de
- * rareté sont autour de la carte ou derrière elle, jamais sur elle. Une carte recto verso se
- * retourne avec « Voir l'autre face », autant de fois qu'on veut.
+ * suivante : elle arrive avec le dos de l'ouverture et se retourne aussitôt. Un appui trop
+ * rapproché du précédent (double clic, double toucher, touche maintenue) est ignoré : aucune
+ * carte n'est passée sans avoir été vue (`tap-guard`). Les cartes encore face cachée restent en
+ * vue, en pile (derrière la carte sur un écran étroit, à côté sur un écran large), avec leur
+ * compte ; toucher la pile retourne aussi la suivante. Les effets de rareté sont autour de la
+ * carte ou derrière elle, jamais sur elle : halo, rayons et éclats derrière la pile restante,
+ * le filet de rareté entre la pile et la carte. Une carte recto verso se retourne avec « Voir
+ * l'autre face », autant de fois qu'on veut.
  */
 
 export function RevealView({
@@ -157,6 +160,8 @@ export function RevealView({
               </span>
             </button>
           )}
+          {/* Le filet de rareté : devant la pile restante, sous la carte (voir la feuille de style). */}
+          <RarityRing key={`cerne-${item.key}`} rarity={item.rarity} />
         </div>
       </div>
       <div className="revelation__pied">
