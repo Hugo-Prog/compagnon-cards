@@ -144,21 +144,81 @@ export function collectorLabel(
     : `${card.set.toUpperCase()} ${card.collectorNumber}`;
 }
 
+/** Ce qu'il faut d'une face pour la nommer, et pour savoir si sa fiche est traduite. */
+type NamedFace = Pick<CardFace, 'name' | 'printedName' | 'oracleText' | 'printedText'>;
+
+/** Ce qu'il faut d'une carte, ou d'une de ses faces, pour la nommer. */
+type Named = Pick<Card, 'name' | 'printedName'> & {
+  flavorName?: string | undefined;
+  faces?: readonly NamedFace[] | undefined;
+};
+
+/**
+ * Le nom imprimé de chaque face, s'il est fiable (sinon `undefined` : la face garde son nom de
+ * référence). Deux formes de fiches françaises portent, sur une face, un nom imprimé qui n'en
+ * est pas un (8 cartes à aventure d'une même extension le 23 décembre 2026) :
+ *
+ * - la fiche est à moitié traduite : la face a un texte de règles de référence et aucun texte
+ *   imprimé, alors qu'une autre face de la carte en a un. Ce qu'elle porte comme nom est une
+ *   ligne de mots-clés (« Vol, célérité ») ou le nom de l'autre face ;
+ * - le nom imprimé de la face est le nom de référence d'une autre face de la carte.
+ *
+ * Une carte dont aucune face n'a de texte imprimé n'est pas « à moitié traduite » : son texte
+ * n'a jamais été saisi (5 fiches d'un coffret de 2005), et le nom français de sa face avant est
+ * le bon. Elle le garde.
+ */
+function facePrintedNames(faces: readonly NamedFace[]): (string | undefined)[] {
+  const hasPrintedText = (face: NamedFace) => (face.printedText ?? '') !== '';
+  return faces.map((face) => {
+    const others = faces.filter((other) => other !== face);
+    const leftUntranslated =
+      (face.oracleText ?? '') !== '' && !hasPrintedText(face) && others.some(hasPrintedText);
+    const namedAfterAnother =
+      face.printedName !== face.name && others.some((other) => other.name === face.printedName);
+    return leftUntranslated || namedAfterAnother ? undefined : face.printedName;
+  });
+}
+
+/**
+ * Le nom imprimé de la carte, dans sa langue : celui de la fiche, sinon celui que composent les
+ * noms imprimés de ses faces (« Face avant // Face arrière », comme Scryfall écrit le nom de
+ * référence).
+ *
+ * Les fiches françaises de Scryfall ne portent aucun nom imprimé à la racine d'une carte à
+ * plusieurs faces (recto verso, aventure, partagée… : 755 fiches sur 755 dans les extensions
+ * chargées le 23 décembre 2026) : il est sur chaque face. Sans cette règle, ces cartes étaient
+ * titrées en anglais. Trois formes de fiches sont à part :
+ *
+ * - une face sans nom imprimé (la seconde moitié de 106 cartes à aventure ou « prepare », que
+ *   Scryfall n'a pas traduite) garde son nom de référence, pour que le titre reste entier ;
+ * - une face dont le nom imprimé n'est pas fiable aussi (voir `facePrintedNames`) ;
+ * - 16 cartes partagées des extensions chargées portent le titre entier sur chacune de leurs
+ *   moitiés (« Recto de test // Verso de test » deux fois) : il n'est écrit qu'une fois.
+ *
+ * Si aucune face n'a de nom imprimé fiable, la carte n'en a pas.
+ */
+export function printedNameOf(card: Named): string | undefined {
+  if (card.printedName !== undefined) return card.printedName;
+  const faces = card.faces ?? [];
+  const printed = facePrintedNames(faces);
+  const [first] = printed;
+  if (printed.every((name) => name === undefined)) return undefined;
+  if (first?.includes(' // ') === true && printed.every((name) => name === first)) return first;
+  return faces.map((face, index) => printed[index] ?? face.name).join(' // ');
+}
+
 /**
  * Nom à afficher : le nom de collection s'il existe (celui que le joueur lit en gros
- * sur sa carte), sinon le nom imprimé (français), sinon le nom de référence.
+ * sur sa carte), sinon le nom imprimé (français, voir `printedNameOf`), sinon le nom de
+ * référence. Vaut pour une carte comme pour une de ses faces.
  */
-export function displayName(
-  card: Pick<Card, 'name' | 'printedName'> & { flavorName?: string | undefined },
-): string {
-  return card.flavorName ?? card.printedName ?? card.name;
+export function displayName(card: Named): string {
+  return card.flavorName ?? printedNameOf(card) ?? card.name;
 }
 
 /** Nom de jeu (celui des règles), quand la carte affiche un nom de collection. */
-export function gameName(
-  card: Pick<Card, 'name' | 'printedName' | 'flavorName'>,
-): string | undefined {
-  return card.flavorName === undefined ? undefined : (card.printedName ?? card.name);
+export function gameName(card: Named): string | undefined {
+  return card.flavorName === undefined ? undefined : (printedNameOf(card) ?? card.name);
 }
 
 /**

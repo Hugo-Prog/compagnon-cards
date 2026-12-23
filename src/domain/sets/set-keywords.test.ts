@@ -67,6 +67,17 @@ describe('noms qui contiennent un mot-clé', () => {
     expect(contient(carte('Web Shooter', { printedName: 'Lance-toile de Spider-Man' }))).toBe(true);
   });
 
+  it('cherche aussi les noms imprimés des faces, quand la carte n’en a pas d’autre', () => {
+    const contient = keywordMatcher(['Araignée']);
+    const recto = carte('Test Day // Test Night', {
+      faces: [
+        { name: 'Test Day', printedName: 'Jour de l’araignée', typeLine: 'Creature' },
+        { name: 'Test Night', typeLine: 'Creature' },
+      ],
+    });
+    expect(contient(recto)).toBe(true);
+  });
+
   it('ne reconnaît rien sans mot-clé', () => {
     expect(keywordMatcher([])(carte('Spider-Man'))).toBe(false);
     expect(keywordMatcher(['  ', '—'])(carte('Spider-Man'))).toBe(false);

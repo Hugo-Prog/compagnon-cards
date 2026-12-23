@@ -389,6 +389,65 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     expect(tst()).toMatchObject({ status: 'error', errorMessage: CARDS_ERROR_MESSAGE });
   });
 
+  it('une extension sans carte s’ouvre vide, sans message d’erreur ni nouvel écran', async () => {
+    // Scryfall ne trouve rien (extension numérique, ou sans carte anglaise ni française).
+    const sansCache = magasin();
+    const premier = sansCache.store.getState().load('tst');
+    sansCache.reseau.resolve([]);
+    await premier;
+    expect(sansCache.tst()).toMatchObject({
+      status: 'ready',
+      cards: [],
+      source: 'network',
+      errorMessage: null,
+    });
+
+    // Avec des cartes sur l'appareil : elles restent, comme quand le réseau échoue.
+    const avecCache = magasin({ cards: [ancienne], fetchedAt: hier, format: 5 });
+    const second = avecCache.store.getState().load('tst');
+    await unInstant();
+    avecCache.reseau.resolve([]);
+    await second;
+    expect(avecCache.tst()).toEqual({
+      status: 'ready',
+      cards: [ancienne],
+      fetchedAt: hier,
+      source: 'stale-cache',
+      refreshing: false,
+      errorMessage: null,
+    });
+  });
+
+  it('des fiches que le catalogue n’a pas su lire font un chargement échoué, sans autre message', async () => {
+    // L'erreur du catalogue quand le schéma refuse chaque fiche reçue (nom et champ de
+    // `ScryfallError`, que la présentation ne connaît pas).
+    const illisible = Object.assign(new Error('Aucune des 4 fiches reçues n’est lisible'), {
+      name: 'ScryfallError',
+      kind: 'invalid-response',
+    });
+    const sansCache = magasin();
+    const premier = sansCache.store.getState().load('tst');
+    sansCache.reseau.reject(illisible);
+    await premier;
+    expect(sansCache.tst()).toMatchObject({
+      status: 'error',
+      cards: [],
+      errorMessage: CARDS_ERROR_MESSAGE,
+    });
+
+    const avecCache = magasin({ cards: [ancienne], fetchedAt: hier, format: 5 });
+    const second = avecCache.store.getState().load('tst');
+    await unInstant();
+    avecCache.reseau.reject(illisible);
+    await second;
+    expect(avecCache.tst()).toMatchObject({
+      status: 'ready',
+      cards: [ancienne],
+      source: 'stale-cache',
+      errorMessage: null,
+    });
+  });
+
   it('garde aussi les cartes montrées si le chargement plante après coup', async () => {
     const fin = differe<LoadSetCardsResult>();
     const load: LoadSetCards = (_code, options) => {

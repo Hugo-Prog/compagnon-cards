@@ -306,4 +306,19 @@ describe('fond tiré des cartes : galerie', () => {
     expect(keys(searchCards(cartes, 'arme'))).toEqual(['tst/2']);
     expect(keys(searchCards(cartes, '  '))).toHaveLength(3);
   });
+
+  it('cherche une carte à plusieurs faces par le nom français de ses faces', () => {
+    const cartes = [
+      carte(1, {
+        name: 'Test Day // Test Night',
+        faces: [
+          { name: 'Test Day', printedName: 'Jour de test', typeLine: 'Creature' },
+          { name: 'Test Night', printedName: 'Nuit de test', typeLine: 'Creature' },
+        ],
+      }),
+      carte(2, { name: 'Bear' }),
+    ];
+    expect(keys(searchCards(cartes, 'nuit de'))).toEqual(['tst/1']);
+    expect(keys(searchCards(cartes, 'test night'))).toEqual(['tst/1']);
+  });
 });

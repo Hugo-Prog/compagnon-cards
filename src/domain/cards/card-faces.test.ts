@@ -155,4 +155,16 @@ describe('faces d’une carte', () => {
       'Ours de test',
     );
   });
+
+  it('titre en français une carte à plusieurs faces dont seules les faces ont un nom imprimé', () => {
+    const carte = makeCard({
+      layout: 'transform',
+      name: 'Test Day // Test Night',
+      faces: [
+        { name: 'Test Day', printedName: 'Jour de test', typeLine: 'Creature' },
+        { name: 'Test Night', printedName: 'Nuit de test', typeLine: 'Creature' },
+      ],
+    });
+    expect(cardTitle(carte)).toBe('Jour de test // Nuit de test');
+  });
 });

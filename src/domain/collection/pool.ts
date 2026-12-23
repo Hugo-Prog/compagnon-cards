@@ -3,7 +3,7 @@
  * achetés…), en vrai ou, plus tard, simulées. Un lot ne garde que des identifiants de cartes
  * et des quantités : jamais de copie des données Scryfall, jamais de prix.
  */
-import { displayName, isToken, type Card } from '../cards/card';
+import { displayName, isToken, printedNameOf, type Card } from '../cards/card';
 import { compareCollectorNumbers } from '../cards/card-filters';
 import { normalizeText } from '../sets/select-sets';
 
@@ -262,7 +262,7 @@ export function searchByName(cards: readonly Card[], query: string, limit = 8): 
     .filter((c) =>
       [
         c.name,
-        c.printedName,
+        printedNameOf(c),
         c.flavorName,
         ...(c.faces ?? []).flatMap((f) => [f.name, f.printedName]),
       ].some((n) => n !== undefined && normalizeText(n).includes(wanted)),

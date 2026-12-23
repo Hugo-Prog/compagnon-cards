@@ -31,9 +31,10 @@ export interface BoosterSlot {
 
 /**
  * Une possibilité d'un emplacement : une carte tirée au hasard parmi celles qui remplissent
- * toutes les conditions données. Les variantes d'impression se décrivent par leurs attributs
- * (`printing`, `border`, `frameEffect`, `fullArt`) : l'appli fait elle-même le lien avec les
- * cartes chargées, sans qu'il faille connaître leurs numéros de collection.
+ * toutes les conditions données. Les variantes d'impression se décrivent d'abord par leurs
+ * attributs (`printing`, `border`, `frameEffect`, `fullArt`) : l'appli fait elle-même le lien
+ * avec les cartes chargées. Une plage de numéros (`collectorNumbers`) s'y ajoute là où aucun
+ * attribut gardé par l'appli ne distingue deux impressions.
  */
 export interface SlotOption {
   /** Poids relatif, strictement positif. */
@@ -81,9 +82,12 @@ export interface SlotOption {
    */
   fullArt?: boolean;
   /**
-   * Plage de numéros de collection admis (bornes comprises). Elle retient la part d'une
-   * feuille partagée entre plusieurs extensions ; pour écarter les variantes d'impression,
-   * `printing` suffit et ne demande aucun numéro.
+   * Plage de numéros de collection admis (bornes comprises), en plus des autres conditions.
+   * Elle sert quand aucun attribut gardé par l'appli ne distingue les impressions : la carte ne
+   * garde ni ses finitions ni ses marques de promotion, si bien qu'un double « surge foil »
+   * réservé aux Collector Boosters, des terrains de base d'un autre produit ou la part d'une
+   * feuille bonus sortie avec une autre extension ont les attributs d'une impression des Play
+   * Boosters. Chaque plage a sa source dans les `notes` du profil.
    */
   collectorNumbers?: { from: number; to: number };
 }

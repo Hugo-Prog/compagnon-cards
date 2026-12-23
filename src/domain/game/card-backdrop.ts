@@ -1,4 +1,4 @@
-import { artistOf, displayName, frontImages, isToken, type Card } from '../cards/card';
+import { artistOf, frontImages, isToken, printedNameOf, type Card } from '../cards/card';
 import { normalizeText } from '../sets/select-sets';
 import { rightsHolderOf } from './rights-holders';
 
@@ -323,7 +323,7 @@ export function searchCards(list: readonly Card[], query: string): Card[] {
   const wanted = normalizeText(query);
   if (wanted === '') return [...list];
   return list.filter((c) =>
-    [displayName(c), c.name, c.printedName, c.flavorName].some(
+    [c.name, printedNameOf(c), c.flavorName].some(
       (name) => name !== undefined && normalizeText(name).includes(wanted),
     ),
   );

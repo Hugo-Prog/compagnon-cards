@@ -4,7 +4,7 @@ import type { SetInfo } from '../../domain/sets/set-info';
 import type { CardCatalog } from '../ports/card-catalog';
 import type { CardStore } from '../ports/card-store';
 import type { Clock } from '../ports/clock';
-import { cacheFirst, type DataSource } from '../shared/cache-first';
+import { cacheFirst, DEFAULT_MAX_AGE_MS, type DataSource } from '../shared/cache-first';
 
 export interface LoadSetCardsResult {
   cards: Card[];
@@ -54,6 +54,20 @@ export interface LoadSetCardsDependencies {
  */
 export const CARDS_FORMAT = 8;
 
+/**
+ * L'extension revient sans aucune carte alors que l'appareil en garde : ce n'est pas une
+ * réponse à mettre à leur place. Une extension qui avait des cartes n'en a pas perdu la
+ * totalité ; c'est la réponse qui est en cause. La tenir pour un chargement échoué laisse en
+ * place les cartes de l'appareil, et fait redemander l'extension à la prochaine visite. Cette
+ * erreur ne sort pas du cas d'usage : il y a toujours des cartes à servir à sa place.
+ */
+class EmptySetError extends Error {
+  constructor(setCode: string) {
+    super(`Aucune carte reçue pour l'extension « ${setCode} », qui en a sur l'appareil`);
+    this.name = 'EmptySetError';
+  }
+}
+
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((code, i) => code === b[i]);
@@ -92,6 +106,19 @@ export type LoadSetCards = (
  * Un cache périmé est renouvelé en ligne, et le résultat attend ce téléchargement (plusieurs
  * requêtes à la suite pour une grosse extension). Les écrans qui ne font que montrer les cartes
  * donnent `onDeviceCards` : ils reçoivent d'abord les cartes de l'appareil, puis le résultat.
+ *
+ * Une extension revenue sans aucune carte ne remplace jamais les cartes de l'appareil
+ * (`EmptySetError`) : c'est un chargement échoué, elles restent servies (« stale-cache ») et
+ * leur cache n'est pas touché. Sans carte sur l'appareil, la liste vide est gardée comme une
+ * autre : c'est une extension que Scryfall dit sans carte anglaise ni française (93 des 1 070
+ * extensions de sa liste le 23 décembre 2026, numériques pour la plupart), et la redemander à
+ * chaque visite n'apprendrait rien. Le cas à craindre, des fiches reçues dont aucune n'est
+ * lisible, n'arrive pas ici en liste vide : le catalogue en fait une erreur.
+ *
+ * Une liste vide gardée n'est jamais un repli : passé ses 7 jours, si le chargement échoue
+ * (réseau, fiches illisibles), l'erreur remonte comme s'il n'y avait pas de cache. Un cache sans
+ * carte n'a rien à sauver, et le servir ferait passer un chargement échoué pour une extension
+ * vide.
  */
 export function createLoadSetCards({
   catalog,
@@ -134,14 +161,21 @@ export function createLoadSetCards({
         // Un cache d'un ancien format ou sans les bonus attendus est périmé :
         // il reste servi hors ligne.
         const complete = entry.format === CARDS_FORMAT && sameCodes(entry.bonusSets ?? [], bonus);
-        return Promise.resolve({
-          data: entry.cards,
-          fetchedAt: complete ? entry.fetchedAt : new Date(0),
-        });
+        const fetchedAt = complete ? entry.fetchedAt : new Date(0);
+        // Une liste vide n'est jamais un repli : périmée, elle est tenue pour absente. Si le
+        // chargement échoue, son erreur remonte ; s'il réussit, son résultat la remplace.
+        const fresh =
+          clock.now().getTime() - fetchedAt.getTime() < (maxAgeMs ?? DEFAULT_MAX_AGE_MS);
+        if (entry.cards.length === 0 && !fresh) return Promise.resolve(null);
+        return Promise.resolve({ data: entry.cards, fetchedAt });
       },
       write: ({ data, fetchedAt }) =>
         store.write(code, { cards: data, fetchedAt, bonusSets: bonus, format: CARDS_FORMAT }),
-      fetch: () => download(code, bonus),
+      fetch: async () => {
+        const cards = await download(code, bonus);
+        if (cards.length === 0 && entry && entry.cards.length > 0) throw new EmptySetError(code);
+        return cards;
+      },
       clock,
       ...(maxAgeMs === undefined ? {} : { maxAgeMs }),
     });

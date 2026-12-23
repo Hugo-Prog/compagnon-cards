@@ -62,11 +62,145 @@ describe('createLoadSetCards', () => {
 
   it('respecte une durée de cache personnalisée', async () => {
     const store = memoryStore({
-      tst: { cards: [], fetchedAt: new Date(maintenant.getTime() - 2 * JOUR) },
+      tst: {
+        cards: [makeCard({ id: 'en-cache' })],
+        fetchedAt: new Date(maintenant.getTime() - 2 * JOUR),
+        format: CARDS_FORMAT,
+      },
     });
     const catalog = { fetchSetCards: () => Promise.resolve([makeCard()]) };
     const result = await createLoadSetCards({ catalog, store, clock, maxAgeMs: JOUR })('tst');
     expect(result.source).toBe('network');
+  });
+
+  describe('extension revenue sans aucune carte', () => {
+    // Le catalogue rend une liste vide quand Scryfall ne trouve rien (extension numérique, ou
+    // sans impression anglaise ni française). Des fiches reçues et toutes refusées par le
+    // schéma sont une erreur du catalogue, pas une liste vide.
+    const vide = () => vi.fn(() => Promise.resolve<ReturnType<typeof makeCard>[]>([]));
+    const gardee = makeCard({ id: 'gardee' });
+    const ilYaHuitJours = new Date(maintenant.getTime() - 8 * JOUR);
+
+    it('sans carte sur l’appareil : la liste vide est gardée, et pas redemandée avant 7 jours', async () => {
+      const store = memoryStore();
+      const fetchSetCards = vide();
+      const charger = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+
+      await expect(charger('tst')).resolves.toMatchObject({ cards: [], source: 'network' });
+      expect(store.entries.tst).toMatchObject({ cards: [], format: CARDS_FORMAT });
+      // La prochaine visite ne redemande rien à Scryfall.
+      await expect(charger('tst')).resolves.toMatchObject({ cards: [], source: 'cache' });
+      expect(fetchSetCards).toHaveBeenCalledTimes(1);
+    });
+
+    it('ne remplace pas un cache périmé : ses cartes restent servies, avec leur vraie date', async () => {
+      const avant = { cards: [gardee], fetchedAt: ilYaHuitJours, format: CARDS_FORMAT };
+      const store = memoryStore({ tst: avant });
+      const result = await createLoadSetCards({
+        catalog: { fetchSetCards: vide() },
+        store,
+        clock,
+      })('tst');
+
+      expect(result).toEqual({ cards: [gardee], fetchedAt: ilYaHuitJours, source: 'stale-cache' });
+      expect(store.entries.tst).toBe(avant);
+    });
+
+    it('ne remplace pas non plus un cache d’un ancien format, qu’il dit ancien', async () => {
+      const avant = { cards: [gardee], fetchedAt: ilYaHuitJours, format: 5 };
+      const store = memoryStore({ tst: avant });
+      const onDeviceCards = vi.fn();
+      const result = await createLoadSetCards({
+        catalog: { fetchSetCards: vide() },
+        store,
+        clock,
+      })('tst', { onDeviceCards });
+
+      expect(onDeviceCards).toHaveBeenCalledWith({ cards: [gardee], fetchedAt: ilYaHuitJours });
+      expect(result).toMatchObject({ cards: [gardee], source: 'stale-cache', outdated: true });
+      expect(store.entries.tst).toBe(avant);
+    });
+
+    it('sans cache, l’erreur d’un catalogue qui n’a rien su lire remonte, et rien n’est écrit', async () => {
+      const store = memoryStore();
+      const illisible = new Error('aucune fiche lisible');
+      const charger = createLoadSetCards({
+        catalog: { fetchSetCards: () => Promise.reject(illisible) },
+        store,
+        clock,
+      });
+
+      await expect(charger('tst')).rejects.toBe(illisible);
+      expect(store.entries.tst).toBeUndefined();
+    });
+
+    it('redemande une liste vide de plus de 7 jours, et garde les cartes qui arrivent', async () => {
+      const store = memoryStore({
+        tst: { cards: [], fetchedAt: ilYaHuitJours, format: CARDS_FORMAT },
+      });
+      const fetchSetCards = vi.fn(() => Promise.resolve([gardee]));
+      const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst');
+
+      expect(fetchSetCards).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ cards: [gardee], source: 'network' });
+      expect(store.entries.tst?.cards).toEqual([gardee]);
+    });
+
+    it('une liste vide de plus de 7 jours qui revient vide est gardée à nouveau', async () => {
+      const store = memoryStore({
+        tst: { cards: [], fetchedAt: ilYaHuitJours, format: CARDS_FORMAT },
+      });
+      const result = await createLoadSetCards({
+        catalog: { fetchSetCards: vide() },
+        store,
+        clock,
+      })('tst');
+
+      expect(result).toEqual({ cards: [], fetchedAt: maintenant, source: 'network' });
+      expect(store.entries.tst?.fetchedAt).toEqual(maintenant);
+    });
+
+    it('une liste vide de plus de 7 jours ne cache pas un chargement échoué : l’erreur remonte', async () => {
+      // Des fiches devenues illisibles, ou le réseau en panne : servir la liste vide gardée
+      // montrerait une galerie vide, sans erreur, comme si l'extension n'avait pas de carte.
+      const avant = { cards: [], fetchedAt: ilYaHuitJours, format: CARDS_FORMAT };
+      const store = memoryStore({ tst: avant });
+      const illisible = new Error('aucune fiche lisible');
+      const fetchSetCards = vi.fn(() => Promise.reject(illisible));
+      const onDeviceCards = vi.fn();
+      const charger = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+
+      await expect(charger('tst', { onDeviceCards })).rejects.toBe(illisible);
+      expect(onDeviceCards).not.toHaveBeenCalled();
+      // La liste vide reste sur l'appareil telle quelle, et l'extension est redemandée.
+      expect(store.entries.tst).toBe(avant);
+      await expect(charger('tst')).rejects.toBe(illisible);
+      expect(fetchSetCards).toHaveBeenCalledTimes(2);
+    });
+
+    it('une liste vide d’un ancien format ne cache pas non plus l’échec, même récente', async () => {
+      const store = memoryStore({
+        tst: { cards: [], fetchedAt: new Date(maintenant.getTime() - JOUR), format: 7 },
+      });
+      const charger = createLoadSetCards({
+        catalog: { fetchSetCards: () => Promise.reject(new Error('hors ligne')) },
+        store,
+        clock,
+      });
+
+      await expect(charger('tst')).rejects.toThrow('hors ligne');
+    });
+
+    it('une liste vide de moins de 7 jours reste servie sans appel, même si le réseau est en panne', async () => {
+      const store = memoryStore({
+        tst: { cards: [], fetchedAt: new Date(maintenant.getTime() - JOUR), format: CARDS_FORMAT },
+      });
+      const fetchSetCards = vi.fn(() => Promise.reject(new Error('hors ligne')));
+      const charger = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+
+      await expect(charger('tst')).resolves.toMatchObject({ cards: [], source: 'cache' });
+      expect(fetchSetCards).not.toHaveBeenCalled();
+    });
   });
 
   const sets = [
@@ -121,7 +255,7 @@ describe('createLoadSetCards', () => {
   });
 
   it('sans liste des extensions, charge l’extension seule', async () => {
-    const fetchSetCards = vi.fn(() => Promise.resolve([]));
+    const fetchSetCards = vi.fn(() => Promise.resolve([makeCard()]));
     const load = createLoadSetCards({
       catalog: { fetchSetCards },
       store: memoryStore(),

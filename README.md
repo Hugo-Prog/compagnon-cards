@@ -11,7 +11,7 @@ Appli gratuite, en français, pour apprendre Magic et s'entraîner au format lim
 - constituer un deck gardé avec ses vraies cartes : liste à cocher rangée comme un lot trié par couleur, progression gardée hors ligne ;
 - les jetons restent dans le lot mais hors des decks ; un même deck ne se garde qu'une fois ;
 - fiche d'une carte d'un deck ou d'un lot : carte précédente et suivante, capacités expliquées ;
-- lexique des capacités (73 termes) dans les guides ;
+- lexique des capacités (74 termes) dans les guides ;
 - corrections de l'audit fonctionnel de la v0.3.0.
 
 La 0.4.0-beta.2 (22 décembre 2026) est un correctif de la beta.1 : l'appli lit les nouvelles images WebP de Scryfall, qui retire ses anciennes images JPEG après le 1er janvier 2027, et respecte les limites de débit de son API. Les cartes sont rechargées à la première ouverture de chaque extension, et les extensions gardées hors ligne retéléchargent alors leurs images toutes seules ; une mise à jour de l'appli s'applique désormais dès la visite en cours. Détail dans `docs/versions/v0.4.0-beta.2.md`.

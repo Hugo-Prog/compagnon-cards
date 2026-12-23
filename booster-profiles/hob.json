@@ -2,23 +2,37 @@
   "set": "hob",
   "version": 1,
   "source": "https://magic.wizards.com/en/news/feature/collecting-the-hobbit",
-  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté ; le Box Topper de la boîte n'est pas dans le booster. Les Play Boosters ne contiennent que des cartes HOB. Impressions : chaque groupe « de base » ne prend que l'impression principale de chaque carte (printing « main », le plus petit numéro de collection de la carte dans HOB, calculé par l'appli). Les variantes des Play Boosters sont reconnues à leur effet de cadre, lu sur les fiches anglaises de Scryfall (relevé le 23 décembre 2026), où elles sont toutes sans bordure : frameEffect « showcase » pour le cadre Dragon hoard (6 peu communes, 11 rares, 8 mythiques) ; « inverted » pour les cartes scene (2 communes, 4 peu communes, 9 rares) et pour le cadre book cover (4 rares, 6 mythiques), que rien ne distingue. Une rare qui a une variante ne sort donc pas deux fois plus souvent qu'une autre : dans l'emplacement rare, sa version de base sort à 1,56 % comme toute rare de base, et sa variante en plus (Dragon hoard : 0,21 %). Communes : 7 emplacements ; communes de base 92,2 %, les 2 communes scene 7,8 % (publié) ; quand elles, ou leurs versions de base, sont déjà sorties, l'emplacement tire une commune de base, pour ne pas sortir deux fois la même carte. Peu communes : de base 83,6 % (déduit), Dragon hoard 10,9 % et scene 5,5 % (publiés). Rare ou mythique : de base 82,9 et 11,1 %, rares Dragon hoard 2,3 % (publiés) ; mythiques Dragon hoard 0,84 % (estimé) ; rares « inverted » 2,22 % (scene 1,8 % publié + book cover 0,42 % estimé) ; mythiques « inverted » 0,63 % (book cover, estimé). Joker et carte brillante : taux de base publiés (le taux de commune du joker, 74,17 %, est repris tel que publié) ; toutes les variantes y sont « less than 1% » : le reste à 100 % (joker 2,33 %, brillante 2,8 %) va pour moitié au groupe « showcase » (25 cartes Dragon hoard) et pour moitié au groupe « inverted » (15 scene et 10 book cover). Taux « less than 1% » : chaque emplacement donne aux familles non chiffrées le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (rare ou mythique : 1,9 %, soit 0,42 + 0,84 + 0,63). Terrain : taux publiés, brillant compris ; terrains de base Middle-earth journey = illustration intégrale. Ce qui reste approché : (1) scene et book cover partagent le groupe « inverted » et y sont tirées au même taux ; dans l'emplacement rare, une rare scene sort donc moins que publié et une rare book cover plus qu'estimé. (2) Scryfall ne marque aucune carte de HOB « dans les boosters » : les doubles « surge foil » des cadres Dragon hoard et book cover, réservés aux Collector Boosters, ont le même cadre que leur carte et sortent avec elle. Pour Dragon hoard cela ne change aucun taux (chaque carte a son double) ; pour book cover, cela double son poids face aux cartes scene dans le groupe des rares « inverted » (rares scene : environ 1,2 % au lieu de 1,8 % ; rares book cover : environ 1,0 % au lieu de 0,42 %). (3) Les autres impressions réservées (illustration étendue, Smaug the Magnificent gleaming gold, promo de Bundle) n'ont aucun de ces deux cadres : elles ne sortent plus. Les terrains de base saisonniers à illustration intégrale (Bundles) sortent avec les terrains journey.",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté ; le Box Topper de la boîte n'est pas dans le booster. Les Play Boosters ne contiennent que des cartes HOB. Impressions : chaque groupe « de base » ne prend que l'impression principale de chaque carte (printing « main », le plus petit numéro de collection de la carte dans HOB, calculé par l'appli) ; une rare qui a une variante ne sort donc pas deux fois plus souvent qu'une autre. Plages de numéros (collectorNumbers) : Scryfall ne marque aucune carte de HOB « dans les boosters » (relevé le 23 décembre 2026) et plusieurs impressions réservées à d'autres produits ont exactement les attributs d'une impression des Play Boosters : les doubles « surge foil » des cadres Dragon hoard et book cover, et les terrains de base saisonniers, à illustration intégrale comme les terrains Middle-earth journey. Chaque famille est donc bornée par ses numéros de collection, lus dans les légendes des images de l'article (« 0217_MTGHOB_Hoard » : numéro 217, cadre Dragon hoard), recoupés avec le nombre de cartes que l'article annonce pour la famille et avec les fiches anglaises de Scryfall, où chaque plage est une suite de fiches de mêmes attributs aux raretés annoncées. Dans les Play Boosters : scene 199 à 213 (légendes 0202 et 0205 « ScnBstr » ; « 2 common, 4 uncommon, and 9 rare scene cards ») ; Dragon hoard 214 à 238 (légendes 0217, 0226, 0229 et 0237 « Hoard » ; « 6 uncommon, 11 rare, and 8 mythic rare ») ; book cover 239 à 248 (légendes 0242, 0246 et 0247 « BkCover » ; « 4 rare and 6 mythic rare ») ; terrains de base Middle-earth journey 194 à 198 (légendes 0194 à 0198 « JrnyLand »). Hors de ces plages, donc jamais tirés : la mythique gleaming gold (249, légende « Headline », Collector Boosters) ; les doubles surge foil (250 à 284 : « Surge foil Dragon hoard frame cards appear only in Collector Boosters », de même pour book cover) ; l'illustration étendue (285 à 312, légendes 0290 et 0312 « ExtRM », Collector Boosters) ; les terrains de base saisonniers (313 à 320, légendes 0313 à 0316 « HbbtLand » : « only available in Prerelease Packs, Bundles, and Gift Bundles ») ; la promo de Bundle (321). Les attributs (frameEffect « showcase » pour Dragon hoard, « inverted » pour scene et book cover, toutes sans bordure) restent écrits à côté des plages : ils disent ce qu'est la famille. Soixantième commune : l'article compte « 60 common » dans l'extension principale et, à part, « 5 common dual lands » ; les fiches comptent 59 communes hors terrains et 6 terrains communs non de base, dont 5 bicolores (182, 183, 185, 186 et 188). Le sixième, le numéro 184, est donc la soixantième commune : il sort avec les communes de base (1/60 de leur taux), pas de l'emplacement Terrain. C'est une déduction par les nombres : l'article ne nomme pas la carte. Communes : 7 emplacements ; communes de base 92,2 % (déduit), les 2 communes scene 7,8 % (publié) ; quand elles, ou leurs versions de base, sont déjà sorties, l'emplacement tire une commune de base, pour ne pas sortir deux fois la même carte. Peu communes : de base 83,6 % (déduit), Dragon hoard 10,9 % et scene 5,5 % (publiés). Rare ou mythique : de base 82,9 et 11,1 %, rares scene 1,8 %, rares Dragon hoard 2,3 % (publiés) ; les trois groupes « less than 1% » se partagent le reste à 100 % (1,9 %, arrondis compris) au prorata du nombre de cartes : mythiques Dragon hoard 0,84 %, rares book cover 0,42 %, mythiques book cover 0,63 % (estimés). Joker et carte brillante : taux de base publiés (le taux de commune du joker, 74,17 %, est repris tel que publié) ; toutes les variantes y sont « less than 1% » : le reste à 100 % (joker 2,33 %, brillante 2,8 %) est réparti au prorata du nombre de cartes entre Dragon hoard (25 cartes), scene (15) et book cover (10). Terrain : taux publiés, brillant compris ; « common dual land » = les 5 terrains bicolores communs ; « default frame basic land » = terrains de base sans illustration intégrale (189 à 193) ; « Middle-earth journey basic land » = 194 à 198. Ce qui reste approché : les taux « less than 1% », estimés au prorata ; la soixantième commune, déduite ; et la répartition entre cartes d'un même groupe, supposée égale.",
   "slots": [
     {
       "label": "Communes",
       "count": 7,
       "options": [
         {
-          "weight": 92.2,
+          "weight": 90.6633,
           "rarity": ["common"],
           "filter": "nonland",
           "printing": "main"
         },
         {
+          "weight": 1.5367,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 184,
+            "to": 184
+          }
+        },
+        {
           "weight": 7.8,
           "rarity": ["common"],
           "printing": "variant",
-          "frameEffect": "inverted"
+          "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 199,
+            "to": 213
+          }
         }
       ]
     },
@@ -35,13 +49,21 @@
           "weight": 10.9,
           "rarity": ["uncommon"],
           "printing": "variant",
-          "frameEffect": "showcase"
+          "frameEffect": "showcase",
+          "collectorNumbers": {
+            "from": 214,
+            "to": 238
+          }
         },
         {
           "weight": 5.5,
           "rarity": ["uncommon"],
           "printing": "variant",
-          "frameEffect": "inverted"
+          "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 199,
+            "to": 213
+          }
         }
       ]
     },
@@ -50,10 +72,20 @@
       "count": 1,
       "options": [
         {
-          "weight": 74.17,
+          "weight": 72.9338,
           "rarity": ["common"],
           "filter": "nonland",
           "printing": "main"
+        },
+        {
+          "weight": 1.2362,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 184,
+            "to": 184
+          }
         },
         {
           "weight": 3.9,
@@ -74,13 +106,31 @@
           "weight": 1.165,
           "rarity": ["uncommon", "rare", "mythic"],
           "printing": "variant",
-          "frameEffect": "showcase"
+          "frameEffect": "showcase",
+          "collectorNumbers": {
+            "from": 214,
+            "to": 238
+          }
         },
         {
-          "weight": 1.165,
-          "rarity": ["common", "uncommon", "rare", "mythic"],
+          "weight": 0.699,
+          "rarity": ["common", "uncommon", "rare"],
           "printing": "variant",
-          "frameEffect": "inverted"
+          "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 199,
+            "to": 213
+          }
+        },
+        {
+          "weight": 0.466,
+          "rarity": ["rare", "mythic"],
+          "printing": "variant",
+          "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 239,
+            "to": 248
+          }
         }
       ]
     },
@@ -102,25 +152,51 @@
           "weight": 2.3,
           "rarity": ["rare"],
           "printing": "variant",
-          "frameEffect": "showcase"
+          "frameEffect": "showcase",
+          "collectorNumbers": {
+            "from": 214,
+            "to": 238
+          }
         },
         {
           "weight": 0.84,
           "rarity": ["mythic"],
           "printing": "variant",
-          "frameEffect": "showcase"
+          "frameEffect": "showcase",
+          "collectorNumbers": {
+            "from": 214,
+            "to": 238
+          }
         },
         {
-          "weight": 2.22,
+          "weight": 1.8,
           "rarity": ["rare"],
           "printing": "variant",
-          "frameEffect": "inverted"
+          "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 199,
+            "to": 213
+          }
+        },
+        {
+          "weight": 0.42,
+          "rarity": ["rare"],
+          "printing": "variant",
+          "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 239,
+            "to": 248
+          }
         },
         {
           "weight": 0.63,
           "rarity": ["mythic"],
           "printing": "variant",
-          "frameEffect": "inverted"
+          "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 239,
+            "to": 248
+          }
         }
       ]
     },
@@ -129,10 +205,21 @@
       "count": 1,
       "options": [
         {
-          "weight": 59.8,
+          "weight": 58.8033,
           "rarity": ["common"],
           "filter": "nonland",
           "printing": "main",
+          "foil": true
+        },
+        {
+          "weight": 0.9967,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 184,
+            "to": 184
+          },
           "foil": true
         },
         {
@@ -158,13 +245,32 @@
           "rarity": ["uncommon", "rare", "mythic"],
           "printing": "variant",
           "frameEffect": "showcase",
+          "collectorNumbers": {
+            "from": 214,
+            "to": 238
+          },
           "foil": true
         },
         {
-          "weight": 1.4,
-          "rarity": ["common", "uncommon", "rare", "mythic"],
+          "weight": 0.84,
+          "rarity": ["common", "uncommon", "rare"],
           "printing": "variant",
           "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 199,
+            "to": 213
+          },
+          "foil": true
+        },
+        {
+          "weight": 0.56,
+          "rarity": ["rare", "mythic"],
+          "printing": "variant",
+          "frameEffect": "inverted",
+          "collectorNumbers": {
+            "from": 239,
+            "to": 248
+          },
           "foil": true
         }
       ]
@@ -174,16 +280,45 @@
       "count": 1,
       "options": [
         {
-          "weight": 40,
-          "rarity": ["common"],
-          "filter": "nonbasic-land",
-          "printing": "main"
-        },
-        {
-          "weight": 10,
+          "weight": 16,
           "rarity": ["common"],
           "filter": "nonbasic-land",
           "printing": "main",
+          "collectorNumbers": {
+            "from": 182,
+            "to": 183
+          }
+        },
+        {
+          "weight": 24,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 185,
+            "to": 188
+          }
+        },
+        {
+          "weight": 4,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 182,
+            "to": 183
+          },
+          "foil": true
+        },
+        {
+          "weight": 6,
+          "rarity": ["common"],
+          "filter": "nonbasic-land",
+          "printing": "main",
+          "collectorNumbers": {
+            "from": 185,
+            "to": 188
+          },
           "foil": true
         },
         {
@@ -200,12 +335,20 @@
         {
           "weight": 13.3,
           "filter": "basic-land",
-          "fullArt": true
+          "fullArt": true,
+          "collectorNumbers": {
+            "from": 194,
+            "to": 198
+          }
         },
         {
           "weight": 3.3,
           "filter": "basic-land",
           "fullArt": true,
+          "collectorNumbers": {
+            "from": 194,
+            "to": 198
+          },
           "foil": true
         }
       ]
