@@ -7184,8 +7184,23 @@ html:has(.fond-ecran) {
   text-wrap: balance;
 }
 
+/* Le compte des cartes et, à côté, « Tout dévoiler » (`.scelle__tout`) : une seule ligne, de
+   la hauteur d'un bouton, qui fait aussi les marges. La pile garde ainsi toute sa place. */
+.pile__textes:has(.pile__bas) {
+  padding-bottom: 0;
+}
+
+.pile__bas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
 .pile__compte {
-  margin: 0.4rem 0 0;
+  margin: 0;
   font-size: 0.9rem;
   color: var(--texte-doux);
 }
@@ -7234,6 +7249,17 @@ html:has(.fond-ecran) {
     align-self: center;
     padding: 0 1rem;
     text-align: left;
+  }
+
+  /* Le compte s'aligne sur l'indication, à gauche ; « Tout dévoiler » passe dessous s'il manque
+     de place à côté, aligné lui aussi. */
+  .pile__bas {
+    justify-content: flex-start;
+    margin-top: 0.25rem;
+  }
+
+  .pile__bas .scelle__tout {
+    padding-left: 0;
   }
 }
 
@@ -8923,6 +8949,13 @@ html:has(.fond-ecran) {
   }
 }
 
+/* « Tout dévoiler » : le même bouton texte que « Résumé › », discret, sous la pile face cachée
+   puis sous la carte révélée, à côté du texte. Il mène droit au résumé du booster ; lui garde
+   un peu de marge, pour se toucher facilement. */
+.scelle__tout {
+  padding: 0 0.5rem;
+}
+
 .revelation {
   display: flex;
   flex: 1;
@@ -9136,12 +9169,36 @@ html:has(.fond-ecran) {
   border-radius: inherit;
 }
 
+/* Sa dernière ligne (`.revelation__bas`) a la hauteur d'un bouton : elle fait presque toute la
+   marge du bas. */
 .revelation__pied {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
   align-items: center;
-  padding: 0 1rem 0.5rem;
+  padding: 0 1rem 0.25rem;
+}
+
+/* L'indication et, à côté, « Tout dévoiler » (`.scelle__tout`) : une seule ligne, de la hauteur
+   d'un bouton ; sur un écran étroit, l'indication passe sur deux lignes. La ligne garde sa
+   hauteur devant la dernière carte, où le bouton n'est plus là : la carte ne change pas de
+   taille. */
+.revelation__bas {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+/* Sur deux lignes, l'indication reste à l'écart des points et de la mention. */
+.revelation__bas .revelation__aide {
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.revelation__bas .scelle__tout {
+  flex: none;
 }
 
 /* « Voir l'autre face » : sous la carte sur un écran étroit, à sa gauche sur un écran large. */
@@ -9305,6 +9362,25 @@ html:has(.fond-ecran) {
   .revelation__reste-compte {
     position: static;
   }
+
+  /* « Tout dévoiler » à droite de l'indication, hors de la ligne : le pied garde sa hauteur, et
+     la carte ses 72 % de l'écran. Le bouton est centré sur le pied, qui le contient en entier ;
+     son libellé descend à la hauteur de l'indication, sous les points (sa marge du haut). */
+  .revelation__pied {
+    padding-bottom: 0.5rem;
+  }
+
+  .revelation__bas {
+    min-height: 0;
+  }
+
+  .revelation__bas .scelle__tout {
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    padding-top: 0.7rem;
+    translate: 0 -50%;
+  }
 }
 
 /* Téléphone couché : la rareté à gauche, la carte au milieu, les points et l'aide à droite. */
@@ -9349,6 +9425,13 @@ html:has(.fond-ecran) {
 
   .revelation__rarete {
     font-size: 1.3rem;
+  }
+
+  /* « Tout dévoiler » sous l'indication : la colonne est étroite, et la hauteur ne manque pas. */
+  .revelation__bas {
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
   }
 
   .revelation__scene {

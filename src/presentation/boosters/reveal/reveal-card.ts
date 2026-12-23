@@ -52,6 +52,14 @@ export function revealAnnouncement(item: RevealCard, position: number, total: nu
   return `Carte ${String(position)} sur ${String(total)}. ${label} : ${revealName(item)}.`;
 }
 
+/**
+ * Ce que dit « Tout dévoiler » aux lecteurs d'écran, devant la pile comme pendant la
+ * révélation : son libellé, puis ce qu'il fait.
+ */
+export function revealAllName(count: number): string {
+  return `Tout dévoiler : voir les ${String(count)} cartes du booster d’un coup`;
+}
+
 /** Les cartes encore face cachée : « 9 cartes restantes », « 1 carte restante ». */
 export function remainingLabel(count: number): string {
   return count > 1 ? `${String(count)} cartes restantes` : `${String(count)} carte restante`;

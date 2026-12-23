@@ -35,7 +35,7 @@ async function passerEnThemeClair(page: Page) {
 /** Les textes de l'écran de révélation, ceux qui doivent rester lisibles quoi qu'il arrive. */
 const textes = (page: Page) => ({
   'le titre': page.locator('.scelle__titre'),
-  '« Résumé »': page.locator('.scelle__passer'),
+  '« Résumé »': page.locator('.scelle__entete .scelle__passer'),
   '« Simulation approximative »': page.locator('.scelle__simulation .badge-simulation'),
   'la place de la carte': page.locator('.revelation__position'),
   'l’aide': page.locator('.revelation__aide'),
@@ -192,7 +192,8 @@ async function verifierLesEclats(page: Page) {
       ...[
         '.scelle__retour',
         '.scelle__titre',
-        '.scelle__passer',
+        '.scelle__entete .scelle__passer',
+        '.scelle__tout',
         '.badge-simulation',
         '.revelation__rarete',
         '.revelation__position',

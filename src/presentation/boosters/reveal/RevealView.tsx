@@ -7,6 +7,7 @@ import {
   cardSides,
   rarityLabel,
   remainingLabel,
+  revealAllName,
   revealAnnouncement,
   revealName,
   type RevealCard,
@@ -24,17 +25,21 @@ import { ignoreKeyRepeat, useTapGuard } from './tap-guard';
  * compte ; toucher la pile retourne aussi la suivante. Les effets de rareté sont autour de la
  * carte ou derrière elle, jamais sur elle : halo, rayons et éclats derrière la pile restante,
  * le filet de rareté entre la pile et la carte. Une carte recto verso se retourne avec « Voir
- * l'autre face », autant de fois qu'on veut.
+ * l'autre face », autant de fois qu'on veut. Tant qu'il reste des cartes face cachée, « Tout
+ * dévoiler », sous la carte, à côté de l'indication, mène droit au résumé du booster.
  */
 
 export function RevealView({
   cards,
   onFinish,
+  onRevealAll,
   onAnnounce,
 }: {
   cards: readonly RevealCard[];
   /** Après la dernière carte : le résumé du booster. */
   onFinish: () => void;
+  /** « Tout dévoiler » : le résumé du booster, sans retourner les cartes restantes. */
+  onRevealAll: () => void;
   /** Ce que la zone d'annonce doit lire (lecteurs d'écran). */
   onAnnounce: (message: string) => void;
 }) {
@@ -176,11 +181,31 @@ export function RevealView({
             />
           ))}
         </ol>
-        <p className="revelation__aide">
-          {last
-            ? 'Touche la carte pour voir le résumé du booster'
-            : 'Touche la carte pour passer à la suivante'}
-        </p>
+        {/* L'indication et, à côté, « Tout dévoiler ». Devant la dernière carte, il n'y a plus
+            rien à dévoiler : le bouton s'en va, sa ligne garde sa hauteur (la carte ne change pas
+            de taille en fin de booster). */}
+        <div className="revelation__bas">
+          <p className="revelation__aide">
+            {last
+              ? 'Touche la carte pour voir le résumé du booster'
+              : 'Touche la carte pour passer à la suivante'}
+          </p>
+          {!last && (
+            <button
+              type="button"
+              className="scelle__passer scelle__tout"
+              aria-label={revealAllName(total)}
+              onClick={() => {
+                // Comme la carte : un appui trop rapproché du précédent ne compte pas (le second
+                // appui d'un double appui sur « Revoir une à une » tomberait ici).
+                if (tapReady) onRevealAll();
+              }}
+              onKeyDown={ignoreKeyRepeat}
+            >
+              Tout dévoiler
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

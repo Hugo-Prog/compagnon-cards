@@ -107,6 +107,7 @@ async function mesurerPile(page: Page) {
       carte: '.pile__cartes',
       pile: '.pile__bouton',
       textes: '.pile__textes',
+      tout: '.scelle__tout',
       mention: '.scelle__mention',
     },
     ['pile'],
@@ -118,6 +119,9 @@ async function mesurerPile(page: Page) {
     ['pile', 'textes'],
     ['pile', 'mention'],
     ['textes', 'mention'],
+    // « Tout dévoiler », sous la pile : ni sur elle, ni sur la mention.
+    ['pile', 'tout'],
+    ['tout', 'mention'],
   ]);
   const carte = mesure.boites.carte;
   if (!carte) throw new Error('pile absente');
@@ -141,7 +145,7 @@ async function mesurerCarte(page: Page) {
     {
       entete: '.scelle__entete',
       titre: '.scelle__titre',
-      resume: '.scelle__passer',
+      resume: '.scelle__entete .scelle__passer',
       simulation: '.scelle__simulation',
       tete: '.revelation__tete',
       carte: '.revelation__carte',
@@ -150,6 +154,7 @@ async function mesurerCarte(page: Page) {
       compte: '.revelation__reste-compte',
       faces: '.revelation__faces',
       pied: '.revelation__pied',
+      tout: '.scelle__tout',
       mention: '.scelle__mention',
     },
     ['reste', 'dos'],
@@ -179,6 +184,11 @@ async function mesurerCarte(page: Page) {
     ['titre', 'resume'],
     ['resume', 'simulation'],
     ['pied', 'mention'],
+    // « Tout dévoiler », sous la carte (absent devant la dernière) : sur rien de tout cela.
+    ['tout', 'carte'],
+    ['tout', 'reste'],
+    ['tout', 'faces'],
+    ['tout', 'mention'],
   ]);
   const carte = mesure.boites.carte;
   if (!carte) throw new Error('carte absente');

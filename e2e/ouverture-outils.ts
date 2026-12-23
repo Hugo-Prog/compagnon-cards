@@ -44,6 +44,18 @@ export async function attendreLAppui(page: Page) {
   await expect(revelation(page)).toHaveAttribute('data-appui', 'pret');
 }
 
+/**
+ * Le résumé du booster est posé : ses boutons (« Revoir une à une », le booster suivant)
+ * répondent. L'appli ignore un appui trop rapproché de son arrivée : il est là où l'on vient de
+ * toucher « Tout dévoiler » ou la dernière carte.
+ */
+export async function attendreLeResume(page: Page) {
+  await expect(page.getByRole('region', { name: /^Les \d+ cartes du booster$/ })).toHaveAttribute(
+    'data-appui',
+    'pret',
+  );
+}
+
 /** Retourne la carte suivante, en touchant la carte révélée une fois qu'elle est posée. */
 export async function carteSuivante(page: Page) {
   await attendreLAppui(page);
@@ -66,6 +78,7 @@ export async function allerJusquA(page: Page, selecteur: string) {
     }
     if (booster === 6) break;
     await page.getByRole('button', { name: 'Résumé', exact: true }).click();
+    await attendreLeResume(page);
     await page.getByRole('button', { name: /^Booster \d sur 6$/ }).click();
     await expect(page.getByRole('button', { name: 'Ouvrir', exact: true })).toBeVisible();
   }

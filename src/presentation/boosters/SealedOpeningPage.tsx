@@ -59,8 +59,9 @@ import { useStartSealed } from './use-start-sealed';
  * doigt (un geste choisit l'effet) ou avec « Ouvrir » (l'effet prévu par le plan du scellé).
  * Après l'effet, ses cartes attendent face cachée, en une grande pile : la toucher retourne la
  * première, puis chaque toucher retourne la suivante, en grand ; le résumé du booster les montre
- * toutes, et mène au booster suivant. Après le dernier : le bilan du scellé. Le bouton en haut
- * à gauche ramène au lot, dont les cartes sont déjà rangées.
+ * toutes, et mène au booster suivant. « Tout dévoiler », sous la pile puis sous la carte, mène
+ * droit à ce résumé. Après le dernier booster : le bilan du scellé. Le bouton en haut à gauche
+ * ramène au lot, dont les cartes sont déjà rangées.
  */
 
 /**
@@ -381,6 +382,19 @@ function OpeningScreen({
     setAnnounce('Résumé du booster.');
   };
 
+  /**
+   * « Tout dévoiler », devant la pile ou pendant la révélation : le résumé du booster, avec
+   * toutes ses cartes, sans les retourner une à une. Rien n'est tiré au sort ni enregistré ici :
+   * les cartes viennent de la graine du lot, et le booster compte parmi les ouverts depuis la fin
+   * de son effet (`finishOpening`), exactement comme après la dernière carte.
+   */
+  const revealAll = () => {
+    if (phase.kind !== 'pret' && phase.kind !== 'revelation') return;
+    const total = boosterCards[phase.index]?.length ?? 0;
+    setPhase({ kind: 'resume', index: phase.index });
+    setAnnounce(`Les ${String(total)} cartes du booster sont dévoilées : résumé du booster.`);
+  };
+
   /** « Revoir une à une » : la révélation reprend à la première carte. */
   const reviewOneByOne = () => {
     if (phase.kind !== 'resume') return;
@@ -495,13 +509,20 @@ function OpeningScreen({
       />
     );
   } else if (phase.kind === 'pret') {
-    body = <PileScreen cards={boosterCards[phase.index] ?? []} onReveal={startReveal} />;
+    body = (
+      <PileScreen
+        cards={boosterCards[phase.index] ?? []}
+        onReveal={startReveal}
+        onRevealAll={revealAll}
+      />
+    );
   } else if (phase.kind === 'revelation') {
     body = (
       <RevealView
         key={`${String(phase.index)}-${String(phase.run)}`}
         cards={boosterCards[phase.index] ?? []}
         onFinish={showSummary}
+        onRevealAll={revealAll}
         onAnnounce={setAnnounce}
       />
     );

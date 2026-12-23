@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { attendreLAppui } from './ouverture-outils.ts';
+import { attendreLAppui, attendreLeResume } from './ouverture-outils.ts';
 import { DOS_SIMULE, EXTENSION, EXTENSION_SCELLEE, simulerScryfall } from './scryfall-simule.ts';
 
 /** Captures d'écran facultatives, pour montrer l'écran (dossier donné par la variable). */
@@ -40,12 +40,16 @@ async function ouvrirJusquALaPile(page: Page) {
   await expect(pile(page)).toBeVisible();
 }
 
-/** Ouvre le booster du milieu sans attendre la fin de l'effet, puis va à son résumé. */
+/**
+ * Ouvre le booster du milieu sans attendre la fin de l'effet, puis va à son résumé, dont les
+ * boutons répondent.
+ */
 async function ouvrirJusquAuResume(page: Page) {
   await ouvrirJusquALaPile(page);
   await pile(page).click();
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Raretés du booster' })).toBeVisible();
+  await attendreLeResume(page);
 }
 
 test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6 sachets', async ({
@@ -133,6 +137,7 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   const nombre = await page.locator('.resume__carte').count();
   expect(nombre).toBeGreaterThanOrEqual(12);
   await expect(page.getByRole('list', { name: 'Raretés du booster' })).toContainText('commune');
+  await attendreLeResume(page);
   await page.getByRole('button', { name: 'Booster 2 sur 6', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Booster 2 sur 6' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Sachet 2 sur 6' })).toBeVisible();
@@ -151,6 +156,7 @@ test('Scellé simulé : depuis Mes cartes, l’écran d’ouverture montre les 6
   await page.getByRole('button', { name: 'Passer', exact: true }).click();
   await pile(page).click();
   await page.getByRole('button', { name: 'Résumé', exact: true }).click();
+  await attendreLeResume(page);
   await page.getByRole('button', { name: 'Booster 3 sur 6', exact: true }).click();
 
   // Les quatre derniers boosters, sans attendre les effets, jusqu'au bilan.

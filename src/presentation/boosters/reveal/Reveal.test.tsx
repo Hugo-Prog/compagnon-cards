@@ -71,10 +71,21 @@ function nth(n: number): RevealCard {
 
 function revelation(cards: RevealCard[] = booster) {
   const onFinish = vi.fn();
+  const onRevealAll = vi.fn();
   const onAnnounce = vi.fn();
-  render(<RevealView cards={cards} onFinish={onFinish} onAnnounce={onAnnounce} />);
-  return { onFinish, onAnnounce };
+  render(
+    <RevealView
+      cards={cards}
+      onFinish={onFinish}
+      onRevealAll={onRevealAll}
+      onAnnounce={onAnnounce}
+    />,
+  );
+  return { onFinish, onRevealAll, onAnnounce };
 }
+
+/** « Tout dévoiler », sous la carte (absent devant la dernière carte). */
+const toutDevoiler = () => screen.queryByRole('button', { name: /^Tout dévoiler/ });
 
 const carte = () => screen.getByRole('button', { name: /Carte suivante$|Voir le résumé$/ });
 /** Laisse passer le délai après lequel un appui compte (voir `tap-guard`). */
@@ -407,8 +418,59 @@ describe('révélation, une carte à la fois', () => {
     expect(carte()).toHaveAccessibleName('Miles, Mythique. Voir le résumé');
     expect(screen.getByText('Touche la carte pour voir le résumé du booster')).toBeVisible();
     expect(pile()).toBeNull();
+    // Une seule carte, déjà retournée : pas de « Tout dévoiler ».
+    expect(toutDevoiler()).toBeNull();
     toucher();
     expect(onFinish).toHaveBeenCalledOnce();
+  });
+
+  it('garde « Tout dévoiler » sous la carte tant qu’il reste des cartes face cachée', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { onRevealAll, onFinish, onAnnounce } = revelation(booster.slice(0, 3));
+    const bouton = toutDevoiler();
+    if (!bouton) throw new Error('« Tout dévoiler » absent');
+    expect(bouton.tagName).toBe('BUTTON');
+    expect(bouton).toHaveAttribute('type', 'button');
+    expect(bouton).toHaveTextContent('Tout dévoiler');
+    expect(bouton).toHaveAccessibleName('Tout dévoiler : voir les 3 cartes du booster d’un coup');
+    // Le bouton texte de l'écran, dans le pied, à côté de l'indication : jamais sur la carte ni
+    // sur la pile restante.
+    expect(bouton).toHaveClass('scelle__passer');
+    const ligne = document.querySelector('.revelation__pied > .revelation__bas');
+    expect(bouton.parentElement).toBe(ligne);
+    expect(bouton.previousElementSibling).toHaveTextContent(
+      'Touche la carte pour passer à la suivante',
+    );
+    expect(document.querySelector('.revelation__scene')).not.toContainElement(bouton);
+    // Un appui trop rapproché de l'arrivée de la carte ne compte pas (le second appui d'un
+    // double appui sur « Revoir une à une » tombe ici).
+    fireEvent.click(bouton);
+    expect(onRevealAll).not.toHaveBeenCalled();
+    // Au clavier : après la carte et la pile restante ; Entrée l'active, pas la répétition.
+    attendre();
+    await user.tab();
+    expect(pile()).toHaveFocus();
+    await user.tab();
+    expect(bouton).toHaveFocus();
+    expect(fireEvent.keyDown(bouton, { key: 'Enter', repeat: true })).toBe(false);
+    await user.keyboard('{Enter}');
+    expect(onRevealAll).toHaveBeenCalledOnce();
+    // Il ne retourne aucune carte et n'annonce rien lui-même : l'écran annonce le résumé.
+    expect(screen.getByText('Carte 1 sur 3')).toBeVisible();
+    expect(onAnnounce).not.toHaveBeenCalled();
+    expect(onFinish).not.toHaveBeenCalled();
+
+    // Encore là devant la deuxième carte ; devant la dernière, il n'y a plus rien à dévoiler :
+    // le bouton disparaît, sa ligne reste, avec l'indication (la carte garde sa taille).
+    fireEvent.click(carte());
+    expect(screen.getByText('Carte 2 sur 3')).toBeVisible();
+    expect(toutDevoiler()).toBeVisible();
+    toucher();
+    expect(screen.getByText('Carte 3 sur 3')).toBeVisible();
+    expect(toutDevoiler()).toBeNull();
+    expect(ligne).toHaveTextContent('Touche la carte pour voir le résumé du booster');
+    expect(ligne?.children).toHaveLength(1);
   });
 
   it('prend le dos dessiné « CC » si l’image du dos ne se charge pas', () => {
@@ -571,10 +633,37 @@ describe('résumé d’un booster', () => {
   });
 
   it('revoit les cartes une à une, ou passe au booster suivant', () => {
-    const { onReview, onNext } = resume();
-    fireEvent.click(screen.getByRole('button', { name: 'Revoir une à une' }));
-    expect(onReview).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Booster 2 sur 6' }));
-    expect(onNext).toHaveBeenCalledOnce();
+    vi.useFakeTimers();
+    try {
+      const { onReview, onNext } = resume();
+      const zone = screen.getByRole('region', { name: 'Les 6 cartes du booster' });
+      // Le résumé vient d'arriver là où l'on a touché « Tout dévoiler » (ou la dernière carte) :
+      // le second appui d'un double appui tombe sur ses boutons, et ne compte pas.
+      expect(zone).toHaveAttribute('data-appui', 'attente');
+      fireEvent.click(screen.getByRole('button', { name: 'Revoir une à une' }));
+      act(() => {
+        vi.advanceTimersByTime(TAP_DELAY_MS - 1);
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Booster 2 sur 6' }));
+      expect(onReview).not.toHaveBeenCalled();
+      expect(onNext).not.toHaveBeenCalled();
+      // Le délai passé, les deux boutons répondent.
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(zone).toHaveAttribute('data-appui', 'pret');
+      fireEvent.click(screen.getByRole('button', { name: 'Revoir une à une' }));
+      expect(onReview).toHaveBeenCalledOnce();
+      fireEvent.click(screen.getByRole('button', { name: 'Booster 2 sur 6' }));
+      expect(onNext).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('place le focus sur son titre à l’arrivée', () => {
+    resume();
+    const titre = screen.getByRole('heading', { name: 'Les 6 cartes du booster' });
+    expect(titre).toHaveFocus();
   });
 });
