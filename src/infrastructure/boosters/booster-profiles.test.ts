@@ -115,6 +115,31 @@ describe('profils de boosters', () => {
     for (const faute of fautes) expect(() => parseBoosterProfile(faute)).toThrow();
   });
 
+  it('lit un effet de cadre, et le refuse mal saisi', () => {
+    const option = (extra: Record<string, unknown>) => ({
+      ...PROFIL,
+      slots: [{ label: 'x', count: 1, options: [{ weight: 1, ...extra }] }],
+    });
+    const lu = parseBoosterProfile(option({ printing: 'variant', frameEffect: 'showcase' }));
+    expect(lu.slots[0]?.options[0]).toEqual({
+      weight: 1,
+      printing: 'variant',
+      frameEffect: 'showcase',
+    });
+    const fautes = [
+      option({ frameEffect: 'Showcase' }),
+      option({ frameEffect: 'extended art' }),
+      option({ frameEffect: '' }),
+      option({ frameEffect: ['showcase'] }),
+      option({ frameEffect: true }),
+      // Clés mal orthographiées : refusées, pas ignorées.
+      option({ frameEffects: 'showcase' }),
+      option({ frame_effect: 'showcase' }),
+      option({ effet: 'showcase' }),
+    ];
+    for (const faute of fautes) expect(() => parseBoosterProfile(faute)).toThrow();
+  });
+
   it('range les profils par extension, et refuse un fichier mal nommé', () => {
     const profils = bundledBoosterProfiles({ '/booster-profiles/tst.json': PROFIL });
     expect([...profils.keys()]).toEqual(['tst']);

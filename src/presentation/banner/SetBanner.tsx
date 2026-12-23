@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { backgroundRefusal } from '../../application/game/background-images';
-import { displayName, type Card } from '../../domain/cards/card';
+import { artistOf, displayName, type Card } from '../../domain/cards/card';
 import {
   backdropForCard,
   backdropKey,
@@ -242,7 +242,7 @@ export function SetBanner({
       kind: 'card',
       image: single.image,
       name: displayName(single.card),
-      artist: single.card.artist,
+      artist: artistOf(single.card),
       tall: singleShape.tall,
       source: result?.source ?? prefs.source,
     };

@@ -76,6 +76,8 @@ const imageUrisSchema = z.object({
 
 /** Une face d'une carte à plusieurs faces (recto verso, partagée, aventure…). */
 export const scryfallCardFaceSchema = z.object({
+  /** Présent sur les faces d'une carte réversible, qui n'a pas d'`oracle_id` à la racine. */
+  oracle_id: z.string().optional(),
   name: z.string(),
   printed_name: z.string().optional(),
   mana_cost: z.string().optional(),

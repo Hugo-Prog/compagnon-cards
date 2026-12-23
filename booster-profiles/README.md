@@ -67,6 +67,12 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
 - `border` (facultatif) : `borderless` pour les seules cartes sans bordure (variantes
   « scene », « panel »…), `bordered` pour toutes les autres, y compris celles dont la bordure
   n'est pas connue (cartes gardées avant la v0.4).
+- `frameEffect` (facultatif) : effet de cadre que la carte doit porter, tel que Scryfall le
+  nomme sur la fiche anglaise : `showcase` (cadre propre à l'extension : « Dragon hoard »,
+  « LCARS »…), `inverted` (cartes « scene », « book cover »…), `extendedart` (illustration
+  étendue). Il sépare deux familles de variantes de même bordure et écarte les variantes qui
+  n'ont pas l'effet demandé ; une carte dont les effets ne sont pas connus (gardée avant la v0.4)
+  n'en porte aucun.
 - `fullArt` (facultatif) : `true` pour les seules cartes à illustration intégrale (terrains de
   base « full art »), `false` pour les autres (attribut inconnu compris).
 - `set` (facultatif) : extension d'une feuille bonus ou de cartes invitées, si ce n'est pas celle
@@ -76,8 +82,17 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
   extensions ; pour écarter les variantes, `printing` suffit.
 
 Les variantes d'impression se décrivent par leurs **attributs** (`printing`, `border`,
-`fullArt`) plutôt que par leurs numéros : l'appli fait elle-même le lien avec les cartes
-chargées, et la fiche n'a besoin d'aucune donnée Scryfall ni d'aucun numéro vérifié à la main.
+`frameEffect`, `fullArt`) plutôt que par leurs numéros : l'appli fait elle-même le lien avec
+les cartes chargées, et la fiche n'a besoin d'aucune donnée Scryfall ni d'aucun numéro vérifié
+à la main.
+
+La bordure et le cadre d'une variante sont ceux que dit sa **fiche anglaise** chez Scryfall,
+pas ceux qu'on lui suppose : une possibilité qui demande une bordure ou un effet que les fiches
+ne disent pas ne trouve aucune carte, et son poids est perdu. Le test
+`src/infrastructure/boosters/bundled-booster-profiles.test.ts` ouvre chaque fiche livrée sur une
+extension fictive de la forme de la vraie (ses familles de variantes, leur bordure, leurs
+effets de cadre, les cartes marquées « dans les boosters ») et échoue si une possibilité n'y
+trouve aucune carte : à chaque nouvelle fiche, y décrire la forme de l'extension.
 
 Seules sortent les cartes que Scryfall marque « dans les boosters » (`booster`), jamais un
 jeton. Deux précautions, parce que cette marque peut manquer sur une extension récente :
@@ -102,19 +117,22 @@ Règle de `printing`, calculée par l'appli à chaque tirage (`src/domain/booste
 
 Une carte qui n'existe dans l'extension qu'en version sans bordure (la version principale de
 Spectacular Spider-Man) est donc principale : elle sort avec les cartes de base, pas avec les
-variantes. Une variante à cadre particulier qui garde sa bordure (« Dragon hoard », « LCARS »)
-se range avec `"printing": "variant", "border": "bordered"` et sort à son propre taux, sans
-s'ajouter aux cartes de base : une rare qui a une variante ne sort pas deux fois plus souvent
-qu'une autre. Plusieurs sortes de variantes de même bordure (« Dragon hoard » et « book cover »)
-restent tirées au même taux dans leur groupe : l'écart éventuel est chiffré dans `notes`.
+variantes. Une variante à cadre particulier qui garde sa bordure (« LCARS ») se range avec
+`"printing": "variant", "border": "bordered"` et sort à son propre taux, sans s'ajouter aux
+cartes de base : une rare qui a une variante ne sort pas deux fois plus souvent qu'une autre.
+Deux familles de même bordure se séparent par leur effet de cadre (« Dragon hoard » :
+`"frameEffect": "showcase"` ; « scene » : `"frameEffect": "inverted"`). Celles que rien ne
+distingue (« scene » et « book cover », toutes deux `inverted` et sans bordure) restent tirées
+au même taux dans leur groupe : l'écart est chiffré dans `notes`.
 
 Traduire un article de Wizards :
 
 - « 6–7 communes ; dans 1 booster sur 24, une carte X remplace une commune » : 6 communes, puis
   un emplacement « Commune ou X » de poids 23 et 1.
 - Les cartes de base « from the main set » : `"printing": "main"`. Les variantes (« Dragon
-  hoard card », « scene card »…) : `"printing": "variant"`, avec `border` quand la source les
-  dit sans bordure ou à cadre avec bordure.
+  hoard card », « scene card »…) : `"printing": "variant"`, avec `border` ou `frameEffect`
+  d'après ce que disent leurs fiches anglaises chez Scryfall (la source ne dit pas toujours la
+  bordure, et un cadre qu'on croit bordé peut y être sans bordure).
 - Plusieurs groupes de même attribut (toutes les rares variantes sans bordure d'un emplacement)
   peuvent être réunis : on additionne leurs pourcentages publiés.
 - Des terrains rares d'une autre provenance mêlés aux rares (terrains choc à cadre spécial, seule

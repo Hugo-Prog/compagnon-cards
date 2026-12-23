@@ -88,6 +88,17 @@ async function imagesGardees(page: Page): Promise<{ jpg: number; webp: number }>
 
 const GALERIE = new RegExp(EXTENSION.nom);
 
+/**
+ * Parmi les images servies par Scryfall, les images JPEG de cartes (vignette, carte, grande
+ * carte) : une appli à jour n'en demande aucune. L'illustration seule (`art_crop`) n'est pas
+ * comptée : elle n'est jamais gardée hors ligne, et tant que l'écran montre les cartes de
+ * l'appareil (le temps de leur renouvellement, ou entre le retour du réseau et la fin du
+ * retéléchargement), le bandeau peut la demander à son ancienne adresse. Les cartes fraîches
+ * n'ont plus que des adresses WebP.
+ */
+const jpegDeCartes = (servies: readonly string[]) =>
+  servies.filter((url) => url.includes('.jpg') && !url.includes('/art_crop/'));
+
 const adressesDeLaGalerie = (page: Page) =>
   page
     .locator('.gallery__grid img')
@@ -158,7 +169,11 @@ test('appareil mis à jour depuis la 0.4.0-beta.1, ouvert en ligne : l’extensi
   await page.reload();
   await page.getByRole('link', { name: GALERIE }).click();
   await expect(page.getByText('8 cartes sur 8')).toBeVisible();
-  expect((await adressesDeLaGalerie(page)).every((src) => src.includes('/thumb/'))).toBe(true);
+  // Les cartes de l'appareil sont montrées tout de suite, avec leurs adresses JPEG (ces images
+  // sont gardées hors ligne) ; les cartes fraîches les remplacent dès que Scryfall a répondu.
+  await expect
+    .poll(async () => (await adressesDeLaGalerie(page)).every((src) => src.includes('/thumb/')))
+    .toBe(true);
 
   // Ses images WebP sont téléchargées toutes seules ; les images JPEG ne partent qu'ensuite.
   await expect(boutonGardee(page)).toBeVisible({ timeout: 30_000 });
@@ -168,7 +183,9 @@ test('appareil mis à jour depuis la 0.4.0-beta.1, ouvert en ligne : l’extensi
   await expect(fenetre.getByRole('button', { name: 'Retélécharger les images' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   expect(await imagesGardees(page)).toEqual({ jpg: 0, webp: 16 });
-  expect(imagesServies.some((url) => url.includes('.jpg'))).toBe(false);
+  // Celles des cartes de l'appareil, montrées le temps du renouvellement, venaient des images
+  // gardées.
+  expect(jpegDeCartes(imagesServies)).toEqual([]);
 
   // Il part jouer sans réseau : rien ne manque.
   await ouvrirLaGalerieHorsLigne(page, context);
@@ -219,7 +236,7 @@ test('appareil mis à jour depuis la 0.4.0-beta.1, ouvert sans réseau : images 
   expect(await imagesAffichees(page, '.gallery__grid img')).toEqual(Array(8).fill(true));
   // Les images JPEG, que plus aucune carte n'affiche, ont libéré la place.
   expect(await imagesGardees(page)).toEqual({ jpg: 0, webp: 16 });
-  expect(imagesServies.some((url) => url.includes('.jpg'))).toBe(false);
+  expect(jpegDeCartes(imagesServies)).toEqual([]);
 
   // 3. De nouveau sans réseau, appli relancée : l'extension s'affiche avec ses images WebP.
   await ouvrirLaGalerieHorsLigne(page, context);

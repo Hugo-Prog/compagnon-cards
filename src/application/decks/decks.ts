@@ -1,6 +1,6 @@
 import type { PoolEntry } from '../../domain/collection/pool';
 import type { Color } from '../../domain/cards/card';
-import { DECK_SCHEMA_VERSION, type Deck } from '../../domain/deck/deck';
+import { DECK_SCHEMA_VERSION, withCurrentDeckIds, type Deck } from '../../domain/deck/deck';
 import { clampGathered, toggleCopy } from '../../domain/deck/gathering';
 import type { Clock } from '../ports/clock';
 import { createKeyedQueue } from '../shared/keyed-queue';
@@ -34,6 +34,12 @@ export interface DeckUseCases {
   setGatheredBasic(id: string, color: Color, done: boolean): Promise<Deck>;
   /** Décoche tout : on recommence à constituer le deck. */
   resetGathered(id: string): Promise<Deck>;
+  /**
+   * Range les cartes du deck sous leurs identifiants d'aujourd'hui (`replacedCardIds`), cartes
+   * mises de côté comprises. Ce n'est pas une modification du joueur : la date du deck ne
+   * change pas, et rien n'est écrit s'il ne tient aucun identifiant remplacé.
+   */
+  adoptCardIds(id: string, replaced: ReadonlyMap<string, string>): Promise<Deck>;
   remove(id: string): Promise<void>;
   /**
    * Remet un deck supprimé exactement comme il était (« Annuler » après la poubelle) : même
@@ -107,6 +113,15 @@ export function createDeckUseCases(deps: {
           : deck.gatheredBasics.filter((c) => c !== color),
       })),
     resetGathered: (id) => update(id, () => ({ gathered: [], gatheredBasics: [] })),
+    // Dans la file du deck, comme toute modification.
+    adoptCardIds: (id, replaced) =>
+      enqueue(id, async () => {
+        const deck = await deps.store.get(id);
+        if (!deck) throw new DeckNotFoundError(id);
+        const next = withCurrentDeckIds(deck, replaced);
+        if (next !== deck) await deps.store.save(next);
+        return next;
+      }),
     remove: (id) => deps.store.remove(id),
     // Dans la file du deck : une modification encore en cours ne passe pas après la remise.
     restore: (deck) =>

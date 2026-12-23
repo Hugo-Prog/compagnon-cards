@@ -1,6 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { LoadSetCards } from '../../application/cards/load-set-cards';
 import type { Card } from '../../domain/cards/card';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import { makeCard, makeSet } from '../../test/fixtures';
@@ -650,6 +651,152 @@ describe('CardPage', () => {
       renderCard('2', avecDouble);
       expect(await screen.findByRole('heading', { level: 2, name: 'Plaine' })).toBeVisible();
       expect(voisines()).toEqual(['/extensions/tst/cartes/1', '/extensions/tst/cartes/3']);
+    });
+  });
+
+  describe('pendant le renouvellement des cartes de l’appareil', () => {
+    /**
+     * Le cache périmé de « tst » ne connaît que l'ours ; le réseau répond quand on le lui dit.
+     * Toute autre extension (« mar », complémentaire d'un lot) se charge aussitôt.
+     */
+    function appareilPerime(appareil: Card[] = [ours]) {
+      let repondre: (cards: Card[]) => void = () => undefined;
+      let rejeter: () => void = () => undefined;
+      const load = vi.fn<LoadSetCards>((code, options) => {
+        if (code !== 'tst') {
+          return Promise.resolve({ cards: [invitee], fetchedAt: new Date(), source: 'network' });
+        }
+        options?.onDeviceCards?.({ cards: appareil, fetchedAt: new Date(2026, 11, 1) });
+        return new Promise((resolve, reject) => {
+          repondre = (cards) => {
+            resolve({ cards, fetchedAt: new Date(), source: 'network' });
+          };
+          rejeter = () => {
+            reject(new Error('réseau coupé'));
+          };
+        });
+      });
+      return {
+        services: makeServices({ cardsStore: createCardsStore(load), keywords: [vol] }),
+        /** Les extensions dont les cartes ont été demandées, dans l'ordre. */
+        demandees: () => load.mock.calls.map(([code]) => code),
+        arriver: (cards: Card[]) => {
+          act(() => {
+            repondre(cards);
+          });
+        },
+        /** Le renouvellement échoue : les cartes de l'appareil restent. */
+        echouer: () => {
+          act(() => {
+            rejeter();
+          });
+        },
+      };
+    }
+    // Une carte bonus de « tst » (elle arrive avec ses cartes fraîches), et une carte d'une
+    // extension complémentaire, qui n'en fait pas partie.
+    const bonus = makeCard({ id: 'b12', set: 'bon', collectorNumber: '12', name: 'Bonus Drake' });
+    const invitee = makeCard({ id: 'm12', set: 'mar', collectorNumber: '12', name: 'Guest Hero' });
+
+    it('montre tout de suite une carte que l’appareil a déjà', async () => {
+      const { services } = appareilPerime();
+      renderRoute('/extensions/tst/cartes/1', services);
+      expect(await screen.findByRole('heading', { level: 2, name: 'Ours de test' })).toBeVisible();
+    });
+
+    it('attend les cartes fraîches avant de dire qu’une carte est introuvable', async () => {
+      const { services, arriver } = appareilPerime();
+      renderRoute('/extensions/tst/cartes/3', services);
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Chargement de la carte…');
+      expect(screen.queryByText('Carte introuvable')).not.toBeInTheDocument();
+
+      arriver([ours, loup, planeswalker]);
+      expect(await screen.findByText('Loyauté : 4')).toBeVisible();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('le dit une fois les cartes fraîches arrivées sans elle', async () => {
+      const { services, arriver } = appareilPerime();
+      renderRoute('/extensions/tst/cartes/999', services);
+      await screen.findByRole('status');
+
+      arriver([ours, loup, planeswalker]);
+      expect(await screen.findByRole('heading', { name: 'Carte introuvable' })).toBeVisible();
+    });
+
+    it('patiente pour une carte bonus absente de l’appareil, sans changer d’extension', async () => {
+      const { services, arriver, demandees } = appareilPerime();
+      const { router } = renderRoute('/extensions/tst/cartes/BON%2012', services);
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Chargement de la carte…');
+      // Ni redirection vers l'extension bonus, ni téléchargement de celle-ci à part.
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/BON%2012');
+      expect(demandees()).toEqual(['tst']);
+
+      // Les cartes fraîches l'apportent : elle s'affiche dans son extension.
+      arriver([ours, loup, planeswalker, bonus]);
+      expect(await screen.findByRole('heading', { level: 2, name: /^Bonus Drake/ })).toBeVisible();
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/BON%2012');
+      expect(screen.getByRole('link', { name: '← Galerie' })).toHaveAttribute(
+        'href',
+        '/extensions/tst',
+      );
+      expect(demandees()).toEqual(['tst']);
+    });
+
+    it('garde la carte « 177 » quand sa française « 177† » la remplace, sans passer à l’extension bonus', async () => {
+      // L'appareil garde encore l'anglaise n° 177 et la française n° 177† comme deux cartes ;
+      // les cartes fraîches n'en font qu'une, et l'extension bonus a aussi un n° 177.
+      const anglaise = makeCard({ id: 'en-177', collectorNumber: '177', name: 'Probe Relay' });
+      const francaise = makeCard({
+        id: 'fr-177',
+        collectorNumber: '177†',
+        lang: 'fr',
+        name: 'Probe Relay',
+        printedName: 'Relais de sonde',
+      });
+      const bonus177 = makeCard({
+        id: 'b177',
+        set: 'bon',
+        collectorNumber: '177',
+        name: 'Bonus Marsh',
+      });
+      const { services, arriver } = appareilPerime([ours, anglaise, francaise, bonus177]);
+      const { router } = renderRoute('/extensions/tst/cartes/177', services);
+      expect(await screen.findByRole('heading', { level: 2, name: /^Probe Relay/ })).toBeVisible();
+
+      arriver([ours, { ...francaise, englishId: 'en-177' }, bonus177]);
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: /^Relais de sonde/ }),
+      ).toBeVisible();
+      // La carte de l'extension bonus n'est que sa voisine, pas la carte montrée.
+      expect(screen.queryByRole('heading', { level: 2, name: /Bonus Marsh/ })).toBeNull();
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/177');
+    });
+
+    it('ne mène à une extension complémentaire qu’une fois les cartes fraîches arrivées sans la carte', async () => {
+      const { services, arriver, demandees } = appareilPerime();
+      const { router } = renderRoute('/extensions/tst/cartes/MAR%2012', services);
+      await screen.findByRole('status');
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/MAR%2012');
+
+      arriver([ours, loup, planeswalker, bonus]);
+      expect(await screen.findByRole('heading', { level: 2, name: /^Guest Hero/ })).toBeVisible();
+      expect(router.state.location.pathname).toBe('/extensions/mar/cartes/12');
+      expect(demandees()).toEqual(['tst', 'mar']);
+    });
+
+    it('y mène aussi quand le renouvellement échoue : les cartes de l’appareil ne l’ont pas', async () => {
+      const { services, echouer, demandees } = appareilPerime();
+      const { router } = renderRoute('/extensions/tst/cartes/MAR%2012', services);
+      await screen.findByRole('status');
+      expect(demandees()).toEqual(['tst']);
+
+      echouer();
+      expect(await screen.findByRole('heading', { level: 2, name: /^Guest Hero/ })).toBeVisible();
+      expect(router.state.location.pathname).toBe('/extensions/mar/cartes/12');
     });
   });
 

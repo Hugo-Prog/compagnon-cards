@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDeckUseCases } from '../../application/decks/decks';
+import { makeCard } from '../../test/fixtures';
 import { MemoryDeckStore } from '../../test/memory-deck-store';
 import { sequentialIds } from '../../test/memory-pool-store';
 import { createDecksStore } from './decks-store';
@@ -61,5 +62,72 @@ describe('decks-store', () => {
     const enPanne = setup(memoire);
     await enPanne.getState().load();
     expect(enPanne.getState().status).toBe('error');
+  });
+
+  describe('adoptCardIds : une française à la place de sa jumelle anglaise', () => {
+    const fraiches = [
+      makeCard({ id: 'fr-sonde', collectorNumber: '177†', lang: 'fr', englishId: 'en-sonde' }),
+    ];
+    /** Laisse passer les enregistrements lancés sans être attendus. */
+    const enregistrements = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    it('un deck gardé qui tenait l’anglaise reste complet, cartes mises de côté comprises', async () => {
+      const memoire = new MemoryDeckStore();
+      const store = setup(memoire);
+      await store.getState().load();
+      const deck = await store.getState().create({
+        set: 'tst',
+        name: 'Bleu-vert',
+        poolIds: [],
+        cards: [
+          { cardId: 'en-sonde', qty: 2 },
+          { cardId: 'ours', qty: 1 },
+        ],
+      });
+      await store.getState().toggleGathered(deck.id, 'en-sonde', 1);
+      const date = store.getState().decks[0]?.updatedAt;
+
+      store.getState().adoptCardIds(fraiches);
+
+      expect(store.getState().decks[0]).toMatchObject({
+        cards: [
+          { cardId: 'fr-sonde', qty: 2 },
+          { cardId: 'ours', qty: 1 },
+        ],
+        gathered: [{ cardId: 'fr-sonde', qty: 1 }],
+        updatedAt: date,
+      });
+      await enregistrements();
+      expect(memoire.decks.get(deck.id)).toEqual(store.getState().decks[0]);
+    });
+
+    it('un deck chargé après les cartes passe par la même table, les autres ne bougent pas', async () => {
+      const memoire = new MemoryDeckStore();
+      const ecrit = setup(memoire);
+      await ecrit.getState().create({
+        set: 'tst',
+        name: 'Ancien',
+        poolIds: [],
+        cards: [{ cardId: 'en-sonde', qty: 1 }],
+      });
+      const autre = await ecrit.getState().create({
+        set: 'tst',
+        name: 'Autre',
+        poolIds: [],
+        cards: [{ cardId: 'ours', qty: 1 }],
+      });
+      const garde = memoire.decks.get(autre.id);
+
+      const store = setup(memoire);
+      store.getState().adoptCardIds(fraiches);
+      await store.getState().load();
+      await enregistrements();
+
+      expect(store.getState().decks.map((d) => d.cards[0]?.cardId)).toEqual(['ours', 'fr-sonde']);
+      expect(memoire.decks.get(autre.id)).toBe(garde);
+      const avant = store.getState().decks;
+      store.getState().adoptCardIds(fraiches);
+      expect(store.getState().decks).toBe(avant);
+    });
   });
 });

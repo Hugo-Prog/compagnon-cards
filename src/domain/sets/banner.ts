@@ -1,4 +1,4 @@
-import { frontImages, isToken, type Card } from '../cards/card';
+import { artistOf, frontImages, isToken, type Card } from '../cards/card';
 import {
   backdropCandidates,
   backdropKey,
@@ -302,7 +302,7 @@ export function pickWeightedBySeed(
 
 /** Les artistes de cartes, chacun une fois, dans l'ordre (pour le crédit d'une bande). */
 export function artistsOf(cards: readonly Card[]): string[] {
-  return [...new Set(cards.map((c) => c.artist).filter((a): a is string => a !== undefined))];
+  return [...new Set(cards.map(artistOf).filter((a): a is string => a !== undefined))];
 }
 
 /**

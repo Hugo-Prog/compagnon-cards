@@ -152,6 +152,19 @@ describe('IllustrationTile : chargement robuste', () => {
     expect(frameOf('Carte 1')).toHaveAttribute('data-image', 'nom');
   });
 
+  it('un artiste vide vaut absence : la carte entière, jamais « Illustration : » sans nom', () => {
+    // Certaines fiches françaises de Scryfall portent un nom d'artiste vide.
+    renderGrid([card(1, { artist: '' }), card(2)]);
+    act(() => {
+      lastObserver().report([frameOf('Carte 1'), frameOf('Carte 2')]);
+    });
+    expect(imageOf('Carte 1')).toHaveAttribute('src', imagesOf('c1').small);
+    expect(frameOf('Carte 1')).toHaveClass('illustrations__cadre--entiere');
+    // Un seul crédit dans la grille : celui de la carte dont l'artiste est connu.
+    const credits = [...document.querySelectorAll('.illustrations__artiste')];
+    expect(credits.map((c) => c.textContent)).toEqual(['Illustration : Peintre 2']);
+  });
+
   it('une carte sans image montre son nom', () => {
     renderGrid([card(1, { images: undefined })]);
     expect(frameOf('Carte 1')).toHaveAttribute('data-image', 'nom');

@@ -3853,6 +3853,12 @@ button.collection__toggle {
   align-items: center;
 }
 
+/* « Chargement… » d'un écran en plein écran (partie, scellé) : pas de cadre autour de lui. */
+.route-loading {
+  padding: 1rem;
+  margin: 0;
+}
+
 /* --- Bandeau en tête d'une extension ---
  * Une illustration de ses cartes (règle de CLAUDE.md : illustration seule, intacte, sous un
  * dégradé), avec son crédit dans le bandeau. Le dégradé prend la couleur de la fiche de

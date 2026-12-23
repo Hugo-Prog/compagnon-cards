@@ -15,7 +15,9 @@ test('galerie : une impression par version, les doubles sur demande, les cartes 
 
   // Par défaut, chaque carte une fois, en français : ses doubles brillants en anglais sont
   // masqués, et le compteur ne compte que ce qui est affichable. La vraie variante (cadre
-  // « vitrine »), restée en anglais, est toujours là.
+  // « vitrine »), restée en anglais, est toujours là. Les fiches françaises décrivent mal
+  // l'aspect (effet de cadre oublié, illustration intégrale à tort) : il est lu sur l'anglaise,
+  // sans quoi la plaine n° 1 et la tour seraient montrées deux fois, en français et en anglais.
   const affichables = String(EXTENSION_VERSIONS.versions);
   await expect(page.getByText(`${affichables} cartes sur ${affichables}`)).toBeVisible();
   const grille = page.locator('.gallery__grid');

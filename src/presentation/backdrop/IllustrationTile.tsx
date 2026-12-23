@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { artistOf, displayName, frontImages, type Card } from '../../domain/cards/card';
 import type { ImageSlot } from './image-queue';
 import { useImageQueue } from './ImageQueueProvider';
 
@@ -49,10 +49,10 @@ type FrameState = 'attente' | 'illustration' | 'carte' | 'nom';
 
 /**
  * L'illustration seule d'une carte, ou undefined si la carte doit être montrée entière : sans
- * artiste connu, c'est la ligne du bas de la carte qui le nomme (CLAUDE.md).
+ * artiste connu (nom absent ou vide), c'est la ligne du bas de la carte qui le nomme (CLAUDE.md).
  */
 export function illustrationOf(card: Card): string | undefined {
-  if (card.artist === undefined) return undefined;
+  if (artistOf(card) === undefined) return undefined;
   const art = frontImages(card)?.artCrop;
   return art === undefined || art === '' ? undefined : art;
 }
@@ -73,6 +73,8 @@ export function IllustrationTile(props: {
 }) {
   const { card } = props;
   const name = displayName(card);
+  // Jamais « Illustration : » sans nom : un artiste vide vaut absence.
+  const artist = artistOf(card);
   const queue = useImageQueue();
   const art = illustrationOf(card);
   const small = frontImages(card)?.small;
@@ -175,8 +177,8 @@ export function IllustrationTile(props: {
         {props.children}
       </div>
       <strong className="illustrations__nom">{name}</strong>
-      {card.artist !== undefined && (
-        <small className="illustrations__artiste">Illustration : {card.artist}</small>
+      {artist !== undefined && (
+        <small className="illustrations__artiste">Illustration : {artist}</small>
       )}
     </li>
   );
