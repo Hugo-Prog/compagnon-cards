@@ -59,6 +59,55 @@ const loup = makeCard({
     },
   ],
 });
+// Une carte d'art fictive, décrite comme Scryfall décrit les siennes : deux faces du même nom,
+// de type « Card », sans texte ; le verso est une image de remplacement.
+const poneys = makeCard({
+  id: 'c9',
+  collectorNumber: '9',
+  name: 'Test Ponies // Test Ponies',
+  layout: 'art_series',
+  typeLine: 'Card // Card',
+  manaCost: undefined,
+  oracleText: undefined,
+  power: undefined,
+  toughness: undefined,
+  cmc: 0,
+  colors: [],
+  colorIdentity: [],
+  keywords: [],
+  booster: false,
+  images: undefined,
+  faces: [
+    {
+      name: 'Test Ponies',
+      manaCost: '',
+      typeLine: 'Card',
+      oracleText: '',
+      images: image('poneys'),
+    },
+    {
+      name: 'Test Ponies',
+      manaCost: '',
+      typeLine: 'Card',
+      oracleText: '',
+      images: image('verso-indisponible'),
+    },
+  ],
+});
+// De vraies cartes à deux faces, sous les autres dispositions de Scryfall.
+const rectoVerso = (numero: string, layout: string) =>
+  makeCard({
+    id: `dfc-${layout}`,
+    collectorNumber: numero,
+    name: 'Front Side // Back Side',
+    layout,
+    images: undefined,
+    keywords: [],
+    faces: [
+      { name: 'Front Side', typeLine: 'Creature — Bear', images: image(`${layout}-recto`) },
+      { name: 'Back Side', typeLine: 'Land', images: image(`${layout}-verso`) },
+    ],
+  });
 const planeswalker = makeCard({
   id: 'c3',
   collectorNumber: '3',
@@ -160,6 +209,64 @@ describe('CardPage', () => {
       image('verso').normal,
     );
     expect(screen.getByText('4/4')).toBeInTheDocument();
+  });
+
+  it.each(['transform', 'modal_dfc', 'reversible_card', 'double_faced_token'])(
+    'garde « Retourner la carte » pour une vraie carte à deux faces (%s)',
+    async (layout) => {
+      const user = userEvent.setup();
+      renderCard('5', [rectoVerso('5', layout)]);
+      expect(await screen.findByRole('img', { name: 'Front Side' })).toHaveAttribute(
+        'src',
+        image(`${layout}-recto`).normal,
+      );
+      await user.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+      expect(screen.getByRole('img', { name: 'Back Side' })).toHaveAttribute(
+        'src',
+        image(`${layout}-verso`).normal,
+      );
+      expect(screen.getByRole('heading', { level: 3, name: 'Back Side' })).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+      expect(screen.getByRole('img', { name: 'Front Side' })).toBeVisible();
+    },
+  );
+
+  it('ne retourne pas une carte d’art : sa face avant, un seul nom, un seul bloc', async () => {
+    renderCard('9', [ours, poneys]);
+    // Le nom une seule fois, pas « Test Ponies // Test Ponies ».
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Test Ponies, en anglais' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(screen.queryByText(/Test Ponies \/\/ Test Ponies/, { selector: 'h2, h3' })).toBeNull();
+    // Une seule image, celle de la face avant, et aucun moyen de voir le verso.
+    const images = within(
+      document.querySelector<HTMLElement>('.card-details__image') ?? document.body,
+    ).getAllByRole('img');
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveAccessibleName('Test Ponies');
+    expect(images[0]).toHaveAttribute('src', image('poneys').normal);
+    expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
+    expect(document.body.innerHTML).not.toContain('verso-indisponible');
+    // Un seul bloc de texte : « Carte d'art » à la place du type « Card » de Scryfall.
+    expect(document.querySelectorAll('.face')).toHaveLength(1);
+    expect(screen.getByText('Carte d’art')).toBeVisible();
+    expect(screen.queryByText('Card')).toBeNull();
+    expect(screen.queryByText('Card // Card')).toBeNull();
+    // Le reste de la fiche ne change pas : rareté, numéro, artiste.
+    expect(screen.getByText('TST 9')).toBeVisible();
+    expect(screen.getByText('Artiste Fictif')).toBeVisible();
+  });
+
+  it('montre « Image indisponible » pour une carte d’art pas encore scannée', async () => {
+    const sansImage = {
+      ...poneys,
+      faces: poneys.faces?.map((f) => ({ ...f, images: undefined })),
+    };
+    renderCard('9', [sansImage]);
+    expect(await screen.findByText('Image indisponible')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
+    expect(document.querySelectorAll('.face')).toHaveLength(1);
   });
 
   it('affiche la loyauté d’un planeswalker', async () => {

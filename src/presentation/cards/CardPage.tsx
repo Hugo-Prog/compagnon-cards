@@ -1,13 +1,8 @@
 import { CardsLoadError } from './CardsLoadError';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
-import {
-  displayName,
-  gameName,
-  type Card,
-  type CardFace,
-  type CardImages,
-} from '../../domain/cards/card';
+import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
+import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { RARITY_LABELS } from '../labels';
 import { FROM_SHEET, isFromSheet } from './CardSheet';
@@ -128,29 +123,33 @@ export function CardPage() {
   );
 }
 
-/** Les faces à montrer une à une : celles qui ont leur propre image (cartes recto verso). */
-function flippableFaces(card: Card): (CardFace & { images: CardImages })[] {
-  return (card.faces ?? []).filter((f): f is CardFace & { images: CardImages } => !!f.images);
-}
+/** Le type affiché pour une carte d'art, à la place du « Card » que Scryfall lui donne. */
+const ART_CARD_TYPE = 'Carte d’art';
 
 function CardDetails({ card }: { card: Card }) {
   const [faceIndex, setFaceIndex] = useState(0);
-  const faces = flippableFaces(card);
-  const face = faces.length > 1 ? faces[faceIndex % faces.length] : undefined;
-  const image = face?.images ?? card.images;
-  // Faces décrites ensemble (cartes partagées, aventures) ou une seule face visible.
-  const textFaces: (CardFace | Card)[] = face ? [face] : (card.faces ?? [card]);
+  // Les faces à montrer une à une (règle du domaine) : deux ou plus, la carte se retourne. Une
+  // carte d'art n'a que sa face avant : pas de bouton, une image, un seul bloc de texte.
+  const faces = shownFaces(card);
+  const flippable = faces.length > 1;
+  const face = flippable ? faces[faceIndex % faces.length] : undefined;
+  const image = face?.images ?? card.images ?? faces[0]?.images;
+  const art = isArtCard(card);
+  const title = cardTitle(card);
+  // La face visible d'une carte qui se retourne ; sinon les faces qui se lisent ensemble
+  // (cartes partagées, aventures), ou la carte.
+  const textFaces: (CardFace | Card)[] = face ? [face] : readFaces(card);
 
   return (
     <div className="card-details">
       <div className="card-details__image">
         {image ? (
           // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche.
-          <img src={image.normal} alt={displayName(face ?? card)} width={488} height={680} />
+          <img src={image.normal} alt={face ? displayName(face) : title} width={488} height={680} />
         ) : (
           <p className="gallery__placeholder">Image indisponible</p>
         )}
-        {faces.length > 1 && (
+        {flippable && (
           <button
             type="button"
             onClick={() => {
@@ -164,7 +163,7 @@ function CardDetails({ card }: { card: Card }) {
 
       <div className="card-details__text">
         <h2 id="titre-carte">
-          {displayName(card)}
+          {title}
           {card.lang !== 'fr' && (
             <>
               {/* Pour un lecteur d'écran : « …, en anglais » plutôt que « …BBB-3EN ». */}
@@ -185,7 +184,13 @@ function CardDetails({ card }: { card: Card }) {
           </p>
         )}
         {textFaces.map((f, i) => (
-          <FaceText key={i} face={f} showName={textFaces.length > 1 || f !== card} />
+          // Le nom d'une face ne se répète pas sous le titre quand il n'y a qu'elle à lire.
+          <FaceText
+            key={i}
+            face={f}
+            showName={flippable || textFaces.length > 1}
+            typeLine={art ? ART_CARD_TYPE : undefined}
+          />
         ))}
         {card.printedText !== undefined && card.oracleText !== undefined && (
           <details className="oracle">
@@ -218,7 +223,16 @@ function CardDetails({ card }: { card: Card }) {
   );
 }
 
-function FaceText({ face, showName }: { face: CardFace | Card; showName: boolean }) {
+function FaceText({
+  face,
+  showName,
+  typeLine,
+}: {
+  face: CardFace | Card;
+  showName: boolean;
+  /** Le type à afficher à la place de celui de la face (carte d'art). */
+  typeLine?: string | undefined;
+}) {
   const stats =
     face.power !== undefined
       ? `${face.power}/${face.toughness ?? ''}`
@@ -233,7 +247,7 @@ function FaceText({ face, showName }: { face: CardFace | Card; showName: boolean
       <p className="face__cost">
         <ManaCost cost={face.manaCost} />
       </p>
-      <p className="face__type">{face.printedTypeLine ?? face.typeLine}</p>
+      <p className="face__type">{typeLine ?? face.printedTypeLine ?? face.typeLine}</p>
       <CardText text={face.printedText ?? face.oracleText} />
       {stats && <p className="face__stats">{stats}</p>}
     </div>
