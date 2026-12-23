@@ -1,4 +1,5 @@
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { frontImages, type Card } from '../../domain/cards/card';
+import { cardTitle } from '../../domain/cards/card-faces';
 import { colorGroupOf } from '../../domain/collection/pool';
 
 /**
@@ -39,7 +40,7 @@ export function CardTile({
         />
       ) : (
         <span className={`tile__frame tile__frame--${colorGroupOf(card)}`} aria-hidden="true">
-          <span className="tile__name">{displayName(card)}</span>
+          <span className="tile__name">{cardTitle(card)}</span>
         </span>
       )}
       {qty !== undefined && (

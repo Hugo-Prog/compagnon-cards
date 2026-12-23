@@ -466,14 +466,14 @@ describe('révélation, une carte à la fois', () => {
   });
 });
 
-function resume() {
+function resume(cards: RevealCard[] = booster) {
   const onReview = vi.fn();
   const onNext = vi.fn();
-  render(
+  const { unmount } = render(
     <ServicesProvider services={makeServices()}>
       <MemoryRouter>
         <BoosterSummary
-          cards={booster}
+          cards={cards}
           nextLabel="Booster 2 sur 6"
           onReview={onReview}
           onNext={onNext}
@@ -481,7 +481,7 @@ function resume() {
       </MemoryRouter>
     </ServicesProvider>,
   );
-  return { onReview, onNext };
+  return { onReview, onNext, unmount };
 }
 
 describe('résumé d’un booster', () => {
@@ -522,6 +522,52 @@ describe('résumé d’un booster', () => {
     fireEvent.click(bouton);
     expect(image()).toBe('https://cards.example.test/normal/d2.jpg');
     expect(bouton).toHaveAccessibleName('Voir l’autre face de Loup // Homme (face 2 sur 2)');
+  });
+
+  it('ne propose pas l’autre face d’une carte d’art, ni au résumé ni à la révélation', () => {
+    // Aucun booster simulé n'en sort aujourd'hui : la règle vaut si l'un d'eux en sortait.
+    const art = makeCard({
+      id: 'a',
+      name: 'Poneys // Poneys',
+      layout: 'art_series',
+      typeLine: 'Card // Card',
+      images: undefined,
+      faces: [
+        { name: 'Poneys', typeLine: 'Card', images: images('a1') },
+        { name: 'Poneys', typeLine: 'Card', images: images('a2') },
+      ],
+    });
+    const cartes = [sortie(0, art), sortie(1, rectoVerso)];
+    const { unmount } = resume(cartes);
+    expect(screen.queryByRole('button', { name: /Voir l’autre face de Poneys/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Voir l’autre face de Loup/ })).toBeVisible();
+    expect(document.querySelector('.resume__carte:nth-child(1) .carte-image')).toHaveAttribute(
+      'src',
+      'https://cards.example.test/normal/a1.jpg',
+    );
+    unmount();
+
+    // La révélation compte ses appuis à l'horloge (un appui trop tôt après une carte ne
+    // compte pas) : elle est simulée, comme dans les tests de la révélation.
+    vi.useFakeTimers();
+    try {
+      // La pile vient d'être touchée : la carte d'art est déjà retournée.
+      revelation(cartes);
+      expect(document.querySelector('.carte-image')).toHaveAttribute(
+        'src',
+        'https://cards.example.test/normal/a1.jpg',
+      );
+      expect(screen.queryByRole('button', { name: /Voir l’autre face/ })).toBeNull();
+      // La vraie carte recto verso, juste après, garde son bouton.
+      toucher();
+      expect(document.querySelector('.carte-image')).toHaveAttribute(
+        'src',
+        'https://cards.example.test/normal/d1.jpg',
+      );
+      expect(screen.getByRole('button', { name: /Voir l’autre face/ })).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('revoit les cartes une à une, ou passe au booster suivant', () => {
