@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { Link } from 'react-router';
+import { needsRedownload } from '../../domain/offline/offline-set';
 import { useOfflineStore, useServices, useSetsStore } from '../app/services';
 import { formatBytes, formatLongDate } from '../format';
 
@@ -88,7 +89,10 @@ export function OfflineTab({ nameOf }: { nameOf: (code: string) => string }) {
                       {nameOf(entry.set)}
                     </Link>
                     <small className="hors-ligne__meta">
-                      {entry.imageCount} images · {formatBytes(entry.bytes)} ·{' '}
+                      {needsRedownload(entry)
+                        ? // Gardée avant le passage aux images WebP : elle ne s'annonce plus complète.
+                          'Images à retélécharger (ouvre l’extension) · '
+                        : `${String(entry.imageCount)} images · ${formatBytes(entry.bytes)} · `}
                       <span className="hors-ligne__date">
                         gardée le {formatLongDate(entry.downloadedAt)}
                       </span>

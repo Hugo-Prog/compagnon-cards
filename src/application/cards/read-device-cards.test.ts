@@ -7,6 +7,7 @@ const write = vi.fn(() => Promise.resolve());
 const store = (read: CardStore['read']): CardStore => ({
   read,
   list: () => Promise.resolve([]),
+  readAll: () => Promise.resolve([]),
   write,
 });
 

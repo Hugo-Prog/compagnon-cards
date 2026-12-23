@@ -49,6 +49,12 @@ export function createOfflineStore(deps: {
   keepSetOffline: KeepSetOffline;
   removeOfflineSet: RemoveOfflineSet;
   getOfflineOverview: GetOfflineOverview;
+  /**
+   * Appelé quand une extension vient d'être gardée en entier, avant de l'annoncer : ses
+   * cartes ont pu être rechargées pendant le téléchargement, et les écrans qui les affichent
+   * doivent les relire (sinon ils montreraient encore d'anciennes adresses d'images).
+   */
+  onKept?: (setCode: string) => Promise<void>;
 }) {
   // Un contrôleur par téléchargement en cours, pour pouvoir l'annuler.
   const controllers = new Map<string, AbortController>();
@@ -88,6 +94,7 @@ export function createOfflineStore(deps: {
               updateDownload(setCode, { status: 'downloading', done, total, message: null });
             },
           });
+          await deps.onKept?.(setCode).catch(() => undefined);
           updateDownload(setCode, undefined);
           await get().refresh();
         } catch (error) {

@@ -15,6 +15,13 @@ export interface DownloadRecord {
   imageCount: number;
   /** Place occupée par les images, en octets. */
   bytes: number;
+  /**
+   * Version des adresses des images gardées (`OFFLINE_IMAGE_FORMAT`). Absente d'une ligne
+   * écrite avant la 0.4.0-beta.2 (images JPEG) : l'extension est alors à retélécharger.
+   * Champ facultatif et non indexé, lu tel quel comme la version du format des cartes dans
+   * `meta` : il ne demande ni nouvelle version de la base ni réécriture des lignes.
+   */
+  imageFormat?: number;
 }
 
 /**

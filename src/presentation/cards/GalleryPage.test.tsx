@@ -353,10 +353,10 @@ describe('GalleryPage', () => {
       renderGallery(() => Promise.resolve(result()));
       await screen.findByText('3 cartes sur 3');
       expect(grille()).toHaveAttribute('data-zoom', '1');
-      expect(ours().getAttribute('src')).toMatch(/small/);
+      expect(ours().getAttribute('src')).toMatch(/\/thumb\//);
       await user.click(plusGrandes());
       expect(grille()).toHaveAttribute('data-zoom', '2');
-      expect(ours().getAttribute('src')).toMatch(/normal/);
+      expect(ours().getAttribute('src')).toMatch(/\/grid\//);
       // Le téléphone s'arrête au cran 4 : une carte par rangée.
       await user.click(plusGrandes());
       await user.click(plusGrandes());

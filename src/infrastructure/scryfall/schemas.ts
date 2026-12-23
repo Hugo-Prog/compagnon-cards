@@ -44,12 +44,34 @@ export const scryfallSetListSchema = scryfallListSchema(scryfallSetSchema);
 /** Couleurs de Scryfall. */
 const colorSchema = z.enum(['W', 'U', 'B', 'R', 'G']);
 
-/** Adresses des images d'une carte (seuls les formats utilisés par l'appli). */
+/** Une adresse d'image : absente ou illisible, elle est ignorée sans faire refuser la carte. */
+const imageUriSchema = z.url().optional().catch(undefined);
+
+/**
+ * Adresses des images d'une carte (seuls les formats utilisés par l'appli).
+ *
+ * Depuis le 14 octobre 2026, Scryfall sert des images WebP sous de nouvelles clés (`thumb`,
+ * `grid`, `display`, `art`) à côté des anciennes images JPEG (`small`, `normal`, `large`,
+ * `art_crop`). Après le 1er janvier 2027, `small`, `large` et `art_crop` ne sont plus
+ * disponibles et `normal` est renommée `jpeg`. Toutes les clés sont donc facultatives : une carte est acceptée avec les nouvelles
+ * clés, avec les anciennes, ou avec les deux. Le choix entre elles est fait dans `mappers.ts`.
+ * Source : https://scryfall.com/blog/new-webp-images-jpeg-deprecations-237
+ */
 const imageUrisSchema = z.object({
-  small: z.url(),
-  normal: z.url(),
-  large: z.url().optional(),
-  art_crop: z.url(),
+  /** WebP, 146 × 204 : remplace `small`. */
+  thumb: imageUriSchema,
+  /** WebP, 488 × 680 : remplace `normal`. */
+  grid: imageUriSchema,
+  /** WebP, 672 × 936 : remplace `large`. */
+  display: imageUriSchema,
+  /** WebP, illustration seule : remplace `art_crop`. */
+  art: imageUriSchema,
+  /** JPEG, 488 × 680 : nouveau nom de `normal`, seul JPEG gardé par Scryfall. */
+  jpeg: imageUriSchema,
+  small: imageUriSchema,
+  normal: imageUriSchema,
+  large: imageUriSchema,
+  art_crop: imageUriSchema,
 });
 
 /** Une face d'une carte à plusieurs faces (recto verso, partagée, aventure…). */

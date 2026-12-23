@@ -224,6 +224,21 @@ describe('fond tiré des cartes : illustration et crédit', () => {
     });
     expect(backdropForCard(carte(2, { images: undefined }), TEST.name, false)).toBeUndefined();
   });
+
+  it('montre la carte entière quand Scryfall ne donne pas d’illustration seule', () => {
+    const sansIllustration = carte(3, {
+      artist: 'Artiste Fictif',
+      images: {
+        small: 'https://cards.example.test/thumb/c3.webp',
+        normal: 'https://cards.example.test/grid/c3.webp',
+      },
+    });
+    expect(backdropForCard(sansIllustration, TEST.name, false)).toEqual({
+      kind: 'vedette',
+      card: sansIllustration,
+      image: 'https://cards.example.test/grid/c3.webp',
+    });
+  });
 });
 
 describe('fond tiré des cartes : copyright de plusieurs illustrations', () => {

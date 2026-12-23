@@ -64,6 +64,11 @@ export class CacheStorageImageCache implements ImageCache {
     await Promise.all(urls.map((url) => cache.delete(url)));
   }
 
+  async keys(): Promise<string[]> {
+    const cache = await this.caches.open(this.cacheName);
+    return (await cache.keys()).map((request) => request.url);
+  }
+
   /**
    * Téléchargement en CORS (taille mesurable) ; si le serveur ne l'autorise pas,
    * repli en « no-cors » : l'image reste affichable, mais sa taille est inconnue.
