@@ -55,7 +55,7 @@ describe('loadKeywordGlossary', () => {
 
   // Même contrôle, hors du dépôt, pour chaque terme : parmi les fiches françaises qui portent
   // le mot-clé, combien impriment le terme du lexique ? Douze ne l'imprimaient presque jamais
-  // (« Garde » pour Ward : 7 fiches sur 271, « Parade » : 270). À rejouer à chaque ajout.
+  // (« Garde » pour Ward : aucune fiche sur 271, « Parade » : 270). À rejouer à chaque ajout.
   it('nomme chaque capacité par le terme imprimé sur les cartes françaises', () => {
     const imprimes: Record<string, string> = {
       Ward: 'Parade',
