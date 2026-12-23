@@ -2,7 +2,7 @@
   {
     "en": "Flying",
     "fr": "Vol",
-    "definition": "Cette créature ne peut être bloquée que par des créatures avec le vol ou la portée.",
+    "definition": "Seules les créatures qui volent ou qui ont la portée peuvent bloquer cette créature.",
     "example": "Un dragon avec le vol passe au-dessus de tes ours, sauf si l'un d'eux a la portée.",
     "famille": "capacite"
   },
@@ -65,7 +65,7 @@
   {
     "en": "Haste",
     "fr": "Célérité",
-    "definition": "Cette créature peut attaquer et utiliser ses capacités avec le symbole d'engagement dès le tour où elle arrive.",
+    "definition": "Cette créature peut attaquer et utiliser ses capacités avec le symbole d'engagement le tour même de son arrivée.",
     "example": "Tu lances un gobelin avec la célérité et tu attaques tout de suite.",
     "famille": "capacite"
   },
@@ -73,7 +73,7 @@
     "en": "Menace",
     "fr": "Menace",
     "definition": "Cette créature ne peut être bloquée que par deux créatures ou plus.",
-    "example": "Si l'adversaire n'a qu'une créature, ta créature avec la menace ne peut pas être bloquée.",
+    "example": "Si l'adversaire n'a qu'une créature, il ne peut pas bloquer ta créature qui a la menace.",
     "famille": "capacite"
   },
   {
@@ -142,7 +142,7 @@
   {
     "en": "Mill",
     "fr": "Meuler",
-    "definition": "Mettre le nombre indiqué de cartes du dessus d'une bibliothèque dans le cimetière de son propriétaire.",
+    "definition": "Prendre le nombre indiqué de cartes sur le dessus d'une bibliothèque et les mettre au cimetière du même joueur.",
     "example": "« Meulez trois cartes » : les trois cartes du dessus vont au cimetière.",
     "famille": "action"
   },
@@ -163,7 +163,7 @@
   {
     "en": "Flashback",
     "fr": "Flashback",
-    "definition": "Tu peux lancer cette carte depuis ton cimetière en payant son coût de flashback. Elle est ensuite exilée.",
+    "definition": "Tant que cette carte est dans ton cimetière, tu peux la lancer pour son coût de flashback. Elle est ensuite exilée.",
     "example": "Tu lances le sort une première fois de ta main, puis une seconde fois du cimetière.",
     "famille": "capacite"
   },
@@ -191,7 +191,7 @@
   {
     "en": "Transform",
     "fr": "Transformer",
-    "definition": "Retourner une carte recto verso pour montrer son autre face. Elle reste sur le champ de bataille, avec ses marqueurs et ses auras.",
+    "definition": "Retourner une carte recto verso pour montrer son autre face. Elle ne quitte pas le champ de bataille et garde ses marqueurs et ses auras.",
     "example": "Un humain se transforme en loup-garou plus puissant à la tombée de la nuit.",
     "famille": "action"
   },
@@ -226,7 +226,7 @@
   {
     "en": "Landfall",
     "fr": "Toucheterre",
-    "definition": "Mot de capacité : l'effet se déclenche chaque fois qu'un terrain arrive sur le champ de bataille sous ton contrôle.",
+    "definition": "Mot de capacité : l'effet se déclenche chaque fois qu'un terrain rejoint le champ de bataille sous ton contrôle.",
     "example": "Toucheterre — ta créature gagne +2/+2 jusqu'à la fin du tour quand tu joues un terrain.",
     "famille": "mot-capacite"
   },
@@ -333,7 +333,7 @@
     "fr": "Évocation",
     "famille": "capacite",
     "definition": "Tu peux lancer cette créature pour son coût d'évocation, moins cher : elle est sacrifiée dès son arrivée, mais sa capacité d'arrivée a bien lieu.",
-    "example": "Tu profites de l'effet d'arrivée d'une créature chère sans la garder sur le champ de bataille."
+    "example": "Tu profites de l'effet d'arrivée d'une créature chère, sans la conserver ensuite."
   },
   {
     "en": "Delve",
@@ -374,7 +374,7 @@
     "en": "Persist",
     "fr": "Persistance",
     "famille": "capacite",
-    "definition": "Quand cette créature meurt sans marqueur -1/-1 sur elle, elle revient sur le champ de bataille avec un marqueur -1/-1.",
+    "definition": "Quand cette créature meurt sans marqueur -1/-1 sur elle, elle revient aussitôt, avec un marqueur -1/-1, sur le champ de bataille.",
     "example": "Une 3/3 avec la persistance détruite revient en 2/2 ; la deuxième fois, elle reste au cimetière."
   },
   {
@@ -486,7 +486,7 @@
     "en": "Constellation",
     "fr": "Constellation",
     "famille": "mot-capacite",
-    "definition": "Se déclenche chaque fois qu'un enchantement arrive sur le champ de bataille sous ton contrôle.",
+    "definition": "Se déclenche chaque fois qu'un enchantement rejoint le champ de bataille sous ton contrôle.",
     "example": "Chaque enchantement que tu poses réveille l'effet de tes cartes de constellation."
   },
   {
