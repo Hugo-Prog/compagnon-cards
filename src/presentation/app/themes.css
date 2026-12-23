@@ -36,6 +36,8 @@
   --lien: #f1cd7e;
   --or: #e2b75c;
   --or-clair: #f3d48b;
+  /* L'or d'un petit texte posé sur son propre voile (le badge « Simulation approximative »). */
+  --or-texte: var(--or);
   --sur-or: #1a1406;
   --bordure: rgb(226 183 92 / 18%);
   --bordure-forte: rgb(226 183 92 / 38%);
@@ -199,6 +201,9 @@
   --lien: #1f2a44;
   --or: #b7862f;
   --or-clair: #e2c27d;
+  /* Sur fond clair, l'or tel quel ne fait que 2,5 pour 1 sur son voile : le petit texte prend
+     un or plus soutenu, mélangé à partir de `--or` (il suit aussi l'accent d'une extension). */
+  --or-texte: color-mix(in srgb, var(--or) 55%, black);
   --sur-or: #1b2230;
   --bordure: #e2dccd;
   --bordure-forte: #cfc8b8;

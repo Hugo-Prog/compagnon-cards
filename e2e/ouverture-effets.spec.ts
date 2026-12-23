@@ -13,7 +13,7 @@ import {
   revelation,
   traitSurSonFond,
 } from './ouverture-outils.ts';
-import { simulerScryfall } from './scryfall-simule.ts';
+import { EXTENSION_SCELLEE, simulerScryfall } from './scryfall-simule.ts';
 
 /*
  * Les effets de rareté autour de la carte révélée en grand, regardés tels qu'ils sont peints :
@@ -265,6 +265,40 @@ for (const [nom, format] of Object.entries({
       await ouvrirJusquALaPile(page).then((pile) => pile.click());
       await verifierLesEclats(page);
     });
+  });
+}
+
+/*
+ * « Simulation approximative » : la mention se lit partout où un booster est simulé, dans les
+ * deux thèmes. En thème clair, l'or de la charte sur son propre voile ne fait que 2,5 pour 1 :
+ * le texte du badge prend un or plus soutenu (`--or-texte`).
+ */
+for (const theme of ['sombre', 'clair'] as const) {
+  test(`Thème ${theme} : le badge « Simulation approximative » se lit, devant la pile et pendant la révélation`, async ({
+    page,
+    context,
+  }) => {
+    await simulerScryfall(context);
+    if (theme === 'clair') await passerEnThemeClair(page);
+    const badge = page.locator('.badge-simulation');
+    const lisible = async (ou: string) => {
+      await expect(badge, ou).toHaveCount(1);
+      await badge.scrollIntoViewIfNeeded();
+      await expect(badge, ou).toBeVisible();
+      expect(await contrasteDuTexte(page, badge), `${ou} : contraste du badge`).toBeGreaterThan(
+        4.5,
+      );
+    };
+    // La tuile « Scellé simulé » de « Mes cartes », en thème clair (en thème sombre, son fond
+    // teinté est un autre sujet que la couleur du badge).
+    await page.goto(`./#/extensions/${EXTENSION_SCELLEE.code}/mes-cartes`);
+    if (theme === 'clair') await lisible('tuile du scellé');
+    // L'écran d'ouverture : devant la pile, puis pendant la révélation.
+    const pile = await ouvrirJusquALaPile(page);
+    await lisible('devant la pile');
+    await pile.click();
+    await attendreLaCartePosee(page);
+    await lisible('pendant la révélation');
   });
 }
 
