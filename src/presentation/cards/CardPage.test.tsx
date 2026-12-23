@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { LoadSetCards } from '../../application/cards/load-set-cards';
 import type { Card } from '../../domain/cards/card';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import { makeCard } from '../../test/fixtures';
@@ -279,26 +280,48 @@ describe('CardPage', () => {
   });
 
   describe('pendant le renouvellement des cartes de l’appareil', () => {
-    /** Le cache périmé ne connaît que l'ours ; le réseau répond quand on le lui dit. */
+    /**
+     * Le cache périmé de « tst » ne connaît que l'ours ; le réseau répond quand on le lui dit.
+     * Toute autre extension (« mar », complémentaire d'un lot) se charge aussitôt.
+     */
     function appareilPerime() {
       let repondre: (cards: Card[]) => void = () => undefined;
-      const cardsStore = createCardsStore((_code, options) => {
+      let rejeter: () => void = () => undefined;
+      const load = vi.fn<LoadSetCards>((code, options) => {
+        if (code !== 'tst') {
+          return Promise.resolve({ cards: [invitee], fetchedAt: new Date(), source: 'network' });
+        }
         options?.onDeviceCards?.({ cards: [ours], fetchedAt: new Date(2026, 11, 1) });
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
           repondre = (cards) => {
             resolve({ cards, fetchedAt: new Date(), source: 'network' });
+          };
+          rejeter = () => {
+            reject(new Error('réseau coupé'));
           };
         });
       });
       return {
-        services: makeServices({ cardsStore, keywords: [vol] }),
+        services: makeServices({ cardsStore: createCardsStore(load), keywords: [vol] }),
+        /** Les extensions dont les cartes ont été demandées, dans l'ordre. */
+        demandees: () => load.mock.calls.map(([code]) => code),
         arriver: (cards: Card[]) => {
           act(() => {
             repondre(cards);
           });
         },
+        /** Le renouvellement échoue : les cartes de l'appareil restent. */
+        echouer: () => {
+          act(() => {
+            rejeter();
+          });
+        },
       };
     }
+    // Une carte bonus de « tst » (elle arrive avec ses cartes fraîches), et une carte d'une
+    // extension complémentaire, qui n'en fait pas partie.
+    const bonus = makeCard({ id: 'b12', set: 'bon', collectorNumber: '12', name: 'Bonus Drake' });
+    const invitee = makeCard({ id: 'm12', set: 'mar', collectorNumber: '12', name: 'Guest Hero' });
 
     it('montre tout de suite une carte que l’appareil a déjà', async () => {
       const { services } = appareilPerime();
@@ -325,6 +348,49 @@ describe('CardPage', () => {
 
       arriver([ours, loup, planeswalker]);
       expect(await screen.findByRole('heading', { name: 'Carte introuvable' })).toBeVisible();
+    });
+
+    it('patiente pour une carte bonus absente de l’appareil, sans changer d’extension', async () => {
+      const { services, arriver, demandees } = appareilPerime();
+      const { router } = renderRoute('/extensions/tst/cartes/BON%2012', services);
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Chargement de la carte…');
+      // Ni redirection vers l'extension bonus, ni téléchargement de celle-ci à part.
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/BON%2012');
+      expect(demandees()).toEqual(['tst']);
+
+      // Les cartes fraîches l'apportent : elle s'affiche dans son extension.
+      arriver([ours, loup, planeswalker, bonus]);
+      expect(await screen.findByRole('heading', { level: 2, name: /^Bonus Drake/ })).toBeVisible();
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/BON%2012');
+      expect(screen.getByRole('link', { name: '← Galerie' })).toHaveAttribute(
+        'href',
+        '/extensions/tst',
+      );
+      expect(demandees()).toEqual(['tst']);
+    });
+
+    it('ne mène à une extension complémentaire qu’une fois les cartes fraîches arrivées sans la carte', async () => {
+      const { services, arriver, demandees } = appareilPerime();
+      const { router } = renderRoute('/extensions/tst/cartes/MAR%2012', services);
+      await screen.findByRole('status');
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/MAR%2012');
+
+      arriver([ours, loup, planeswalker, bonus]);
+      expect(await screen.findByRole('heading', { level: 2, name: /^Guest Hero/ })).toBeVisible();
+      expect(router.state.location.pathname).toBe('/extensions/mar/cartes/12');
+      expect(demandees()).toEqual(['tst', 'mar']);
+    });
+
+    it('y mène aussi quand le renouvellement échoue : les cartes de l’appareil ne l’ont pas', async () => {
+      const { services, echouer, demandees } = appareilPerime();
+      const { router } = renderRoute('/extensions/tst/cartes/MAR%2012', services);
+      await screen.findByRole('status');
+      expect(demandees()).toEqual(['tst']);
+
+      echouer();
+      expect(await screen.findByRole('heading', { level: 2, name: /^Guest Hero/ })).toBeVisible();
+      expect(router.state.location.pathname).toBe('/extensions/mar/cartes/12');
     });
   });
 

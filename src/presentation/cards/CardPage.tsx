@@ -83,14 +83,9 @@ export function CardPage() {
     );
   }
 
-  // Carte d'une extension complémentaire d'un lot (« MAR 12 ») : sa fiche est dans son extension.
-  const other = parseCollectorInput(number).set;
-  if (!card && other !== undefined && other !== setCode) {
-    const target = `/extensions/${other}/cartes/${encodeURIComponent(parseCollectorInput(number).number)}`;
-    return <Navigate to={target} replace />;
-  }
   // Absente des cartes de l'appareil, encore en cours de renouvellement : elle peut arriver avec
-  // les cartes fraîches (une carte bonus, une carte parue depuis). On attend avant de conclure.
+  // les cartes fraîches (une carte bonus, « BON 12 » comprise, ou une carte parue depuis). On
+  // attend avant de conclure, et avant de mener à une autre extension.
   if (!card && entry.refreshing) {
     return (
       <section>
@@ -98,6 +93,12 @@ export function CardPage() {
         <p role="status">Chargement de la carte…</p>
       </section>
     );
+  }
+  // Carte d'une extension complémentaire d'un lot (« MAR 12 ») : sa fiche est dans son extension.
+  const other = parseCollectorInput(number).set;
+  if (!card && other !== undefined && other !== setCode) {
+    const target = `/extensions/${other}/cartes/${encodeURIComponent(parseCollectorInput(number).number)}`;
+    return <Navigate to={target} replace />;
   }
   if (!card) {
     return (
