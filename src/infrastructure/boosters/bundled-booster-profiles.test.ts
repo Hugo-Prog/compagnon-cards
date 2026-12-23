@@ -29,8 +29,10 @@ const SORTES = [
 ];
 /** Cartes de chaque sorte : plus que de communes dans un booster. */
 const PAR_SORTE = 8;
-/** Cartes de chaque sorte (sorts et autres terrains) qui ont aussi deux variantes. */
+/** Cartes de chaque sorte (sorts et autres terrains) qui ont aussi des variantes. */
 const AVEC_VARIANTES = 2;
+/** Effets de cadre des variantes : aucun, cadre propre à l'extension, cadre « scene ». */
+const EFFETS = [undefined, 'showcase', 'inverted'];
 
 /** Extension fictive complète pour un profil : ses cartes et celles des extensions citées. */
 function cartesFictives(profil: BoosterProfile): Card[] {
@@ -57,16 +59,19 @@ function cartesFictives(profil: BoosterProfile): Card[] {
               typeLine: sorte.typeLine,
             });
             cartes.push(base);
-            // Variantes, numérotées après la carte de base : cadre particulier avec bordure,
-            // et sans bordure.
+            // Variantes, numérotées après la carte de base : avec et sans bordure, sans effet
+            // de cadre et avec chacun des effets.
             if (i <= AVEC_VARIANTES && borderColor === 'black' && !sorte.nom.startsWith('base')) {
               for (const bordure of BORDURES) {
-                cartes.push({
-                  ...base,
-                  id: `${id}-variante-${bordure}`,
-                  collectorNumber: String(cartes.length + 1),
-                  borderColor: bordure,
-                });
+                for (const effet of EFFETS) {
+                  cartes.push({
+                    ...base,
+                    id: `${id}-variante-${bordure}${effet === undefined ? '' : `-${effet}`}`,
+                    collectorNumber: String(cartes.length + 1),
+                    borderColor: bordure,
+                    frameEffects: effet === undefined ? [] : [effet],
+                  });
+                }
               }
             }
           }
@@ -105,6 +110,14 @@ describe('fiches de boosters livrées avec l’appli', () => {
     });
 
     it('ouvre des boosters qui respectent les filtres de chaque emplacement', () => {
+      // Les cartes admises par chaque possibilité, calculées une seule fois.
+      const admises = new Map(
+        profil.slots.flatMap((slot) =>
+          slot.options.map(
+            (option) => [option, new Set(optionCandidates(option, profil.set, cartes))] as const,
+          ),
+        ),
+      );
       for (let i = 0; i < 150; i++) {
         const booster = openBooster(profil, cartes, seededRandom(`${profil.set}-${String(i)}`));
         expect(booster).toHaveLength(14);
@@ -116,8 +129,7 @@ describe('fiches de boosters livrées avec l’appli', () => {
           // La carte remplit toutes les conditions d'au moins une possibilité de son emplacement.
           const possible = slot.options.some(
             (option) =>
-              (option.foil === true) === sortie.foil &&
-              optionCandidates(option, profil.set, cartes).includes(carte),
+              (option.foil === true) === sortie.foil && admises.get(option)?.has(carte) === true,
           );
           expect(possible, `${sortie.slot} : ${carte.id}`).toBe(true);
           expect(carte.booster).toBe(true);
@@ -168,30 +180,36 @@ describe('fiches de boosters livrées avec l’appli', () => {
     expect(terrainsRares / n).toBeLessThan(0.095);
   });
 
-  it('donne une place aux mythiques sans bordure, principales ou variantes (Le Hobbit)', () => {
+  it('range chaque mythique sans bordure dans un seul groupe, d’après son cadre (Le Hobbit)', () => {
     const profil = PROFILS.get('hob');
     expect(profil).toBeDefined();
     if (profil === undefined) return;
     const cartes = cartesFictives(profil);
-    // Une seule impression, sans bordure (principale) ; une variante sans bordure.
-    const mythiquesSansBordure = [
-      'hob-mythic-borderless-sort-1',
-      'hob-mythic-black-sort-1-variante-borderless',
-    ].map((id) => cartes.find((c) => c.id === id));
-    expect(mythiquesSansBordure.every((c) => c?.borderColor === 'borderless')).toBe(true);
-    for (const mythique of mythiquesSansBordure) {
-      if (mythique === undefined) continue;
-      for (const label of ['Joker', 'Rare ou mythique', 'Carte brillante']) {
-        const slot = profil.slots.find((s) => s.label === label);
-        const admises = slot?.options.filter((option) =>
-          optionCandidates(option, profil.set, cartes).includes(mythique),
-        );
-        // Dans le groupe de son impression, et dans lui seul.
-        expect(
-          admises?.map((o) => o.printing),
-          `${label} : ${mythique.id}`,
-        ).toEqual([mythique.id.includes('variante') ? 'variant' : 'main']);
-      }
+    const groupes = (id: string, label: string) => {
+      const carte = cartes.find((c) => c.id === id);
+      expect(carte, id).toBeDefined();
+      const slot = profil.slots.find((s) => s.label === label);
+      return (slot?.options ?? [])
+        .filter(
+          (option) =>
+            carte !== undefined && optionCandidates(option, profil.set, cartes).includes(carte),
+        )
+        .map((o) => [o.printing, o.frameEffect]);
+    };
+    for (const label of ['Joker', 'Rare ou mythique', 'Carte brillante']) {
+      // Une seule impression, sans bordure : c'est la carte de base.
+      expect(groupes('hob-mythic-borderless-sort-1', label)).toEqual([['main', undefined]]);
+      // Cadre « Dragon hoard » et cadre « book cover », sans bordure l'un et l'autre : chacun
+      // dans son groupe, et dans lui seul.
+      expect(groupes('hob-mythic-black-sort-1-variante-borderless-showcase', label)).toEqual([
+        ['variant', 'showcase'],
+      ]);
+      expect(groupes('hob-mythic-black-sort-1-variante-borderless-inverted', label)).toEqual([
+        ['variant', 'inverted'],
+      ]);
+      // Une variante sans aucun de ces cadres (illustration étendue, promo…) ne sort pas.
+      expect(groupes('hob-mythic-black-sort-1-variante-black', label)).toEqual([]);
+      expect(groupes('hob-mythic-black-sort-1-variante-borderless', label)).toEqual([]);
     }
   });
 
@@ -241,15 +259,25 @@ describe('fiches de boosters livrées avec l’appli', () => {
   });
 
   /*
-   * Une extension fictive à l'image des vraies : autant de cartes de base que l'extension en
-   * compte, et des variantes à cadre avec bordure (Dragon hoard, book cover, LCARS…) et sans
-   * bordure (scene…) de certaines d'entre elles, numérotées après les cartes de base. Rien ne
-   * les distingue des cartes de base, ni la bordure ni l'illustration : seule l'impression.
+   * Une extension fictive de la forme des vraies : autant de cartes de base que l'extension en
+   * compte, puis ses familles de variantes, numérotées après les cartes de base, avec la
+   * bordure et les effets de cadre que disent les fiches anglaises de Scryfall (relevés le
+   * 23 décembre 2026 ; seuls des nombres et des noms d'attributs sont repris ici, aucune
+   * carte). Les familles réservées aux Collector Boosters en font partie : Scryfall ne marque
+   * aucune carte de The Hobbit ni de Star Trek « dans les boosters », rien ne les écarte donc
+   * d'office.
    */
-  interface Variantes {
-    rarity: Rarity;
-    nombre: number;
+  interface Famille {
+    nom: string;
+    /** Nombre de cartes par rareté. */
+    cartes: Partial<Record<Rarity, number>>;
     bordure: 'black' | 'borderless';
+    effets?: string[];
+    integrale?: boolean;
+    /** Mêmes cartes qu'une autre famille (ses doubles brillants des Collector Boosters). */
+    doubleDe?: string;
+    /** Réservée aux Collector Boosters, ou promo : la source ne la met pas dans un Play Booster. */
+    reservee?: boolean;
   }
   interface ExtensionFictive {
     set: string;
@@ -258,11 +286,18 @@ describe('fiches de boosters livrées avec l’appli', () => {
     terrainsRares: number;
     /** Terrains rares d'une autre provenance, seule impression de leur carte (terrains choc). */
     terrainsChoc: number;
-    variantes: Variantes[];
+    familles: Famille[];
     /** Feuille bonus d'une autre extension (Stardates…) : son code et son nombre de cartes. */
     bonus?: { set: string; nombre: number };
-    /** Part publiée (ou estimée) des variantes avec bordure dans l'emplacement rare. */
-    partVariantes: number;
+    /**
+     * Vrai si Scryfall marque « dans les boosters » les cartes de base de l'extension, et elles
+     * seules : aucune variante.
+     */
+    baseSeuleMarquee?: boolean;
+    /** Les variantes au cadre propre à l'extension (Dragon hoard, LCARS…). */
+    cadrePropre: (carte: Card) => boolean;
+    /** Leur part publiée (ou estimée) dans l'emplacement rare. */
+    partCadrePropre: number;
   }
 
   function extensionFictive(ext: ExtensionFictive): Card[] {
@@ -276,6 +311,7 @@ describe('fiches de boosters livrées avec l’appli', () => {
           set: ext.set,
           collectorNumber: String(cartes.length + 1),
           borderColor: 'black',
+          frameEffects: [],
           fullArt: false,
           ...extra,
         }),
@@ -300,21 +336,34 @@ describe('fiches de boosters livrées avec l’appli', () => {
         ajoute(`${set}-${String(i)}`, { set, rarity: 'mythic', borderColor: 'borderless' });
       }
     }
-    // Les variantes, après toutes les cartes de base : chacune reprend une carte de base de sa
-    // rareté qui n'en a pas encore.
+    // Les variantes, après toutes les cartes de base : chaque famille reprend, rareté par
+    // rareté, les cartes de base suivantes (ou celles de la famille dont elle est le double).
+    // Quand il n'en reste plus, elle reprend les premières : une carte a alors deux variantes.
     const suivante = new Map<Rarity, number>();
-    for (const { rarity, nombre, bordure } of ext.variantes) {
-      for (let n = 0; n < nombre; n++) {
-        const i = (suivante.get(rarity) ?? 0) + 1;
-        suivante.set(rarity, i);
-        const base = cartes.find((c) => c.id === `${rarity}-${String(i)}`);
-        if (base === undefined) throw new Error(`pas assez de cartes ${rarity}`);
-        cartes.push({
-          ...base,
-          id: `${base.id}-variante-${bordure}`,
-          collectorNumber: String(cartes.length + 1),
-          borderColor: bordure,
-        });
+    const debuts = new Map<string, number>();
+    for (const famille of ext.familles) {
+      for (const rarity of RARETES) {
+        const nombre = famille.cartes[rarity] ?? 0;
+        const debut =
+          famille.doubleDe === undefined
+            ? (suivante.get(rarity) ?? 0)
+            : (debuts.get(`${famille.doubleDe}/${rarity}`) ?? 0);
+        debuts.set(`${famille.nom}/${rarity}`, debut);
+        if (famille.doubleDe === undefined) suivante.set(rarity, debut + nombre);
+        for (let n = 0; n < nombre; n++) {
+          const i = ((debut + n) % ext.base[rarity]) + 1;
+          const base = cartes.find((c) => c.id === `${rarity}-${String(i)}`);
+          if (base === undefined) throw new Error(`pas de carte ${rarity} n° ${String(i)}`);
+          cartes.push({
+            ...base,
+            id: `${base.id}-variante-${famille.nom}`,
+            collectorNumber: String(cartes.length + 1),
+            borderColor: famille.bordure,
+            frameEffects: famille.effets ?? [],
+            fullArt: famille.integrale ?? false,
+            booster: ext.baseSeuleMarquee === true ? false : base.booster,
+          });
+        }
       }
     }
     return cartes;
@@ -325,16 +374,58 @@ describe('fiches de boosters livrées avec l’appli', () => {
     base: { common: 60, uncommon: 55, rare: 53, mythic: 15 },
     terrainsRares: 0,
     terrainsChoc: 0,
-    variantes: [
-      { rarity: 'common', nombre: 2, bordure: 'borderless' }, // scene
-      { rarity: 'uncommon', nombre: 6, bordure: 'black' }, // Dragon hoard
-      { rarity: 'uncommon', nombre: 4, bordure: 'borderless' }, // scene
-      { rarity: 'rare', nombre: 15, bordure: 'black' }, // 11 Dragon hoard, 4 book cover
-      { rarity: 'rare', nombre: 9, bordure: 'borderless' }, // scene
-      { rarity: 'mythic', nombre: 14, bordure: 'black' }, // 8 Dragon hoard, 6 book cover
+    familles: [
+      // Les trois familles des Play Boosters, toutes sans bordure sur les fiches anglaises.
+      {
+        nom: 'tresor', // Dragon hoard
+        cartes: { uncommon: 6, rare: 11, mythic: 8 },
+        bordure: 'borderless',
+        effets: ['showcase'],
+      },
+      {
+        nom: 'scene',
+        cartes: { common: 2, uncommon: 4, rare: 9 },
+        bordure: 'borderless',
+        effets: ['inverted'],
+      },
+      {
+        nom: 'couverture', // book cover
+        cartes: { rare: 4, mythic: 6 },
+        bordure: 'borderless',
+        effets: ['inverted'],
+      },
+      // Réservées aux Collector Boosters : les doubles brillants des cadres Dragon hoard et
+      // book cover (rien ne les distingue de leur carte), l'illustration étendue, la mythique
+      // dorée à illustration intégrale ; et la promo de Bundle.
+      {
+        nom: 'tresor-brillant',
+        cartes: { uncommon: 6, rare: 11, mythic: 8 },
+        bordure: 'borderless',
+        effets: ['showcase'],
+        doubleDe: 'tresor',
+        reservee: true,
+      },
+      {
+        nom: 'couverture-brillante',
+        cartes: { rare: 4, mythic: 6 },
+        bordure: 'borderless',
+        effets: ['inverted'],
+        doubleDe: 'couverture',
+        reservee: true,
+      },
+      {
+        nom: 'etendue',
+        cartes: { rare: 26, mythic: 2 },
+        bordure: 'black',
+        effets: ['extendedart'],
+        reservee: true,
+      },
+      { nom: 'doree', cartes: { mythic: 1 }, bordure: 'black', integrale: true, reservee: true },
+      { nom: 'promo', cartes: { rare: 1 }, bordure: 'black', reservee: true },
     ],
-    // Dragon hoard 2,3 % (rares, publié) et le reste, estimé : 2,72 + 1,48 %.
-    partVariantes: 0.042,
+    cadrePropre: (carte) => carte.frameEffects?.includes('showcase') === true,
+    // Dragon hoard : 2,3 % (rares, publié) et 0,84 % (mythiques, estimé).
+    partCadrePropre: 0.0314,
   };
 
   const STAR_TREK: ExtensionFictive = {
@@ -342,36 +433,130 @@ describe('fiches de boosters livrées avec l’appli', () => {
     base: { common: 81, uncommon: 110, rare: 80, mythic: 25 },
     terrainsRares: 5,
     terrainsChoc: 10,
-    variantes: [
-      { rarity: 'common', nombre: 1, bordure: 'black' }, // Klingon
-      { rarity: 'uncommon', nombre: 18, bordure: 'black' }, // LCARS, classic Enterprise, Klingon
-      { rarity: 'uncommon', nombre: 10, bordure: 'borderless' }, // scene
-      { rarity: 'rare', nombre: 30, bordure: 'black' }, // LCARS, classic Enterprise, Klingon
-      { rarity: 'rare', nombre: 8, bordure: 'borderless' }, // scene
-      { rarity: 'mythic', nombre: 14, bordure: 'black' }, // LCARS, classic Enterprise
-      { rarity: 'mythic', nombre: 7, bordure: 'borderless' }, // scene
+    familles: [
+      {
+        nom: 'cadre', // LCARS, classic Enterprise, Klingon : avec bordure
+        cartes: { common: 1, uncommon: 18, rare: 30, mythic: 14 },
+        bordure: 'black',
+        effets: ['showcase'],
+      },
+      {
+        nom: 'scene',
+        cartes: { uncommon: 10, rare: 8, mythic: 7 },
+        bordure: 'borderless',
+        effets: ['inverted'],
+      },
     ],
     bonus: { set: 'sds', nombre: 30 },
+    cadrePropre: (carte) => carte.id.includes('variante') && carte.borderColor !== 'borderless',
     // LCARS 1,8 et classic Enterprise 1,5 % (rares, publiés) et le reste, estimé : 3,4 + 0,45 %.
-    partVariantes: 0.0385,
+    partCadrePropre: 0.0385,
   };
 
+  /*
+   * Spider-Man : Scryfall y marque « dans les boosters » les cartes de base et les terrains, et
+   * aucune variante, pas même celles que la source met dans les Play Boosters. La feuille bonus
+   * (MAR) est supposée marquée et sans bordure, comme le dit la fiche : ses fiches n'ont pas été
+   * relues.
+   */
+  const SPIDER_MAN: ExtensionFictive = {
+    set: 'spm',
+    base: { common: 59, uncommon: 55, rare: 53, mythic: 15 },
+    terrainsRares: 0,
+    terrainsChoc: 0,
+    familles: [
+      {
+        nom: 'sans-bordure', // web-slinger, panel, scene… et celles des Collector Boosters
+        cartes: { uncommon: 3, rare: 28, mythic: 14 },
+        bordure: 'borderless',
+        effets: ['inverted'],
+      },
+      {
+        nom: 'etendue',
+        cartes: { rare: 34, mythic: 7 },
+        bordure: 'black',
+        effets: ['extendedart'],
+        reservee: true,
+      },
+    ],
+    bonus: { set: 'mar', nombre: 40 },
+    baseSeuleMarquee: true,
+    cadrePropre: (carte) => carte.borderColor === 'borderless',
+    partCadrePropre: 0,
+  };
+
+  /**
+   * Possibilités qu'on sait sans carte sur les vraies fiches, en attendant une décision (voir
+   * `docs/versions/v0.5.0.md`) : emplacement et poids. Toute autre possibilité vide est une
+   * faute du profil.
+   */
+  const VIDES_CONNUES: Record<string, string[]> = {
+    // Les variantes sans bordure de Spider-Man ne sont pas marquées « dans les boosters ».
+    spm: [
+      'Peu communes 3',
+      'Joker 1.3',
+      'Rare ou mythique 4.3',
+      'Rare ou mythique 0.3',
+      'Carte brillante 1.2',
+    ],
+  };
+
+  describe.each([HOBBIT, STAR_TREK, SPIDER_MAN])('extension de forme réelle ($set)', (ext) => {
+    const profil = PROFILS.get(ext.set);
+    if (profil === undefined) throw new Error(`pas de fiche ${ext.set}`);
+    const cartes = extensionFictive(ext);
+
+    it('a une forme réelle pour chaque fiche livrée', () => {
+      expect([HOBBIT, STAR_TREK, SPIDER_MAN].map((e) => e.set).sort()).toEqual(
+        [...PROFILS.keys()].sort(),
+      );
+    });
+
+    it('trouve des cartes pour chaque possibilité de la fiche', () => {
+      // Une possibilité sans carte ne sort jamais : son poids, publié par la source, est
+      // perdu au profit des autres. C'est ce qui arrive quand la fiche suppose une bordure
+      // ou un cadre que les fiches de Scryfall ne disent pas.
+      const vides = emptyOptions(profil, cartes).map(
+        ({ slot, option }) => `${slot} ${String(option.weight)}`,
+      );
+      expect(vides).toEqual(VIDES_CONNUES[ext.set] ?? []);
+    });
+
+    it('ne sort aucune variante que la fiche écarte', () => {
+      const parId = new Map(cartes.map((c) => [c.id, c]));
+      const ecartees = ext.familles
+        .filter((f) => f.reservee === true && f.doubleDe === undefined)
+        .map((f) => `-variante-${f.nom}`);
+      const sorties = openBoosters(profil, cartes, `${ext.set}-ecartees`, 300).flat();
+      expect(sorties).toHaveLength(300 * 14);
+      for (const sortie of sorties) {
+        const carte = parId.get(sortie.cardId);
+        expect(carte, sortie.cardId).toBeDefined();
+        if (ext.set === 'trk') continue; // sa fiche n'écarte rien : voir la doc
+        expect(
+          ecartees.some((suffixe) => sortie.cardId.endsWith(suffixe)),
+          sortie.cardId,
+        ).toBe(false);
+      }
+    });
+  });
+
   describe.each([HOBBIT, STAR_TREK])(
-    'variantes à cadre avec bordure ($set, 1 500 ouvertures)',
+    'variantes au cadre propre à l’extension ($set, 1 500 ouvertures)',
     (ext) => {
       const profil = PROFILS.get(ext.set);
       if (profil === undefined) throw new Error(`pas de fiche ${ext.set}`);
       const cartes = extensionFictive(ext);
       const parId = new Map(cartes.map((c) => [c.id, c]));
-      const variantesAvecBordure = (rarity: Rarity) =>
-        ext.variantes.find((v) => v.rarity === rarity && v.bordure === 'black')?.nombre ?? 0;
-      /** Rares de base qui ont une variante à cadre avec bordure (les premières). */
-      const nAvecVariante = variantesAvecBordure('rare');
-      /** Rares de base sans aucune variante ni terrain : les dernières sorts. */
+      /** Rares de base qui ont une variante au cadre propre à l'extension (les premières). */
+      const nAvecVariante = ext.familles[0]?.cartes.rare ?? 0;
+      /** Rares de base, hors terrains, dont aucune variante ne sort d'un Play Booster. */
       const nSansVariante =
         ext.base.rare -
         ext.terrainsRares -
-        ext.variantes.filter((v) => v.rarity === 'rare').reduce((total, v) => total + v.nombre, 0);
+        ext.familles
+          .filter((f) => f.reservee !== true)
+          .reduce((total, f) => total + (f.cartes.rare ?? 0), 0);
       const n = 1500;
       const boosters = openBoosters(profil, cartes, ext.set, n);
       const rares = boosters
@@ -380,8 +565,7 @@ describe('fiches de boosters livrées avec l’appli', () => {
         )
         .filter((c): c is Card => c !== undefined);
 
-      it('trouve des cartes pour chaque possibilité', () => {
-        expect(emptyOptions(profil, cartes)).toEqual([]);
+      it('trouve une rare ou mythique à chaque ouverture', () => {
         expect(rares).toHaveLength(n);
       });
 
@@ -396,14 +580,12 @@ describe('fiches de boosters livrées avec l’appli', () => {
         }
       });
 
-      it('sort les variantes avec bordure de l’emplacement rare à leur taux publié', () => {
-        const variantes = rares.filter(
-          (c) => c.id.includes('variante') && c.borderColor !== 'borderless',
-        ).length;
-        // Environ 4 % (1 booster sur 25), et non 1 sur 4 comme quand elles se mêlaient aux
-        // cartes de base.
-        expect(variantes / n).toBeGreaterThan(ext.partVariantes - 0.018);
-        expect(variantes / n).toBeLessThan(ext.partVariantes + 0.018);
+      it('sort les variantes au cadre propre de l’emplacement rare à leur taux publié', () => {
+        const variantes = rares.filter(ext.cadrePropre).length;
+        // Entre 3 et 4 % (1 booster sur 25 à 30), et non 1 sur 4 comme quand elles se mêlaient
+        // aux cartes de base.
+        expect(variantes / n).toBeGreaterThan(ext.partCadrePropre - 0.018);
+        expect(variantes / n).toBeLessThan(ext.partCadrePropre + 0.018);
       });
 
       it('ne sort pas une rare qui a une variante deux fois plus souvent que les autres', () => {

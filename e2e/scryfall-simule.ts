@@ -11,7 +11,8 @@
  *   recto verso. Elle existe aussi en français, et ses impressions françaises ne sont pas
  *   marquées « dans les boosters » : ses boosters doivent s'ouvrir pleins quand même ;
  * - « Reflets Jumeaux » (jum), 7 cartes écrites à la main, dont trois ne sont que le double
- *   brillant, en anglais seulement, d'une carte qui existe en français ;
+ *   brillant, en anglais seulement, d'une carte qui existe en français. Ses fiches françaises
+ *   sont incomplètes, comme celles de Scryfall : l'aspect d'une carte se lit sur l'anglaise ;
  * - « Curiosités des Brumes » (cur), des cartes d'art fictives, décrites comme Scryfall décrit
  *   les siennes : deux faces du même nom, une illustration en paysage imprimée couchée au
  *   recto, et au verso une image de remplacement que l'appli ne doit jamais demander ; et deux
@@ -126,6 +127,8 @@ export const DOS_SIMULE = 'd05d05d0-0000-4000-8000-00000000d05e';
  * la tour ; et, plus loin dans la numérotation, le double de chacune des trois premières : la
  * même carte, la même illustration, le même cadre, mais en anglais seulement et en finition
  * brillante. La galerie n'en montre qu'une par version (`versions`), sauf réglage contraire.
+ * Les fiches françaises décrivent mal l'aspect, comme le font celles de Scryfall (un effet de
+ * cadre oublié, une illustration intégrale dite à tort) : l'appli le lit sur la fiche anglaise.
  */
 export const EXTENSION_VERSIONS = { code: 'jum', nom: 'Reflets Jumeaux', cartes: 7, versions: 4 };
 
@@ -157,7 +160,7 @@ function carteJumelle(numero: number, oeuvre: number, autres: Record<string, unk
     artist: 'Artiste Fictif',
     layout: 'normal',
     frame: '2015',
-    ...(tour ? { frame_effects: ['legendary'] } : {}),
+    ...(tour ? { frame_effects: ['legendary', 'inverted'] } : {}),
     border_color: 'black',
     full_art: false,
     image_status: 'highres_scan',
@@ -171,7 +174,7 @@ const CARTES_JUMELLES = [
   carteJumelle(2, 2),
   carteJumelle(3, 3),
   // Une vraie variante visuelle de la tour (cadre « vitrine ») : elle reste dans la galerie.
-  carteJumelle(4, 3, { frame_effects: ['legendary', 'showcase'] }),
+  carteJumelle(4, 3, { frame_effects: ['legendary', 'inverted', 'showcase'] }),
   carteJumelle(11, 1),
   carteJumelle(12, 2),
   carteJumelle(13, 3),
@@ -186,10 +189,12 @@ const jumelleFrancaise = (numero: number, nom: string, autres: Record<string, un
   ...autres,
 });
 const CARTES_FR_JUMELLES = [
-  jumelleFrancaise(1, 'Plaine'),
+  // Sa fiche française la dit à tort en illustration intégrale.
+  jumelleFrancaise(1, 'Plaine', { full_art: true }),
   // Comme une impression pas encore scannée : son illustration n'est dite que par l'anglaise.
   jumelleFrancaise(2, 'Plaine', { illustration_id: undefined }),
-  jumelleFrancaise(3, 'Tour Argentée'),
+  // Sa fiche française oublie l'effet « inverted » que disent les deux anglaises (n° 3 et 13).
+  jumelleFrancaise(3, 'Tour Argentée', { frame_effects: ['legendary'] }),
 ];
 
 /**
@@ -384,6 +389,49 @@ function carteFabriquee(set: string, n: number) {
 const fabriquer = (set: string, nombre: number) =>
   Array.from({ length: nombre }, (_, i) => carteFabriquee(set, i + 1));
 
+/**
+ * « Signes des Brumes » : trois cartes, en anglais et en français. La n° 177 n'existe en français
+ * que sous le numéro « 177† » (un signe typographique en plus, comme Scryfall en range parfois) ;
+ * c'est la même carte, et l'appli n'en montre qu'une, la française. Son extension bonus a elle
+ * aussi un n° 177, une tout autre carte.
+ */
+export const EXTENSION_SIGNES = { code: 'sig', nom: 'Signes des Brumes', cartes: 3 };
+export const BONUS_SIGNES = { code: 'sgx', nom: 'Bonus des Signes', cartes: 1 };
+/** La carte au signe : son numéro et ses noms, et l'identifiant de chacune de ses impressions. */
+export const CARTE_AU_SIGNE = {
+  numero: '177†',
+  nom: 'Relais de sonde',
+  nomAnglais: 'Probe Relay',
+  anglaise: 'sig-0000-0000-0000-000000000177',
+  francaise: 'sig-00fr-0000-0000-000000000177',
+};
+/** Sa voisine n° 176, en français, et la carte n° 177 de l'extension bonus. */
+export const VOISINE_DU_SIGNE = { nom: 'Lanterne de nuit', id: 'sig-00fr-0000-0000-000000000176' };
+export const BONUS_AU_MEME_NUMERO = { nom: 'Swarm Marsh' };
+
+const NUMEROS_SIGNES = [176, 177, 178];
+const NOMS_SIGNES: Record<number, [string, string]> = {
+  176: ['Night Lantern', VOISINE_DU_SIGNE.nom],
+  177: [CARTE_AU_SIGNE.nomAnglais, CARTE_AU_SIGNE.nom],
+  178: ['Mist Warden', 'Gardien des brumes'],
+};
+const carteSigne = (n: number) => ({
+  ...carteFabriquee(EXTENSION_SIGNES.code, n),
+  oracle_id: `sig-oracle-${String(n)}`,
+  name: NOMS_SIGNES[n]?.[0] ?? '',
+});
+const CARTES_SIGNES = NUMEROS_SIGNES.map(carteSigne);
+const CARTES_FR_SIGNES = NUMEROS_SIGNES.map((n) => ({
+  ...carteSigne(n),
+  id: `sig-00fr-0000-0000-${String(n).padStart(12, '0')}`,
+  lang: 'fr',
+  collector_number: n === 177 ? CARTE_AU_SIGNE.numero : String(n),
+  printed_name: NOMS_SIGNES[n]?.[1] ?? '',
+}));
+const CARTES_BONUS_SIGNES = [
+  { ...carteFabriquee(BONUS_SIGNES.code, 177), name: BONUS_AU_MEME_NUMERO.nom },
+];
+
 /** Cartes anglaises de chaque extension simulée. */
 const CARTES_PAR_EXTENSION: Record<string, unknown[]> = {
   [EXTENSION.code]: CARTES_EN,
@@ -393,6 +441,8 @@ const CARTES_PAR_EXTENSION: Record<string, unknown[]> = {
   [EXTENSION_SCELLEE.code]: fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.cartes),
   [EXTENSION_VERSIONS.code]: CARTES_JUMELLES,
   [EXTENSION_CURIOSITES.code]: CARTES_CURIOSITES,
+  [EXTENSION_SIGNES.code]: CARTES_SIGNES,
+  [BONUS_SIGNES.code]: CARTES_BONUS_SIGNES,
 };
 
 /**
@@ -430,6 +480,7 @@ function rechercher(q: string, options: OptionsSimulation): unknown[] {
   if (q.includes('lang:fr')) {
     if (q.includes(`set:${EXTENSION.code}`)) return CARTES_FR;
     if (q.includes(`set:${EXTENSION_VERSIONS.code}`)) return CARTES_FR_JUMELLES;
+    if (q.includes(`set:${EXTENSION_SIGNES.code}`)) return CARTES_FR_SIGNES.map(mythique);
     return q.includes(`set:${EXTENSION_SCELLEE.code}`) ? CARTES_FR_SCELLEE.map(mythique) : [];
   }
   return [...q.matchAll(/set:(\w+)/g)]
@@ -477,6 +528,11 @@ function reponseApi(url: URL, options: OptionsSimulation): unknown {
           EXTENSION_CURIOSITES.cartes,
           { set_type: 'memorabilia' },
         ),
+        extension(EXTENSION_SIGNES.code, EXTENSION_SIGNES.nom, EXTENSION_SIGNES.cartes),
+        extension(BONUS_SIGNES.code, BONUS_SIGNES.nom, BONUS_SIGNES.cartes, {
+          set_type: 'masterpiece',
+          parent_set_code: EXTENSION_SIGNES.code,
+        }),
       ]);
     case '/symbology':
       return liste(

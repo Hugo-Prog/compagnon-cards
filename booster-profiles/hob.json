@@ -2,7 +2,7 @@
   "set": "hob",
   "version": 1,
   "source": "https://magic.wizards.com/en/news/feature/collecting-the-hobbit",
-  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté ; le Box Topper de la boîte n'est pas dans le booster. Les Play Boosters ne contiennent que des cartes HOB. Impressions : chaque groupe « de base » ne prend que l'impression principale de chaque carte (printing « main », le plus petit numéro de collection de la carte dans HOB, calculé par l'appli). Les cadres Dragon hoard (6 peu communes, 11 rares, 8 mythiques) et book cover (4 rares, 6 mythiques), supposés imprimés avec bordure, forment les groupes printing « variant » avec bordure ; les cartes scene (2 communes, 4 peu communes, 9 rares), les groupes « variant » sans bordure. Une rare qui a une variante ne sort donc plus deux fois plus souvent qu'une autre : dans l'emplacement rare, sa version de base sort à 1,56 % comme toute rare de base, et sa variante à 0,18 % de plus. Communes : 7 emplacements ; communes de base 92,2 %, les 2 communes scene 7,8 % (publié) ; quand elles, ou leurs versions de base, sont déjà sorties, l'emplacement tire une commune de base, pour ne pas sortir deux fois la même carte. Peu communes : de base 83,6 % (déduit), Dragon hoard 10,9 % et scene 5,5 % (publiés). Rare ou mythique : de base 82,9 et 11,1 %, scene 1,8 % (publiés) ; rares variantes avec bordure 2,72 % (Dragon hoard 2,3 % publiés, book cover 0,42 % estimé), tirées au même taux dans le groupe, 0,18 % chacune (Dragon hoard 0,21 %, book cover 0,11 % estimé) ; mythiques variantes avec bordure 1,48 % (estimé : Dragon hoard 0,84 + book cover 0,63 %). Joker et carte brillante : taux de base publiés (le taux de commune du joker, 74,17 %, est repris tel que publié) ; toutes les variantes y sont « less than 1% » : variantes avec bordure 1,63 % et 1,96 %, sans bordure 0,7 % et 0,84 %. Taux « less than 1% » : chaque emplacement donne aux groupes non chiffrés le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (joker 2,33 %, rare ou mythique 1,9 %, brillante 2,8 %), puis additionné dans le groupe d'impression, de rareté et de bordure correspondant. Une variante que Scryfall marquerait sans bordure (une mythique book cover, par exemple) rejoint le groupe des variantes sans bordure de son emplacement, qui admet toutes ses raretés ; le poids de ce groupe reste celui des cartes scene. Terrain : taux publiés, brillant compris ; terrains de base Middle-earth journey = illustration intégrale. Ce qui reste approché, outre ces regroupements : les cartes réservées aux Collector Boosters rejoindraient, si Scryfall les marquait « booster », le groupe de variantes de leur bordure (illustration étendue avec bordure ; Smaug the Magnificent gleaming gold sans bordure), ou le groupe de base si c'est la seule impression de leur carte dans HOB (Dwarvish language, cartes de Scene Box) ; les terrains de base saisonniers à illustration intégrale (Bundles) rejoindraient les terrains journey.",
+  "notes": "Taux papier des Play Boosters (pas Arena) ; 14 cartes, le jeton recto verso n'est pas compté ; le Box Topper de la boîte n'est pas dans le booster. Les Play Boosters ne contiennent que des cartes HOB. Impressions : chaque groupe « de base » ne prend que l'impression principale de chaque carte (printing « main », le plus petit numéro de collection de la carte dans HOB, calculé par l'appli). Les variantes des Play Boosters sont reconnues à leur effet de cadre, lu sur les fiches anglaises de Scryfall (relevé le 23 décembre 2026), où elles sont toutes sans bordure : frameEffect « showcase » pour le cadre Dragon hoard (6 peu communes, 11 rares, 8 mythiques) ; « inverted » pour les cartes scene (2 communes, 4 peu communes, 9 rares) et pour le cadre book cover (4 rares, 6 mythiques), que rien ne distingue. Une rare qui a une variante ne sort donc pas deux fois plus souvent qu'une autre : dans l'emplacement rare, sa version de base sort à 1,56 % comme toute rare de base, et sa variante en plus (Dragon hoard : 0,21 %). Communes : 7 emplacements ; communes de base 92,2 %, les 2 communes scene 7,8 % (publié) ; quand elles, ou leurs versions de base, sont déjà sorties, l'emplacement tire une commune de base, pour ne pas sortir deux fois la même carte. Peu communes : de base 83,6 % (déduit), Dragon hoard 10,9 % et scene 5,5 % (publiés). Rare ou mythique : de base 82,9 et 11,1 %, rares Dragon hoard 2,3 % (publiés) ; mythiques Dragon hoard 0,84 % (estimé) ; rares « inverted » 2,22 % (scene 1,8 % publié + book cover 0,42 % estimé) ; mythiques « inverted » 0,63 % (book cover, estimé). Joker et carte brillante : taux de base publiés (le taux de commune du joker, 74,17 %, est repris tel que publié) ; toutes les variantes y sont « less than 1% » : le reste à 100 % (joker 2,33 %, brillante 2,8 %) va pour moitié au groupe « showcase » (25 cartes Dragon hoard) et pour moitié au groupe « inverted » (15 scene et 10 book cover). Taux « less than 1% » : chaque emplacement donne aux familles non chiffrées le reste à 100 % des taux publiés (arrondis compris), réparti au prorata du nombre de cartes (rare ou mythique : 1,9 %, soit 0,42 + 0,84 + 0,63). Terrain : taux publiés, brillant compris ; terrains de base Middle-earth journey = illustration intégrale. Ce qui reste approché : (1) scene et book cover partagent le groupe « inverted » et y sont tirées au même taux ; dans l'emplacement rare, une rare scene sort donc moins que publié et une rare book cover plus qu'estimé. (2) Scryfall ne marque aucune carte de HOB « dans les boosters » : les doubles « surge foil » des cadres Dragon hoard et book cover, réservés aux Collector Boosters, ont le même cadre que leur carte et sortent avec elle. Pour Dragon hoard cela ne change aucun taux (chaque carte a son double) ; pour book cover, cela double son poids face aux cartes scene dans le groupe des rares « inverted » (rares scene : environ 1,2 % au lieu de 1,8 % ; rares book cover : environ 1,0 % au lieu de 0,42 %). (3) Les autres impressions réservées (illustration étendue, Smaug the Magnificent gleaming gold, promo de Bundle) n'ont aucun de ces deux cadres : elles ne sortent plus. Les terrains de base saisonniers à illustration intégrale (Bundles) sortent avec les terrains journey.",
   "slots": [
     {
       "label": "Communes",
@@ -18,7 +18,7 @@
           "weight": 7.8,
           "rarity": ["common"],
           "printing": "variant",
-          "border": "borderless"
+          "frameEffect": "inverted"
         }
       ]
     },
@@ -35,13 +35,13 @@
           "weight": 10.9,
           "rarity": ["uncommon"],
           "printing": "variant",
-          "border": "bordered"
+          "frameEffect": "showcase"
         },
         {
           "weight": 5.5,
           "rarity": ["uncommon"],
           "printing": "variant",
-          "border": "borderless"
+          "frameEffect": "inverted"
         }
       ]
     },
@@ -71,16 +71,16 @@
           "printing": "main"
         },
         {
-          "weight": 1.63,
+          "weight": 1.165,
           "rarity": ["uncommon", "rare", "mythic"],
           "printing": "variant",
-          "border": "bordered"
+          "frameEffect": "showcase"
         },
         {
-          "weight": 0.7,
+          "weight": 1.165,
           "rarity": ["common", "uncommon", "rare", "mythic"],
           "printing": "variant",
-          "border": "borderless"
+          "frameEffect": "inverted"
         }
       ]
     },
@@ -99,22 +99,28 @@
           "printing": "main"
         },
         {
-          "weight": 2.72,
+          "weight": 2.3,
           "rarity": ["rare"],
           "printing": "variant",
-          "border": "bordered"
+          "frameEffect": "showcase"
         },
         {
-          "weight": 1.48,
+          "weight": 0.84,
           "rarity": ["mythic"],
           "printing": "variant",
-          "border": "bordered"
+          "frameEffect": "showcase"
         },
         {
-          "weight": 1.8,
-          "rarity": ["rare", "mythic"],
+          "weight": 2.22,
+          "rarity": ["rare"],
           "printing": "variant",
-          "border": "borderless"
+          "frameEffect": "inverted"
+        },
+        {
+          "weight": 0.63,
+          "rarity": ["mythic"],
+          "printing": "variant",
+          "frameEffect": "inverted"
         }
       ]
     },
@@ -148,17 +154,17 @@
           "foil": true
         },
         {
-          "weight": 1.96,
+          "weight": 1.4,
           "rarity": ["uncommon", "rare", "mythic"],
           "printing": "variant",
-          "border": "bordered",
+          "frameEffect": "showcase",
           "foil": true
         },
         {
-          "weight": 0.84,
+          "weight": 1.4,
           "rarity": ["common", "uncommon", "rare", "mythic"],
           "printing": "variant",
-          "border": "borderless",
+          "frameEffect": "inverted",
           "foil": true
         }
       ]

@@ -149,4 +149,54 @@ describe('decks', () => {
     expect(remis.gathered).toEqual([]);
     expect(remis.gatheredBasics).toEqual([]);
   });
+
+  describe('adoptCardIds', () => {
+    const remplaces = new Map([['en-sonde', 'fr-sonde']]);
+
+    it('range le deck et ses cartes mises de côté sous les identifiants d’aujourd’hui, sans toucher à sa date', async () => {
+      const { decks, store, later } = setup();
+      const { id } = await decks.create({
+        set: 'tst',
+        name: 'Deck',
+        poolIds: [],
+        cards: [
+          { cardId: 'en-sonde', qty: 2 },
+          { cardId: 'ours', qty: 1 },
+        ],
+      });
+      const coche = await decks.toggleGathered(id, 'en-sonde', 2);
+      later();
+
+      const deck = await decks.adoptCardIds(id, remplaces);
+
+      expect(deck.cards).toEqual([
+        { cardId: 'fr-sonde', qty: 2 },
+        { cardId: 'ours', qty: 1 },
+      ]);
+      expect(deck.gathered).toEqual([{ cardId: 'fr-sonde', qty: 2 }]);
+      expect(deck.updatedAt).toEqual(coche.updatedAt);
+      expect(store.decks.get(id)).toEqual(deck);
+    });
+
+    it('n’écrit rien si le deck ne tient aucun identifiant remplacé', async () => {
+      const { decks, store } = setup();
+      const { id } = await decks.create({
+        set: 'tst',
+        name: 'Deck',
+        poolIds: [],
+        cards: [{ cardId: 'ours', qty: 1 }],
+      });
+      const garde = store.decks.get(id);
+
+      expect(await decks.adoptCardIds(id, remplaces)).toBe(garde);
+      expect(store.decks.get(id)).toBe(garde);
+    });
+
+    it('un deck supprimé entre-temps : DeckNotFoundError', async () => {
+      const { decks } = setup();
+      await expect(decks.adoptCardIds('absent', remplaces)).rejects.toBeInstanceOf(
+        DeckNotFoundError,
+      );
+    });
+  });
 });

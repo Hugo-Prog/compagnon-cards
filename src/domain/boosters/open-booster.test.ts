@@ -6,6 +6,7 @@ import { boosterSize, type BoosterProfile } from './booster-profile';
 import {
   boosterMarkedSets,
   emptyOptions,
+  hasFrameEffect,
   indexCards,
   matchesBorder,
   matchesFilter,
@@ -231,6 +232,35 @@ describe('ouverture d’un booster', () => {
     // Sans attribut demandé, toutes les impressions comptent.
     expect(ids({ weight: 1, rarity: ['rare'] })).toHaveLength(4);
     expect(ids({ weight: 1, border: 'borderless', fullArt: true })).toEqual([]);
+  });
+
+  it('distingue deux familles de variantes de même bordure par leur effet de cadre', () => {
+    const variante = (id: string, numero: string, frameEffects?: string[]) =>
+      carte(id, 'rare', {
+        oracleId: 'oracle-ours',
+        collectorNumber: numero,
+        borderColor: 'borderless',
+        frameEffects,
+      });
+    const cartes = [
+      carte('ours', 'rare', { oracleId: 'oracle-ours', collectorNumber: '12', frameEffects: [] }),
+      variante('ours-scene', '205', ['legendary', 'inverted']),
+      variante('ours-tresor', '230', ['showcase']),
+      variante('ours-etendu', '290', ['extendedart']),
+      // Gardée avant la v0.4 : ses effets de cadre ne sont pas connus.
+      variante('ours-ancien', '300'),
+    ];
+    const ids = (option: Parameters<typeof optionCandidates>[0]) =>
+      optionCandidates(option, 'tst', cartes).map((c) => c.id);
+    const sansBordure = { weight: 1, printing: 'variant', border: 'borderless' } as const;
+    expect(ids({ ...sansBordure, frameEffect: 'showcase' })).toEqual(['ours-tresor']);
+    expect(ids({ ...sansBordure, frameEffect: 'inverted' })).toEqual(['ours-scene']);
+    expect(ids({ weight: 1, frameEffect: 'extendedart' })).toEqual(['ours-etendu']);
+    // Un effet que personne ne porte : aucune carte, pas même celle aux effets inconnus.
+    expect(ids({ weight: 1, frameEffect: 'etched' })).toEqual([]);
+    // Sans effet demandé, toutes les variantes comptent.
+    expect(ids(sansBordure)).toHaveLength(4);
+    expect(hasFrameEffect({ frameEffects: undefined }, 'showcase')).toBe(false);
   });
 
   it('distingue l’impression principale de ses variantes, à bordure ou non', () => {

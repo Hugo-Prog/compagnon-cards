@@ -1,6 +1,7 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import type { LoadSetCardsResult } from '../../application/cards/load-set-cards';
 import { createPoolUseCases } from '../../application/collection/pools';
 import { avancerHorloge } from '../../test/clock';
 import { makeCard, makeSet } from '../../test/fixtures';
@@ -96,7 +97,7 @@ describe('écrans des decks', () => {
 
     const liens = await screen.findAllByRole('link', { name: 'Voir le deck' }, attente);
     expect(liens).toHaveLength(3);
-    expect(charger).toHaveBeenCalledWith('bon');
+    expect(charger).toHaveBeenCalledWith('bon', expect.anything());
   });
 
   it('propose les decks d’un scellé simulé à partir de ses seules cartes', async () => {
@@ -532,6 +533,54 @@ describe('écrans des decks', () => {
       expect(services.decksStore.getState().decks).toEqual(avant);
     });
   });
+
+  it('refait la proposition avec les cartes fraîches quand elles remplacent celles de l’appareil', async () => {
+    // Un lot à part (son identifiant fait la graine) : ses decks ne sont calculés qu'ici.
+    const pools = createPoolUseCases({
+      store: new MemoryPoolStore(),
+      clock: { now: () => new Date(2026, 11, 22, 10) },
+      ids: sequentialIds('renouvele'),
+    });
+    const lot = await pools.create({ set: 'tst', name: 'Avant-première' });
+    for (const { card, qty } of pool) await pools.add(lot.id, card.id, qty);
+    // Sur l'appareil, les mêmes cartes sous d'autres noms ; le réseau répond quand on le dit.
+    const anciennes = cards.map((card) => ({ ...card, name: `Vieille ${card.name}` }));
+    let arriver: (result: LoadSetCardsResult) => void = () => undefined;
+    const services = makeServices({
+      collectionStore: createCollectionStore(pools),
+      cardsStore: createCardsStore((_code, options) => {
+        options?.onDeviceCards?.({ cards: anciennes, fetchedAt: new Date(2026, 11, 1) });
+        return new Promise((resolve) => {
+          arriver = resolve;
+        });
+      }),
+      setsStore: createSetsStore(() =>
+        Promise.resolve({ sets: [makeSet()], fetchedAt: new Date(), source: 'cache' }),
+      ),
+    });
+    renderRoute('/extensions/tst/decks/proposition/RG', services);
+    const tuiles = () =>
+      screen
+        .queryAllByRole('button', { name: /: détail et échange$/ })
+        .map((tuile) => tuile.getAttribute('aria-label') ?? '');
+    await screen.findAllByRole('button', { name: /: détail et échange$/ }, attente);
+    const avant = tuiles();
+    expect(avant.every((nom) => nom.startsWith('Vieille '))).toBe(true);
+
+    // Les cartes fraîches arrivent : le deck reste à l'écran le temps d'être refait.
+    act(() => {
+      arriver({ cards, fetchedAt: new Date(2026, 11, 22), source: 'network' });
+    });
+    expect(screen.queryByText('Calcul des decks en cours…')).not.toBeInTheDocument();
+    expect(tuiles()).toHaveLength(avant.length);
+    await waitFor(() => {
+      expect(tuiles().some((nom) => nom.startsWith('Vieille '))).toBe(false);
+    }, attente);
+    // Le même deck, avec les cartes fraîches.
+    expect(tuiles()).toEqual(avant.map((nom) => nom.replace('Vieille ', '')));
+    expect(screen.queryByText('Calcul des decks en cours…')).not.toBeInTheDocument();
+    // Deux calculs de suite : de la marge au-delà des deux attentes.
+  }, 15_000);
 
   it('dit quand une proposition ou un deck n’existe pas', async () => {
     await setup('/extensions/tst/decks/proposition/WUBRG');

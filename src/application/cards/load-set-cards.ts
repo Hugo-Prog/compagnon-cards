@@ -42,21 +42,56 @@ export interface LoadSetCardsDependencies {
  *   anglaise, cadre et effets du cadre, grande image (21 et 22 décembre 2026) ;
  * - 7 : les deux lignées réunies (22 décembre 2026). Un cache au format 3 de la 0.4.0-beta.2
  *   n'a pas les champs de la v0.5, un cache aux formats 3 à 6 de la branche a encore des
- *   adresses JPEG : tous sont renouvelés.
+ *   adresses JPEG : tous sont renouvelés ;
+ * - 8 : caractéristiques lues sur la fiche anglaise (23 décembre 2026). L'illustration, le
+ *   cadre, ses effets, la bordure, l'illustration intégrale, « sans texte » et les numéros
+ *   allumés d'une carte française sont ceux de son impression anglaise, plus fiable ; un
+ *   artiste vide sur la fiche française est celui de l'anglaise. Un cache au format 7 garde
+ *   les caractéristiques des fiches françaises, qui faisaient montrer deux fois la même carte
+ *   et masquaient de vraies variantes : il est renouvelé. Avec ce format, une carte montrée en
+ *   français garde l'identifiant de sa jumelle anglaise (`englishId`) : les lots et les decks
+ *   qui le tenaient retrouvent leur carte.
  */
-export const CARDS_FORMAT = 7;
+export const CARDS_FORMAT = 8;
 
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((code, i) => code === b[i]);
 }
 
-export type LoadSetCards = (setCode: string) => Promise<LoadSetCardsResult>;
+/** Les cartes d'une extension telles qu'elles sont sur l'appareil, à jour ou non. */
+export interface DeviceSetCards {
+  cards: Card[];
+  /** La vraie date de leur téléchargement. */
+  fetchedAt: Date;
+}
+
+export interface LoadSetCardsOptions {
+  /**
+   * Pour montrer les cartes tout de suite : appelé au plus une fois, dès le cache lu, quand
+   * l'extension a des cartes sur l'appareil, à jour ou non. Rien n'est attendu avant : ni la
+   * liste des extensions (qui dit si des cartes bonus manquent, et peut elle-même attendre le
+   * réseau), ni un téléchargement. Le résultat les remplace ensuite : les mêmes cartes si elles
+   * étaient à jour (« cache ») ou si le réseau échoue (« stale-cache »), sinon les fraîches.
+   * Sans ce rappel, rien ne change : l'appelant attend des cartes à jour (ouverture de
+   * boosters, extension gardée hors ligne).
+   */
+  onDeviceCards?: ((device: DeviceSetCards) => void) | undefined;
+}
+
+export type LoadSetCards = (
+  setCode: string,
+  options?: LoadSetCardsOptions,
+) => Promise<LoadSetCardsResult>;
 
 /**
  * Cas d'usage « charger les cartes d'une extension », en cache d'abord (7 jours).
  * Les cartes de ses extensions bonus sont chargées avec elle : elles sortent aussi
  * de ses boosters et le joueur doit pouvoir les saisir dans son lot.
+ *
+ * Un cache périmé est renouvelé en ligne, et le résultat attend ce téléchargement (plusieurs
+ * requêtes à la suite pour une grosse extension). Les écrans qui ne font que montrer les cartes
+ * donnent `onDeviceCards` : ils reçoivent d'abord les cartes de l'appareil, puis le résultat.
  */
 export function createLoadSetCards({
   catalog,
@@ -65,36 +100,57 @@ export function createLoadSetCards({
   maxAgeMs,
   listSets,
 }: LoadSetCardsDependencies): LoadSetCards {
-  return async (setCode) => {
+  // Un seul téléchargement à la fois par extension : qui la demande pendant qu'elle se
+  // renouvelle (ouvrir des boosters ou la garder hors ligne, ses cartes déjà à l'écran) attend
+  // ce téléchargement-là, au lieu d'en lancer un second derrière lui.
+  const downloads = new Map<string, Promise<Card[]>>();
+  const download = (code: string, bonus: string[]): Promise<Card[]> => {
+    const key = [code, ...bonus].join(',');
+    const running = downloads.get(key);
+    if (running) return running;
+    const started = catalog.fetchSetCards(code, bonus).finally(() => {
+      downloads.delete(key);
+    });
+    downloads.set(key, started);
+    return started;
+  };
+
+  return async (setCode, { onDeviceCards } = {}) => {
     const code = setCode.toLowerCase();
+    // Le cache est lu en premier, et ses cartes remises aussitôt : à jour ou non, elles peuvent
+    // être montrées sans attendre la liste des extensions (elle-même en cache d'abord : passé
+    // 7 jours, elle attend le réseau) ni le téléchargement. Un cache sans aucune carte n'a rien
+    // à montrer : l'appelant attend le résultat.
+    const entry = await store.read(code).catch(() => null);
+    if (entry && entry.cards.length > 0) {
+      onDeviceCards?.({ cards: entry.cards, fetchedAt: entry.fetchedAt });
+    }
     // Liste des extensions indisponible (hors ligne sans cache) : pas de bonus.
     const sets = listSets ? await listSets().catch(() => []) : [];
     const bonus = bonusSetCodes(code, sets);
-    let cachedAt: Date | undefined;
-    let cachedFormat: number | undefined;
     const { data, fetchedAt, source } = await cacheFirst({
-      read: async () => {
-        const entry = await store.read(code);
-        if (!entry) return null;
-        cachedAt = entry.fetchedAt;
-        cachedFormat = entry.format;
+      read: () => {
+        if (!entry) return Promise.resolve(null);
         // Un cache d'un ancien format ou sans les bonus attendus est périmé :
         // il reste servi hors ligne.
         const complete = entry.format === CARDS_FORMAT && sameCodes(entry.bonusSets ?? [], bonus);
-        return { data: entry.cards, fetchedAt: complete ? entry.fetchedAt : new Date(0) };
+        return Promise.resolve({
+          data: entry.cards,
+          fetchedAt: complete ? entry.fetchedAt : new Date(0),
+        });
       },
       write: ({ data, fetchedAt }) =>
         store.write(code, { cards: data, fetchedAt, bonusSets: bonus, format: CARDS_FORMAT }),
-      fetch: () => catalog.fetchSetCards(code, bonus),
+      fetch: () => download(code, bonus),
       clock,
       ...(maxAgeMs === undefined ? {} : { maxAgeMs }),
     });
     // Cache servi faute de réseau : sa vraie date, pas celle qui le rendait périmé.
     return {
       cards: data,
-      fetchedAt: source === 'stale-cache' ? (cachedAt ?? fetchedAt) : fetchedAt,
+      fetchedAt: source === 'stale-cache' ? (entry?.fetchedAt ?? fetchedAt) : fetchedAt,
       source,
-      ...(source === 'stale-cache' && cachedFormat !== CARDS_FORMAT ? { outdated: true } : {}),
+      ...(source === 'stale-cache' && entry?.format !== CARDS_FORMAT ? { outdated: true } : {}),
     };
   };
 }

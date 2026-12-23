@@ -46,6 +46,14 @@ export function matchesBorder(card: Pick<Card, 'borderColor'>, border: SlotBorde
   return (card.borderColor === 'borderless') === (border === 'borderless');
 }
 
+/**
+ * Vrai si la carte porte l'effet de cadre demandé (« showcase », « inverted »…). Une carte sans
+ * effet connu n'en porte aucun.
+ */
+export function hasFrameEffect(card: Pick<Card, 'frameEffects'>, effect: string): boolean {
+  return card.frameEffects?.includes(effect) ?? false;
+}
+
 /** Partie numérique d'un numéro de collection (« 12★ » → 12), ou NaN. */
 function collectorValue(collectorNumber: string): number {
   return Number.parseInt(collectorNumber, 10);
@@ -59,10 +67,11 @@ function byId(a: Card, b: Card): number {
 /**
  * Extensions dont Scryfall marque au moins une carte (hors jetons) « dans les boosters », parmi
  * les cartes chargées. Dans ces extensions, la marque fait foi. Dans les autres, elle ne dit
- * rien : pour une extension récente, ou pour ses impressions françaises, Scryfall peut laisser
- * toutes les cartes à `booster: false`. Plutôt que d'ouvrir des boosters vides, toutes les
- * cartes (hors jetons) d'une telle extension comptent alors, cartes réservées aux Collector
- * Boosters comprises (comme le repli de `recurringNames`).
+ * rien : Scryfall laisse toutes les cartes de certaines extensions à `booster: false`, en
+ * anglais comme en français (The Hobbit, Star Trek et Reality Fracture au 22 décembre 2026).
+ * Plutôt que d'ouvrir des boosters vides, toutes les cartes (hors jetons) d'une telle extension
+ * comptent alors, cartes réservées aux Collector Boosters comprises (comme le repli de
+ * `recurringNames`).
  */
 export function boosterMarkedSets(cards: readonly Card[]): Set<string> {
   const marked = new Set<string>();
@@ -90,8 +99,8 @@ export function indexCards(cards: readonly Card[]): CardIndex {
 /**
  * Cartes qui peuvent sortir pour une possibilité d'emplacement : celles de la bonne extension
  * que Scryfall marque « dans les boosters », de la rareté, de la sorte, de l'impression
- * (principale ou variante), de la bordure, de l'illustration (intégrale ou non) et des numéros
- * demandés. Les jetons et cartes d'illustration ne comptent jamais. Si aucune carte de
+ * (principale ou variante), de la bordure, de l'effet de cadre, de l'illustration (intégrale ou
+ * non) et des numéros demandés. Les jetons et cartes d'illustration ne comptent jamais. Si aucune carte de
  * l'extension n'est marquée « dans les boosters », toutes ses cartes comptent (voir
  * `boosterMarkedSets`). Elles sont rangées dans un ordre fixe : la même graine tire les mêmes
  * cartes, que l'extension vienne du réseau ou du cache.
@@ -118,6 +127,9 @@ export function optionCandidates(
         return false;
       }
       if (option.border !== undefined && !matchesBorder(card, option.border)) return false;
+      if (option.frameEffect !== undefined && !hasFrameEffect(card, option.frameEffect)) {
+        return false;
+      }
       if (option.fullArt !== undefined && (card.fullArt === true) !== option.fullArt) return false;
       if (range === undefined) return true;
       const value = collectorValue(card.collectorNumber);

@@ -1,4 +1,4 @@
-import { displayName, frontImages, isToken, type Card } from '../cards/card';
+import { artistOf, displayName, frontImages, isToken, type Card } from '../cards/card';
 import { normalizeText } from '../sets/select-sets';
 import { rightsHolderOf } from './rights-holders';
 
@@ -245,16 +245,18 @@ export function backdropForCard(
   const images = frontImages(card);
   if (!images) return undefined;
   const copyright = cardCopyright(card, { code: setCode, name: setName }, universesBeyondSet);
-  // Artiste inconnu : la carte entière, dont la ligne du bas le nomme. De même si Scryfall ne
-  // donne pas d'illustration seule pour cette carte : la carte entière porte ses crédits.
-  if (card.artist === undefined || images.artCrop === undefined) {
+  // Artiste inconnu (nom absent ou vide) : la carte entière, dont la ligne du bas le nomme. De
+  // même si Scryfall ne donne pas d'illustration seule pour cette carte : la carte entière porte
+  // ses crédits.
+  const artist = artistOf(card);
+  if (artist === undefined || images.artCrop === undefined) {
     return { kind: 'vedette', card, image: images.normal };
   }
   return {
     kind: 'illustration',
     card,
     image: images.artCrop,
-    credit: `Illustration : ${card.artist} — ${copyright}`,
+    credit: `Illustration : ${artist} — ${copyright}`,
   };
 }
 

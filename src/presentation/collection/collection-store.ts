@@ -1,10 +1,13 @@
 import { createStore } from 'zustand/vanilla';
 import type { PoolUseCases } from '../../application/collection/pools';
 import type { ImportedPool } from '../../application/ports/pool-file-codec';
+import type { Card } from '../../domain/cards/card';
 import {
   mergeEntries,
   ownedPools,
   poolSize,
+  replacedCardIds,
+  withCurrentIds,
   type Pool,
   type PoolEntry,
 } from '../../domain/collection/pool';
@@ -26,6 +29,13 @@ export interface CollectionState {
   importPool: (file: ImportedPool) => Promise<Pool>;
   /** Range dans la liste un lot créé ailleurs (le lot d'un scellé simulé), ou le remplace. */
   track: (pool: Pool) => void;
+  /**
+   * À appeler avec chaque liste de cartes chargée : une carte montrée en français à la place de
+   * sa jumelle anglaise y dit l'identifiant qu'elle remplace (`englishId`). Les lots qui le
+   * tiennent prennent aussitôt l'identifiant d'aujourd'hui, à l'écran puis sur l'appareil, et
+   * tout lot qui arrive ensuite (chargé, importé, remis) passe par la même table.
+   */
+  adoptCardIds: (cards: readonly Card[]) => void;
 }
 
 /** Lots d'une extension, le plus récent d'abord, lots simulés compris. */
@@ -56,7 +66,21 @@ export function cardCountBySet(pools: readonly Pool[]): Map<string, number> {
 /** Store de « Mes cartes » ; il reçoit les cas d'usage en paramètre. */
 export function createCollectionStore(pools: PoolUseCases) {
   return createStore<CollectionState>()((set, get) => {
-    const put = (pool: Pool) => {
+    /** Identifiants remplacés, appris des cartes chargées depuis l'ouverture de l'appli. */
+    const replaced = new Map<string, string>();
+    /**
+     * Le lot sous les identifiants d'aujourd'hui de ses cartes. S'il en tenait d'anciens, il est
+     * aussi enregistré ainsi : un échec n'empêche rien, l'écran est déjà juste et le lot sera
+     * repris au prochain chargement.
+     */
+    const current = (pool: Pool): Pool => {
+      const cards = withCurrentIds(pool.cards, replaced);
+      if (cards === pool.cards) return pool;
+      void pools.adoptCardIds(pool.id, replaced).catch(() => undefined);
+      return { ...pool, cards };
+    };
+    const put = (stored: Pool) => {
+      const pool = current(stored);
       set((s) => {
         const others = s.pools.filter((p) => p.id !== pool.id);
         return {
@@ -73,7 +97,7 @@ export function createCollectionStore(pools: PoolUseCases) {
         if (get().status === 'loading' || get().status === 'ready') return;
         set({ status: 'loading' });
         try {
-          set({ status: 'ready', pools: await pools.list() });
+          set({ status: 'ready', pools: (await pools.list()).map(current) });
         } catch {
           set({ status: 'error' });
         }
@@ -112,6 +136,18 @@ export function createCollectionStore(pools: PoolUseCases) {
         return pool;
       },
       track: put,
+      adoptCardIds(cards) {
+        let learned = false;
+        for (const [former, id] of replacedCardIds(cards)) {
+          if (replaced.get(former) === id) continue;
+          replaced.set(former, id);
+          learned = true;
+        }
+        if (!learned) return;
+        const before = get().pools;
+        const after = before.map(current);
+        if (after.some((pool, i) => pool !== before[i])) set({ pools: after });
+      },
     };
   });
 }

@@ -32,8 +32,8 @@ export interface BoosterSlot {
 /**
  * Une possibilité d'un emplacement : une carte tirée au hasard parmi celles qui remplissent
  * toutes les conditions données. Les variantes d'impression se décrivent par leurs attributs
- * (`printing`, `border`, `fullArt`) : l'appli fait elle-même le lien avec les cartes chargées,
- * sans qu'il faille connaître leurs numéros de collection.
+ * (`printing`, `border`, `frameEffect`, `fullArt`) : l'appli fait elle-même le lien avec les
+ * cartes chargées, sans qu'il faille connaître leurs numéros de collection.
  */
 export interface SlotOption {
   /** Poids relatif, strictement positif. */
@@ -65,6 +65,15 @@ export interface SlotOption {
    * comprises. Les deux si absent.
    */
   border?: SlotBorder;
+  /**
+   * Effet de cadre que la carte doit porter, tel que Scryfall le nomme sur la fiche anglaise :
+   * `showcase` (cadre propre à l'extension : « Dragon hoard », « LCARS »…), `inverted` (cartes
+   * « scene », « book cover »…), `extendedart` (illustration étendue)… Il sépare deux familles
+   * de variantes de même bordure, et écarte celles qui n'ont pas l'effet demandé. Une carte dont
+   * les effets ne sont pas connus (gardée avant la v0.4) n'en porte aucun. Tous les cadres si
+   * absent.
+   */
+  frameEffect?: string;
   /**
    * Illustration intégrale (terrains de base « full art »…) : `true` pour ces cartes seules,
    * `false` pour les autres (une carte dont l'attribut n'est pas connu compte comme `false`).

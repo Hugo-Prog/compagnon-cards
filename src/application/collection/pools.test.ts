@@ -227,4 +227,60 @@ describe('pools', () => {
     // Un lot réel n'a pas de graine.
     expect(await pools.create({ set: 'spm', name: 'Réel' })).not.toHaveProperty('seed');
   });
+
+  describe('adoptCardIds', () => {
+    const remplaces = new Map([['en-sonde', 'fr-sonde']]);
+
+    it('range le lot sous les identifiants d’aujourd’hui, sans toucher à sa date', async () => {
+      const { pools, store, later } = setup();
+      const { id } = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.add(id, 'en-sonde', 2);
+      await pools.add(id, 'ours');
+      await pools.add(id, 'fr-sonde');
+      const avant = await pools.get(id);
+      later(60);
+
+      const lot = await pools.adoptCardIds(id, remplaces);
+
+      expect(lot.cards).toEqual([
+        { cardId: 'fr-sonde', qty: 3 },
+        { cardId: 'ours', qty: 1 },
+      ]);
+      // Ce n'est pas une modification du joueur : « Mes cartes » garde son ordre.
+      expect(lot.updatedAt).toEqual(avant.updatedAt);
+      expect(store.pools.get(id)).toEqual(lot);
+    });
+
+    it('n’écrit rien si le lot ne tient aucun identifiant remplacé', async () => {
+      const { pools, store } = setup();
+      const { id } = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.add(id, 'ours');
+      const garde = store.pools.get(id);
+
+      expect(await pools.adoptCardIds(id, remplaces)).toBe(garde);
+      expect(store.pools.get(id)).toBe(garde);
+    });
+
+    it('passe dans la file du lot : une saisie lancée juste avant n’est pas perdue', async () => {
+      const { pools } = setup();
+      const { id } = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.add(id, 'en-sonde');
+
+      const [, lot] = await Promise.all([
+        pools.add(id, 'en-sonde'),
+        pools.adoptCardIds(id, remplaces),
+        pools.add(id, 'fr-sonde'),
+      ]);
+
+      expect(lot.cards).toEqual([{ cardId: 'fr-sonde', qty: 2 }]);
+      expect((await pools.get(id)).cards).toEqual([{ cardId: 'fr-sonde', qty: 3 }]);
+    });
+
+    it('un lot supprimé entre-temps : PoolNotFoundError', async () => {
+      const { pools } = setup();
+      await expect(pools.adoptCardIds('absent', remplaces)).rejects.toBeInstanceOf(
+        PoolNotFoundError,
+      );
+    });
+  });
 });

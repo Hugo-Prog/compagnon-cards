@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import type { Card } from '../../domain/cards/card';
+import { artistOf, type Card } from '../../domain/cards/card';
 import {
   backdropForCard,
   cardCopyright,
@@ -101,11 +101,12 @@ export function setLook(
   /** L'illustration seule d'une carte et son crédit ; rien pour une carte sans artiste connu. */
   const illustrated = (card: Card): ShownIllustration | undefined => {
     const backdrop = backdropForCard(card, name, universesBeyond, code);
-    if (backdrop?.kind !== 'illustration' || card.artist === undefined) return undefined;
+    const artist = artistOf(card);
+    if (backdrop?.kind !== 'illustration' || artist === undefined) return undefined;
     return {
       card,
       image: backdrop.image,
-      artist: card.artist,
+      artist,
       copyright: cardCopyright(card, { code, name }, universesBeyond),
     };
   };

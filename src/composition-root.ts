@@ -5,6 +5,7 @@
 import { createListDeviceSets } from './application/cards/list-device-sets';
 import { createLoadSetCards } from './application/cards/load-set-cards';
 import { createReadDeviceCards } from './application/cards/read-device-cards';
+import { withCardsSeen } from './application/cards/with-cards-seen';
 import { createOpenSealed } from './application/boosters/open-sealed';
 import { createSealedUseCases } from './application/boosters/sealed';
 import { createPoolUseCases } from './application/collection/pools';
@@ -109,20 +110,32 @@ export function createAppServices(): AppServices {
   });
   // Les écrans chargent les cartes par ici : une extension gardée hors ligne avec d'anciennes
   // images (JPEG) est alors remise à jour toute seule, sans attendre que le joueur le demande.
+  // Chaque liste de cartes remise à un écran passe d'abord par les lots et les decks : ceux qui
+  // tenaient l'identifiant d'une anglaise que sa française remplace prennent le sien.
   const cardsStore = createCardsStore(
-    withOfflineRenewal(
-      loadSetCards,
-      createRenewOfflineSet({
-        offlineSets,
-        canDownload: () => canDownloadNow(navigator),
-        startDownload: (setCode) => {
-          void offlineStore.getState().keep(setCode);
-        },
-      }),
+    withCardsSeen(
+      withOfflineRenewal(
+        loadSetCards,
+        createRenewOfflineSet({
+          offlineSets,
+          canDownload: () => canDownloadNow(navigator),
+          startDownload: (setCode) => {
+            void offlineStore.getState().keep(setCode);
+          },
+        }),
+      ),
+      (cards) => {
+        collectionStore.getState().adoptCardIds(cards);
+        decksStore.getState().adoptCardIds(cards);
+      },
     ),
   );
 
   const pools = createPoolUseCases({ store: new DexiePoolStore(db), clock, ids: randomIds });
+  const collectionStore = createCollectionStore(pools);
+  const decksStore = createDecksStore(
+    createDeckUseCases({ store: new DexieDeckStore(db), clock, ids: randomIds }),
+  );
   // Scellé simulé : profils de boosters livrés avec l'appli (`booster-profiles/<code>.json`).
   const boosterProfiles = bundledBoosterProfiles();
   const sealed = createSealedUseCases({
@@ -143,10 +156,8 @@ export function createAppServices(): AppServices {
     cardsStore,
     symbolsStore: createSymbolsStore(loadSymbols),
     offlineStore,
-    collectionStore: createCollectionStore(pools),
-    decksStore: createDecksStore(
-      createDeckUseCases({ store: new DexieDeckStore(db), clock, ids: randomIds }),
-    ),
+    collectionStore,
+    decksStore,
     poolFiles: jsonPoolFiles,
     keywords: loadKeywordGlossary(),
     // Scan de cartes : le lecteur de texte se charge au premier scan, depuis le dossier ocr/.

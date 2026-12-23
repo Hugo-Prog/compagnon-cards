@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { isToken } from '../../domain/cards/card';
+import { isToken, type Card } from '../../domain/cards/card';
 import {
   extraSetsOf,
   mergeEntries,
@@ -114,16 +114,40 @@ export function afterNextPaint(run: () => void): () => void {
   };
 }
 
+/** Des propositions, et les cartes avec lesquelles elles ont été calculées. */
+interface ComputedProposals {
+  /** Les cartes de la réserve, dans son ordre, telles qu'elles étaient au moment du calcul. */
+  cards: readonly Card[];
+  proposals: DeckProposal[];
+}
+
 /** Dernières propositions calculées, pour ne pas les recalculer en passant d'un écran à l'autre. */
-const cache = new Map<string, DeckProposal[]>();
+const cache = new Map<string, ComputedProposals>();
 const CACHE_SIZE = 4;
 
 const keyOf = (reserve: readonly PoolCard[], seed: string) =>
   `${seed}|${reserve.map((p) => `${p.card.id}:${String(p.qty)}`).join(',')}`;
 
 /**
+ * Vrai si ces propositions ont été calculées avec les cartes de cette réserve : les mêmes
+ * objets, pas seulement les mêmes identifiants. Quand des cartes fraîches remplacent celles de
+ * l'appareil, les identifiants (donc la clé) ne changent pas, mais les cartes si : noms, textes,
+ * images, et peut-être le choix des cartes lui-même.
+ */
+function madeFrom(computed: ComputedProposals, reserve: readonly PoolCard[]): boolean {
+  return (
+    computed.cards.length === reserve.length &&
+    reserve.every((p, i) => p.card === computed.cards[i])
+  );
+}
+
+/**
  * Les trois decks proposés pour une réserve. Le calcul prend une fraction de seconde : il
  * démarre juste après l'affichage, pour que l'écran montre d'abord « Calcul en cours ».
+ *
+ * Quand les cartes de la réserve sont remplacées sous les mêmes identifiants (cartes de
+ * l'appareil, puis cartes fraîches), les decks sont recalculés avec les nouvelles ; ceux déjà
+ * montrés restent à l'écran le temps du calcul, sans repasser par « Calcul en cours ».
  */
 export function useProposals(
   reserve: readonly PoolCard[],
@@ -131,19 +155,25 @@ export function useProposals(
   enabled: boolean,
 ): DeckProposal[] | null {
   const key = keyOf(reserve, seed);
-  const [result, setResult] = useState<{ key: string; proposals: DeckProposal[] } | null>(null);
-  const cached = cache.get(key);
+  const [result, setResult] = useState<{ key: string; computed: ComputedProposals } | null>(null);
+  const known = cache.get(key) ?? (result?.key === key ? result.computed : undefined);
+  const upToDate = known !== undefined && madeFrom(known, reserve);
 
   useEffect(() => {
-    if (!enabled || cache.has(key)) return;
+    if (!enabled || upToDate) return;
     return afterNextPaint(() => {
-      const proposals = recommendDecks(reserve, seed);
-      cache.set(key, proposals);
+      const computed = {
+        cards: reserve.map((p) => p.card),
+        proposals: recommendDecks(reserve, seed),
+      };
+      // Retirée puis remise : elle redevient la plus récente, la dernière à être oubliée.
+      cache.delete(key);
+      cache.set(key, computed);
       if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value ?? '');
-      setResult({ key, proposals });
+      setResult({ key, computed });
     });
-  }, [enabled, key, reserve, seed]);
+  }, [enabled, upToDate, key, reserve, seed]);
 
   if (!enabled) return null;
-  return cached ?? (result?.key === key ? result.proposals : null);
+  return known?.proposals ?? null;
 }

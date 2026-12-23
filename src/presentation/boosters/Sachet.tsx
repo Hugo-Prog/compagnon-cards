@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { SachetArt } from '../../domain/boosters/sachet-art';
+import { artistOf } from '../../domain/cards/card';
 import { backdropForCard, copyrightOf } from '../../domain/game/card-backdrop';
 import type { SetStyle } from '../../domain/sets/set-style';
 import { bannerVariables } from '../banner/set-look';
@@ -78,12 +79,13 @@ export function sachetWindow(
   if (art.kind === 'image') return ownImage ? { image: ownImage, credit: null } : undefined;
   const { card } = art;
   const backdrop = backdropForCard(card, setName, universesBeyond, setCode);
-  if (backdrop?.kind !== 'illustration' || card.artist === undefined) return undefined;
+  const artist = artistOf(card);
+  if (backdrop?.kind !== 'illustration' || artist === undefined) return undefined;
   const copyright = copyrightOf(universesBeyond || card.securityStamp === 'triangle', setName, [
     card.set,
     setCode,
   ]);
-  return { image: backdrop.image, credit: `Illustration : ${card.artist} · ${copyright}` };
+  return { image: backdrop.image, credit: `Illustration : ${artist} · ${copyright}` };
 }
 
 export function Sachet(props: SachetProps) {

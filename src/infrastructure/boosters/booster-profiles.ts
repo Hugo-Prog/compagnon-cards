@@ -24,6 +24,11 @@ export const boosterProfileSchema = z.strictObject({
               filter: z.enum(SLOT_FILTERS).optional(),
               printing: z.enum(SLOT_PRINTINGS).optional(),
               border: z.enum(SLOT_BORDERS).optional(),
+              // Nom d'un effet de cadre chez Scryfall : des minuscules, sans espace ni tiret.
+              frameEffect: z
+                .string()
+                .regex(/^[a-z]+$/)
+                .optional(),
               fullArt: z.boolean().optional(),
               set: z
                 .string()

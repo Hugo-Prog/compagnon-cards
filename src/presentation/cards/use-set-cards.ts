@@ -7,6 +7,9 @@ import { useCardsStore, useCollectionStore, useServices, useSetsStore } from '..
 import { useAllVersions } from './all-versions';
 import { filtersOf } from './cards-store';
 
+/** Liste vide partagée : tant que les cartes d'une extension ne sont pas chargées. */
+const NO_CARDS: readonly Card[] = [];
+
 /** Charge les cartes d'une extension et renvoie l'état, les filtres et les cartes visibles. */
 export function useSetCards(setCode: string) {
   const { cardsStore } = useServices();
@@ -25,16 +28,13 @@ export function useSetCards(setCode: string) {
     if (setStatus === 'idle') void loadSets();
   }, [setStatus, loadSets]);
 
-  const visible = useMemo(
-    () => selectCards(entry?.cards ?? [], filters, setCode),
-    [entry, filters, setCode],
-  );
+  // Calculée sur la liste des cartes, pas sur son état : quand les cartes de l'appareil sont
+  // confirmées à jour (ou restent, le réseau en échec), l'état change et la liste reste la même.
+  const cards = entry?.cards ?? NO_CARDS;
+  const visible = useMemo(() => selectCards(cards, filters, setCode), [cards, filters, setCode]);
 
   return { entry, filters, visible, setInfo };
 }
-
-/** Liste vide partagée : tant que les cartes d'une extension ne sont pas chargées. */
-const NO_CARDS: readonly Card[] = [];
 
 /** Les impressions que la galerie masque : jamais une carte possédée, ni celle que `pinned` retient. */
 function hiddenFromGallery(
