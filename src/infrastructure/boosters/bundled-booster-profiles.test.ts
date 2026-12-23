@@ -71,7 +71,7 @@ interface ExtensionFictive {
   videsConnues?: string[];
 }
 
-const RARETES: readonly Rarity[] = ['common', 'uncommon', 'rare', 'mythic'];
+const RARETES = ['common', 'uncommon', 'rare', 'mythic'] as const satisfies readonly Rarity[];
 const SORTES: readonly Sorte[] = ['sort', 'terrain', 'base'];
 
 /** Lit la composition d'une famille : « 2 common, 1 rare terrain » → [[2, 'common', 'sort'], …]. */
