@@ -570,6 +570,18 @@ describe('aucune carte gardée : fiches toutes refusées, ou extension sans cart
     expect(write).not.toHaveBeenCalled();
   });
 
+  it('fiches toutes refusées, avec une liste vide de plus de 7 jours : l’erreur remonte', async () => {
+    // L'extension était vide (ou illisible) à la dernière visite : cette liste vide ne sauve
+    // aucune carte, et la servir cacherait que les fiches sont devenues illisibles.
+    const { charger, write } = setup(toutesRefusees, {
+      cards: [],
+      fetchedAt: ilYaHuitJours,
+      format: CARDS_FORMAT,
+    });
+    await expect(charger('tst')).rejects.toMatchObject({ kind: 'invalid-response' });
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('une seule fiche lisible suffit : les autres sont ignorées, sans erreur', async () => {
     // Les anglaises toutes refusées, une française lisible : l'extension n'est pas illisible.
     const { catalog } = setup([

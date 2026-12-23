@@ -159,6 +159,48 @@ describe('createLoadSetCards', () => {
       expect(result).toEqual({ cards: [], fetchedAt: maintenant, source: 'network' });
       expect(store.entries.tst?.fetchedAt).toEqual(maintenant);
     });
+
+    it('une liste vide de plus de 7 jours ne cache pas un chargement échoué : l’erreur remonte', async () => {
+      // Des fiches devenues illisibles, ou le réseau en panne : servir la liste vide gardée
+      // montrerait une galerie vide, sans erreur, comme si l'extension n'avait pas de carte.
+      const avant = { cards: [], fetchedAt: ilYaHuitJours, format: CARDS_FORMAT };
+      const store = memoryStore({ tst: avant });
+      const illisible = new Error('aucune fiche lisible');
+      const fetchSetCards = vi.fn(() => Promise.reject(illisible));
+      const onDeviceCards = vi.fn();
+      const charger = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+
+      await expect(charger('tst', { onDeviceCards })).rejects.toBe(illisible);
+      expect(onDeviceCards).not.toHaveBeenCalled();
+      // La liste vide reste sur l'appareil telle quelle, et l'extension est redemandée.
+      expect(store.entries.tst).toBe(avant);
+      await expect(charger('tst')).rejects.toBe(illisible);
+      expect(fetchSetCards).toHaveBeenCalledTimes(2);
+    });
+
+    it('une liste vide d’un ancien format ne cache pas non plus l’échec, même récente', async () => {
+      const store = memoryStore({
+        tst: { cards: [], fetchedAt: new Date(maintenant.getTime() - JOUR), format: 7 },
+      });
+      const charger = createLoadSetCards({
+        catalog: { fetchSetCards: () => Promise.reject(new Error('hors ligne')) },
+        store,
+        clock,
+      });
+
+      await expect(charger('tst')).rejects.toThrow('hors ligne');
+    });
+
+    it('une liste vide de moins de 7 jours reste servie sans appel, même si le réseau est en panne', async () => {
+      const store = memoryStore({
+        tst: { cards: [], fetchedAt: new Date(maintenant.getTime() - JOUR), format: CARDS_FORMAT },
+      });
+      const fetchSetCards = vi.fn(() => Promise.reject(new Error('hors ligne')));
+      const charger = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+
+      await expect(charger('tst')).resolves.toMatchObject({ cards: [], source: 'cache' });
+      expect(fetchSetCards).not.toHaveBeenCalled();
+    });
   });
 
   const sets = [

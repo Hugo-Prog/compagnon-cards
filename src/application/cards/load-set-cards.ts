@@ -114,6 +114,11 @@ export type LoadSetCards = (
  * extensions de sa liste le 23 décembre 2026, numériques pour la plupart), et la redemander à
  * chaque visite n'apprendrait rien. Le cas à craindre, des fiches reçues dont aucune n'est
  * lisible, n'arrive pas ici en liste vide : le catalogue en fait une erreur.
+ *
+ * Une liste vide gardée n'est jamais un repli : passé ses 7 jours, si le chargement échoue
+ * (réseau, fiches illisibles), l'erreur remonte comme s'il n'y avait pas de cache. Un cache sans
+ * carte n'a rien à sauver, et le servir ferait passer un chargement échoué pour une extension
+ * vide.
  */
 export function createLoadSetCards({
   catalog,
@@ -150,6 +155,8 @@ export function createLoadSetCards({
     // Liste des extensions indisponible (hors ligne sans cache) : pas de bonus.
     const sets = listSets ? await listSets().catch(() => []) : [];
     const bonus = bonusSetCodes(code, sets);
+    /** L'erreur du téléchargement, quand il échoue : `cacheFirst` la remplace par son repli. */
+    let failure: unknown;
     const { data, fetchedAt, source } = await cacheFirst({
       read: () => {
         if (!entry) return Promise.resolve(null);
@@ -164,13 +171,21 @@ export function createLoadSetCards({
       write: ({ data, fetchedAt }) =>
         store.write(code, { cards: data, fetchedAt, bonusSets: bonus, format: CARDS_FORMAT }),
       fetch: async () => {
-        const cards = await download(code, bonus);
+        const cards = await download(code, bonus).catch((error: unknown) => {
+          failure = error;
+          throw error;
+        });
         if (cards.length === 0 && entry && entry.cards.length > 0) throw new EmptySetError(code);
         return cards;
       },
       clock,
       ...(maxAgeMs === undefined ? {} : { maxAgeMs }),
     });
+    // Le repli est une liste vide : il ne sauve aucune carte et cacherait l'échec. (Une
+    // `EmptySetError` n'arrive jamais ici : elle suppose des cartes sur l'appareil.)
+    if (source === 'stale-cache' && data.length === 0 && failure !== undefined) {
+      throw failure instanceof Error ? failure : new Error('Chargement des cartes échoué');
+    }
     // Cache servi faute de réseau : sa vraie date, pas celle qui le rendait périmé.
     return {
       cards: data,
