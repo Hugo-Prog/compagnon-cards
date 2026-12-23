@@ -16,6 +16,8 @@ import { simulerScryfall } from './scryfall-simule.ts';
  * double clic, un double toucher ou une touche maintenue ne doit passer aucune carte sans
  * qu'elle ait été vue ; et un appui tout au bord de la carte compte quand même. Le résumé du
  * booster arrive lui aussi sous le doigt : le second appui n'y ouvre la fiche d'aucune carte.
+ * « Tout dévoiler », lui, n'est jamais à la place de la carte : il répond pendant qu'elle se
+ * retourne.
  */
 
 const position = (page: Page, n: number) =>
@@ -127,6 +129,24 @@ async function surLaDerniereCarteEtSurLeResume(page: Page): Promise<[number, num
   if (!place) throw new Error('aucune carte du résumé à la place de la dernière carte');
   return [place.x, place.y];
 }
+
+test('Révélation, téléphone : « Tout dévoiler » répond pendant que la carte se retourne', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  const pile = await ouvrirJusquALaPile(page);
+  await pile.click();
+  await attendreLAppui(page);
+  // Un toucher de la carte puis, 100 ms après, « Tout dévoiler » : la carte suivante se retourne
+  // encore (0,72 s), le bouton n'est pas à sa place, et l'appui n'est pas perdu.
+  const [x, y] = await milieu(carteRevelee(page));
+  const [bx, by] = await milieu(toutDevoiler(page));
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(100);
+  await page.touchscreen.tap(bx, by);
+  await resumeSeul(page, 'après une carte');
+});
 
 test('Résumé, téléphone : un double toucher sur la dernière carte n’ouvre aucune fiche', async ({
   page,

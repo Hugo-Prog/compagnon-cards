@@ -461,11 +461,20 @@ describe('révélation, une carte à la fois', () => {
     expect(onAnnounce).not.toHaveBeenCalled();
     expect(onFinish).not.toHaveBeenCalled();
 
-    // Encore là devant la deuxième carte ; devant la dernière, il n'y a plus rien à dévoiler :
-    // le bouton disparaît, sa ligne reste, avec l'indication (la carte garde sa taille).
+    // Encore là devant la deuxième carte, et il répond aussitôt : le délai ne vaut pour lui
+    // qu'à l'arrivée de l'écran. Il n'est jamais à la place de la carte qu'on vient de toucher,
+    // et un appui pendant le retournement de la carte ne doit pas se perdre.
     fireEvent.click(carte());
     expect(screen.getByText('Carte 2 sur 3')).toBeVisible();
     expect(toutDevoiler()).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Révélation des cartes' })).toHaveAttribute(
+      'data-appui',
+      'attente',
+    );
+    fireEvent.click(bouton);
+    expect(onRevealAll).toHaveBeenCalledTimes(2);
+    // Devant la dernière, il n'y a plus rien à dévoiler : le bouton disparaît, sa ligne reste,
+    // avec l'indication (la carte garde sa taille).
     toucher();
     expect(screen.getByText('Carte 3 sur 3')).toBeVisible();
     expect(toutDevoiler()).toBeNull();

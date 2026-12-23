@@ -233,13 +233,17 @@ const TAILLES = [
   [2560, 1300],
 ] as const;
 
-/** À chaque taille : le bouton est en vue, se touche, et ne recouvre rien de ce qui l'entoure. */
+/**
+ * À chaque taille : le bouton est en vue, se touche, et ne recouvre rien de ce qui l'entoure.
+ * Rend les boîtes mesurées, taille par taille.
+ */
 async function verifierPartout(
   page: Page,
   etape: string,
   selecteurs: Record<string, string>,
   tout: readonly string[],
 ) {
+  const parTaille: Record<string, Record<string, Boite>> = {};
   for (const [width, height] of TAILLES) {
     await page.setViewportSize({ width, height });
     const ou = `${etape}, ${String(width)} × ${String(height)}`;
@@ -267,7 +271,9 @@ async function verifierPartout(
       if (nom === 'bouton') continue;
       expect(chevauche(bouton, boite), `${ou} : le bouton ne recouvre pas ${nom}`).toBe(false);
     }
+    parTaille[`${String(width)} × ${String(height)}`] = mesure.boites;
   }
+  return parTaille;
 }
 
 test('Tout dévoiler : ne recouvre ni la pile, ni la carte, ni les mentions, de 320 à 2560 px', async ({
@@ -307,13 +313,34 @@ test('Tout dévoiler : ne recouvre ni la pile, ni la carte, ni les mentions, de 
   };
   await pile.click();
   await attendreLAppui(page);
-  await verifierPartout(page, 'première carte', autour, ['reste']);
+  const simple = await verifierPartout(page, 'première carte', autour, ['reste']);
 
   // Une carte recto verso : « Voir l'autre face » est là aussi, sous la carte ou à côté.
   await page.setViewportSize({ width: 390, height: 844 });
   await allerJusquA(page, '.revelation--deux-faces:has(.revelation__reste)');
   await expect(page.getByRole('button', { name: /Voir l’autre face/ })).toBeVisible();
-  await verifierPartout(page, 'carte recto verso', autour, ['reste']);
+  const rectoVerso = await verifierPartout(page, 'carte recto verso', autour, ['reste']);
+
+  // D'une carte à la suivante, « Tout dévoiler » n'arrive jamais là où l'on vient de toucher
+  // la carte ou la pile restante, même quand l'écran se range autrement pour une carte recto
+  // verso : il peut répondre pendant que la carte se retourne, sans risque de double appui.
+  for (const [taille, avant] of Object.entries(simple)) {
+    const apres = rectoVerso[taille];
+    if (!apres) throw new Error(`${taille} : carte recto verso non mesurée`);
+    for (const [d, vers, a] of [
+      [avant, 'vers une carte recto verso', apres],
+      [apres, 'après une carte recto verso', avant],
+    ] as const) {
+      for (const touche of ['carte', 'reste'] as const) {
+        const [zone, bouton] = [d[touche], a.bouton];
+        if (!zone || !bouton) throw new Error(`${taille} : ${touche} ou bouton absent`);
+        expect(
+          chevauche(bouton, zone),
+          `${taille}, ${vers} : le bouton n’arrive pas à la place de ${touche}`,
+        ).toBe(false);
+      }
+    }
+  }
 
   // Et il agit encore, à la dernière taille regardée.
   await attendreLAppui(page);

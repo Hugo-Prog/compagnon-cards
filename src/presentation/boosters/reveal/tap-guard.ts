@@ -15,7 +15,8 @@ export const TAP_DELAY_MS = 400;
 
 /**
  * Vrai une fois le délai passé depuis l'arrivée de l'étape `step` (le rang de la carte). Chaque
- * nouvelle étape fait de nouveau attendre.
+ * nouvelle étape fait de nouveau attendre ; une étape qui ne change pas (`0`) ne fait attendre
+ * qu'à l'arrivée de l'écran.
  */
 export function useTapGuard(step: number): boolean {
   const [readyStep, setReadyStep] = useState<number | null>(null);

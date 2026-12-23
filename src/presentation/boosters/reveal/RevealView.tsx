@@ -26,7 +26,9 @@ import { ignoreKeyRepeat, useTapGuard } from './tap-guard';
  * carte ou derrière elle, jamais sur elle : halo, rayons et éclats derrière la pile restante,
  * le filet de rareté entre la pile et la carte. Une carte recto verso se retourne avec « Voir
  * l'autre face », autant de fois qu'on veut. Tant qu'il reste des cartes face cachée, « Tout
- * dévoiler », sous la carte, à côté de l'indication, mène droit au résumé du booster.
+ * dévoiler », sous la carte, à côté de l'indication, mène droit au résumé du booster. Il n'est
+ * jamais à la place de la carte ni de la pile restante : il répond pendant qu'une carte se
+ * retourne, et n'attend qu'à l'arrivée de l'écran.
  */
 
 export function RevealView({
@@ -52,6 +54,9 @@ export function RevealView({
   const last = remaining <= 0;
   // Faux juste après l'arrivée d'une carte : un second appui trop rapproché ne la passe pas.
   const tapReady = useTapGuard(index);
+  // Faux juste après l'arrivée de l'écran seulement : « Tout dévoiler » est là où l'on vient
+  // de toucher « Revoir une à une ». Ensuite il répond sans attendre, carte après carte.
+  const screenReady = useTapGuard(0);
 
   // Le focus du clavier va à la carte : Entrée retourne la suivante.
   useEffect(() => {
@@ -196,9 +201,9 @@ export function RevealView({
               className="scelle__passer scelle__tout"
               aria-label={revealAllName(total)}
               onClick={() => {
-                // Comme la carte : un appui trop rapproché du précédent ne compte pas (le second
-                // appui d'un double appui sur « Revoir une à une » tomberait ici).
-                if (tapReady) onRevealAll();
+                // Un appui trop rapproché de l'arrivée de l'écran ne compte pas : le second
+                // appui d'un double appui sur « Revoir une à une » tomberait ici.
+                if (screenReady) onRevealAll();
               }}
               onKeyDown={ignoreKeyRepeat}
             >
