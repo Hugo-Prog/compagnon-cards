@@ -99,9 +99,9 @@
   },
   {
     "en": "Ward",
-    "fr": "Garde",
+    "fr": "Parade",
     "definition": "Quand un adversaire cible ce permanent, son sort ou sa capacité est contrecarré s'il ne paie pas le coût indiqué.",
-    "example": "Garde {2} : l'adversaire doit payer 2 manas de plus pour viser ta créature.",
+    "example": "Parade {2} : l'adversaire doit payer 2 manas de plus pour viser ta créature.",
     "famille": "capacite"
   },
   {
@@ -134,9 +134,9 @@
   },
   {
     "en": "Surveil",
-    "fr": "Surveillance",
+    "fr": "Surveiller",
     "definition": "Regarde le nombre indiqué de cartes du dessus de ta bibliothèque, puis mets chacune dans ton cimetière ou au-dessus, dans l'ordre de ton choix.",
-    "example": "Surveillance 1 : une carte inutile part au cimetière.",
+    "example": "« Surveillez 1 » : une carte inutile part au cimetière.",
     "famille": "action"
   },
   {
@@ -155,9 +155,9 @@
   },
   {
     "en": "Kicker",
-    "fr": "Kicker",
-    "definition": "En lançant ce sort, tu peux payer en plus le coût de kicker pour obtenir un effet supplémentaire.",
-    "example": "Un sort à 2 manas qui, avec 3 manas de kicker en plus, fait davantage de dégâts.",
+    "fr": "Kick",
+    "definition": "En lançant ce sort, tu peux payer en plus son coût de kick pour obtenir un effet supplémentaire.",
+    "example": "Un sort à 2 manas qui, avec 3 manas de kick en plus, fait davantage de dégâts.",
     "famille": "capacite"
   },
   {
@@ -225,23 +225,23 @@
   },
   {
     "en": "Landfall",
-    "fr": "Accostage",
+    "fr": "Toucheterre",
     "definition": "Mot de capacité : l'effet se déclenche chaque fois qu'un terrain arrive sur le champ de bataille sous ton contrôle.",
-    "example": "Accostage — ta créature gagne +2/+2 jusqu'à la fin du tour quand tu joues un terrain.",
+    "example": "Toucheterre — ta créature gagne +2/+2 jusqu'à la fin du tour quand tu joues un terrain.",
     "famille": "mot-capacite"
   },
   {
     "en": "Raid",
-    "fr": "Raid",
+    "fr": "Saccage",
     "definition": "Mot de capacité : l'effet est meilleur, ou possible, si tu as attaqué avec une créature ce tour-ci.",
-    "example": "Attaque d'abord, puis lance ton sort avec raid après le combat.",
+    "example": "Attaque d'abord, puis lance ton sort avec saccage après le combat.",
     "famille": "mot-capacite"
   },
   {
     "en": "Morbid",
-    "fr": "Morbide",
+    "fr": "Morbidité",
     "definition": "Mot de capacité : l'effet est meilleur, ou possible, si une créature est morte ce tour-ci.",
-    "example": "Après un combat meurtrier, ton sort avec morbide devient plus fort.",
+    "example": "Après un combat meurtrier, ton sort avec morbidité devient plus fort.",
     "famille": "mot-capacite"
   },
   {
@@ -267,9 +267,9 @@
   },
   {
     "en": "Crew",
-    "fr": "Équipage",
+    "fr": "Pilotage",
     "definition": "Engage des créatures dont la force totale vaut au moins le nombre indiqué : ce véhicule devient une créature jusqu'à la fin du tour.",
-    "example": "Équipage 3 : engage une créature de force 3 pour faire rouler ton véhicule.",
+    "example": "Pilotage 3 : engage une créature de force 3 pour faire rouler ton véhicule.",
     "famille": "capacite"
   },
   {
@@ -316,16 +316,16 @@
   },
   {
     "en": "Dash",
-    "fr": "Ruée",
+    "fr": "Précipitation",
     "famille": "capacite",
-    "definition": "Tu peux lancer cette créature pour son coût de ruée : elle a alors la célérité, et elle revient dans ta main à la fin du tour.",
+    "definition": "Tu peux lancer cette créature pour son coût de précipitation : elle a alors la célérité, et elle revient dans ta main à la fin du tour.",
     "example": "Ta créature attaque par surprise, puis retourne en main, à l'abri des éliminations de l'adversaire."
   },
   {
     "en": "Escape",
-    "fr": "Évasion",
+    "fr": "Échappée",
     "famille": "capacite",
-    "definition": "Tu peux lancer cette carte depuis ton cimetière en payant son coût d'évasion, qui demande aussi d'exiler d'autres cartes de ton cimetière.",
+    "definition": "Tu peux lancer cette carte depuis ton cimetière en payant son coût d'échappée, qui demande aussi d'exiler d'autres cartes de ton cimetière.",
     "example": "Une créature détruite revient plus tard, en exilant quatre autres cartes de ton cimetière."
   },
   {
@@ -386,14 +386,14 @@
   },
   {
     "en": "Foretell",
-    "fr": "Présage",
+    "fr": "Prédiction",
     "famille": "capacite",
-    "definition": "Pendant ton tour, tu peux payer {2} pour exiler cette carte face cachée ; à un tour suivant, tu peux la lancer depuis l'exil pour son coût de présage, souvent moins cher.",
+    "definition": "Pendant ton tour, tu peux payer {2} pour exiler cette carte face cachée ; à un tour suivant, tu peux la lancer depuis l'exil pour son coût de prédiction, souvent moins cher.",
     "example": "Tu prépares un sort au tour 2 pour le lancer à moindre coût au tour 4."
   },
   {
     "en": "Storm",
-    "fr": "Tempête",
+    "fr": "Déluge",
     "famille": "capacite",
     "definition": "Quand tu lances ce sort, copie-le une fois pour chaque autre sort lancé avant lui pendant ce tour.",
     "example": "Lancé en troisième sort du tour, il est copié deux fois."
@@ -449,10 +449,10 @@
   },
   {
     "en": "Adapt",
-    "fr": "Adaptation",
+    "fr": "Adapter",
     "famille": "action",
     "definition": "Si cette créature n'a aucun marqueur +1/+1, mets-lui le nombre indiqué de marqueurs +1/+1.",
-    "example": "Adaptation 2 sur une 2/2 en fait une 4/4, une seule fois."
+    "example": "« Adaptez 2 » sur une 2/2 en fait une 4/4, une seule fois."
   },
   {
     "en": "Amass",

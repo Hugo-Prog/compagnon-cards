@@ -53,6 +53,55 @@ describe('loadKeywordGlossary', () => {
     expect(glossary.map((k) => k.fr)).not.toContain('Contrer');
   });
 
+  // Même contrôle, hors du dépôt, pour chaque terme : parmi les fiches françaises qui portent
+  // le mot-clé, combien impriment le terme du lexique ? Douze ne l'imprimaient presque jamais
+  // (« Garde » pour Ward : 7 fiches sur 271, « Parade » : 270). À rejouer à chaque ajout.
+  it('nomme chaque capacité par le terme imprimé sur les cartes françaises', () => {
+    const imprimes: Record<string, string> = {
+      Ward: 'Parade',
+      Landfall: 'Toucheterre',
+      Raid: 'Saccage',
+      Morbid: 'Morbidité',
+      Crew: 'Pilotage',
+      Dash: 'Précipitation',
+      Escape: 'Échappée',
+      Foretell: 'Prédiction',
+      Storm: 'Déluge',
+      Kicker: 'Kick',
+      Surveil: 'Surveiller',
+      Adapt: 'Adapter',
+    };
+    const lexique = Object.fromEntries(glossary.map((k) => [k.en, k.fr]));
+    expect(Object.fromEntries(Object.keys(imprimes).map((en) => [en, lexique[en]]))).toEqual(
+      imprimes,
+    );
+  });
+
+  it('ne garde aucun des anciens noms, ni comme terme ni dans les définitions', () => {
+    // « Présage » est en plus le mot imprimé d'une autre mécanique : il ne nomme rien ici.
+    const anciens = new Set([
+      'accostage',
+      'équipage',
+      'ruée',
+      'évasion',
+      'présage',
+      'tempête',
+      'kicker',
+      'morbide',
+      'surveillance',
+      'adaptation',
+      'raid',
+    ]);
+    const mots = (texte: string) => texte.toLowerCase().split(/[^\p{L}]+/u);
+    const fautifs = glossary.filter(
+      (k) =>
+        mots(`${k.fr} ${k.definition} ${k.example}`).some((mot) => anciens.has(mot)) ||
+        k.fr === 'Garde',
+    );
+    expect(fautifs.map((k) => k.en)).toEqual([]);
+    expect(glossary.find((k) => k.en === 'Ward')?.example).toContain('Parade {2}');
+  });
+
   it('n’emploie « contrer » que pour dire que c’est le mot de l’oral', () => {
     const verbe = /\bcontre[rsz]\b|\bcontrée?s?\b/i;
     const fautifs = glossary.filter((k) =>

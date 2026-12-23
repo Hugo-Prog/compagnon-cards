@@ -1,6 +1,6 @@
 /**
  * Famille d'un terme du lexique : capacité d'une carte (Vol), action de jeu (Engager), mot de
- * capacité qui annonce un effet (Accostage) ou jeton courant (Trésor).
+ * capacité qui annonce un effet (Toucheterre) ou jeton courant (Trésor).
  */
 export type KeywordFamily = 'capacite' | 'action' | 'mot-capacite' | 'jeton';
 
