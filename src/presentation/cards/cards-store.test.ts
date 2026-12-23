@@ -410,4 +410,182 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
       errorMessage: null,
     });
   });
+
+  describe('avec le correctif 0.4.0-beta.2 : format 7 et arrêt des appels après un 429', () => {
+    // Une carte gardée au format 6 de la v0.5 : tous ses champs, mais des adresses JPEG.
+    const jpeg = makeCard({
+      id: 'c1',
+      name: 'Old Bear',
+      images: {
+        small: 'https://cards.example.test/small/front/c/1/c1.jpg?1700000000',
+        normal: 'https://cards.example.test/normal/front/c/1/c1.jpg?1700000000',
+        large: 'https://cards.example.test/large/front/c/1/c1.jpg?1700000000',
+        artCrop: 'https://cards.example.test/art_crop/front/c/1/c1.jpg?1700000000',
+      },
+    });
+    /** L'erreur des adaptateurs quand les appels sont à l'arrêt : elle porte le délai à attendre. */
+    const aLArret = () =>
+      Object.assign(new Error('Appels à Scryfall à l’arrêt'), { retryAfterMs: 45_000 });
+
+    it('montre tout de suite un cache du format 6, puis ses cartes aux adresses WebP', async () => {
+      expect(CARDS_FORMAT).toBe(7);
+      const { store, reseau, tst } = magasin({ cards: [jpeg], fetchedAt: hier, format: 6 });
+      const chargement = store.getState().load('tst');
+      await unInstant();
+
+      expect(tst()).toMatchObject({ status: 'ready', cards: [jpeg], refreshing: true });
+      expect(tst()?.cards[0]?.images?.small).toContain('/small/');
+
+      reseau.resolve([fraiche]);
+      await chargement;
+      expect(tst()).toMatchObject({ status: 'ready', source: 'network', refreshing: false });
+      expect(tst()?.cards[0]?.images?.small).toContain('/thumb/');
+    });
+
+    it('pendant l’arrêt, garde les cartes montrées : ni écran vide, ni « Patiente une minute »', async () => {
+      const { store, reseau, fetchSetCards, tst } = magasin({
+        cards: [jpeg],
+        fetchedAt: hier,
+        format: 6,
+      });
+      const etats: string[] = [];
+      store.subscribe((state) => {
+        const entry = state.bySet.tst;
+        if (entry) etats.push(`${entry.status} ${String(entry.cards.length)}`);
+      });
+      const chargement = store.getState().load('tst');
+      await unInstant();
+      const montrees = tst()?.cards;
+
+      reseau.reject(aLArret());
+      await chargement;
+
+      expect(tst()).toEqual({
+        status: 'ready',
+        cards: [jpeg],
+        fetchedAt: hier,
+        source: 'stale-cache',
+        refreshing: false,
+        errorMessage: null,
+      });
+      expect(tst()?.cards).toBe(montrees);
+      // Jamais d'état sans carte une fois celles de l'appareil montrées.
+      expect(etats).toEqual(['loading 0', 'ready 1', 'ready 1']);
+
+      // Aucun nouvel essai automatique : un autre écran sur la même extension ne redemande rien.
+      await store.getState().load('tst');
+      expect(fetchSetCards).toHaveBeenCalledTimes(1);
+    });
+
+    it('un chargement qui plante sur l’arrêt après coup garde aussi les cartes montrées', async () => {
+      const load: LoadSetCards = (_code, options) => {
+        options?.onDeviceCards?.({ cards: [jpeg], fetchedAt: hier });
+        return Promise.reject(Object.assign(new Error('trop de requêtes'), { status: 429 }));
+      };
+      const store = createCardsStore(load);
+      await store.getState().load('tst');
+
+      expect(store.getState().bySet.tst).toEqual({
+        status: 'ready',
+        cards: [jpeg],
+        fetchedAt: hier,
+        source: 'stale-cache',
+        refreshing: false,
+        errorMessage: null,
+      });
+    });
+
+    it('sans carte sur l’appareil, l’arrêt donne toujours le message « Patiente une minute »', async () => {
+      const { store, reseau, tst } = magasin();
+      const chargement = store.getState().load('tst');
+      reseau.reject(aLArret());
+      await chargement;
+
+      expect(tst()).toMatchObject({
+        status: 'error',
+        cards: [],
+        refreshing: false,
+        errorMessage: CARDS_BUSY_MESSAGE,
+      });
+    });
+  });
+
+  describe('refresh (cartes relues après un téléchargement pour le hors ligne)', () => {
+    const relues = { cards: [fraiche], fetchedAt: maintenant, source: 'cache' as const };
+
+    it('rend des cartes qui ne sont plus « en renouvellement »', async () => {
+      const load = vi
+        .fn<LoadSetCards>()
+        .mockResolvedValueOnce({ cards: [ancienne], fetchedAt: hier, source: 'stale-cache' })
+        .mockResolvedValueOnce(relues);
+      const store = createCardsStore(load);
+      await store.getState().load('tst');
+      await store.getState().refresh('tst');
+
+      expect(store.getState().bySet.tst).toEqual({
+        status: 'ready',
+        cards: [fraiche],
+        fetchedAt: maintenant,
+        source: 'cache',
+        refreshing: false,
+        errorMessage: null,
+      });
+      // Le rappel des cartes de l'appareil ne sert qu'au premier chargement.
+      expect(load.mock.calls[1]).toEqual(['tst']);
+    });
+
+    it('pendant un renouvellement, ses cartes tiennent même si le chargement en cours échoue ensuite', async () => {
+      const fin = differe<LoadSetCardsResult>();
+      const load = vi
+        .fn<LoadSetCards>()
+        .mockImplementationOnce((_code, options) => {
+          options?.onDeviceCards?.({ cards: [ancienne], fetchedAt: hier });
+          return fin.promise;
+        })
+        .mockResolvedValueOnce(relues);
+      const store = createCardsStore(load);
+      const chargement = store.getState().load('tst');
+      expect(store.getState().bySet.tst).toMatchObject({ cards: [ancienne], refreshing: true });
+
+      await store.getState().refresh('tst');
+      expect(store.getState().bySet.tst).toMatchObject({ cards: [fraiche], refreshing: false });
+
+      fin.reject(Object.assign(new Error('à l’arrêt'), { retryAfterMs: 45_000 }));
+      await chargement;
+      // Ni erreur, ni retour aux cartes d'avant, ni fausse origine « faute de réseau ».
+      expect(store.getState().bySet.tst).toEqual({
+        status: 'ready',
+        cards: [fraiche],
+        fetchedAt: maintenant,
+        source: 'cache',
+        refreshing: false,
+        errorMessage: null,
+      });
+    });
+
+    it('pendant un renouvellement, le chargement en cours qui aboutit remet son résultat', async () => {
+      const fin = differe<LoadSetCardsResult>();
+      const load = vi
+        .fn<LoadSetCards>()
+        .mockImplementationOnce((_code, options) => {
+          options?.onDeviceCards?.({ cards: [ancienne], fetchedAt: hier });
+          return fin.promise;
+        })
+        .mockRejectedValueOnce(new Error('IndexedDB indisponible'));
+      const store = createCardsStore(load);
+      const chargement = store.getState().load('tst');
+
+      // Une relecture en échec ne touche à rien : toujours en renouvellement.
+      await store.getState().refresh('tst');
+      expect(store.getState().bySet.tst).toMatchObject({ cards: [ancienne], refreshing: true });
+
+      fin.resolve({ cards: [fraiche], fetchedAt: maintenant, source: 'network' });
+      await chargement;
+      expect(store.getState().bySet.tst).toMatchObject({
+        cards: [fraiche],
+        source: 'network',
+        refreshing: false,
+      });
+    });
+  });
 });

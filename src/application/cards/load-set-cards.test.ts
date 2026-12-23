@@ -546,6 +546,143 @@ describe('createLoadSetCards', () => {
       expect(result.source).toBe('network');
       expect(onDeviceCards).not.toHaveBeenCalled();
     });
+
+    describe('avec le correctif 0.4.0-beta.2 : format 7 et arrêt des appels après un 429', () => {
+      // Une carte gardée au format 6 de la v0.5 : tous ses champs, mais des adresses JPEG.
+      const jpeg = makeCard({
+        id: 'ours',
+        images: {
+          small: 'https://cards.example.test/small/front/c/0/ours.jpg?1700000000',
+          normal: 'https://cards.example.test/normal/front/c/0/ours.jpg?1700000000',
+          large: 'https://cards.example.test/large/front/c/0/ours.jpg?1700000000',
+          artCrop: 'https://cards.example.test/art_crop/front/c/0/ours.jpg?1700000000',
+        },
+      });
+      const webp = makeCard({ id: 'ours' });
+      /** L'erreur des adaptateurs quand les appels sont à l'arrêt : elle porte le délai à attendre. */
+      const aLArret = () =>
+        Object.assign(new Error('Appels à Scryfall à l’arrêt'), { retryAfterMs: 45_000 });
+
+      it('remet tout de suite un cache du format 6, puis le renouvelle au format 7', async () => {
+        expect(CARDS_FORMAT).toBe(7);
+        const reseau = differe<ReturnType<typeof makeCard>[]>();
+        const fetchSetCards = vi.fn(() => reseau.promise);
+        // Récent : seul son format le rend périmé.
+        const store = memoryStore({ tst: { cards: [jpeg], fetchedAt: hier, format: 6 } });
+        const onDeviceCards = vi.fn();
+        const chargement = createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('tst', {
+          onDeviceCards,
+        });
+        await unInstant();
+
+        // Les cartes de l'appareil, avec leurs adresses JPEG, sans attendre le réseau.
+        expect(onDeviceCards).toHaveBeenCalledExactlyOnceWith({ cards: [jpeg], fetchedAt: hier });
+        expect(fetchSetCards).toHaveBeenCalledTimes(1);
+
+        reseau.resolve([webp]);
+        const result = await chargement;
+        expect(result).toEqual({ source: 'network', fetchedAt: maintenant, cards: [webp] });
+        expect(result.cards[0]?.images?.small).toContain('/thumb/');
+        expect(store.entries.tst).toMatchObject({ format: CARDS_FORMAT, cards: [webp] });
+      });
+
+      it('pendant l’arrêt, le renouvellement rend les cartes déjà remises au lieu d’échouer', async () => {
+        const fetchSetCards = vi.fn(() => Promise.reject(aLArret()));
+        const store = memoryStore({ tst: { cards: [jpeg], fetchedAt: hier, format: 6 } });
+        const montrees: unknown[] = [];
+        const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })(
+          'tst',
+          {
+            onDeviceCards: ({ cards }) => {
+              montrees.push(cards);
+            },
+          },
+        );
+
+        // Les mêmes cartes, leur vraie date, et la marque « ancien format » du correctif.
+        expect(result).toEqual({
+          source: 'stale-cache',
+          fetchedAt: hier,
+          cards: [jpeg],
+          outdated: true,
+        });
+        expect(result.cards).toBe(montrees[0]);
+        expect(montrees).toHaveLength(1);
+        // Rien n'est réécrit : le cache reste à renouveler une fois l'arrêt fini.
+        expect(store.entries.tst).toMatchObject({ format: 6, cards: [jpeg] });
+      });
+
+      it('pendant l’arrêt, un cache au format courant trop vieux reste servi, sans marque « ancien format »', async () => {
+        const vieux = new Date(maintenant.getTime() - 8 * JOUR);
+        const store = memoryStore({
+          tst: { cards: [webp], fetchedAt: vieux, format: CARDS_FORMAT },
+        });
+        const onDeviceCards = vi.fn();
+        const result = await createLoadSetCards({
+          catalog: { fetchSetCards: () => Promise.reject(aLArret()) },
+          store,
+          clock,
+        })('tst', { onDeviceCards });
+
+        expect(result).toEqual({ source: 'stale-cache', fetchedAt: vieux, cards: [webp] });
+        expect(onDeviceCards).toHaveBeenCalledTimes(1);
+      });
+
+      it('la liste des extensions à l’arrêt elle aussi : les cartes et leurs bonus restent, rien n’est réécrit', async () => {
+        const bonus = makeCard({ id: 'bonus', set: 'bon' });
+        const gardee = { cards: [webp, bonus], fetchedAt: hier, format: CARDS_FORMAT };
+        const store = memoryStore({ tst: { ...gardee, bonusSets: ['bon'] } });
+        const write = vi.spyOn(store, 'write');
+        const onDeviceCards = vi.fn();
+        const result = await createLoadSetCards({
+          catalog: { fetchSetCards: () => Promise.reject(aLArret()) },
+          store,
+          clock,
+          listSets: () => Promise.reject(aLArret()),
+        })('tst', { onDeviceCards });
+
+        expect(onDeviceCards).toHaveBeenCalledExactlyOnceWith({
+          cards: [webp, bonus],
+          fetchedAt: hier,
+        });
+        expect(result).toEqual({ source: 'stale-cache', fetchedAt: hier, cards: [webp, bonus] });
+        expect(write).not.toHaveBeenCalled();
+      });
+
+      it('l’arrêt fini, le chargement suivant renouvelle le cache', async () => {
+        const fetchSetCards = vi
+          .fn<() => Promise<ReturnType<typeof makeCard>[]>>()
+          .mockRejectedValueOnce(aLArret())
+          .mockResolvedValueOnce([webp]);
+        const store = memoryStore({ tst: { cards: [jpeg], fetchedAt: hier, format: 6 } });
+        const load = createLoadSetCards({ catalog: { fetchSetCards }, store, clock });
+
+        await expect(load('tst', { onDeviceCards: vi.fn() })).resolves.toMatchObject({
+          source: 'stale-cache',
+          outdated: true,
+        });
+        const onDeviceCards = vi.fn();
+        const result = await load('tst', { onDeviceCards });
+
+        // Toujours montrées d'abord, puis remplacées : plus de marque « ancien format ».
+        expect(onDeviceCards).toHaveBeenCalledExactlyOnceWith({ cards: [jpeg], fetchedAt: hier });
+        expect(result).toEqual({ source: 'network', fetchedAt: maintenant, cards: [webp] });
+        expect(store.entries.tst?.format).toBe(CARDS_FORMAT);
+      });
+
+      it('sans carte sur l’appareil, l’arrêt remonte à l’appelant, qui dira de patienter', async () => {
+        const erreur = aLArret();
+        const onDeviceCards = vi.fn();
+        await expect(
+          createLoadSetCards({
+            catalog: { fetchSetCards: () => Promise.reject(erreur) },
+            store: memoryStore(),
+            clock,
+          })('tst', { onDeviceCards }),
+        ).rejects.toBe(erreur);
+        expect(onDeviceCards).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('cartes gardées par la 0.4.0-beta.1 (format 2, adresses des images JPEG)', () => {
