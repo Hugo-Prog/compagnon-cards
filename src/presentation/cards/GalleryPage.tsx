@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { displayName, frontImages, type Card } from '../../domain/cards/card';
+import { frontImages, type Card } from '../../domain/cards/card';
+import { cardTitle } from '../../domain/cards/card-faces';
 import {
   backdropKey,
   cardCopyright,
@@ -140,7 +141,7 @@ export function GalleryPage() {
           <p>Ajout au lot « {addingTo.name} » : touche une carte pour en ajouter un exemplaire.</p>
           {lastAdded && (
             <p>
-              Ajoutée : {displayName(lastAdded)}.{' '}
+              Ajoutée : {cardTitle(lastAdded)}.{' '}
               <button
                 type="button"
                 className="button-link"
@@ -201,7 +202,7 @@ export function GalleryPage() {
                 <ul className="illustrations" aria-label={`Illustrations de ${setName}`}>
                   {shown.map((card) => {
                     const key = backdropKey(card);
-                    const name = displayName(card);
+                    const name = cardTitle(card);
                     return picking === 'favorites' ? (
                       <IllustrationTile
                         key={card.id}
@@ -255,7 +256,8 @@ function GalleryItem({
 }) {
   const setCode = (useParams().code ?? card.set).toLowerCase();
   const images = frontImages(card);
-  const name = displayName(card);
+  // Le nom d'une carte d'art une seule fois (et non « Nom // Nom »), comme dans sa fiche.
+  const name = cardTitle(card);
   const content = (
     <>
       {images ? (

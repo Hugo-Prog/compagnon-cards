@@ -11,7 +11,11 @@
  *   recto verso. Elle existe aussi en français, et ses impressions françaises ne sont pas
  *   marquées « dans les boosters » : ses boosters doivent s'ouvrir pleins quand même ;
  * - « Reflets Jumeaux » (jum), 7 cartes écrites à la main, dont trois ne sont que le double
- *   brillant, en anglais seulement, d'une carte qui existe en français.
+ *   brillant, en anglais seulement, d'une carte qui existe en français ;
+ * - « Curiosités des Brumes » (cur), des cartes d'art fictives, décrites comme Scryfall décrit
+ *   les siennes : deux faces du même nom, une illustration en paysage imprimée couchée au
+ *   recto, et au verso une image de remplacement que l'appli ne doit jamais demander ; et deux
+ *   cartes jouables qui se lisent couchées : une bataille recto verso et une carte partagée.
  * « Aube des Cendres » porte les deux jeux d'images, comme l'API depuis le 14 octobre 2026
  * (anciennes clés JPEG et nouvelles clés WebP) ; les autres extensions n'ont que ce qui
  * reste après le 1er janvier 2027 (clés WebP, et `jpeg`).
@@ -188,6 +192,133 @@ const CARTES_FR_JUMELLES = [
   jumelleFrancaise(3, 'Tour Argentée'),
 ];
 
+/**
+ * « Curiosités des Brumes » : des cartes d'art (extensions « Art Series » de Scryfall), dans
+ * une extension de souvenirs que la liste des extensions ne montre qu'avec « toutes ».
+ */
+export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 4 };
+
+/** Une carte d'art fictive : son illustration couchée au recto, un verso de remplacement. */
+function carteArt(numero: number, nom: string) {
+  const fichier = `couchee-cur-${String(numero)}`;
+  const face = (cote: 'front' | 'back') => ({
+    object: 'card_face',
+    name: nom,
+    mana_cost: '',
+    type_line: 'Card',
+    oracle_text: '',
+    colors: [],
+    artist: 'Artiste Fictif',
+    image_uris: Object.fromEntries(
+      Object.entries(imagesWebp(fichier)).map(([cle, url]) => [
+        cle,
+        url.replace('/front/', `/${cote}/`),
+      ]),
+    ),
+  });
+  return {
+    object: 'card',
+    id: `cur-0000-0000-0000-${String(numero).padStart(12, '0')}`,
+    lang: 'en',
+    set: EXTENSION_CURIOSITES.code,
+    collector_number: String(numero),
+    name: `${nom} // ${nom}`,
+    cmc: 0,
+    color_identity: [],
+    type_line: 'Card // Card',
+    keywords: [],
+    rarity: 'common',
+    booster: false,
+    artist: 'Artiste Fictif',
+    layout: 'art_series',
+    border_color: 'borderless',
+    frame: '2015',
+    image_status: 'highres_scan',
+    card_faces: [face('front'), face('back')],
+  };
+}
+
+/** Le socle commun des deux cartes jouables de « Curiosités des Brumes ». */
+const carteCouchee = (numero: number, autres: Record<string, unknown>) => ({
+  object: 'card',
+  id: `cur-0000-0000-0000-${String(numero).padStart(12, '0')}`,
+  lang: 'en',
+  set: EXTENSION_CURIOSITES.code,
+  collector_number: String(numero),
+  cmc: 3,
+  colors: ['R'],
+  color_identity: ['R'],
+  keywords: [],
+  rarity: 'uncommon',
+  booster: true,
+  artist: 'Artiste Fictif',
+  image_status: 'highres_scan',
+  ...autres,
+});
+
+/**
+ * Une bataille fictive, comme Scryfall décrit les siennes : une carte `transform` dont la face
+ * avant, de type « Battle », est imprimée couchée, et dont le verso est en portrait.
+ */
+const BATAILLE = carteCouchee(3, {
+  name: 'Siege of the Mists // Mist Victor',
+  type_line: 'Battle — Siege // Creature — Beast',
+  layout: 'transform',
+  card_faces: [
+    {
+      object: 'card_face',
+      name: 'Siege of the Mists',
+      mana_cost: '{2}{R}',
+      type_line: 'Battle — Siege',
+      oracle_text: 'When this battle enters, deal 2 damage to any target.',
+      defense: '4',
+      image_uris: imagesWebp('couchee-cur-301'),
+    },
+    {
+      object: 'card_face',
+      name: 'Mist Victor',
+      mana_cost: '',
+      type_line: 'Creature — Beast',
+      oracle_text: 'Trample',
+      power: '4',
+      toughness: '4',
+      image_uris: imagesWebp('cur-302'),
+    },
+  ],
+});
+
+/** Une carte partagée fictive : ses deux moitiés sur une seule image, couchées. */
+const PARTAGEE = carteCouchee(4, {
+  name: 'Mist // Ash',
+  mana_cost: '{1}{R} // {2}{R}',
+  type_line: 'Instant // Sorcery',
+  layout: 'split',
+  image_uris: imagesWebp('couchee-cur-4'),
+  card_faces: [
+    {
+      object: 'card_face',
+      name: 'Mist',
+      mana_cost: '{1}{R}',
+      type_line: 'Instant',
+      oracle_text: 'Deal 2 damage to any target.',
+    },
+    {
+      object: 'card_face',
+      name: 'Ash',
+      mana_cost: '{2}{R}',
+      type_line: 'Sorcery',
+      oracle_text: 'Deal 3 damage to target creature.',
+    },
+  ],
+});
+
+const CARTES_CURIOSITES = [
+  carteArt(1, 'Mist Ponies'),
+  carteArt(2, 'Ash Harbor'),
+  BATAILLE,
+  PARTAGEE,
+];
+
 const NOMS_GRANDE = [
   'Braise Vive',
   'Loup des Brumes',
@@ -261,6 +392,7 @@ const CARTES_PAR_EXTENSION: Record<string, unknown[]> = {
   [EXTENSION_INVITES.code]: fabriquer(EXTENSION_INVITES.code, EXTENSION_INVITES.cartes),
   [EXTENSION_SCELLEE.code]: fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.cartes),
   [EXTENSION_VERSIONS.code]: CARTES_JUMELLES,
+  [EXTENSION_CURIOSITES.code]: CARTES_CURIOSITES,
 };
 
 /**
@@ -324,6 +456,12 @@ function reponseApi(url: URL): unknown {
         }),
         extension(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.nom, EXTENSION_SCELLEE.cartes),
         extension(EXTENSION_VERSIONS.code, EXTENSION_VERSIONS.nom, EXTENSION_VERSIONS.cartes),
+        extension(
+          EXTENSION_CURIOSITES.code,
+          EXTENSION_CURIOSITES.nom,
+          EXTENSION_CURIOSITES.cartes,
+          { set_type: 'memorabilia' },
+        ),
       ]);
     case '/symbology':
       return liste(
@@ -350,6 +488,17 @@ const fausseImage = (n: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><rect x="24" y="24" width="440" height="632" rx="12" fill="hsl(${String(n * 45)},45%,60%)"/><text x="244" y="640" font-size="18" text-anchor="middle">Fausse image de test n° ${String(n)}</text></svg>`;
 
 /**
+ * La fausse image d'une carte couchée : une image en portrait, comme toutes celles de Scryfall,
+ * où un paysage est dessiné sur le côté, le haut à gauche (le sens des cartes d'art, partagées
+ * et batailles réelles). Tournée d'un quart de tour vers la droite, elle se lit à l'endroit.
+ */
+const fausseImageCouchee = (n: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><g transform="translate(0,680) rotate(-90)"><rect x="24" y="24" width="632" height="440" rx="12" fill="hsl(${String(n * 45 + 200)},45%,62%)"/><circle cx="540" cy="130" r="50" fill="#f6e27a"/><path d="M24 464 L24 330 L190 200 L330 320 L450 240 L656 380 L656 464 Z" fill="hsl(${String(n * 45 + 120)},35%,35%)"/><text x="340" y="440" font-size="22" text-anchor="middle" fill="#fff">Illustration couchée de test n° ${String(n)}</text></g></svg>`;
+
+/** Le faux verso d'une carte d'art : l'appli ne doit jamais le demander. */
+const fauxVerso = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#6b6475"/><text x="244" y="350" font-size="30" text-anchor="middle" fill="#fff">VERSO DE TEST</text></svg>`;
+
+/**
  * Branche Scryfall simulé sur tout le contexte : les requêtes de la page et celles du
  * service worker. Renvoie la liste des images servies, pour vérifier le hors ligne.
  */
@@ -367,8 +516,14 @@ export async function simulerScryfall(context: BrowserContext): Promise<string[]
   );
   await context.route('https://cards.scryfall.io/**', (route) => {
     imagesServies.push(route.request().url());
-    const n = Number(/(\d+)\.(?:webp|jpg)\?/.exec(route.request().url())?.[1] ?? 0);
-    return route.fulfill({ body: fausseImage(n), contentType: 'image/svg+xml', headers: CORS });
+    const url = route.request().url();
+    const n = Number(/(\d+)\.(?:webp|jpg)\?/.exec(url)?.[1] ?? 0);
+    const body = url.includes('/back/')
+      ? fauxVerso
+      : url.includes('/couchee-')
+        ? fausseImageCouchee(n)
+        : fausseImage(n);
+    return route.fulfill({ body, contentType: 'image/svg+xml', headers: CORS });
   });
   return imagesServies;
 }

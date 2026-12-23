@@ -45,6 +45,21 @@ describe('offlineImagesOf', () => {
     ]);
   });
 
+  it('ne garde que la face avant d’une carte d’art, dont le verso ne se montre jamais', () => {
+    const card = makeCard({
+      layout: 'art_series',
+      images: undefined,
+      faces: [
+        { name: 'Poneys', typeLine: 'Card', images: images('poneys') },
+        { name: 'Poneys', typeLine: 'Card', images: images('verso-indisponible') },
+      ],
+    });
+    expect(offlineImagesOf([card]).map((i) => i.url)).toEqual([
+      'https://images.test/thumb/poneys.webp',
+      'https://images.test/grid/poneys.webp',
+    ]);
+  });
+
   it('ignore les cartes sans image et les doublons', () => {
     const cards = [
       makeCard({ id: 'a', images: images('a') }),
