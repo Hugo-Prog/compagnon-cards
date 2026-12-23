@@ -57,3 +57,6 @@ export function ofName(name: string, fallback: string): string {
   if (trimmed === '') return `de ${fallback}`;
   return /^[aeiouàâäéèêëîïôöùûü]/iu.test(trimmed) ? `d’${trimmed}` : `de ${trimmed}`;
 }
+
+/** Le type affiché pour une carte d'art, à la place du « Card » que Scryfall lui donne. */
+export const ART_CARD_TYPE = 'Carte d’art';

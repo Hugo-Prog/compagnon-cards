@@ -29,6 +29,13 @@ test('carte d’art : la face avant seule, sans « Retourner la carte »', async
   await expect(page.locator('.face__type')).toHaveText('Carte d’art');
   await expect(page.getByText('CUR 1', { exact: true })).toBeVisible();
   await expect(page.getByText('Artiste Fictif')).toBeVisible();
+  // Le recto est une illustration nue : le copyright, imprimé au verso, est écrit dans la fiche.
+  const credits = page.locator('.card-details__meta');
+  await expect(credits.locator('dt').last()).toHaveText('Copyright');
+  await expect(credits.locator('dd').last()).toHaveText('™ & © Wizards of the Coast');
+  // La carte d'art voisine est nommée une seule fois, elle aussi.
+  const voisines = page.getByRole('navigation', { name: 'Cartes voisines' });
+  await expect(voisines.getByRole('link')).toHaveText('Ash Harbor →');
 
   // Une seule image, celle du recto, entière ; le verso n'est ni montré ni même demandé.
   const image = page.locator('.card-details__image img');
@@ -47,6 +54,16 @@ test('carte d’art : la face avant seule, sans « Retourner la carte »', async
   // La galerie de l'extension montre aussi les faces avant, et elles seules.
   await page.goto(`./#/extensions/${EXTENSION_CURIOSITES.code}`);
   await expect(page.locator('.gallery__grid img')).toHaveCount(EXTENSION_CURIOSITES.cartes);
+  // Une carte d'art y est nommée une seule fois ; une vraie carte à deux noms garde les deux.
+  const noms = await page
+    .locator('.gallery__grid img')
+    .evaluateAll((imgs) => imgs.map((img) => img.getAttribute('alt')));
+  expect(noms).toEqual([
+    'Mist Ponies',
+    'Ash Harbor',
+    'Siege of the Mists // Mist Victor',
+    'Mist // Ash',
+  ]);
   expect(images.filter((url) => url.includes('/back/'))).toEqual([]);
 });
 

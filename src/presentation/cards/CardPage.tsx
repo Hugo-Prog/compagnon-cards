@@ -5,13 +5,15 @@ import { displayName, gameName, type Card, type CardFace } from '../../domain/ca
 import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
 import { quarterTurn } from '../../domain/cards/card-orientation';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
-import { RARITY_LABELS } from '../labels';
+import { cardCopyright, isUniversesBeyondSet } from '../../domain/game/card-backdrop';
+import { ART_CARD_TYPE, RARITY_LABELS } from '../labels';
 import { FROM_SHEET, isFromSheet } from './CardSheet';
 import { KeywordList } from './KeywordList';
 import { CardText, ManaCost } from './ManaSymbols';
 import { useCardSwipe } from './swipe';
 import { useGalleryCards } from './use-set-cards';
 import { cardPath } from '../app/paths';
+import { useSetsStore } from '../app/services';
 
 /** Écran « Fiche » : une carte en grand, avec tout son texte. */
 export function CardPage() {
@@ -111,21 +113,18 @@ export function CardPage() {
       <nav className="card-page__nav" aria-label="Cartes voisines">
         {previous && (
           <Link to={cardPath(previous, setCode)} rel="prev">
-            ← {displayName(previous)}
+            ← {cardTitle(previous)}
           </Link>
         )}
         {next && (
           <Link to={cardPath(next, setCode)} rel="next">
-            {displayName(next)} →
+            {cardTitle(next)} →
           </Link>
         )}
       </nav>
     </section>
   );
 }
-
-/** Le type affiché pour une carte d'art, à la place du « Card » que Scryfall lui donne. */
-const ART_CARD_TYPE = 'Carte d’art';
 
 function CardDetails({ card }: { card: Card }) {
   const [faceIndex, setFaceIndex] = useState(0);
@@ -137,6 +136,13 @@ function CardDetails({ card }: { card: Card }) {
   const image = face?.images ?? card.images ?? faces[0]?.images;
   const art = isArtCard(card);
   const title = cardTitle(card);
+  // Le recto d'une carte d'art est une illustration nue : la ligne de l'artiste et le copyright
+  // sont imprimés à son verso, que la fiche ne montre pas. Ils sont donc écrits dans la fiche :
+  // Wizards et, pour Universes Beyond, l'ayant droit de la licence (CLAUDE.md, « Images des
+  // cartes »). L'extension de la carte, lue dans la liste, dit de quelle licence il s'agit.
+  const setName = useSetsStore((s) => s.sets.find((set) => set.code === card.set)?.name) ?? '';
+  const set = { code: card.set, name: setName };
+  const copyright = art ? cardCopyright(card, set, isUniversesBeyondSet([card], set)) : undefined;
   // La face visible d'une carte qui se retourne ; sinon les faces qui se lisent ensemble
   // (cartes partagées, aventures), ou la carte.
   const textFaces: (CardFace | Card)[] = face ? [face] : readFaces(card);
@@ -243,6 +249,12 @@ function CardDetails({ card }: { card: Card }) {
             <>
               <dt>Illustration</dt>
               <dd>{card.artist}</dd>
+            </>
+          )}
+          {copyright !== undefined && (
+            <>
+              <dt>Copyright</dt>
+              <dd>{copyright}</dd>
             </>
           )}
         </dl>

@@ -11,6 +11,12 @@ import { displayName, type Card, type CardFace, type CardImages } from './card';
  * vide), et sert souvent à sa place une image grise « Reverse face not yet available », que
  * rien dans les données ne distingue d'un vrai verso. Décision de Hugo (décembre 2026) : une carte
  * d'art ne se retourne pas, on n'en montre que la face avant.
+ *
+ * Ce que la règle laisse de côté (cartes réelles regardées le 23 décembre 2026) : le verso porte
+ * la ligne de l'artiste et le copyright, que le recto, illustration nue, n'a pas ; la fiche
+ * d'une carte d'art les écrit donc elle-même. Et pour 10 cartes de l'extension `aafr`, le verso
+ * est une vraie face imprimée, d'un autre nom : elle n'est plus visible (point ouvert de
+ * `docs/versions/v0.5.0.md`).
  */
 
 /** Une face qui a sa propre image. */
@@ -56,8 +62,9 @@ export function readFaces(card: Card): (CardFace | Card)[] {
 }
 
 /**
- * Le titre de la fiche d'une carte : son nom à afficher. Scryfall nomme une carte d'art par ses
- * deux faces (« Poneys // Poneys ») : on ne garde que le nom de la face avant.
+ * Le nom d'une carte tel que l'appli le titre (fiche, petite fiche, galerie, cartes voisines) :
+ * son nom à afficher. Scryfall nomme une carte d'art par ses deux faces (« Poneys // Poneys ») :
+ * on ne garde que le nom de la face avant.
  */
 export function cardTitle(card: Card): string {
   const front = isArtCard(card) ? card.faces?.[0] : undefined;

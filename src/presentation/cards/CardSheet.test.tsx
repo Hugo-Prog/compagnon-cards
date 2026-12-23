@@ -104,6 +104,61 @@ describe('CardSheet', () => {
     expect(screen.getByRole('dialog', { name: 'Loup' })).toBeInTheDocument();
   });
 
+  it('nomme une carte d’art une seule fois, avec « Carte d’art » pour type', () => {
+    // Une carte d'art fictive, décrite comme Scryfall décrit les siennes : deux faces du même
+    // nom, de type « Card ».
+    const art = (id: string, nom: string, numero: string) =>
+      makeCard({
+        id,
+        collectorNumber: numero,
+        name: `${nom} // ${nom}`,
+        layout: 'art_series',
+        typeLine: 'Card // Card',
+        manaCost: undefined,
+        keywords: [],
+        images: undefined,
+        faces: [
+          { name: nom, typeLine: 'Card', images: makeCard().images },
+          { name: nom, typeLine: 'Card', images: makeCard().images },
+        ],
+      });
+    const voisine = (card: Card) => ({ card, open: vi.fn() });
+    render(
+      <ServicesProvider services={makeServices()}>
+        <MemoryRouter>
+          <CardSheet
+            card={art('a2', 'Test Ponies', '2')}
+            onClose={vi.fn()}
+            previous={voisine(art('a1', 'Test Harbor', '1'))}
+            next={voisine(makeCard({ id: 'c3', name: 'Fire // Ice', layout: 'split' }))}
+          />
+        </MemoryRouter>
+      </ServicesProvider>,
+    );
+    const fiche = screen.getByRole('dialog', { name: 'Test Ponies' });
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^Test Ponies$/);
+    expect(screen.getByRole('link', { name: 'Fiche complète : Test Ponies' })).toBeVisible();
+    expect(screen.getByText('Carte d’art · n° 2')).toBeVisible();
+    expect(fiche).not.toHaveTextContent('Card');
+    expect(screen.getByRole('button', { name: 'Carte précédente : Test Harbor' })).toBeVisible();
+    // Une vraie carte à deux noms garde les deux.
+    expect(screen.getByRole('button', { name: 'Carte suivante : Fire // Ice' })).toBeVisible();
+  });
+
+  it('garde sa ligne de type à une carte ordinaire', () => {
+    render(
+      <ServicesProvider services={makeServices()}>
+        <MemoryRouter>
+          <CardSheet
+            card={makeCard({ name: 'Ours de test', typeLine: 'Creature — Bear' })}
+            onClose={vi.fn()}
+          />
+        </MemoryRouter>
+      </ServicesProvider>,
+    );
+    expect(screen.getByText('Creature — Bear · n° 1')).toBeVisible();
+  });
+
   it('explique les capacités de la carte', async () => {
     const user = userEvent.setup();
     render(

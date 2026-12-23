@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Card } from '../../domain/cards/card';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
-import { makeCard } from '../../test/fixtures';
+import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, never, renderRoute } from '../../test/render-app';
+import { createSetsStore } from '../sets/sets-store';
 import { reloadAllVersions } from './all-versions';
 import { createCardsStore } from './cards-store';
 
@@ -163,13 +164,28 @@ const planeswalker = makeCard({
   keywords: [],
 });
 
-function renderCard(number: string, cards: Card[] = [ours, loup, planeswalker]) {
+function renderCard(
+  number: string,
+  cards: Card[] = [ours, loup, planeswalker],
+  /** Le nom de l'extension « tst » dans la liste des extensions ; sans lui, la liste ne charge pas. */
+  setName?: string,
+) {
   const cardsStore = createCardsStore(() =>
     Promise.resolve({ cards, fetchedAt: new Date(), source: 'cache' as const }),
   );
+  const setsStore =
+    setName === undefined
+      ? createSetsStore(never)
+      : createSetsStore(() =>
+          Promise.resolve({
+            sets: [makeSet({ code: 'tst', name: setName, setType: 'memorabilia' })],
+            fetchedAt: new Date(),
+            source: 'cache' as const,
+          }),
+        );
   return renderRoute(
     `/extensions/tst/cartes/${number}`,
-    makeServices({ cardsStore, keywords: [vol] }),
+    makeServices({ cardsStore, setsStore, keywords: [vol] }),
   );
 }
 
@@ -301,6 +317,59 @@ describe('CardPage', () => {
     // Le reste de la fiche ne change pas : rareté, numéro, artiste.
     expect(screen.getByText('TST 9')).toBeVisible();
     expect(screen.getByText('Artiste Fictif')).toBeVisible();
+  });
+
+  it('nomme une carte d’art voisine une seule fois dans les liens précédent et suivant', async () => {
+    const user = userEvent.setup();
+    renderCard('9', [poneys, port]);
+    await screen.findByRole('heading', { level: 2, name: 'Test Ponies, en anglais' });
+    const voisines = screen.getByRole('navigation', { name: 'Cartes voisines' });
+    expect(within(voisines).getByRole('link')).toHaveTextContent(/^Test Harbor →$/);
+    await user.click(within(voisines).getByRole('link'));
+    await screen.findByRole('heading', { level: 2, name: 'Test Harbor, en anglais' });
+    expect(within(voisines).getByRole('link')).toHaveTextContent(/^← Test Ponies$/);
+    expect(voisines).not.toHaveTextContent('//');
+  });
+
+  describe('copyright d’une carte d’art', () => {
+    // Le recto montré est une illustration nue : la fiche écrit le crédit que portait le verso.
+    const copyright = () => screen.getByText('Copyright').nextElementSibling;
+
+    it('écrit celui de Wizards à côté de l’artiste', async () => {
+      renderCard('9', [poneys], 'Souvenirs de test');
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      expect(screen.getByText('Illustration').nextElementSibling).toHaveTextContent(
+        'Artiste Fictif',
+      );
+      expect(copyright()).toHaveTextContent(/^™ & © Wizards of the Coast$/);
+    });
+
+    it('l’écrit aussi tant que la liste des extensions n’est pas chargée', async () => {
+      renderCard('9', [poneys]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      expect(copyright()).toHaveTextContent(/^™ & © Wizards of the Coast$/);
+    });
+
+    it('ajoute l’ayant droit de la licence pour une extension Universes Beyond', async () => {
+      renderCard('9', [poneys], 'Marvel de test, série d’art');
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      await screen.findByText('© MARVEL, ™ & © Wizards of the Coast');
+      expect(copyright()).toHaveTextContent(/^© MARVEL, ™ & © Wizards of the Coast$/);
+    });
+
+    it('le dit sans le nommer quand l’ayant droit n’est pas connu de l’appli', async () => {
+      renderCard('9', [{ ...poneys, securityStamp: 'triangle' }], 'Souvenirs de test');
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      expect(copyright()).toHaveTextContent(
+        /^™ & © Wizards of the Coast, © leurs ayants droit respectifs$/,
+      );
+    });
+
+    it('n’ajoute rien à une carte ordinaire, dont l’image porte son crédit', async () => {
+      renderCard('1', [ours, loup], 'Marvel de test');
+      await screen.findByRole('img', { name: 'Ours de test' });
+      expect(screen.queryByText('Copyright')).toBeNull();
+    });
   });
 
   it('montre « Image indisponible » pour une carte d’art pas encore scannée', async () => {
