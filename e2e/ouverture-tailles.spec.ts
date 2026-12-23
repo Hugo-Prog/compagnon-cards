@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { captures, ORDINATEUR } from './outils.ts';
-import { attendreLAppui, carteSuivante, ouvrirJusquALaPile } from './ouverture-outils.ts';
+import {
+  allerJusquA,
+  attendreLAppui,
+  carteSuivante,
+  ouvrirJusquALaPile,
+  revelation,
+} from './ouverture-outils.ts';
 import { simulerScryfall } from './scryfall-simule.ts';
 
 /*
@@ -140,12 +146,13 @@ async function mesurerCarte(page: Page) {
       tete: '.revelation__tete',
       carte: '.revelation__carte',
       reste: '.revelation__reste',
+      dos: '.revelation__reste-cartes',
       compte: '.revelation__reste-compte',
       faces: '.revelation__faces',
       pied: '.revelation__pied',
       mention: '.scelle__mention',
     },
-    ['reste'],
+    ['reste', 'dos'],
   );
   verifierSansDebordement(mesure, [
     ['carte', 'entete'],
@@ -159,6 +166,9 @@ async function mesurerCarte(page: Page) {
     ['reste', 'pied'],
     ['reste', 'mention'],
     ['compte', 'carte'],
+    // Le compte est détaché de la pile : il ne mord pas sur les dos, même étalés.
+    ['compte', 'dos'],
+    ['compte', 'tete'],
     ['faces', 'carte'],
     ['faces', 'pied'],
     ['faces', 'mention'],
@@ -166,6 +176,7 @@ async function mesurerCarte(page: Page) {
     ['faces', 'compte'],
     ['tete', 'simulation'],
     ['titre', 'simulation'],
+    ['titre', 'resume'],
     ['resume', 'simulation'],
     ['pied', 'mention'],
   ]);
@@ -350,5 +361,73 @@ test.describe('Ouverture en grand, téléphone couché (844 × 390)', () => {
     const { pile, carte } = await parcourir(page, 'telephone-couche');
     expect(pile.hauteur).toBeGreaterThan(0.45);
     expect(carte.hauteur).toBeGreaterThan(0.45);
+  });
+});
+
+test.describe('Ouverture en grand, téléphone couché très court (568 × 320)', () => {
+  test.use({ viewport: { width: 568, height: 320 }, isMobile: true, hasTouch: true });
+
+  test('carte recto verso : « Voir l’autre face » se touche, la carte garde sa taille', async ({
+    page,
+    context,
+  }) => {
+    await simulerScryfall(context);
+    const pile = await ouvrirJusquALaPile(page);
+    await pile.click();
+    // La taille d'une carte ordinaire, puis celle d'une carte recto verso.
+    await allerJusquA(page, '.revelation:not(.revelation--deux-faces)');
+    const ordinaire = await mesurerCarte(page);
+    await allerJusquA(page, '.revelation--deux-faces');
+    const rectoVerso = await mesurerCarte(page);
+    expect(rectoVerso.deuxFaces).toBe(true);
+    expect(rectoVerso.carte.largeur).toBeCloseTo(ordinaire.carte.largeur, 0);
+    // Un vrai toucher, au centre du bouton : rien n'est posé dessus (ni la mention, ni le pied).
+    await attendreLAppui(page);
+    await page.getByRole('button', { name: /Voir l’autre face/ }).click();
+    await expect(revelation(page).getByText('Face 2 sur 2')).toBeVisible();
+    await expect(page.getByText('Contenu de fan non officiel')).toBeVisible();
+  });
+});
+
+/** Le style d'une extension, partout dans l'appli (Réglages › Ambiance). */
+async function choisirLeStyle(page: Page, fiche: string) {
+  await page.addInitScript((style) => {
+    localStorage.setItem(
+      'compagnon-cards.apparence',
+      JSON.stringify({ mode: 'sombre', ambiance: 'fiche', fiche: style }),
+    );
+  }, fiche);
+}
+
+test.describe('Révélation, écran très étroit (320 × 568)', () => {
+  test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+
+  test('le titre ne passe pas sous « Résumé »', async ({ page, context }) => {
+    await simulerScryfall(context);
+    const pile = await ouvrirJusquALaPile(page);
+    await pile.click();
+    await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Résumé' })).toBeVisible();
+    await mesurerCarte(page);
+  });
+});
+
+test.describe('Révélation, écran étroit (360 × 640), titres larges de Star Trek', () => {
+  test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+
+  test('le titre ne passe pas sous « Résumé »', async ({ page, context }) => {
+    await simulerScryfall(context);
+    await choisirLeStyle(page, 'trk/espace');
+    const pile = await ouvrirJusquALaPile(page);
+    await pile.click();
+    await expect(page.getByRole('heading', { name: 'Booster 1 sur 6' })).toBeVisible();
+    // La police du style est chargée : c'est elle qu'on mesure.
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(() =>
+        page.locator('.scelle__titre').evaluate((titre) => getComputedStyle(titre).fontFamily),
+      )
+      .toContain('Michroma');
+    await mesurerCarte(page);
   });
 });

@@ -131,10 +131,12 @@ export function RevealView({
                 className="button-secondary revelation__autre-face"
                 onClick={otherSide}
               >
-                <span aria-hidden="true">↻ </span>Voir l’autre face
+                <span aria-hidden="true">↻ </span>
+                <span className="revelation__autre-face-nom">Voir l’autre face</span>
               </button>
+              {/* Des espaces insécables : sur un téléphone couché, la pastille tient en deux lignes. */}
               <small>
-                Face {side + 1} sur {sides}
+                Face&nbsp;{side + 1} sur&nbsp;{sides}
               </small>
             </div>
           )}

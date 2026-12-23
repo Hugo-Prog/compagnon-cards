@@ -7001,7 +7001,8 @@ html:has(.fond-ecran) {
   height: 100%;
   box-sizing: border-box;
   background:
-    radial-gradient(circle at 50% 45%, rgb(44 53 102) 0 18%, transparent 19%),
+    /* Le médaillon, centré comme les lettres (un rayon du cinquième de la largeur). */
+    radial-gradient(circle closest-side at 50% 50%, rgb(44 53 102) 0 33%, transparent 35%),
     repeating-linear-gradient(45deg, rgb(27 33 72) 0 6px, rgb(22 27 60) 6px 12px);
   border: 2px solid rgb(13 17 48);
 }
@@ -8843,6 +8844,17 @@ html:has(.fond-ecran) {
     font-size: 1.2rem;
   }
 
+  /* Pendant la révélation, « Résumé › » est à côté du titre : il se serre contre le bord, et le
+     titre rétrécit s'il manque encore de place (les titres les plus larges, ceux de Star Trek,
+     font 10,5 fois la taille de leurs lettres). */
+  .scelle--revelation .scelle__progression {
+    container-type: inline-size;
+  }
+
+  .scelle--revelation .scelle__titre {
+    font-size: min(1.2rem, 100cqi / 10.6);
+  }
+
   .scelle__entete .badge-simulation {
     flex: 0 1 auto;
     max-width: 8.5rem;
@@ -8864,6 +8876,13 @@ html:has(.fond-ecran) {
   white-space: nowrap;
   background: none;
   border: none;
+}
+
+/* Sur un écran étroit, « Résumé › » se serre contre le bord : la place va au titre. */
+@media (max-width: 30rem) {
+  .scelle__passer {
+    padding: 0;
+  }
 }
 
 .revelation {
@@ -8937,7 +8956,7 @@ html:has(.fond-ecran) {
    largeur (87 %), tant que la hauteur le permet ; la pile des cartes restantes dépasse derrière
    elle, en haut à droite, sous son compte : `--haut` et la marge de droite leur font place. */
 .revelation__place {
-  --haut: calc(2rem + 5cqh);
+  --haut: calc(2rem + 7cqh);
   --bas: 0.75rem;
   --carte-l: max(7rem, min(87cqw, calc(min(100cqh - var(--haut) - var(--bas), 72dvh) * 63 / 88)));
 
@@ -9134,11 +9153,12 @@ html:has(.fond-ecran) {
     rotate(calc(var(--profondeur) * var(--pas) * 0.22deg));
 }
 
-/* « 9 cartes restantes » : une pastille opaque, au-dessus de la pile. */
+/* « 9 cartes restantes » : une pastille opaque, au-dessus de la pile et détachée d'elle (les
+   cartes du dessous s'étalent vers le haut, de 5 % de la largeur d'une carte). */
 .revelation__reste-compte {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 3cqi);
+  bottom: calc(100% + 6.5cqi);
   display: inline-flex;
   gap: 0.4rem;
   align-items: center;
@@ -9269,6 +9289,49 @@ html:has(.fond-ecran) {
   .revelation__scene {
     flex: 0 0 52%;
     width: auto;
+  }
+
+  /* « Voir l'autre face » : un bouton rond à gauche de la carte, « Face 1 sur 2 » dessous. Sous
+     la carte, il manquerait de hauteur : il sortirait de la scène et passerait sous la mention.
+     La carte recto verso garde ainsi la taille des autres. */
+  .revelation--deux-faces .revelation__place {
+    --bas: 0.75rem;
+  }
+
+  .revelation__faces {
+    top: 50%;
+    right: calc(100% + 8cqi);
+    left: auto;
+    flex-direction: column;
+    gap: 0.3rem;
+    width: auto;
+    max-width: 4rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+    transform: translateY(-50%);
+  }
+
+  .revelation__autre-face {
+    width: 2.75rem;
+    padding: 0;
+    font-size: 1.1rem;
+  }
+
+  /* Le nom du bouton reste dit aux lecteurs d'écran. */
+  .revelation__autre-face-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Sur deux lignes : « Face 1 », « sur 2 ». */
+  .revelation__faces small {
+    width: min-content;
+    padding: 0.15rem 0.45rem;
   }
 }
 
