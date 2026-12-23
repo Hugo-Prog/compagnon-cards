@@ -1,6 +1,21 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
-import { formatDuCache, perimerLaListe, perimerLeCache } from './outils.ts';
-import { EXTENSION_BONUS, GRANDE_EXTENSION, simulerScryfall } from './scryfall-simule.ts';
+import {
+  cartesGardees,
+  formatDuCache,
+  perimerLaListe,
+  perimerLeCache,
+  revenirAuFormat7,
+  semerUnDeck,
+} from './outils.ts';
+import {
+  BONUS_AU_MEME_NUMERO,
+  CARTE_AU_SIGNE,
+  EXTENSION_BONUS,
+  EXTENSION_SIGNES,
+  GRANDE_EXTENSION,
+  VOISINE_DU_SIGNE,
+  simulerScryfall,
+} from './scryfall-simule.ts';
 
 /**
  * Cartes montrées tout de suite, renouvelées en arrière-plan : une extension dont les cartes
@@ -320,4 +335,123 @@ test('réglages › cartes représentatives : les cartes de l’appareil tout de
     new RegExp(`#/reglages\\?onglet=cartes&extension=${GRANDE_EXTENSION.code}$`),
   );
   expect(console.filter((message) => message.includes('HydrateFallback'))).toEqual([]);
+});
+
+test('lot et deck d’avant le format 8 : la carte « 177 » reste, sous sa française « 177† »', async ({
+  page,
+  context,
+}) => {
+  const erreurs: string[] = [];
+  page.on('pageerror', (erreur) => erreurs.push(erreur.message));
+  await simulerScryfall(context);
+  const galerie = `./#/extensions/${EXTENSION_SIGNES.code}`;
+  await page.goto(galerie);
+  // Au format courant : trois cartes en français et la carte bonus, la n° 177 une seule fois.
+  await expect(page.getByText('4 cartes sur 4')).toBeVisible();
+
+  // L'appareil tel qu'il était au format 7 : l'anglaise « 177 » et la française « 177† » y sont
+  // deux cartes, et un deck gardé tient l'anglaise. Scryfall est retenu : l'appli ne montre que
+  // les cartes de l'appareil.
+  await revenirAuFormat7(page, EXTENSION_SIGNES, {
+    francaise: CARTE_AU_SIGNE.francaise,
+    anglaise: CARTE_AU_SIGNE.anglaise,
+    numero: '177',
+    nom: CARTE_AU_SIGNE.nomAnglais,
+  });
+  await semerUnDeck(page, {
+    id: 'deck-du-format-7',
+    nom: 'Deck du format 7',
+    extension: EXTENSION_SIGNES.code,
+    cartes: [CARTE_AU_SIGNE.anglaise, VOISINE_DU_SIGNE.id],
+  });
+  const { liberer, demandes } = await retenirLesCartes(context);
+  await page.reload();
+  await expect(page.getByText('5 cartes sur 5')).toBeVisible();
+  expect(await formatDuCache(page, EXTENSION_SIGNES)).toBe('7');
+
+  // Un lot saisi comme avant : « 177 » y donnait l'anglaise. Deux exemplaires, et sa voisine.
+  await page.goto(`${galerie}/mes-cartes`);
+  await page.getByLabel('Nom du lot').fill('Avant le format 8');
+  await page.getByRole('button', { name: 'Créer le lot' }).click();
+  await expect(page.getByRole('heading', { name: 'Avant le format 8' })).toBeVisible();
+  const numero = page.getByLabel(/son numéro ou son nom/);
+  const apercu = page.locator('.entry__preview');
+  for (const n of ['177', '177', '176']) {
+    await numero.fill(n);
+    await expect(apercu.locator('strong')).toBeVisible();
+    if (n === '177') await expect(apercu).toContainText(CARTE_AU_SIGNE.nomAnglais);
+    await numero.press('Enter');
+    await expect(numero).toHaveValue('');
+  }
+  const resume = page.locator('.pool__resume');
+  const toutes = page.getByRole('button', { name: /^Toutes \d+$/ });
+  await expect(resume).toHaveText(/^3 cartes/);
+  await expect(toutes).toHaveText('Toutes 3');
+  expect(await cartesGardees(page, 'pools')).toEqual([
+    [
+      { cardId: CARTE_AU_SIGNE.anglaise, qty: 2 },
+      { cardId: VOISINE_DU_SIGNE.id, qty: 1 },
+    ],
+  ]);
+  const lot = page.url();
+  // Scryfall a bien été interrogé, et n'a toujours rien répondu.
+  expect(demandes.length).toBeGreaterThan(0);
+  expect(await formatDuCache(page, EXTENSION_SIGNES)).toBe('7');
+
+  // Scryfall répond : la française « 177† » remplace l'anglaise « 177 ». Le lot garde ses trois
+  // cartes, à l'en-tête comme dans son contenu, et l'appareil les range sous la française.
+  liberer();
+  await expect.poll(() => formatDuCache(page, EXTENSION_SIGNES)).toBe('8');
+  const contenu = page.getByRole('main');
+  await expect(
+    contenu.getByRole('button', { name: `${CARTE_AU_SIGNE.nom}, 2 exemplaires : voir la fiche` }),
+  ).toBeVisible();
+  await expect(
+    contenu.getByRole('button', { name: new RegExp(`^${CARTE_AU_SIGNE.nomAnglais},`) }),
+  ).toHaveCount(0);
+  await expect(resume).toHaveText(/^3 cartes/);
+  await expect(toutes).toHaveText('Toutes 3');
+  await expect
+    .poll(() => cartesGardees(page, 'pools'))
+    .toEqual([
+      [
+        { cardId: CARTE_AU_SIGNE.francaise, qty: 2 },
+        { cardId: VOISINE_DU_SIGNE.id, qty: 1 },
+      ],
+    ]);
+
+  // La saisie par le numéro imprimé trouve toujours la carte, pas celle de l'extension bonus.
+  await numero.fill('177');
+  await expect(apercu).toContainText(`N° ${CARTE_AU_SIGNE.numero}`);
+  await expect(apercu).toContainText(CARTE_AU_SIGNE.nom);
+  await expect(apercu).not.toContainText(BONUS_AU_MEME_NUMERO.nom);
+  await numero.press('Enter');
+  await expect(resume).toHaveText(/^4 cartes/);
+  await expect(toutes).toHaveText('Toutes 4');
+  await expect
+    .poll(async () => (await cartesGardees(page, 'pools'))[0]?.[0])
+    .toEqual({ cardId: CARTE_AU_SIGNE.francaise, qty: 3 });
+
+  // Le deck gardé a toujours ses deux cartes.
+  await page.goto(`${galerie}/decks/deck-du-format-7`);
+  await expect(page.getByRole('heading', { name: 'Les 2 cartes' })).toBeVisible();
+  expect(await cartesGardees(page, 'decks')).toEqual([
+    [
+      { cardId: CARTE_AU_SIGNE.francaise, qty: 1 },
+      { cardId: VOISINE_DU_SIGNE.id, qty: 1 },
+    ],
+  ]);
+
+  // La fiche ouverte par son ancienne adresse montre la même carte, en français.
+  await page.goto(`${galerie}/cartes/177`);
+  await expect(
+    page.getByRole('heading', { level: 2, name: new RegExp(`^${CARTE_AU_SIGNE.nom}`) }),
+  ).toBeVisible();
+
+  // Rouverte ensuite, l'appli garde tout : le lot de quatre cartes.
+  await page.goto(lot);
+  await page.reload();
+  await expect(resume).toHaveText(/^4 cartes/);
+  await expect(toutes).toHaveText('Toutes 4');
+  expect(erreurs).toEqual([]);
 });

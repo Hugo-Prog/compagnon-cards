@@ -147,6 +147,93 @@ export async function perimerLeCache(
 }
 
 /**
+ * Remet le cache des cartes d'une extension dans l'état du format 7, écrit directement dans la
+ * mémoire de l'appareil (IndexedDB) : la carte française `francaise` y est encore à côté de sa
+ * jumelle anglaise, sous le numéro `numero` et l'identifiant `anglaise`, comme deux cartes ; et
+ * aucune carte ne dit l'identifiant qu'elle remplace. L'appli doit déjà avoir ouvert l'extension.
+ */
+export async function revenirAuFormat7(
+  page: Page,
+  extension: { code: string },
+  jumelle: { francaise: string; anglaise: string; numero: string; nom: string },
+) {
+  await page.evaluate(
+    async ({ code, jumelle }) => {
+      const base = await new Promise<IDBDatabase>((resolve, reject) => {
+        const ouverture = indexedDB.open('compagnon-cards');
+        ouverture.onsuccess = () => {
+          resolve(ouverture.result);
+        };
+        ouverture.onerror = () => {
+          reject(new Error('base de l’appli illisible'));
+        };
+      });
+      await new Promise<void>((resolve, reject) => {
+        const ecriture = base.transaction(['cards', 'meta'], 'readwrite');
+        ecriture.objectStore('meta').put({ key: `cards.${code}.format`, value: '7' });
+        const cartes = ecriture.objectStore('cards');
+        const lecture = cartes.index('set').getAll(code);
+        lecture.onsuccess = () => {
+          const lues = lecture.result as Record<string, unknown>[];
+          for (const carte of lues) {
+            delete carte.englishId;
+            cartes.put(carte);
+            if (carte.id !== jumelle.francaise) continue;
+            cartes.put({
+              ...carte,
+              id: jumelle.anglaise,
+              lang: 'en',
+              collectorNumber: jumelle.numero,
+              name: jumelle.nom,
+              printedName: undefined,
+            });
+          }
+        };
+        ecriture.oncomplete = () => {
+          resolve();
+        };
+        ecriture.onerror = () => {
+          reject(new Error('cache non modifié'));
+        };
+      });
+      base.close();
+    },
+    { code: extension.code, jumelle },
+  );
+}
+
+/** Les cartes d'un lot ou d'un deck (`table`), telles que l'appareil les garde (IndexedDB). */
+export async function cartesGardees(
+  page: Page,
+  table: 'pools' | 'decks',
+): Promise<{ cardId: string; qty: number }[][]> {
+  return page.evaluate(async (table) => {
+    const base = await new Promise<IDBDatabase>((resolve, reject) => {
+      const ouverture = indexedDB.open('compagnon-cards');
+      ouverture.onsuccess = () => {
+        resolve(ouverture.result);
+      };
+      ouverture.onerror = () => {
+        reject(new Error('base de l’appli illisible'));
+      };
+    });
+    const lus = await new Promise<{ cards: { cardId: string; qty: number }[] }[]>(
+      (resolve, reject) => {
+        const lecture = base.transaction(table, 'readonly').objectStore(table).getAll();
+        lecture.onsuccess = () => {
+          resolve(lecture.result as { cards: { cardId: string; qty: number }[] }[]);
+        };
+        lecture.onerror = () => {
+          reject(new Error('lots ou decks illisibles'));
+        };
+      },
+    );
+    base.close();
+    return lus.map((element) => element.cards);
+  }, table);
+}
+
+/**
  * Rend périmée la liste des extensions gardée sur l'appareil (IndexedDB) : sa date recule de
  * huit jours, un de plus que la durée du cache. L'appli la redemande alors à Scryfall à la
  * prochaine ouverture. L'appli doit déjà avoir chargé la liste.

@@ -55,6 +55,14 @@ export interface Card {
   collectorNumber: string;
   /** Langue de l'impression retenue (« fr » ou « en »). */
   lang: string;
+  /**
+   * Identifiant de l'impression anglaise jumelle, quand la carte montrée est sa française : la
+   * même carte au même emplacement de collection, que l'appli ne montre plus à part. Un lot ou
+   * un deck qui tient encore cet identifiant (carte saisie avant que la française existe, ou
+   * avant que « 177† » soit appariée à « 177 ») retrouve ainsi sa carte (voir
+   * `replacedCardIds`). Absent d'une carte sans jumelle et des cartes gardées avant son ajout.
+   */
+  englishId?: string | undefined;
   /** Nom de référence, en anglais. */
   name: string;
   /** Nom imprimé dans la langue de la carte. */

@@ -270,6 +270,8 @@ describe('doublons français / anglais : l’aspect se lit sur la fiche anglaise
         booster: true,
       });
       expect(montrees(cards)).toEqual(['176 fr', '177† fr', '178 fr']);
+      // L'anglaise absorbée laisse son identifiant : un lot qui la tenait retrouve sa carte.
+      expect(numero(cards, '177†').englishId).toBe('id-en-177');
     });
 
     it('ne retire jamais une lettre : « 551a » n’est pas la jumelle de « 551 »', async () => {
@@ -413,6 +415,22 @@ describe('doublons français / anglais : l’aspect se lit sur la fiche anglaise
       expect(emplacements(cards)).toEqual(['21 fr']);
       expect(cards[0]).toMatchObject({ borderColor: 'black', frameEffects: ['legendary'] });
     });
+  });
+
+  it('la française garde l’identifiant de sa jumelle anglaise, et elle seule', async () => {
+    const cards = await charger(
+      [anglaise('1'), anglaise('2'), anglaise('12', { oracle_id: 'oracle-a' })],
+      [francaise('1'), francaise('12', { oracle_id: 'oracle-b' }), francaise('99')],
+    );
+
+    expect(cards.map((c) => [c.id, c.englishId])).toEqual([
+      ['id-fr-1', 'id-en-1'],
+      // Une anglaise seule n'a pas de jumelle.
+      ['id-en-2', undefined],
+      // Même numéro mais autre carte : ce n'est pas sa jumelle.
+      ['id-fr-12', undefined],
+      ['id-fr-99', undefined],
+    ]);
   });
 
   it('sans jumelle anglaise, la française garde ses propres champs et reste montrée', async () => {

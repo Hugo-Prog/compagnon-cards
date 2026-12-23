@@ -14,10 +14,12 @@ import {
   sameContents,
   ownedPools,
   quantityOf,
+  replacedCardIds,
   resolvePool,
   searchByName,
   toTextList,
   withAdded,
+  withCurrentIds,
   withQuantity,
   groupPoolsBySet,
   POOL_SCHEMA_VERSION,
@@ -265,5 +267,90 @@ describe('groupPoolsBySet', () => {
     expect(groupes[0]?.pools.map((p) => p.id)).toEqual(['s1', 'a1']);
     expect(groupes[0]?.total).toBe(10);
     expect(ownedPools([simule, lot('a1', 'aaa', 2, 10)]).map((p) => p.id)).toEqual(['a1']);
+  });
+});
+
+describe('numéro à signe final (« 177† »)', () => {
+  // La forme d'un cas réel : la carte n'existe en français que sous « 177† », et l'extension
+  // bonus a elle aussi un n° 177.
+  const sonde = makeCard({ id: 'fr-sonde', set: 'tst', collectorNumber: '177†', lang: 'fr' });
+  const voisine = makeCard({ id: 'fr-voisine', set: 'tst', collectorNumber: '176', lang: 'fr' });
+  const bonus = makeCard({ id: 'bonus-177', set: 'bon', collectorNumber: '177' });
+  const cartes = [bonus, voisine, sonde];
+
+  it('« 177 » trouve « 177† » dans l’extension principale, avant le n° 177 d’une extension bonus', () => {
+    expect(findByCollectorNumber(cartes, '177', 'tst')).toBe(sonde);
+    expect(findByCollectorNumber(cartes, '0177/286', 'tst')).toBe(sonde);
+    expect(findByCollectorNumber(cartes, '177†', 'tst')).toBe(sonde);
+    expect(findByCollectorNumber(cartes, 'TST 177', 'tst')).toBe(sonde);
+    // La carte bonus se saisit toujours avec son code.
+    expect(findByCollectorNumber(cartes, 'BON 177', 'tst')).toBe(bonus);
+  });
+
+  it('la carte qui porte exactement le numéro passe avant celle au signe final', () => {
+    const exacte = makeCard({ id: 'exacte', set: 'tst', collectorNumber: '177' });
+    expect(findByCollectorNumber([sonde, exacte, bonus], '177', 'tst')).toBe(exacte);
+    expect(findByCollectorNumber([sonde, exacte, bonus], '177†', 'tst')).toBe(sonde);
+  });
+
+  it('sans extension principale donnée, le numéro exact passe d’abord', () => {
+    expect(findByCollectorNumber(cartes, '177')).toBe(bonus);
+    expect(findByCollectorNumber([voisine, sonde], '177')).toBe(sonde);
+  });
+
+  it('ne retire jamais une lettre, et ne trouve pas un autre signe', () => {
+    const lettre = makeCard({ id: 'lettre', set: 'tst', collectorNumber: '551a' });
+    expect(findByCollectorNumber([lettre], '551', 'tst')).toBeUndefined();
+    expect(findByCollectorNumber([lettre], '551A', 'tst')).toBe(lettre);
+    expect(findByCollectorNumber(cartes, '177★', 'tst')).toBeUndefined();
+  });
+});
+
+describe('identifiants remplacés (une française à la place de sa jumelle anglaise)', () => {
+  const sonde = makeCard({
+    id: 'fr-sonde',
+    collectorNumber: '177†',
+    lang: 'fr',
+    englishId: 'en-sonde',
+  });
+  const ours = makeCard({ id: 'fr-ours', collectorNumber: '12', lang: 'fr', englishId: 'en-ours' });
+  const seule = makeCard({ id: 'en-seule', collectorNumber: '300' });
+  const remplaces = replacedCardIds([sonde, ours, seule]);
+
+  it('dit quel identifiant chaque carte remplace', () => {
+    expect([...remplaces]).toEqual([
+      ['en-sonde', 'fr-sonde'],
+      ['en-ours', 'fr-ours'],
+    ]);
+    expect(replacedCardIds([makeCard({ id: 'a', englishId: 'a' })]).size).toBe(0);
+  });
+
+  it('un lot qui tenait l’anglaise garde tous ses exemplaires, dans l’ordre de saisie', () => {
+    const lot = [
+      { cardId: 'en-sonde', qty: 2 },
+      { cardId: 'en-seule', qty: 1 },
+      { cardId: 'fr-sonde', qty: 1 },
+      { cardId: 'en-ours', qty: 3 },
+    ];
+    const courant = withCurrentIds(lot, remplaces);
+
+    expect(courant).toEqual([
+      { cardId: 'fr-sonde', qty: 3 },
+      { cardId: 'en-seule', qty: 1 },
+      { cardId: 'fr-ours', qty: 3 },
+    ]);
+    expect(poolSize(courant)).toBe(poolSize(lot));
+    const montrees = (entrees: typeof lot) =>
+      resolvePool(entrees, [sonde, ours, seule]).reduce((n, c) => n + c.qty, 0);
+    // Avec les cartes d'aujourd'hui, tout le lot est montré.
+    expect(montrees(courant)).toBe(7);
+    // Sans cela, les exemplaires tenus sous l'identifiant anglais ne sont pas montrés.
+    expect(montrees(lot)).toBe(2);
+  });
+
+  it('rend la liste elle-même quand rien ne change', () => {
+    const lot = [{ cardId: 'fr-sonde', qty: 1 }];
+    expect(withCurrentIds(lot, remplaces)).toBe(lot);
+    expect(withCurrentIds(lot, new Map())).toBe(lot);
   });
 });

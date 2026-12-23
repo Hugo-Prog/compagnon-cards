@@ -4,7 +4,8 @@
  * rangés : ils se recalculent à partir des symboles de mana (voir mana-base.ts).
  */
 import { COLORS, displayName, type Card, type Color } from '../cards/card';
-import type { PoolEntry } from '../collection/pool';
+import { withCurrentIds, type PoolEntry } from '../collection/pool';
+import { clampGathered } from './gathering';
 import type { ColorCounts } from './mana-base';
 
 export const DECK_SCHEMA_VERSION = 2;
@@ -24,6 +25,17 @@ export interface Deck {
   gathered: PoolEntry[];
   /** Terrains de base déjà mis de côté, par couleur (schéma 2). */
   gatheredBasics: Color[];
+}
+
+/**
+ * Le deck sous les identifiants d'aujourd'hui de ses cartes (voir `replacedCardIds`), cartes
+ * déjà mises de côté comprises. Rend le deck reçu lui-même quand rien ne change.
+ */
+export function withCurrentDeckIds(deck: Deck, replaced: ReadonlyMap<string, string>): Deck {
+  const cards = withCurrentIds(deck.cards, replaced);
+  const gathered = withCurrentIds(deck.gathered, replaced);
+  if (cards === deck.cards && gathered === deck.gathered) return deck;
+  return { ...deck, cards, gathered: clampGathered(gathered, cards) };
 }
 
 /** Quantité par carte, exemplaires d'une même carte regroupés. */

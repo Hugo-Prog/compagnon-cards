@@ -2,6 +2,7 @@ import {
   POOL_SCHEMA_VERSION,
   uniquePoolName,
   withAdded,
+  withCurrentIds,
   withExtraSet,
   withoutExtraSet,
   withQuantity,
@@ -36,6 +37,13 @@ export interface PoolUseCases {
   addExtraSet(id: string, setCode: string): Promise<Pool>;
   /** Retire une extension complémentaire du lot. */
   removeExtraSet(id: string, setCode: string): Promise<Pool>;
+  /**
+   * Range les cartes du lot sous leurs identifiants d'aujourd'hui (`replacedCardIds`) : une
+   * carte montrée en français à la place de sa jumelle anglaise garde ses exemplaires. Ce
+   * n'est pas une modification du joueur : la date du lot ne change pas, et rien n'est écrit
+   * si le lot ne tient aucun identifiant remplacé.
+   */
+  adoptCardIds(id: string, replaced: ReadonlyMap<string, string>): Promise<Pool>;
   remove(id: string): Promise<void>;
   /**
    * Remet un lot supprimé exactement comme il était (« Annuler » après la poubelle) : même
@@ -140,6 +148,16 @@ export function createPoolUseCases(deps: {
     addExtraSet: (id, setCode) => update(id, (p) => ({ extraSets: withExtraSet(p, setCode) })),
     removeExtraSet: (id, setCode) =>
       update(id, (p) => ({ extraSets: withoutExtraSet(p, setCode) })),
+    // Dans la file du lot, comme toute modification : une saisie en cours passe avant ou après.
+    adoptCardIds: (id, replaced) =>
+      enqueue(id, async () => {
+        const pool = await load(id);
+        const cards = withCurrentIds(pool.cards, replaced);
+        if (cards === pool.cards) return pool;
+        const next: Pool = { ...pool, cards };
+        await deps.store.save(next);
+        return next;
+      }),
     remove: (id) => deps.store.remove(id),
     get: load,
     // Dans la file du lot : une modification encore en cours ne passe pas après la remise.

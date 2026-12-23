@@ -48,7 +48,9 @@ export interface LoadSetCardsDependencies {
  *   allumés d'une carte française sont ceux de son impression anglaise, plus fiable ; un
  *   artiste vide sur la fiche française est celui de l'anglaise. Un cache au format 7 garde
  *   les caractéristiques des fiches françaises, qui faisaient montrer deux fois la même carte
- *   et masquaient de vraies variantes : il est renouvelé.
+ *   et masquaient de vraies variantes : il est renouvelé. Avec ce format, une carte montrée en
+ *   français garde l'identifiant de sa jumelle anglaise (`englishId`) : les lots et les decks
+ *   qui le tenaient retrouvent leur carte.
  */
 export const CARDS_FORMAT = 8;
 

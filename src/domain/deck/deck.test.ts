@@ -7,6 +7,7 @@ import {
   deckToText,
   findSameDeck,
   sameCards,
+  withCurrentDeckIds,
   type Deck,
 } from './deck';
 import { NO_COLORS } from './mana-base';
@@ -122,5 +123,52 @@ describe('deckSummary', () => {
       cards,
     );
     expect(summary).toEqual({ colors: ['W', 'R'], curve: [0, 0, 2, 0, 0, 0, 1], total: 7 });
+  });
+});
+
+describe('withCurrentDeckIds', () => {
+  const deck: Deck = {
+    schemaVersion: 2,
+    id: 'deck-1',
+    name: 'Bleu-vert',
+    set: 'tst',
+    poolIds: ['lot-1'],
+    createdAt: new Date(2026, 11, 19),
+    updatedAt: new Date(2026, 11, 20),
+    cards: [
+      { cardId: 'en-sonde', qty: 1 },
+      { cardId: 'ours', qty: 2 },
+      { cardId: 'fr-sonde', qty: 1 },
+    ],
+    gathered: [
+      { cardId: 'en-sonde', qty: 1 },
+      { cardId: 'ours', qty: 1 },
+    ],
+    gatheredBasics: ['U'],
+  };
+  const remplaces = new Map([['en-sonde', 'fr-sonde']]);
+
+  it('range les cartes et les cartes mises de côté sous l’identifiant d’aujourd’hui', () => {
+    const courant = withCurrentDeckIds(deck, remplaces);
+
+    expect(courant.cards).toEqual([
+      { cardId: 'fr-sonde', qty: 2 },
+      { cardId: 'ours', qty: 2 },
+    ]);
+    expect(courant.gathered).toEqual([
+      { cardId: 'fr-sonde', qty: 1 },
+      { cardId: 'ours', qty: 1 },
+    ]);
+    // Le reste du deck ne bouge pas : ni son nom, ni ses dates, ni ses terrains mis de côté.
+    expect(courant).toMatchObject({
+      id: 'deck-1',
+      name: 'Bleu-vert',
+      updatedAt: deck.updatedAt,
+      gatheredBasics: ['U'],
+    });
+  });
+
+  it('rend le deck lui-même quand rien ne change', () => {
+    expect(withCurrentDeckIds(deck, new Map([['autre', 'x']]))).toBe(deck);
   });
 });

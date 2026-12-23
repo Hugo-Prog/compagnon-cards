@@ -38,7 +38,8 @@ const oracleOf = (card: ScryfallCard) => card.oracle_id ?? card.card_faces?.[0]?
  *   sont deux cartes.
  * - Dans les deux cas, elle n'est retenue que si c'est la même carte : même `oracle_id`, lu à la
  *   racine de la fiche ou, à défaut, sur sa première face (`oracleOf`).
- * - Un seul emplacement par paire : l'anglaise appariée n'est jamais rendue à part. Une anglaise
+ * - Un seul emplacement par paire : l'anglaise appariée n'est jamais rendue à part ; la carte
+ *   rendue garde son identifiant (`englishId`, voir `fetchSetCards`). Une anglaise
  *   de même numéro qu'une française mais d'une autre carte ne l'est pas non plus : un numéro de
  *   collection ne désigne qu'une carte, et la française garde alors ses propres champs.
  *
@@ -94,7 +95,7 @@ export function pairPrints(
  * Deux recherches par extension : les impressions anglaises, puis les françaises.
  * Les extensions bonus sont cherchées en même temps : « (set:spm or set:mar) ».
  * Chaque française est ensuite appariée à sa jumelle anglaise (`pairPrints`), qui dit l'aspect
- * de la carte (`pickLocalized`).
+ * de la carte (`pickLocalized`) et lui laisse son identifiant (`englishId`).
  */
 export class ScryfallCardCatalog implements CardCatalog {
   private readonly client: ScryfallClient;
@@ -112,7 +113,11 @@ export class ScryfallCardCatalog implements CardCatalog {
 
     return pairPrints(english, french, codes).flatMap(({ english: twin, french: print }) => {
       const chosen = pickLocalized(twin, print);
-      return chosen ? [toCard(chosen)] : [];
+      if (!chosen) return [];
+      const card = toCard(chosen);
+      // La française montrée à la place de sa jumelle en garde l'identifiant : un lot ou un deck
+      // qui tenait l'anglaise retrouve sa carte.
+      return [twin && print ? { ...card, englishId: twin.id } : card];
     });
   }
 

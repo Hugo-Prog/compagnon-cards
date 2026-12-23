@@ -162,6 +162,39 @@ export function withAdded(entries: readonly PoolEntry[], cardId: string, count =
   return withQuantity(entries, cardId, quantityOf(entries, cardId) + count);
 }
 
+/**
+ * Les identifiants remplacés : pour chaque carte montrée en français à la place de sa jumelle
+ * anglaise, « identifiant de l'anglaise → identifiant de la carte ». Les lots et les decks ne
+ * gardent que des identifiants : ceux qui tiennent encore celui de l'anglaise désignent
+ * aujourd'hui cette carte-là.
+ */
+export function replacedCardIds(cards: readonly Card[]): Map<string, string> {
+  const replaced = new Map<string, string>();
+  for (const card of cards) {
+    if (card.englishId !== undefined && card.englishId !== card.id) {
+      replaced.set(card.englishId, card.id);
+    }
+  }
+  return replaced;
+}
+
+/**
+ * Les mêmes cartes sous leurs identifiants d'aujourd'hui (voir `replacedCardIds`) : une entrée
+ * qui tient un identifiant remplacé prend le nouveau, et s'ajoute à celle qui le tenait déjà.
+ * L'ordre de saisie est gardé. Rend la liste reçue elle-même quand rien ne change, pour que
+ * l'appelant le sache sans comparer.
+ */
+export function withCurrentIds(
+  entries: PoolEntry[],
+  replaced: ReadonlyMap<string, string>,
+): PoolEntry[] {
+  if (!entries.some((e) => replaced.has(e.cardId))) return entries;
+  return entries.reduce<PoolEntry[]>(
+    (all, e) => withAdded(all, replaced.get(e.cardId) ?? e.cardId, e.qty),
+    [],
+  );
+}
+
 /** Réunit plusieurs lots : « mes cartes » d'une extension. */
 export function mergeEntries(lots: readonly (readonly PoolEntry[])[]): PoolEntry[] {
   return lots.reduce<PoolEntry[]>(
@@ -191,10 +224,18 @@ export function parseCollectorInput(input: string): { set?: string; number: stri
   return set === undefined ? { number } : { set, number };
 }
 
+/** Signes typographiques en fin de numéro (« 177† », « 12★ ») : tout sauf lettres et chiffres. */
+const TRAILING_SIGNS = /[^0-9a-z]+$/;
+
 /**
  * La carte qui porte ce numéro de collection, si elle existe. Une carte d'une extension
  * bonus se saisit avec le code de son extension devant (« MAR 12 ») ; sans code, la
  * carte de l'extension principale passe avant celle d'une extension bonus.
+ *
+ * Un numéro imprimé avec un signe final (« 177† ») se trouve aussi sans lui : « 177 » est ce
+ * que le joueur tape, faute de pouvoir taper le signe. La carte qui porte exactement le numéro
+ * passe d'abord ; dans l'extension principale, celle au signe final passe avant la carte de
+ * même numéro d'une extension bonus. Jamais une lettre retirée : « 551 » ne trouve pas « 551a ».
  */
 export function findByCollectorNumber(
   cards: readonly Card[],
@@ -203,12 +244,14 @@ export function findByCollectorNumber(
 ): Card | undefined {
   const { set, number: wanted } = parseCollectorInput(input);
   if (wanted === '') return undefined;
-  const matching = cards.filter(
-    (c) =>
-      normalizeCollectorNumber(c.collectorNumber) === wanted &&
-      (set === undefined || c.set.toLowerCase() === set),
+  const candidates = cards.filter((c) => set === undefined || c.set.toLowerCase() === set);
+  const exact = (c: Card) => normalizeCollectorNumber(c.collectorNumber) === wanted;
+  const unsigned = (c: Card) =>
+    normalizeCollectorNumber(c.collectorNumber).replace(TRAILING_SIGNS, '') === wanted;
+  const main = candidates.filter((c) => c.set === mainSet?.toLowerCase());
+  return (
+    main.find(exact) ?? main.find(unsigned) ?? candidates.find(exact) ?? candidates.find(unsigned)
   );
-  return matching.find((c) => c.set === mainSet?.toLowerCase()) ?? matching[0];
 }
 
 /** Cartes dont le nom (français ou anglais) contient la recherche, au plus `limit`. */

@@ -659,14 +659,14 @@ describe('CardPage', () => {
      * Le cache périmé de « tst » ne connaît que l'ours ; le réseau répond quand on le lui dit.
      * Toute autre extension (« mar », complémentaire d'un lot) se charge aussitôt.
      */
-    function appareilPerime() {
+    function appareilPerime(appareil: Card[] = [ours]) {
       let repondre: (cards: Card[]) => void = () => undefined;
       let rejeter: () => void = () => undefined;
       const load = vi.fn<LoadSetCards>((code, options) => {
         if (code !== 'tst') {
           return Promise.resolve({ cards: [invitee], fetchedAt: new Date(), source: 'network' });
         }
-        options?.onDeviceCards?.({ cards: [ours], fetchedAt: new Date(2026, 11, 1) });
+        options?.onDeviceCards?.({ cards: appareil, fetchedAt: new Date(2026, 11, 1) });
         return new Promise((resolve, reject) => {
           repondre = (cards) => {
             resolve({ cards, fetchedAt: new Date(), source: 'network' });
@@ -743,6 +743,37 @@ describe('CardPage', () => {
         '/extensions/tst',
       );
       expect(demandees()).toEqual(['tst']);
+    });
+
+    it('garde la carte « 177 » quand sa française « 177† » la remplace, sans passer à l’extension bonus', async () => {
+      // L'appareil garde encore l'anglaise n° 177 et la française n° 177† comme deux cartes ;
+      // les cartes fraîches n'en font qu'une, et l'extension bonus a aussi un n° 177.
+      const anglaise = makeCard({ id: 'en-177', collectorNumber: '177', name: 'Probe Relay' });
+      const francaise = makeCard({
+        id: 'fr-177',
+        collectorNumber: '177†',
+        lang: 'fr',
+        name: 'Probe Relay',
+        printedName: 'Relais de sonde',
+      });
+      const bonus177 = makeCard({
+        id: 'b177',
+        set: 'bon',
+        collectorNumber: '177',
+        name: 'Bonus Marsh',
+      });
+      const { services, arriver } = appareilPerime([ours, anglaise, francaise, bonus177]);
+      const { router } = renderRoute('/extensions/tst/cartes/177', services);
+      expect(await screen.findByRole('heading', { level: 2, name: /^Probe Relay/ })).toBeVisible();
+
+      arriver([ours, { ...francaise, englishId: 'en-177' }, bonus177]);
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: /^Relais de sonde/ }),
+      ).toBeVisible();
+      // La carte de l'extension bonus n'est que sa voisine, pas la carte montrée.
+      expect(screen.queryByRole('heading', { level: 2, name: /Bonus Marsh/ })).toBeNull();
+      expect(router.state.location.pathname).toBe('/extensions/tst/cartes/177');
     });
 
     it('ne mène à une extension complémentaire qu’une fois les cartes fraîches arrivées sans la carte', async () => {
