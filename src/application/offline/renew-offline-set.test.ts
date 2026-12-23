@@ -164,4 +164,28 @@ describe('withOfflineRenewal', () => {
 
     expect(renew).not.toHaveBeenCalled();
   });
+
+  it('laisse passer `onDeviceCards` : les cartes de l’appareil arrivent avant le résultat, et la remise à jour ne suit que lui', async () => {
+    const appareil = { cards: [makeCard({ id: 'vieille' })], fetchedAt: GARDEE_LE };
+    const resultat = charge('network');
+    let finir: (result: LoadSetCardsResult) => void = () => undefined;
+    const renew = vi.fn(() => Promise.resolve(true));
+    const load = withOfflineRenewal((_code, options) => {
+      options?.onDeviceCards?.(appareil);
+      return new Promise<LoadSetCardsResult>((resolve) => {
+        finir = resolve;
+      });
+    }, renew);
+    const onDeviceCards = vi.fn();
+
+    const chargement = load('tst', { onDeviceCards });
+
+    // Montrées tout de suite ; des cartes pas encore confirmées ne relancent aucun téléchargement.
+    expect(onDeviceCards).toHaveBeenCalledExactlyOnceWith(appareil);
+    expect(renew).not.toHaveBeenCalled();
+
+    finir(resultat);
+    await expect(chargement).resolves.toBe(resultat);
+    expect(renew).toHaveBeenCalledExactlyOnceWith('tst', resultat);
+  });
 });
