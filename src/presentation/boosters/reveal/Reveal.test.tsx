@@ -295,6 +295,56 @@ describe('révélation, une carte à la fois', () => {
     expect(document.querySelector('.fx-rev--mythique .fx-rev-rayons')).not.toBeNull();
   });
 
+  describe('images demandées d’avance', () => {
+    /** Les images que l'écran demande au navigateur sans les afficher. */
+    let demandees: { src: string; srcset: string; sizes: string }[];
+    beforeEach(() => {
+      demandees = [];
+      vi.stubGlobal(
+        'Image',
+        class {
+          src = '';
+          srcset = '';
+          sizes = '';
+          constructor() {
+            demandees.push(this);
+          }
+        },
+      );
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('demande l’image de la carte suivante pendant qu’on regarde celle-ci', () => {
+      const grande = makeCard({
+        id: 'g',
+        name: 'Grande',
+        images: { ...images('g'), large: 'https://cards.example.test/large/g.jpg' },
+      });
+      revelation([nth(0), nth(1), sortie(2, grande), nth(2)]);
+      // Devant la première carte : l'image de la deuxième, et elle seule.
+      expect(demandees.map((image) => image.src)).toEqual([
+        'https://cards.example.test/normal/u.jpg',
+      ]);
+      expect(demandees[0]?.srcset).toBe('');
+      // Une carte qui a une grande image : les mêmes adresses que celles de la carte affichée.
+      toucher();
+      expect(demandees).toHaveLength(2);
+      expect(demandees[1]?.src).toBe('https://cards.example.test/normal/g.jpg');
+      expect(demandees[1]?.srcset).toBe(
+        'https://cards.example.test/normal/g.jpg 488w, https://cards.example.test/large/g.jpg 672w',
+      );
+      expect(demandees[1]?.sizes).not.toBe('');
+      // Une carte recto verso : sa première face.
+      toucher();
+      expect(demandees[2]?.src).toBe('https://cards.example.test/normal/d1.jpg');
+      // La dernière carte : plus rien à demander.
+      toucher();
+      expect(demandees).toHaveLength(3);
+    });
+  });
+
   it('retourne une carte recto verso autant de fois qu’on veut', () => {
     const { onAnnounce } = revelation([nth(1), nth(2)]);
     // Une carte ordinaire : pas de bouton pour l'autre face.

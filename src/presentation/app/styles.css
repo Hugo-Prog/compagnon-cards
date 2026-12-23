@@ -9022,7 +9022,11 @@ html:has(.fond-ecran) {
   container-type: inline-size;
 }
 
+/* Le recto est opaque même sans son image (elle arrive, ou ne viendra pas) : on ne voit jamais
+   la pile restante à travers la carte retournée. Un fond sombre, de la couleur d'un bord de
+   carte, sous l'image entière. */
 .carte3d__recto {
+  background: rgb(21 21 21);
   transform: rotateY(180deg);
 }
 

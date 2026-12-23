@@ -569,6 +569,42 @@ describe('écran d’ouverture', () => {
     });
   }
 
+  it('demande l’image de la première carte dès que le booster s’ouvre', async () => {
+    // Les images que l'écran demande au navigateur sans les afficher.
+    const demandees: { src: string }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = '';
+        srcset = '';
+        sizes = '';
+        constructor() {
+          demandees.push(this);
+        }
+      },
+    );
+    await ouvrir();
+    vi.useFakeTimers();
+    // Devant le carrousel, rien n'est demandé : on ne sait pas encore quel booster sera ouvert.
+    expect(demandees).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    // Pendant l'effet d'ouverture : l'image de la première carte du booster, et elle seule.
+    expect(demandees).toHaveLength(1);
+    const premiere = demandees[0]?.src ?? '';
+    expect(premiere).toMatch(/^https:\/\/cards\.example\.test\/normal\/\d+\.jpg$/);
+    act(() => {
+      vi.advanceTimersByTime(SKIP_DELAY_MS);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Passer' }));
+    // Devant la pile, rien de plus ; quand on la touche, la carte retournée a cette image-là,
+    // et l'image de la carte suivante est demandée à son tour.
+    expect(demandees).toHaveLength(1);
+    fireEvent.click(pile());
+    expect(document.querySelector('.revelation .carte-image')).toHaveAttribute('src', premiere);
+    expect(demandees).toHaveLength(2);
+    expect(demandees[1]?.src).not.toBe(premiere);
+  });
+
   it('révèle les cartes une à une, la rare ou la mythique en dernier, puis le résumé', async () => {
     await ouvrir();
     vi.useFakeTimers();

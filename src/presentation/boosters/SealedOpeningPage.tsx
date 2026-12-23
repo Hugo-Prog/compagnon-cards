@@ -41,7 +41,8 @@ import { hasOpenedBooster, markBoosterOpened } from './opened-sets';
 import { PileScreen } from './PileScreen';
 import { Sachet, sachetWindow } from './Sachet';
 import { BoosterSummary } from './reveal/BoosterSummary';
-import { revealAnnouncement, type RevealCard } from './reveal/reveal-card';
+import { usePreloadedImage } from './reveal/preload-image';
+import { cardSides, revealAnnouncement, type RevealCard } from './reveal/reveal-card';
 import { RevealView } from './reveal/RevealView';
 import { SealedBilan } from './reveal/SealedBilan';
 import { SachetGestureZone } from './SachetGestureZone';
@@ -289,6 +290,11 @@ function OpeningScreen({
     mainButton.current?.focus();
   }, [phase]);
   const choosing = phase.kind === 'choix';
+  // L'image de la première carte du booster est demandée dès qu'il s'ouvre : elle se retourne
+  // toute seule quand on touche la pile, et doit être là (les suivantes se chargent une à une
+  // pendant la révélation).
+  const aboutToReveal = phase.kind === 'ouverture' || phase.kind === 'pret';
+  usePreloadedImage(aboutToReveal ? cardSides(boosterCards[phase.index]?.[0]?.card)[0] : undefined);
   // Le rang du booster en cours dans l'ordre d'ouverture (pas sa place dans le carrousel) : le
   // 1er ouvert est « Booster 1 sur 6 », même s'il est le 4e sachet. Le booster en cours compte
   // parmi les ouverts dès la fin de son effet : on le retire pour garder son rang.

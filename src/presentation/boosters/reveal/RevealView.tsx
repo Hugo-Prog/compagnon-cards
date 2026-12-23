@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CardBackFace, FaceDownPile } from '../FaceDownPile';
-import { CardFace, largeSources } from './CardFace';
+import { CardFace } from './CardFace';
+import { usePreloadedImage } from './preload-image';
 import { RarityBackdrop, RarityFrame } from './RarityEffects';
 import {
   cardSides,
@@ -49,18 +50,9 @@ export function RevealView({
     button.current?.focus({ preventScroll: true });
   }, []);
 
-  // L'image de la carte suivante se charge pendant qu'on regarde celle-ci.
-  const nextImage = cardSides(cards[index + 1]?.card)[0];
-  useEffect(() => {
-    if (nextImage === undefined || typeof Image === 'undefined') return;
-    const preload = new Image();
-    const sources = largeSources(nextImage);
-    if (sources) {
-      preload.sizes = sources.sizes;
-      preload.srcset = sources.srcSet;
-    }
-    preload.src = nextImage.normal;
-  }, [nextImage]);
+  // L'image de la carte suivante se charge pendant qu'on regarde celle-ci (celle de la première
+  // carte a été demandée dès l'ouverture du booster, par l'écran).
+  usePreloadedImage(cardSides(cards[index + 1]?.card)[0]);
 
   if (!item) return null;
   const name = revealName(item);
