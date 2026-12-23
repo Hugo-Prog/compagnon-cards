@@ -460,17 +460,32 @@ const CARTES_FR_SCELLEE = fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.ca
   }),
 );
 
+/** Ce qu'un test peut demander de particulier à Scryfall simulé. */
+export interface OptionsSimulation {
+  /**
+   * Les rares de « Contrée Scellée » deviennent des mythiques : chaque booster du scellé simulé
+   * finit alors sur une mythique (l'extension n'en a pas d'elle-même).
+   */
+  mythiques?: boolean;
+}
+
 /** Recherche « (set:bbb or set:bbx) lang:en » : les cartes des extensions demandées. */
-function rechercher(q: string): unknown[] {
+function rechercher(q: string, options: OptionsSimulation): unknown[] {
+  const mythique = (carte: unknown) => {
+    const c = carte as { set?: string; rarity?: string };
+    return options.mythiques && c.set === EXTENSION_SCELLEE.code && c.rarity === 'rare'
+      ? { ...c, rarity: 'mythic' }
+      : carte;
+  };
   if (q.includes('lang:fr')) {
     if (q.includes(`set:${EXTENSION.code}`)) return CARTES_FR;
     if (q.includes(`set:${EXTENSION_VERSIONS.code}`)) return CARTES_FR_JUMELLES;
-    if (q.includes(`set:${EXTENSION_SIGNES.code}`)) return CARTES_FR_SIGNES;
-    return q.includes(`set:${EXTENSION_SCELLEE.code}`) ? CARTES_FR_SCELLEE : [];
+    if (q.includes(`set:${EXTENSION_SIGNES.code}`)) return CARTES_FR_SIGNES.map(mythique);
+    return q.includes(`set:${EXTENSION_SCELLEE.code}`) ? CARTES_FR_SCELLEE.map(mythique) : [];
   }
-  return [...q.matchAll(/set:(\w+)/g)].flatMap(
-    ([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? [],
-  );
+  return [...q.matchAll(/set:(\w+)/g)]
+    .flatMap(([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? [])
+    .map(mythique);
 }
 
 const extension = (
@@ -492,7 +507,7 @@ const extension = (
 
 const liste = (data: unknown[]) => ({ object: 'list', has_more: false, data });
 
-function reponseApi(url: URL): unknown {
+function reponseApi(url: URL, options: OptionsSimulation): unknown {
   switch (url.pathname) {
     case '/sets':
       return liste([
@@ -528,7 +543,7 @@ function reponseApi(url: URL): unknown {
         })),
       );
     case '/cards/search':
-      return liste(rechercher(url.searchParams.get('q') ?? ''));
+      return liste(rechercher(url.searchParams.get('q') ?? '', options));
     default:
       return { object: 'error', status: 404 };
   }
@@ -558,10 +573,13 @@ const fauxVerso = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"
  * Branche Scryfall simulé sur tout le contexte : les requêtes de la page et celles du
  * service worker. Renvoie la liste des images servies, pour vérifier le hors ligne.
  */
-export async function simulerScryfall(context: BrowserContext): Promise<string[]> {
+export async function simulerScryfall(
+  context: BrowserContext,
+  options: OptionsSimulation = {},
+): Promise<string[]> {
   const imagesServies: string[] = [];
   await context.route('https://api.scryfall.com/**', (route) =>
-    route.fulfill({ json: reponseApi(new URL(route.request().url())), headers: CORS }),
+    route.fulfill({ json: reponseApi(new URL(route.request().url()), options), headers: CORS }),
   );
   await context.route('https://svgs.scryfall.io/**', (route) => {
     const nom = route.request().url().split('/').pop()?.replace('.svg', '') ?? '';

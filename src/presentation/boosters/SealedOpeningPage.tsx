@@ -38,9 +38,11 @@ import { FaceDownPile } from './FaceDownPile';
 import { GestureGuide } from './GestureGuide';
 import { hasSeenGestureGuide, markGestureGuideSeen } from './gesture-guide';
 import { hasOpenedBooster, markBoosterOpened } from './opened-sets';
+import { PileScreen } from './PileScreen';
 import { Sachet, sachetWindow } from './Sachet';
 import { BoosterSummary } from './reveal/BoosterSummary';
-import type { RevealCard } from './reveal/reveal-card';
+import { usePreloadedImage } from './reveal/preload-image';
+import { cardSides, revealAnnouncement, type RevealCard } from './reveal/reveal-card';
 import { RevealView } from './reveal/RevealView';
 import { SealedBilan } from './reveal/SealedBilan';
 import { SachetGestureZone } from './SachetGestureZone';
@@ -55,15 +57,17 @@ import { useStartSealed } from './use-start-sealed';
  * L'écran d'ouverture d'un scellé simulé, en plein écran (sans menu ni cadre de l'extension) :
  * les 6 boosters du lot tournent en carrousel, celui du milieu est celui qu'on ouvre, du
  * doigt (un geste choisit l'effet) ou avec « Ouvrir » (l'effet prévu par le plan du scellé).
- * Après l'effet, ses cartes attendent face cachée, puis se révèlent une à une ; le résumé du
- * booster les montre toutes, et mène au booster suivant. Après le dernier : le bilan du
- * scellé. Le bouton en haut à gauche ramène au lot, dont les cartes sont déjà rangées.
+ * Après l'effet, ses cartes attendent face cachée, en une grande pile : la toucher retourne la
+ * première, puis chaque toucher retourne la suivante, en grand ; le résumé du booster les montre
+ * toutes, et mène au booster suivant. « Tout dévoiler », sous la pile puis sous la carte, mène
+ * droit à ce résumé. Après le dernier booster : le bilan du scellé. Le bouton en haut à gauche
+ * ramène au lot, dont les cartes sont déjà rangées.
  */
 
 /**
- * Où en est l'écran : on choisit un booster, il s'ouvre, ses cartes attendent face cachée, se
- * révèlent une à une (`run` relance la révélation avec « Revoir une à une »), le résumé du
- * booster, puis le bilan du scellé.
+ * Où en est l'écran : on choisit un booster, il s'ouvre, ses cartes attendent face cachée (la
+ * pile, en grand), se révèlent une à une (`run` relance la révélation avec « Revoir une à
+ * une »), le résumé du booster, puis le bilan du scellé.
  */
 type Phase =
   | { kind: 'choix' }
@@ -287,6 +291,11 @@ function OpeningScreen({
     mainButton.current?.focus();
   }, [phase]);
   const choosing = phase.kind === 'choix';
+  // L'image de la première carte du booster est demandée dès qu'il s'ouvre : elle se retourne
+  // toute seule quand on touche la pile, et doit être là (les suivantes se chargent une à une
+  // pendant la révélation).
+  const aboutToReveal = phase.kind === 'ouverture' || phase.kind === 'pret';
+  usePreloadedImage(aboutToReveal ? cardSides(boosterCards[phase.index]?.[0]?.card)[0] : undefined);
   // Le rang du booster en cours dans l'ordre d'ouverture (pas sa place dans le carrousel) : le
   // 1er ouvert est « Booster 1 sur 6 », même s'il est le 4e sachet. Le booster en cours compte
   // parmi les ouverts dès la fin de son effet : on le retire pour garder son rang.
@@ -346,12 +355,24 @@ function OpeningScreen({
     );
   };
 
-  /** « Révéler les cartes » : la première carte du paquet arrive, face cachée. */
+  /** La révélation commence (ou recommence) : la première carte du booster se retourne. */
+  const revealFirst = (index: number, run: number) => {
+    const revealed = boosterCards[index] ?? [];
+    const first = revealed[0];
+    if (!first) {
+      // Un booster sans carte (profil sans emplacement possible) : rien à retourner.
+      setPhase({ kind: 'resume', index });
+      setAnnounce('Résumé du booster.');
+      return;
+    }
+    setPhase({ kind: 'revelation', index, run });
+    setAnnounce(revealAnnouncement(first, 1, revealed.length));
+  };
+
+  /** La pile est touchée : sa première carte se retourne, en grand. */
   const startReveal = () => {
     if (phase.kind !== 'pret') return;
-    setPhase({ kind: 'revelation', index: phase.index, run: 0 });
-    const total = boosterCards[phase.index]?.length ?? 0;
-    setAnnounce(`Carte 1 sur ${String(total)}, face cachée.`);
+    revealFirst(phase.index, 0);
   };
 
   /** La révélation est finie (ou passée avec « Résumé ») : le résumé du booster. */
@@ -361,12 +382,23 @@ function OpeningScreen({
     setAnnounce('Résumé du booster.');
   };
 
+  /**
+   * « Tout dévoiler », devant la pile ou pendant la révélation : le résumé du booster, avec
+   * toutes ses cartes, sans les retourner une à une. Rien n'est tiré au sort ni enregistré ici :
+   * les cartes viennent de la graine du lot, et le booster compte parmi les ouverts depuis la fin
+   * de son effet (`finishOpening`), exactement comme après la dernière carte.
+   */
+  const revealAll = () => {
+    if (phase.kind !== 'pret' && phase.kind !== 'revelation') return;
+    const total = boosterCards[phase.index]?.length ?? 0;
+    setPhase({ kind: 'resume', index: phase.index });
+    setAnnounce(`Les ${String(total)} cartes du booster sont dévoilées : résumé du booster.`);
+  };
+
   /** « Revoir une à une » : la révélation reprend à la première carte. */
   const reviewOneByOne = () => {
     if (phase.kind !== 'resume') return;
-    setPhase({ kind: 'revelation', index: phase.index, run: Date.now() });
-    const total = boosterCards[phase.index]?.length ?? 0;
-    setAnnounce(`Carte 1 sur ${String(total)}, face cachée.`);
+    revealFirst(phase.index, Date.now());
   };
 
   /** Le prochain booster fermé, après celui qu'on vient d'ouvrir. */
@@ -435,15 +467,6 @@ function OpeningScreen({
         />
       );
     }
-    if (phase.kind === 'pret' && phase.index === index) {
-      return (
-        <div className="ouverture ouverture--pret">
-          <div className="ouverture__cartes">
-            <FaceDownPile cards={boosterCards[index] ?? []} />
-          </div>
-        </div>
-      );
-    }
     if (index === current && choosing && !opened.has(index)) {
       return (
         <SachetGestureZone enabled={!done} onGesture={onGesture} motion={motion} guide={guide}>
@@ -485,12 +508,21 @@ function OpeningScreen({
         newError={startNew.error}
       />
     );
+  } else if (phase.kind === 'pret') {
+    body = (
+      <PileScreen
+        cards={boosterCards[phase.index] ?? []}
+        onReveal={startReveal}
+        onRevealAll={revealAll}
+      />
+    );
   } else if (phase.kind === 'revelation') {
     body = (
       <RevealView
         key={`${String(phase.index)}-${String(phase.run)}`}
         cards={boosterCards[phase.index] ?? []}
         onFinish={showSummary}
+        onRevealAll={revealAll}
         onAnnounce={setAnnounce}
       />
     );
@@ -555,19 +587,19 @@ function OpeningScreen({
           <MainButton
             buttonRef={mainButton}
             skipReady={skipReady}
-            phase={phase}
+            opening={phase.kind === 'ouverture'}
             alreadyOpened={opened.has(current)}
             onOpen={() => {
               onGesture('ouvrir');
             }}
             onSkip={finishOpening}
-            onReveal={startReveal}
           />
         </div>
       </>
     );
   }
 
+  const badgeBelow = phase.kind === 'pret' || phase.kind === 'revelation';
   return (
     <main className={`scelle scelle--${phase.kind}${motion ? '' : ' scelle--fondu'}`}>
       <header className="scelle__entete">
@@ -600,13 +632,15 @@ function OpeningScreen({
             Résumé <span aria-hidden="true">›</span>
           </button>
         ) : (
-          !showBilan && <span className="badge-simulation">Simulation approximative</span>
+          !showBilan &&
+          !badgeBelow && <span className="badge-simulation">Simulation approximative</span>
         )}
       </header>
       {/* Pendant la révélation, « Résumé › » prend la place du badge dans l'en-tête : le badge
           passe juste dessous, pour que « Simulation approximative » reste toujours en vue (le
-          bilan a son propre badge). */}
-      {phase.kind === 'revelation' && (
+          bilan a son propre badge). Il y est déjà devant la pile face cachée : il ne saute pas
+          quand la première carte se retourne, et le titre garde sa place sur un écran étroit. */}
+      {badgeBelow && (
         <p className="scelle__simulation">
           <span className="badge-simulation">Simulation approximative</span>
         </p>
@@ -624,28 +658,27 @@ function OpeningScreen({
 
 /**
  * Le bouton principal, toujours le même élément (le focus du clavier y reste) : « Ouvrir »,
- * puis « Passer » pendant l'effet (qui le termine aussitôt, passé `SKIP_DELAY_MS`), puis
- * « Révéler les cartes ».
+ * puis « Passer » pendant l'effet (qui le termine aussitôt, passé `SKIP_DELAY_MS`). Ensuite,
+ * c'est la pile de cartes qui sert de bouton.
  */
 function MainButton({
   buttonRef,
   skipReady,
-  phase,
+  opening,
   alreadyOpened,
   onOpen,
   onSkip,
-  onReveal,
 }: {
   buttonRef: RefObject<HTMLButtonElement | null>;
   /** Faux juste après « Ouvrir » : un second clic trop rapproché ne passe pas l'effet. */
   skipReady: boolean;
-  phase: Phase;
+  /** Vrai pendant l'effet d'ouverture. */
+  opening: boolean;
   alreadyOpened: boolean;
   onOpen: () => void;
   onSkip: () => void;
-  onReveal: () => void;
 }) {
-  if (phase.kind === 'choix') {
+  if (!opening) {
     return (
       <button
         ref={buttonRef}
@@ -658,22 +691,19 @@ function MainButton({
       </button>
     );
   }
-  const busy = phase.kind === 'ouverture';
   // `aria-disabled` plutôt que `disabled` : le bouton garde le focus du clavier.
-  const waiting = busy && !skipReady;
+  const waiting = !skipReady;
   return (
     <button
       ref={buttonRef}
       type="button"
-      className={`scelle__ouvrir${busy ? ' scelle__ouvrir--passer' : ''}`}
+      className="scelle__ouvrir scelle__ouvrir--passer"
       aria-disabled={waiting || undefined}
       onClick={() => {
-        if (waiting) return;
-        if (busy) onSkip();
-        else onReveal();
+        if (!waiting) onSkip();
       }}
     >
-      {busy ? 'Passer' : 'Révéler les cartes'}
+      Passer
     </button>
   );
 }

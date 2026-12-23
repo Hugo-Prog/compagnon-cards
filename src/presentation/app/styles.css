@@ -6050,14 +6050,15 @@ html:has(.fond-ecran) {
   min-height: 1.5rem;
 }
 
-/* Le badge « Simulation approximative », partout où un booster est simulé. */
+/* Le badge « Simulation approximative », partout où un booster est simulé. Son texte prend
+   l'or des petits textes (`--or-texte`) : en thème clair, l'or du filet ne se lirait pas. */
 .badge-simulation {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
   font-size: 0.72rem;
   white-space: nowrap;
-  color: var(--or);
+  color: var(--or-texte);
   background: color-mix(in srgb, var(--or) 14%, transparent);
   border: 1px solid var(--or);
   border-radius: 999px;
@@ -7045,7 +7046,8 @@ html:has(.fond-ecran) {
   height: 100%;
   box-sizing: border-box;
   background:
-    radial-gradient(circle at 50% 45%, rgb(44 53 102) 0 18%, transparent 19%),
+    /* Le médaillon, centré comme les lettres (un rayon du cinquième de la largeur). */
+    radial-gradient(circle closest-side at 50% 50%, rgb(44 53 102) 0 33%, transparent 35%),
     repeating-linear-gradient(45deg, rgb(27 33 72) 0 6px, rgb(22 27 60) 6px 12px);
   border: 2px solid rgb(13 17 48);
 }
@@ -7055,6 +7057,217 @@ html:has(.fond-ecran) {
   font-size: 9cqi;
   font-weight: 700;
   color: rgb(226 183 92);
+}
+
+/* --- La pile face cachée et la révélation, en grand ---
+   L'écran prend alors exactement la hauteur de la fenêtre : la pile et la carte se mesurent à
+   la place libre (unités de conteneur), ce qui demande une hauteur connue. Sur un écran
+   minuscule, l'écran garde une hauteur minimale et la page défile. */
+.scelle--pret,
+.scelle--revelation {
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 20rem;
+}
+
+/* --- La pile face cachée, en grand : elle est le bouton qui retourne la première carte --- */
+.pile {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+
+/* La scène mesure la place libre : la pile s'y ajuste, quelle que soit la hauteur de l'écran.
+   Une lueur aux couleurs de l'extension derrière la pile (un fond, rien sur les cartes). */
+.pile__scene {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 9rem;
+  container-type: size;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent) 18%, transparent),
+    transparent
+  );
+}
+
+.pile__bouton {
+  /* La largeur d'une carte : environ la moitié de la hauteur de l'écran sur un téléphone (la
+     largeur limite), 61 % sur un écran large ; jamais plus que la place libre, où tiennent
+     aussi les cartes du dessous et l'anneau qui pulse. */
+  --pile-l: max(6rem, min(79.5cqw, calc(min((100cqh - 3.25rem) / 1.12, 61dvh) * 63 / 88)));
+
+  position: relative;
+  display: block;
+  min-height: 0;
+  /* Les cartes du dessous s'étalent vers le bas à gauche : le bouton les contient. */
+  padding: 0 0 calc(var(--pile-l) * 0.071) calc(var(--pile-l) * 0.058);
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: calc(var(--pile-l) * 0.06);
+  box-shadow: none;
+  animation: pile-arrive 0.35s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+/* Un filet fixe autour de la pile, et un anneau qui pulse pour inviter à la toucher : tous
+   deux AUTOUR des cartes, jamais dessus. */
+.pile__bouton::after,
+.pile__halo {
+  position: absolute;
+  inset: -12px;
+  pointer-events: none;
+  border-radius: calc(var(--pile-l) * 0.06 + 10px);
+}
+
+.pile__bouton::after {
+  content: '';
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.pile__halo {
+  border: 2px solid var(--accent);
+  opacity: 0;
+  animation: pile-invite 2.4s ease-out 0.4s infinite;
+}
+
+.pile__bouton:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 15px;
+}
+
+.pile__cartes {
+  position: relative;
+  display: block;
+  width: var(--pile-l);
+  aspect-ratio: 63 / 88;
+  container-type: inline-size;
+  transition: transform 0.2s ease;
+}
+
+@media (hover: hover) {
+  .pile__bouton:hover .pile__cartes {
+    transform: translateY(-0.25rem);
+  }
+}
+
+.pile__bouton:active .pile__cartes {
+  transform: scale(0.985);
+}
+
+/* En pile (ici et à côté de la carte révélée) : la carte du dessus est droite, à sa place, et
+   celles du dessous s'étalent ; au-delà de 9 cartes, l'étalement ne grandit plus. */
+.pile__cartes .paquet__carte,
+.revelation__reste-cartes .paquet__carte {
+  --profondeur: calc(var(--total) - 1 - var(--n));
+  --pas: min(1, 8 / max(1, var(--total) - 1));
+
+  width: 100%;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 13%),
+    0 1px 3px rgb(0 0 0 / 50%);
+  transform: translate(
+      calc(var(--profondeur) * var(--pas) * -0.42cqi),
+      calc(var(--profondeur) * var(--pas) * 0.55cqi)
+    )
+    rotate(calc(var(--profondeur) * var(--pas) * -0.28deg));
+}
+
+.pile__textes {
+  padding: 1rem 1rem 0.9rem;
+  text-align: center;
+}
+
+.pile__aide {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+/* Le compte des cartes et, à côté, « Tout dévoiler » (`.scelle__tout`) : une seule ligne, de
+   la hauteur d'un bouton, qui fait aussi les marges. La pile garde ainsi toute sa place. */
+.pile__textes:has(.pile__bas) {
+  padding-bottom: 0;
+}
+
+.pile__bas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.pile__compte {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--texte-doux);
+}
+
+@keyframes pile-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pile-invite {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.97);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+/* Téléphone couché : la pile à gauche, l'indication à droite. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .pile {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .pile__scene {
+    flex: 0 1 50%;
+    width: auto;
+  }
+
+  .pile__textes {
+    flex: 0 1 17rem;
+    align-self: center;
+    padding: 0 1rem;
+    text-align: left;
+  }
+
+  /* Le compte s'aligne sur l'indication, à gauche ; « Tout dévoiler » passe dessous s'il manque
+     de place à côté, aligné lui aussi. */
+  .pile__bas {
+    justify-content: flex-start;
+    margin-top: 0.25rem;
+  }
+
+  .pile__bas .scelle__tout {
+    padding-left: 0;
+  }
 }
 
 /* --- Ouverture animée d'un booster : la scène et les effets --- */
@@ -8691,7 +8904,7 @@ html:has(.fond-ecran) {
   white-space: nowrap;
 }
 
-/* Pendant la révélation, le badge « Simulation approximative » sous l'en-tête. */
+/* Devant la pile et pendant la révélation, le badge « Simulation approximative » sous l'en-tête. */
 .scelle__simulation {
   margin: 0 0 0.25rem;
   text-align: center;
@@ -8700,6 +8913,17 @@ html:has(.fond-ecran) {
 @media (max-width: 30rem) {
   .scelle__titre {
     font-size: 1.2rem;
+  }
+
+  /* Pendant la révélation, « Résumé › » est à côté du titre : il se serre contre le bord, et le
+     titre rétrécit s'il manque encore de place (les titres les plus larges, ceux de Star Trek,
+     font 10,5 fois la taille de leurs lettres). */
+  .scelle--revelation .scelle__progression {
+    container-type: inline-size;
+  }
+
+  .scelle--revelation .scelle__titre {
+    font-size: min(1.2rem, 100cqi / 10.6);
   }
 
   .scelle__entete .badge-simulation {
@@ -8723,6 +8947,20 @@ html:has(.fond-ecran) {
   white-space: nowrap;
   background: none;
   border: none;
+}
+
+/* Sur un écran étroit, « Résumé › » se serre contre le bord : la place va au titre. */
+@media (max-width: 30rem) {
+  .scelle__passer {
+    padding: 0;
+  }
+}
+
+/* « Tout dévoiler » : le même bouton texte que « Résumé › », discret, sous la pile face cachée
+   puis sous la carte révélée, à côté du texte. Il mène droit au résumé du booster ; lui garde
+   un peu de marge, pour se toucher facilement. */
+.scelle__tout {
+  padding: 0 0.5rem;
 }
 
 .revelation {
@@ -8753,16 +8991,18 @@ html:has(.fond-ecran) {
   animation: rev-apparait 0.4s ease 0.25s both;
 }
 
+/* Les couleurs des raretés viennent du thème : claires sur un fond sombre, soutenues sur un
+   fond clair. */
 .revelation__rarete[data-palier='peu-commune'] {
-  color: rgb(223 231 247);
+  color: var(--rarete-peu-commune);
 }
 
 .revelation__rarete[data-palier='rare'] {
-  color: rgb(242 193 78);
+  color: var(--rarete-rare);
 }
 
 .revelation__rarete[data-palier='mythique'] {
-  color: rgb(255 154 92);
+  color: var(--rarete-mythique);
 }
 
 .revelation__position {
@@ -8771,29 +9011,67 @@ html:has(.fond-ecran) {
   color: var(--texte-doux);
 }
 
+/* La largeur de la scène, lue par les effets posés autour de la carte : une longueur, calculée
+   là où elle est écrite (`.revelation__place`) et transmise en pixels à ce qu'elle contient. */
+@property --scene-l {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* La scène mesure la place libre entre le titre et le pied : la carte s'y ajuste. */
 .revelation__scene {
   position: relative;
   display: grid;
   flex: 1;
   place-items: center;
   width: 100%;
-  min-height: 0;
-  padding: 1.5rem 0;
-  overflow: hidden;
+  min-height: 9rem;
+  container-type: size;
 }
 
-/* La place de la carte : une carte entière, à l'échelle de l'écran. */
+/* L'éclair d'une rare, le temps d'un éclat, dépasse de la scène, derrière le reste de l'écran
+   (qui, lui, ne laisse rien sortir) : l'en-tête, le badge, le pied et la mention passent
+   devant. Les rayons et la lueur du halo, qui durent, restent dans la scène (`.fx-rev`). */
+.scelle--revelation .scelle__entete,
+.scelle--revelation .scelle__simulation,
+.scelle--revelation .scelle__mention,
+.revelation__pied {
+  position: relative;
+  z-index: 3;
+}
+
+/* La place de la carte : une carte entière, en grand. Sur un écran étroit, presque toute la
+   largeur (87 %), tant que la hauteur le permet ; la pile des cartes restantes dépasse derrière
+   elle, en haut à droite, sous son compte : `--haut` et la marge de droite leur font place. */
 .revelation__place {
+  --haut: calc(2rem + 7cqh);
+  --bas: 0.75rem;
+  --carte-l: max(7rem, min(87cqw, calc(min(100cqh - var(--haut) - var(--bas), 72dvh) * 63 / 88)));
+  /* La marge de droite, en part de la largeur de la carte, et la largeur de la scène, mesurée
+     ici (`@property` : une longueur, transmise telle quelle) : les rayons d'une rare s'arrêtent
+     aux bords de la scène. */
+  --part-pile: 0.075;
+  --scene-l: 100cqw;
+
   position: relative;
   z-index: 1;
-  width: max(8.5rem, min(15rem, 62vw, calc((100dvh - 21rem) * 63 / 88)));
+  width: var(--carte-l);
   aspect-ratio: 63 / 88;
+  margin: var(--haut) calc(var(--carte-l) * var(--part-pile)) var(--bas) 0;
+  container-type: inline-size;
+}
+
+/* Une carte recto verso : « Voir l'autre face » se glisse sous la carte, sur une ligne. */
+.revelation--deux-faces .revelation__place {
+  --bas: 3.9rem;
 }
 
 .revelation__carte {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  /* Au-dessus de tout : des effets (0), de la pile restante (1) et du filet de rareté (2). */
+  z-index: 3;
   display: block;
   width: 100%;
   min-height: 0;
@@ -8803,7 +9081,8 @@ html:has(.fond-ecran) {
   border: none;
   border-radius: 4.5% / 3.2%;
   box-shadow: none;
-  perspective: 60rem;
+  /* Quatre largeurs de carte : le retournement garde les mêmes proportions à toutes les tailles. */
+  perspective: 400cqi;
 }
 
 .revelation__carte:focus-visible {
@@ -8811,22 +9090,36 @@ html:has(.fond-ecran) {
   outline-offset: 6px;
 }
 
+/* L'enfoncement des boutons du thème (`button:active`) rétrécirait le bouton sous le doigt : un
+   appui près du bord serait relâché hors de lui, et perdu. Le bouton garde donc sa taille ;
+   c'est ce qu'il montre qui s'enfonce (`scale` : les animations de `transform` continuent). */
+.revelation__carte:active:not(:disabled),
+.revelation__reste:active:not(:disabled) {
+  transform: none;
+}
+
+.revelation__carte:active .revelation__entree,
+.revelation__reste:active .revelation__reste-cartes {
+  scale: 0.985;
+}
+
 .revelation__entree {
   position: absolute;
   inset: 0;
-  animation: rev-entre 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: rev-entre 0.35s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
-/* La carte en 3D : le dos devant, la face derrière ; retournée, la face vient devant. */
+/* La carte en 3D : le dos devant, la face derrière ; retournée, la face vient devant. Chaque
+   carte arrive par son dos et se retourne aussitôt. */
 .carte3d {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
 
 .carte3d--retournee {
   transform: rotateY(180deg);
+  animation: rev-retourne 0.6s cubic-bezier(0.3, 0.7, 0.3, 1) 0.12s backwards;
 }
 
 .carte3d__dos,
@@ -8843,7 +9136,11 @@ html:has(.fond-ecran) {
   container-type: inline-size;
 }
 
+/* Le recto est opaque même sans son image (elle arrive, ou ne viendra pas) : on ne voit jamais
+   la pile restante à travers la carte retournée. Un fond sombre, de la couleur d'un bord de
+   carte, sous l'image entière. */
 .carte3d__recto {
+  background: rgb(21 21 21);
   transform: rotateY(180deg);
 }
 
@@ -8879,27 +9176,318 @@ html:has(.fond-ecran) {
   border-radius: inherit;
 }
 
+/* Sa dernière ligne (`.revelation__bas`) a la hauteur d'un bouton : elle fait presque toute la
+   marge du bas. */
 .revelation__pied {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
   align-items: center;
-  padding: 0 1rem 0.5rem;
+  padding: 0 1rem 0.25rem;
 }
 
-.revelation__faces {
+/* L'indication et, à côté, « Tout dévoiler » (`.scelle__tout`) : une seule ligne, de la hauteur
+   d'un bouton ; sur un écran étroit, l'indication passe sur deux lignes. La ligne garde sa
+   hauteur devant la dernière carte, où le bouton n'est plus là : la carte ne change pas de
+   taille. */
+.revelation__bas {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.75rem;
   align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+/* Sur deux lignes, l'indication reste à l'écart des points et de la mention. */
+.revelation__bas .revelation__aide {
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.revelation__bas .scelle__tout {
+  flex: none;
+}
+
+/* « Voir l'autre face » : sous la carte sur un écran étroit, à sa gauche sur un écran large. */
+.revelation__faces {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  left: 50%;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: max-content;
   font-size: 0.8rem;
   color: var(--texte-doux);
+  transform: translateX(-50%);
 }
 
 .revelation__autre-face {
   min-height: 2.75rem;
   padding: 0.5rem 1.25rem;
   border-radius: 999px;
+}
+
+/* « Face 1 sur 2 » : une pastille opaque, comme le compte de la pile. Les rayons et le voile
+   d'une rare ou d'une mythique passent derrière elle sans gêner sa lecture. */
+.revelation__faces small {
+  padding: 0.1rem 0.6rem;
+  color: var(--texte);
+  background: color-mix(in srgb, var(--fond) 84%, var(--texte));
+  border: 1px solid var(--bordure-forte);
+  border-radius: 0.75rem;
+}
+
+/* Les cartes encore face cachée : un bouton, lui aussi, qui retourne la suivante. Sur un écran
+   étroit, la pile dépasse derrière la carte, en haut à droite : la carte est au-dessus d'elle,
+   les halos, les rayons et les éclats en dessous ; seul le filet de rareté, au ras de la carte,
+   passe devant ses dos (`.fx-rev-cerne`). Elle est décalée par sa position, pas par
+   `transform` : l'enfoncement des boutons (`button:active`) le remplacerait, et la pile
+   sauterait sous le doigt. */
+.revelation__reste {
+  position: absolute;
+  inset: -3.8cqi -3.8cqi 3.8cqi 3.8cqi;
+  z-index: 1;
+  display: block;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 4.5% / 3.2%;
+  box-shadow: none;
+}
+
+.revelation__reste:focus-visible {
+  outline: none;
+}
+
+.revelation__reste:focus-visible .revelation__reste-compte {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.revelation__reste-cartes {
+  position: absolute;
+  inset: 0;
+  display: block;
+  container-type: inline-size;
+}
+
+/* Derrière la carte, la pile s'étale vers le haut à droite : c'est ce qui en dépasse. */
+.revelation__reste-cartes .paquet__carte {
+  transform: translate(
+      calc(var(--profondeur) * var(--pas) * 0.34cqi),
+      calc(var(--profondeur) * var(--pas) * -0.44cqi)
+    )
+    rotate(calc(var(--profondeur) * var(--pas) * 0.22deg));
+}
+
+/* « 9 cartes restantes » : une pastille opaque, au-dessus de la pile et détachée d'elle (les
+   cartes du dessous s'étalent vers le haut, de 5 % de la largeur d'une carte). */
+.revelation__reste-compte {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6.5cqi);
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
+  box-sizing: border-box;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--texte);
+  background: color-mix(in srgb, var(--fond) 84%, var(--texte));
+  border: 1px solid var(--bordure-forte);
+  border-radius: 999px;
+}
+
+.revelation__reste-icone {
+  width: 0.6rem;
+  height: 0.8rem;
+  box-sizing: border-box;
+  border: 1.5px solid currentcolor;
+  border-radius: 2px;
+}
+
+/* Écran large (ordinateur, tablette couchée) : la carte prend 72 % de la hauteur, la pile
+   restante est posée à sa droite, plus petite, son compte dessous. */
+@media (min-width: 48rem) and (min-height: 32.0625rem) and (min-aspect-ratio: 5 / 4) {
+  .revelation__rarete {
+    font-size: 2rem;
+  }
+
+  .revelation__place {
+    --haut: 0.75rem;
+    --carte-l: max(7rem, min(40cqw, calc(min(100cqh - var(--haut) - var(--bas), 72dvh) * 63 / 88)));
+    --part-pile: 0;
+  }
+
+  .revelation--deux-faces .revelation__place {
+    --bas: 0.75rem;
+  }
+
+  .revelation__faces {
+    top: 50%;
+    right: calc(100% + 10cqi);
+    left: auto;
+    flex-direction: column;
+    gap: 0.25rem;
+    transform: translateY(-50%);
+  }
+
+  .revelation__reste {
+    /* Centrée en hauteur par ses marges (pas de `transform`, voir plus haut). */
+    inset: 0 auto 0 calc(100% + 24cqi);
+    display: flex;
+    flex-direction: column;
+    gap: 6cqi;
+    align-items: center;
+    width: 45cqi;
+    height: fit-content;
+    margin-block: auto;
+    border-radius: 0.5rem;
+  }
+
+  .revelation__reste-cartes {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    aspect-ratio: 63 / 88;
+  }
+
+  .revelation__reste-cartes .paquet__carte {
+    transform: translate(
+        calc(var(--profondeur) * var(--pas) * -0.42cqi),
+        calc(var(--profondeur) * var(--pas) * 0.55cqi)
+      )
+      rotate(calc(var(--profondeur) * var(--pas) * -0.28deg));
+  }
+
+  .revelation__reste-compte {
+    position: static;
+  }
+
+  /* « Tout dévoiler » à droite de l'indication, hors de la ligne : le pied garde sa hauteur, et
+     la carte ses 72 % de l'écran. Le bouton est centré sur le pied, qui le contient en entier ;
+     son libellé descend à la hauteur de l'indication, sous les points (sa marge du haut). */
+  .revelation__pied {
+    padding-bottom: 0.5rem;
+  }
+
+  .revelation__bas {
+    min-height: 0;
+  }
+
+  .revelation__bas .scelle__tout {
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    padding-top: 0.7rem;
+    translate: 0 -50%;
+  }
+}
+
+/* Téléphone couché : la rareté à gauche, la carte au milieu, les points et l'aide à droite. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  /* Le badge remonte dans l'en-tête, à droite (à gauche de « Résumé › ») : sa ligne revient à
+     la pile et à la carte, qui manquent de hauteur. */
+  .scelle--pret .scelle__simulation,
+  .scelle--revelation .scelle__simulation {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+    right: 1rem;
+    display: flex;
+    align-items: center;
+    height: 2.75rem;
+    margin: 0;
+  }
+
+  .scelle--revelation .scelle__simulation {
+    right: 7rem;
+  }
+
+  .revelation {
+    flex-direction: row;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .revelation__tete,
+  .revelation__pied {
+    flex: 1 1 0;
+    align-self: center;
+    min-width: 0;
+  }
+
+  .revelation__tete {
+    padding: 0 0.5rem 0 1rem;
+  }
+
+  .revelation__pied {
+    padding: 0 1rem 0 0.5rem;
+  }
+
+  .revelation__rarete {
+    font-size: 1.3rem;
+  }
+
+  /* « Tout dévoiler » sous l'indication : la colonne est étroite, et la hauteur ne manque pas. */
+  .revelation__bas {
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .revelation__scene {
+    flex: 0 0 52%;
+    width: auto;
+  }
+
+  /* « Voir l'autre face » : un bouton rond à gauche de la carte, « Face 1 sur 2 » dessous. Sous
+     la carte, il manquerait de hauteur : il sortirait de la scène et passerait sous la mention.
+     La carte recto verso garde ainsi la taille des autres. */
+  .revelation--deux-faces .revelation__place {
+    --bas: 0.75rem;
+  }
+
+  .revelation__faces {
+    top: 50%;
+    right: calc(100% + 8cqi);
+    left: auto;
+    flex-direction: column;
+    gap: 0.3rem;
+    width: auto;
+    max-width: 4rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+    transform: translateY(-50%);
+  }
+
+  .revelation__autre-face {
+    width: 2.75rem;
+    padding: 0;
+    font-size: 1.1rem;
+  }
+
+  /* Le nom du bouton reste dit aux lecteurs d'écran. */
+  .revelation__autre-face-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Sur deux lignes : « Face 1 », « sur 2 ». */
+  .revelation__faces small {
+    width: min-content;
+    padding: 0.15rem 0.45rem;
+  }
 }
 
 .revelation__points {
@@ -8939,6 +9527,12 @@ html:has(.fond-ecran) {
 
   to {
     opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rev-retourne {
+  from {
     transform: none;
   }
 }
@@ -9074,6 +9668,40 @@ html:has(.fond-ecran) {
   }
 }
 
+/* Le filet seul (sans la lueur du halo), au même rythme que lui. */
+@keyframes rev-filet-argent {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1.5px var(--filet-peu-commune);
+  }
+
+  50% {
+    box-shadow: 0 0 0 2px var(--filet-peu-commune-vif);
+  }
+}
+
+@keyframes rev-filet-or {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(242 193 78);
+  }
+
+  50% {
+    box-shadow: 0 0 0 2px rgb(255 217 120);
+  }
+}
+
+@keyframes rev-filet-mythique {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(255 122 60);
+  }
+
+  50% {
+    box-shadow: 0 0 0 3px rgb(255 176 112);
+  }
+}
+
 /* Les effets autour de la carte : jamais sur elle (le bouton de la carte est au-dessus). */
 .fx-rev {
   position: absolute;
@@ -9114,25 +9742,131 @@ html:has(.fond-ecran) {
   animation: rev-onde 0.9s ease-out 0.3s both;
 }
 
-/* Les rayons, derrière la carte : un cône de lumière qui tourne, fondu vers l'extérieur. */
+/* Le cerne de la carte révélée en grand : le filet de sa rareté et le liseré d'une brillante,
+   au ras de la carte, dans une couche placée entre la pile restante et la carte. Le filet fait
+   ainsi le tour de la carte, pile comprise, sans jamais toucher l'image de la carte ; le halo
+   diffus, lui, reste derrière la pile (`.fx-rev-halo`). Il apparaît une fois la carte posée. */
+.fx-rev-cerne {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.fx-rev-cerne > * {
+  position: absolute;
+}
+
+.fx-rev-cerne > .fx-rev-arc {
+  animation-delay: 0.7s;
+}
+
+.fx-rev-filet {
+  inset: 0;
+  /* Par-dessus le liseré d'une brillante, comme le halo. */
+  z-index: 1;
+  border-radius: 4.5% / 3.2%;
+  animation:
+    rev-apparait 0.4s ease 0.7s both,
+    rev-filet-argent 2.4s ease-in-out 0.3s infinite;
+}
+
+.fx-rev-cerne--rare .fx-rev-filet {
+  animation:
+    rev-apparait 0.4s ease 0.7s both,
+    rev-filet-or 2.4s ease-in-out 0.3s infinite;
+}
+
+.fx-rev-cerne--mythique .fx-rev-filet {
+  animation:
+    rev-apparait 0.4s ease 0.7s both,
+    rev-filet-mythique 2s ease-in-out 0.3s infinite;
+}
+
+/* Les rayons, derrière la carte : un cône de lumière qui tourne, fondu vers l'extérieur. Le
+   dessin tourne dans un pseudo-élément ; le masque, lui, ne tourne pas : il peut ainsi suivre
+   les bords de la scène (plus bas). */
 .fx-rev-rayons {
+  --rayons: repeating-conic-gradient(rgb(242 193 78 / 55%) 0 7deg, transparent 7deg 18deg);
+  --tour: 9s;
+
   inset: -30% -55%;
   z-index: 0;
-  border-radius: 50%;
-  background: repeating-conic-gradient(rgb(242 193 78 / 55%) 0 7deg, transparent 7deg 18deg);
   mask-image: radial-gradient(circle, rgb(0 0 0) 18%, transparent 62%);
-  animation:
-    rev-apparait 0.5s ease 0.3s both,
-    rev-tourne 9s linear infinite;
+  animation: rev-apparait 0.5s ease 0.3s both;
+}
+
+.fx-rev-rayons::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: var(--rayons);
+  border-radius: 50%;
+  animation: rev-tourne var(--tour) linear infinite;
 }
 
 .fx-rev--mythique .fx-rev-rayons {
-  background: repeating-conic-gradient(
+  --rayons: repeating-conic-gradient(
     rgb(255 110 50 / 70%) 0 6deg,
     rgb(255 200 90 / 25%) 6deg 9deg,
     transparent 9deg 16deg
   );
-  animation-duration: 0.5s, 6s;
+  --tour: 6s;
+}
+
+/* En grand, les rayons et la lueur du halo restent dans la scène : ils s'éteignent à ses quatre
+   bords, en un rem. Tous les textes sont autour de la scène (la rareté et la place de la
+   carte, les points et l'aide, la mention ; à gauche et à droite sur un téléphone couché) :
+   ni rayon ni lueur ne passe plus derrière eux, ils gardent leur contraste à chaque instant,
+   dans les deux thèmes. Le masque est un rectangle de la taille de la scène (`--scene-l` de
+   large, `100cqh` de haut), posé sur elle depuis la carte : la carte et ses marges y sont
+   centrées, `--scene-haut` et `--scene-gauche` disent où sont ses bords, comptés du coin de la
+   carte. Le filet de la rareté, au ras de la carte, n'est pas masqué (`.fx-rev-filet`). */
+.revelation__place .fx-rev {
+  --scene-haut: calc(50cqh + (var(--haut) - var(--bas)) / 2 - 100cqw * 44 / 63);
+  --scene-gauche: calc(var(--scene-l) / 2 - 50cqw * (1 + var(--part-pile)));
+  --fenetre-haut: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(0 0 0) 1rem,
+    rgb(0 0 0) calc(100% - 1rem),
+    transparent
+  );
+  --fenetre-large: linear-gradient(
+    to right,
+    transparent,
+    rgb(0 0 0) 1rem,
+    rgb(0 0 0) calc(100% - 1rem),
+    transparent
+  );
+}
+
+.revelation__place .fx-rev-halo {
+  mask-image: var(--fenetre-haut), var(--fenetre-large);
+  mask-position: calc(0px - var(--scene-gauche)) calc(0px - var(--scene-haut));
+  mask-clip: no-clip;
+  mask-repeat: no-repeat;
+  mask-size: var(--scene-l) 100cqh;
+  mask-composite: intersect;
+}
+
+/* Les rayons dépassent de la carte de 55 % de sa largeur et de 30 % de sa hauteur. */
+.revelation__place .fx-rev-rayons {
+  --fenetre: calc(55cqw - var(--scene-gauche)) calc(100cqw * 26.4 / 63 - var(--scene-haut));
+
+  mask-image:
+    radial-gradient(circle, rgb(0 0 0) 18%, transparent 62%), var(--fenetre-haut),
+    var(--fenetre-large);
+  mask-position:
+    0 0,
+    var(--fenetre),
+    var(--fenetre);
+  mask-repeat: no-repeat;
+  mask-size:
+    auto,
+    var(--scene-l) 100cqh,
+    var(--scene-l) 100cqh;
+  mask-composite: intersect;
 }
 
 /* Le liseré arc-en-ciel d'une brillante : un dégradé qui tourne, derrière la carte. */
@@ -9162,11 +9896,111 @@ html:has(.fond-ecran) {
 
 .fx-rev-eclat {
   z-index: 3;
-  font-size: 0.9rem;
+  font-size: max(0.9rem, 6cqi);
   line-height: 1;
-  color: rgb(255 244 194);
-  text-shadow: 0 0 6px rgb(255 227 138);
+  /* Clairs sur un fond sombre, dorés sur un fond clair (où des éclats clairs ne se voient pas). */
+  color: var(--eclat);
+  text-shadow: 0 0 6px var(--eclat-lueur);
   animation: rev-scintille 1.8s ease-in-out infinite;
+}
+
+/* La place des éclats d'une carte révélée en grand : là où l'écran est libre, jamais sur un
+   texte ni hors de l'écran. Sur un écran étroit, la carte va presque d'un bord à l'autre : trois
+   éclats, dans la bande au-dessus d'elle, à gauche du compte des cartes restantes (`--libre` :
+   la largeur de cette bande) et au-dessus de la pile. */
+.fx-rev-eclat--1,
+.fx-rev-eclat--2,
+.fx-rev-eclat--3 {
+  --libre: max(0px, 100% - 12rem);
+}
+
+.fx-rev-eclat--1 {
+  top: -13.5%;
+  left: calc(var(--libre) * 0.04);
+}
+
+.fx-rev-eclat--2 {
+  top: -11.5%;
+  left: calc(var(--libre) * 0.5);
+}
+
+.fx-rev-eclat--3 {
+  top: -13%;
+  left: var(--libre);
+}
+
+.fx-rev-eclat--4,
+.fx-rev-eclat--5,
+.fx-rev-eclat--6 {
+  display: none;
+}
+
+/* Écran large : six éclats, de part et d'autre de la carte (« Voir l'autre face » est à
+   mi-hauteur à gauche, la pile restante plus loin à droite). */
+@media (min-width: 48rem) and (min-height: 32.0625rem) and (min-aspect-ratio: 5 / 4) {
+  .fx-rev-eclat--4,
+  .fx-rev-eclat--5,
+  .fx-rev-eclat--6 {
+    display: block;
+  }
+
+  .fx-rev-eclat--1 {
+    top: 8%;
+    left: -16%;
+  }
+
+  .fx-rev-eclat--2 {
+    top: 20%;
+    left: 108%;
+  }
+
+  .fx-rev-eclat--3 {
+    top: 70%;
+    left: -13%;
+  }
+
+  .fx-rev-eclat--4 {
+    top: 82%;
+    left: 109%;
+  }
+
+  .fx-rev-eclat--5 {
+    top: 31%;
+    left: -10%;
+  }
+
+  .fx-rev-eclat--6 {
+    top: 52%;
+    left: 105%;
+  }
+}
+
+/* Téléphone couché : quatre éclats, de part et d'autre de la carte, hors de la pile qui dépasse
+   à droite et du bouton « Voir l'autre face », à mi-hauteur à gauche. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .fx-rev-eclat--4 {
+    display: block;
+  }
+
+  .fx-rev-eclat--1 {
+    top: 8%;
+    left: -16%;
+  }
+
+  .fx-rev-eclat--2 {
+    top: 30%;
+    left: 111%;
+  }
+
+  .fx-rev-eclat--3 {
+    top: 78%;
+    left: -13%;
+  }
+
+  .fx-rev-eclat--4 {
+    top: 80%;
+    left: 110%;
+  }
 }
 
 /* Les effets de la scène, derrière la carte : voile, éclair, braises. */
@@ -9181,18 +10015,31 @@ html:has(.fond-ecran) {
   position: absolute;
 }
 
+/* Le voile d'une mythique assombrit la scène derrière la carte, et elle seule : aucun texte
+   n'est dans la scène (l'en-tête, le badge, le libellé, l'aide et la mention sont autour), ils
+   gardent donc leur contraste, en thème clair comme en thème sombre. Il se fond en ovale vers
+   ses bords, pour ne dessiner ni bande ni rectangle, et sur un écran large il reste autour de
+   la carte (deux fois et demie sa largeur) au lieu d'aller d'un bord à l'autre. */
 .fx-rev-voile {
-  inset: 0;
-  background: radial-gradient(circle at 50% 50%, rgb(120 30 10 / 55%), rgb(0 0 0 / 75%) 70%);
+  inset: 0 max(0px, 50% - 78cqh);
+  background: radial-gradient(
+    circle calc(max(50cqw, 50cqh) * 1.1) at 50% 50%,
+    rgb(120 30 10 / 55%),
+    rgb(0 0 0 / 75%) 70%
+  );
+  mask-image: radial-gradient(ellipse closest-side at 50% 50%, rgb(0 0 0) 45%, transparent);
   animation: rev-apparait 0.5s ease 0.25s both;
 }
 
 .fx-rev-eclair {
+  /* L'éclair dépasse de la carte à toutes les tailles : près de deux largeurs de carte. */
+  --eclair: max(28rem, min(134cqh, 163cqw));
+
   top: 50%;
   left: 50%;
-  width: 28rem;
-  height: 28rem;
-  margin: -14rem 0 0 -14rem;
+  width: var(--eclair);
+  height: var(--eclair);
+  margin: calc(var(--eclair) / -2) 0 0 calc(var(--eclair) / -2);
   background: radial-gradient(
     circle,
     rgb(255 245 210 / 95%),
@@ -9204,9 +10051,8 @@ html:has(.fond-ecran) {
 }
 
 .fx-rev-scene--mythique .fx-rev-eclair {
-  width: 32rem;
-  height: 32rem;
-  margin: -16rem 0 0 -16rem;
+  --eclair: max(32rem, min(150cqh, 180cqw));
+
   background: radial-gradient(
     circle,
     rgb(255 230 200 / 95%),
@@ -9651,6 +10497,32 @@ html:has(.fond-ecran) {
   transition: none;
 }
 
+.scelle--fondu .carte3d--retournee {
+  animation: none;
+}
+
+/* La pile arrive en fondu ; son anneau ne pulse plus, il reste allumé. */
+.scelle--fondu .pile__bouton {
+  animation-name: rev-apparait;
+}
+
+.scelle--fondu .pile__halo {
+  opacity: 0.55;
+  animation: none;
+}
+
+.scelle--fondu .pile__cartes {
+  transition: none;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pile__halo {
+    opacity: 0.55;
+    animation: none;
+  }
+}
+
 .scelle--fondu .carte3d__dos,
 .scelle--fondu .carte3d__recto {
   transition: opacity 0.4s ease;
@@ -9667,9 +10539,22 @@ html:has(.fond-ecran) {
 
 /* Les effets apparaissent en fondu et restent immobiles. */
 .scelle--fondu .fx-rev > *,
+.scelle--fondu .fx-rev-cerne > *,
 .scelle--fondu .fx-rev-arc > span,
 .scelle--fondu .fx-rev-scene > * {
   animation: rev-apparait 0.5s ease both;
+}
+
+.scelle--fondu .fx-rev-filet {
+  box-shadow: 0 0 0 2px var(--filet-peu-commune);
+}
+
+.scelle--fondu .fx-rev-cerne--rare .fx-rev-filet {
+  box-shadow: 0 0 0 2px rgb(242 193 78);
+}
+
+.scelle--fondu .fx-rev-cerne--mythique .fx-rev-filet {
+  box-shadow: 0 0 0 2px rgb(255 122 60);
 }
 
 .scelle--fondu .fx-rev-halo {
@@ -9688,6 +10573,10 @@ html:has(.fond-ecran) {
   box-shadow:
     0 0 0 2px rgb(255 122 60),
     0 0 28px 8px rgb(255 90 40 / 70%);
+}
+
+.scelle--fondu .fx-rev-rayons::before {
+  animation: none;
 }
 
 .scelle--fondu .fx-rev-eclair,

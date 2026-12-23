@@ -36,15 +36,27 @@ export function CardBackFace({ back }: { back: CardBack }) {
   );
 }
 
-export function FaceDownPile({ cards }: { cards: readonly PileCard[] }) {
+/**
+ * Le paquet. `decorative` : il est dessiné dans un bouton qui dit déjà ce qu'il contient, les
+ * lecteurs d'écran ne le lisent donc pas une seconde fois.
+ */
+export function FaceDownPile({
+  cards,
+  decorative = false,
+}: {
+  cards: readonly PileCard[];
+  decorative?: boolean;
+}) {
   // Le dessus du paquet est le dernier élément dessiné : on dessine donc à rebours.
   const fromBottom = [...cards].reverse();
+  const naming = decorative
+    ? ({ 'aria-hidden': true } as const)
+    : ({
+        role: 'img',
+        'aria-label': `${String(cards.length)} cartes face cachée, prêtes à être révélées`,
+      } as const);
   return (
-    <div
-      className="paquet"
-      role="img"
-      aria-label={`${String(cards.length)} cartes face cachée, prêtes à être révélées`}
-    >
+    <span className="paquet" {...naming}>
       {fromBottom.map((card, i) => (
         <span
           key={card.key}
@@ -54,6 +66,6 @@ export function FaceDownPile({ cards }: { cards: readonly PileCard[] }) {
           <CardBackFace back={card.back} />
         </span>
       ))}
-    </div>
+    </span>
   );
 }

@@ -1,6 +1,6 @@
 import type { CardBack } from '../../../domain/boosters/card-back';
 import type { LegendGroup, RevealRarity } from '../../../domain/boosters/reveal-rarity';
-import type { Card, CardImages, Rarity } from '../../../domain/cards/card';
+import { displayName, type Card, type CardImages, type Rarity } from '../../../domain/cards/card';
 import { shownImages } from '../../../domain/cards/card-faces';
 
 /*
@@ -36,6 +36,33 @@ export function rarityLabel(rarity: Rarity | undefined, reveal: RevealRarity): s
   return reveal.tier === 'commune' || reveal.tier === 'peu-commune'
     ? 'Brillante'
     : `${base} brillante`;
+}
+
+/** Le nom d'une carte révélée ; « Carte inconnue » si ses données ne sont pas chargées. */
+export function revealName(item: RevealCard): string {
+  return item.card ? displayName(item.card) : 'Carte inconnue';
+}
+
+/**
+ * Ce que la zone d'annonce lit quand une carte est retournée : sa place dans le booster, sa
+ * rareté et son nom (« Carte 5 sur 14. Peu commune : Nom. »).
+ */
+export function revealAnnouncement(item: RevealCard, position: number, total: number): string {
+  const label = rarityLabel(item.card?.rarity, item.rarity);
+  return `Carte ${String(position)} sur ${String(total)}. ${label} : ${revealName(item)}.`;
+}
+
+/**
+ * Ce que dit « Tout dévoiler » aux lecteurs d'écran, devant la pile comme pendant la
+ * révélation : son libellé, puis ce qu'il fait.
+ */
+export function revealAllName(count: number): string {
+  return `Tout dévoiler : voir les ${String(count)} cartes du booster d’un coup`;
+}
+
+/** Les cartes encore face cachée : « 9 cartes restantes », « 1 carte restante ». */
+export function remainingLabel(count: number): string {
+  return count > 1 ? `${String(count)} cartes restantes` : `${String(count)} carte restante`;
 }
 
 /**
