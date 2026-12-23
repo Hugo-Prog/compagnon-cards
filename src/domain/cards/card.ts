@@ -154,15 +154,29 @@ type Named = Pick<Card, 'name' | 'printedName'> & {
 };
 
 /**
- * Le nom imprimé d'une face, s'il est fiable. Une face qui a un texte de règles de référence et
- * aucun texte imprimé n'a pas été traduite sur sa fiche : ce qu'elle porte comme nom imprimé
- * n'en est pas un (une ligne de mots-clés, « Vol, célérité », ou le nom de l'autre face, sur
- * les 8 fiches françaises dans ce cas le 23 décembre 2026, toutes des cartes à aventure d'une
- * même extension ; aucune fiche saine n'a cette forme). Elle garde son nom de référence.
+ * Le nom imprimé de chaque face, s'il est fiable (sinon `undefined` : la face garde son nom de
+ * référence). Deux formes de fiches françaises portent, sur une face, un nom imprimé qui n'en
+ * est pas un (8 cartes à aventure d'une même extension le 23 décembre 2026) :
+ *
+ * - la fiche est à moitié traduite : la face a un texte de règles de référence et aucun texte
+ *   imprimé, alors qu'une autre face de la carte en a un. Ce qu'elle porte comme nom est une
+ *   ligne de mots-clés (« Vol, célérité ») ou le nom de l'autre face ;
+ * - le nom imprimé de la face est le nom de référence d'une autre face de la carte.
+ *
+ * Une carte dont aucune face n'a de texte imprimé n'est pas « à moitié traduite » : son texte
+ * n'a jamais été saisi (5 fiches d'un coffret de 2005), et le nom français de sa face avant est
+ * le bon. Elle le garde.
  */
-function facePrintedName(face: NamedFace): string | undefined {
-  const untranslated = (face.oracleText ?? '') !== '' && (face.printedText ?? '') === '';
-  return untranslated ? undefined : face.printedName;
+function facePrintedNames(faces: readonly NamedFace[]): (string | undefined)[] {
+  const hasPrintedText = (face: NamedFace) => (face.printedText ?? '') !== '';
+  return faces.map((face) => {
+    const others = faces.filter((other) => other !== face);
+    const leftUntranslated =
+      (face.oracleText ?? '') !== '' && !hasPrintedText(face) && others.some(hasPrintedText);
+    const namedAfterAnother =
+      face.printedName !== face.name && others.some((other) => other.name === face.printedName);
+    return leftUntranslated || namedAfterAnother ? undefined : face.printedName;
+  });
 }
 
 /**
@@ -177,7 +191,7 @@ function facePrintedName(face: NamedFace): string | undefined {
  *
  * - une face sans nom imprimé (la seconde moitié de 106 cartes à aventure ou « prepare », que
  *   Scryfall n'a pas traduite) garde son nom de référence, pour que le titre reste entier ;
- * - une face non traduite dont le nom imprimé n'est pas fiable aussi (voir `facePrintedName`) ;
+ * - une face dont le nom imprimé n'est pas fiable aussi (voir `facePrintedNames`) ;
  * - 16 cartes partagées des extensions chargées portent le titre entier sur chacune de leurs
  *   moitiés (« Recto de test // Verso de test » deux fois) : il n'est écrit qu'une fois.
  *
@@ -186,7 +200,7 @@ function facePrintedName(face: NamedFace): string | undefined {
 export function printedNameOf(card: Named): string | undefined {
   if (card.printedName !== undefined) return card.printedName;
   const faces = card.faces ?? [];
-  const printed = faces.map(facePrintedName);
+  const printed = facePrintedNames(faces);
   const [first] = printed;
   if (printed.every((name) => name === undefined)) return undefined;
   if (first?.includes(' // ') === true && printed.every((name) => name === first)) return first;

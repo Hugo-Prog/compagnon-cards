@@ -71,7 +71,8 @@ describe('Card', () => {
 
     describe('face que la fiche française n’a pas traduite', () => {
       // Forme réelle de 8 cartes à aventure : la face a un texte de référence et aucun texte
-      // imprimé, et son « nom imprimé » est une ligne de mots-clés ou le nom de l'autre face.
+      // imprimé alors que l'autre en a un, et son « nom imprimé » est une ligne de mots-clés ;
+      // ou bien son « nom imprimé » est le nom de référence de l'autre face.
       const aventure = (premiere: string, seconde: string, textePremiere?: string) =>
         makeCard({
           name: 'Test Drake // Test Dive',
@@ -102,10 +103,54 @@ describe('Card', () => {
         );
       });
 
-      it('n’a pas de nom imprimé quand aucune de ses faces n’est traduite', () => {
+      it('ne prend pas pour nom d’une face le nom de référence de l’autre', () => {
+        // Aucune face n'a de texte imprimé, et la seconde porte le nom anglais de la première.
         const carte = aventure('Test Drake', 'Test Drake');
+        expect(displayName(carte)).toBe('Test Drake // Test Dive');
+        expect(gameName({ ...carte, flavorName: 'Éclipse' })).toBe('Test Drake // Test Dive');
+      });
+
+      it('n’a pas de nom imprimé quand sa seule face nommée n’est pas traduite', () => {
+        const carte = makeCard({
+          name: 'Test Drake // Test Dive',
+          layout: 'adventure',
+          faces: [
+            { name: 'Test Drake', typeLine: 'Creature — Drake', printedText: 'Vol' },
+            { name: 'Test Dive', printedName: 'Vol', typeLine: 'Sorcery', oracleText: 'Draw.' },
+          ],
+        });
         expect(printedNameOf(carte)).toBeUndefined();
         expect(displayName(carte)).toBe('Test Drake // Test Dive');
+      });
+
+      it('garde le nom français d’une carte dont le texte n’a été saisi sur aucune face', () => {
+        // Forme réelle de 5 fiches d'un coffret de 2005 : un nom imprimé sur la face avant, un
+        // texte de référence sur chaque face, aucun texte imprimé. Rien n'y est « à moitié
+        // traduit » : le nom français de la face avant est le bon.
+        const sansTexte = (premiere: string, seconde?: string) =>
+          makeCard({
+            name: 'Test Fox // Test Sage',
+            layout: 'flip',
+            faces: [
+              {
+                name: 'Test Fox',
+                printedName: premiere,
+                typeLine: 'Creature — Fox',
+                oracleText: 'Flying',
+              },
+              {
+                name: 'Test Sage',
+                printedName: seconde,
+                typeLine: 'Legendary Creature — Fox',
+                oracleText: 'Draw a card.',
+              },
+            ],
+          });
+        expect(displayName(sansTexte('Renard de test'))).toBe('Renard de test // Test Sage');
+        expect(printedNameOf(sansTexte('Renard de test'))).toBe('Renard de test // Test Sage');
+        expect(displayName(sansTexte('Renard de test', 'Sage de test'))).toBe(
+          'Renard de test // Sage de test',
+        );
       });
 
       it('garde le nom imprimé d’une face sans texte du tout (rien à traduire)', () => {
