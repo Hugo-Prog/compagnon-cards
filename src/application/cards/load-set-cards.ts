@@ -10,6 +10,12 @@ export interface LoadSetCardsResult {
   cards: Card[];
   fetchedAt: Date;
   source: DataSource;
+  /**
+   * Vrai si ces cartes viennent d'un cache d'un ancien format, servi faute de réseau :
+   * elles s'affichent comme avant, mais leurs adresses d'images ne sont plus celles que
+   * Scryfall sert. Absent quand les cartes sont au format courant.
+   */
+  outdated?: boolean;
 }
 
 export interface LoadSetCardsDependencies {
@@ -26,14 +32,19 @@ export interface LoadSetCardsDependencies {
 
 /**
  * Version du format des cartes gardées en cache. À augmenter quand une carte gagne un
- * champ utile ou qu'un champ change de sens (2 : nom de collection, 14 décembre 2026 ; 3 : image
- * du dos, 21 décembre 2026 ; 4 : la marque « dans les boosters » d'une carte française vaut
- * aussi celle de son impression anglaise, 21 décembre 2026 ; 5 : cadre, effets du cadre et carte
- * sans texte, pour reconnaître les impressions d'une même version, 22 décembre 2026 ; 6 : grande
- * image, pour les plus grands crans de la galerie, 22 décembre 2026) : les caches plus anciens
- * sont alors renouvelés au prochain chargement en ligne.
+ * champ utile ou change de contenu : les caches plus anciens sont alors renouvelés au
+ * prochain chargement en ligne, et restent servis tels quels hors ligne.
+ * - 2 : nom de collection (14 décembre 2026) ;
+ * - 3 : adresses des images WebP (`thumb`, `grid`, `art`) à la place des images JPEG que
+ *   Scryfall retire après le 1er janvier 2027 (0.4.0-beta.2, 22 décembre 2026) ;
+ * - 3 à 6, sur la branche de la v0.5 avant qu'elle reçoive ce correctif : image du dos, marque
+ *   « dans les boosters » d'une carte française qui vaut aussi celle de son impression
+ *   anglaise, cadre et effets du cadre, grande image (21 et 22 décembre 2026) ;
+ * - 7 : les deux lignées réunies (22 décembre 2026). Un cache au format 3 de la 0.4.0-beta.2
+ *   n'a pas les champs de la v0.5, un cache aux formats 3 à 6 de la branche a encore des
+ *   adresses JPEG : tous sont renouvelés.
  */
-export const CARDS_FORMAT = 6;
+export const CARDS_FORMAT = 7;
 
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {
@@ -131,6 +142,7 @@ export function createLoadSetCards({
       cards: data,
       fetchedAt: source === 'stale-cache' ? (entry?.fetchedAt ?? fetchedAt) : fetchedAt,
       source,
+      ...(source === 'stale-cache' && entry?.format !== CARDS_FORMAT ? { outdated: true } : {}),
     };
   };
 }

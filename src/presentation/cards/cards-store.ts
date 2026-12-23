@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import type { LoadSetCards } from '../../application/cards/load-set-cards';
 import type { DataSource } from '../../application/shared/cache-first';
+import { mustRetryLater } from '../../application/shared/retry-later';
 import type { Card } from '../../domain/cards/card';
 import { NO_FILTERS, type CardFilters } from '../../domain/cards/card-filters';
 
@@ -29,6 +30,13 @@ export interface CardsState {
   /** Filtres de la galerie, par code d'extension. */
   filtersBySet: Partial<Record<string, CardFilters>>;
   load: (setCode: string) => Promise<void>;
+  /**
+   * Relit les cartes d'une extension déjà affichée, sans repasser par « chargement » : à
+   * appeler quand elles ont pu être rechargées en dehors de ce store (téléchargement pour le
+   * hors ligne). Sans effet si l'extension n'est pas affichée ; en cas d'échec, l'écran
+   * garde ce qu'il montre.
+   */
+  refresh: (setCode: string) => Promise<void>;
   setFilters: (setCode: string, patch: Partial<CardFilters>) => void;
   resetFilters: (setCode: string) => void;
 }
@@ -40,9 +48,22 @@ export const CARDS_ERROR_MESSAGE =
 export const CARDS_OFFLINE_MESSAGE =
   'Tu es hors ligne, et cette extension n’a pas encore été ouverte sur cet appareil. Ouvre-la une fois avec une connexion (ou garde-la hors ligne) pour la consulter en mode avion.';
 
+/**
+ * Les appels à Scryfall sont à l'arrêt (réponse « trop de requêtes », ou aucune réponse alors
+ * que l'appareil est connecté) : réessayer tout de suite n'enverrait rien, il faut patienter.
+ */
+export const CARDS_BUSY_MESSAGE =
+  'Scryfall, la source des cartes, ne répond pas ou demande de ralentir. Patiente une minute, puis réessaie. Si cela dure, vérifie ta connexion.';
+
 /** Le navigateur se sait hors ligne (mode avion, réseau coupé). */
 function isOffline(): boolean {
   return typeof navigator !== 'undefined' && !navigator.onLine;
+}
+
+/** Message d'erreur selon la cause : hors ligne, appels à l'arrêt, ou autre. */
+function errorMessageFor(error: unknown): string {
+  if (isOffline()) return CARDS_OFFLINE_MESSAGE;
+  return mustRetryLater(error) ? CARDS_BUSY_MESSAGE : CARDS_ERROR_MESSAGE;
 }
 
 /** Filtres en cours pour une extension (aucun filtre par défaut). */
@@ -103,11 +124,18 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           refreshing: false,
           errorMessage: null,
         });
-      } catch {
+      } catch (error) {
         const shown = get().bySet[setCode];
-        if (shown?.refreshing) {
-          // Des cartes sont déjà à l'écran : elles y restent, plutôt qu'un message d'erreur.
-          update({ ...shown, source: 'stale-cache', refreshing: false });
+        if (shown?.status === 'ready') {
+          // Des cartes sont déjà à l'écran : elles y restent, plutôt qu'un message d'erreur,
+          // quelle que soit la cause (réseau coupé, appels à Scryfall à l'arrêt après un 429…).
+          // Encore en renouvellement, ce sont celles de l'appareil, servies faute de mieux ;
+          // sinon `refresh` les a déjà relues, et elles gardent leur origine.
+          update({
+            ...shown,
+            source: shown.refreshing ? 'stale-cache' : shown.source,
+            refreshing: false,
+          });
           return;
         }
         update({
@@ -116,8 +144,32 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           fetchedAt: null,
           source: null,
           refreshing: false,
-          errorMessage: isOffline() ? CARDS_OFFLINE_MESSAGE : CARDS_ERROR_MESSAGE,
+          errorMessage: errorMessageFor(error),
         });
+      }
+    },
+
+    async refresh(setCode) {
+      if (get().bySet[setCode]?.status !== 'ready') return;
+      try {
+        const { cards, fetchedAt, source } = await loadSetCards(setCode);
+        set((s) => ({
+          bySet: {
+            ...s.bySet,
+            [setCode]: {
+              status: 'ready',
+              cards,
+              fetchedAt,
+              source,
+              // Un résultat complet : ces cartes ne sont plus « en attente d'être confirmées »,
+              // même si un chargement lancé avant court encore (il remettra le sien).
+              refreshing: false,
+              errorMessage: null,
+            },
+          },
+        }));
+      } catch {
+        // Les cartes affichées restent en place.
       }
     },
 

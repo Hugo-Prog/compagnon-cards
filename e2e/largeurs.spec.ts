@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { boite, captures, ORDINATEUR, saisirUnLot, semerUnDeck } from './outils.ts';
-import { EXTENSION, GRANDE_EXTENSION, simulerScryfall } from './scryfall-simule.ts';
+import {
+  EXTENSION,
+  EXTENSION_SCELLEE,
+  GRANDE_EXTENSION,
+  simulerScryfall,
+} from './scryfall-simule.ts';
 
 /**
  * Sur ordinateur, rien ne court jusqu'au bord droit (maquette « Largeurs »). Tout se mesure dans
@@ -70,28 +75,47 @@ test('Mes cartes : les deux boutons prennent exactement la largeur des lots', as
   // Et il est à l'écran, en entier : la page ne reste pas en haut, le champ sous son bord.
   await expect(champ).toBeInViewport({ ratio: 1 });
 
-  // Dans l'onglet : la liste des lots fait 720 px au plus, alignée à gauche ; le champ fait
-  // 360 px et son bouton, à côté, a la taille de son texte.
+  // Dans l'onglet : la liste des lots fait 720 px au plus, alignée à gauche.
   const liste = await boite(page.locator('.my-cards__list'));
   const titre = await boite(page.getByRole('heading', { name: /^Mes cartes de / }));
   expect(liste.width).toBeCloseTo(720, 0);
   expect(Math.abs(liste.gauche - titre.gauche)).toBeLessThan(1);
-  const saisie = await boite(champ);
-  const creer = await boite(page.getByRole('button', { name: 'Créer le lot' }));
-  expect(saisie.width).toBeCloseTo(360, 0);
-  expect(creer.gauche).toBeGreaterThan(saisie.droite);
-  expect(Math.abs(creer.y + creer.height / 2 - (saisie.y + saisie.height / 2))).toBeLessThan(2);
-  expect(creer.width).toBeLessThan(200);
-  // « Nouveau lot » réunit deux tuiles (mes vraies cartes, scellé simulé), l'une sous l'autre,
-  // à la largeur des lots : aucune ne court jusqu'au bord droit.
+  // « Nouveau lot » réunit deux tuiles (mes vraies cartes, scellé simulé), côte à côte et de
+  // même hauteur (demande de Hugo) : deux tuiles de 352 px et 16 px entre elles, exactement la
+  // largeur des lots. Aucune ne court jusqu'au bord droit.
   const tuilesLot = nouveau.locator('.nouveau-lot__tuile');
   await expect(tuilesLot).toHaveCount(2);
   const vraies = await boite(tuilesLot.nth(0));
   const scelle = await boite(tuilesLot.nth(1));
-  expect(vraies.width).toBeCloseTo(720, 0);
-  expect(scelle.width).toBeCloseTo(720, 0);
+  expect(vraies.width).toBeCloseTo(352, 0);
+  expect(scelle.width).toBeCloseTo(352, 0);
+  expect(Math.abs(vraies.y - scelle.y)).toBeLessThan(0.5);
+  expect(Math.abs(vraies.height - scelle.height)).toBeLessThan(0.5);
   expect(Math.abs(vraies.gauche - liste.gauche)).toBeLessThan(1);
-  expect(scelle.y).toBeGreaterThan(vraies.y + vraies.height - 1);
+  expect(scelle.gauche - vraies.droite).toBeCloseTo(16, 0);
+  expect(Math.abs(scelle.droite - liste.droite)).toBeLessThan(1);
+  // Leur contenu s'aligne : les deux titres sur une même ligne, de la même taille.
+  const titreVraies = await boite(tuilesLot.nth(0).getByText('Mes vraies cartes'));
+  const titreScelle = await boite(tuilesLot.nth(1).getByText('Scellé simulé'));
+  expect(Math.abs(titreVraies.y - titreScelle.y)).toBeLessThan(0.5);
+  expect(Math.abs(titreVraies.height - titreScelle.height)).toBeLessThan(0.5);
+  // Dans une tuile de 352 px, le champ et son bouton ne tiennent pas côte à côte : le bouton
+  // passe sous le champ, et tous deux remplissent la tuile.
+  const saisie = await boite(champ);
+  const creer = await boite(page.getByRole('button', { name: 'Créer le lot' }));
+  expect(saisie.width).toBeGreaterThan(vraies.width - 32);
+  expect(saisie.droite).toBeLessThan(vraies.droite);
+  expect(creer.width).toBeCloseTo(saisie.width, 0);
+  expect(Math.abs(creer.gauche - saisie.gauche)).toBeLessThan(0.5);
+  expect(creer.y).toBeGreaterThan(saisie.y + saisie.height - 1);
+  expect(creer.y + creer.height).toBeLessThan(vraies.y + vraies.height);
+  // L'indication du champ se lit en entier.
+  expect(await champ.evaluate((c: HTMLInputElement) => c.scrollWidth <= c.clientWidth)).toBe(true);
+  // Cette extension n'a pas de boosters décrits : la raison reste sous le texte de la tuile.
+  const raison = await boite(tuilesLot.nth(1).locator('.nouveau-lot__indisponible'));
+  expect(raison.y + raison.height).toBeLessThan(scelle.y + scelle.height);
+  expect(raison.droite).toBeLessThan(scelle.droite);
+  if (captures) await page.screenshot({ path: `${captures}/nouveau-lot-ordinateur.png` });
 
   // « Importer un lot » : un vrai bouton à la taille de son texte ; le champ fichier, masqué,
   // reçoit le focus au clavier et le bouton le montre.
@@ -119,6 +143,62 @@ test('Mes cartes : les deux boutons prennent exactement la largeur des lots', as
   });
   await expect(page.getByRole('heading', { name: 'Lot importé' })).toBeVisible();
   await expect(page.locator('.pool__resume')).toHaveText(/^2 cartes/);
+});
+
+test('Nouveau lot : deux tuiles côte à côte et de même hauteur, le badge en bas de la sienne', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // Une extension dont les boosters sont décrits : la tuile du scellé a son badge et sa source.
+  await page.goto(`./#/extensions/${EXTENSION_SCELLEE.code}/mes-cartes`);
+  const nouveau = page.getByRole('region', { name: 'Nouveau lot' });
+  const tuiles = nouveau.locator('.nouveau-lot__tuile');
+  await expect(tuiles).toHaveCount(2);
+  // Le total (« 0 carte dans 0 lot ») arrive avec la collection : après lui, plus rien ne bouge.
+  await expect(page.locator('.my-cards__total')).toBeVisible();
+  const mesurer = async () => ({
+    vraies: await boite(tuiles.nth(0)),
+    scelle: await boite(tuiles.nth(1)),
+    creer: await boite(nouveau.getByRole('button', { name: 'Créer le lot' })),
+    simulation: await boite(nouveau.locator('.nouveau-lot__simulation')),
+  });
+
+  // À 1440 px (comme à 1920 et 2560) : 352 px chacune, 16 px entre elles, 720 px en tout.
+  for (const largeur of [1440, 1920, 2560]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    const { vraies, scelle, creer, simulation } = await mesurer();
+    expect(vraies.width).toBeCloseTo(352, 0);
+    expect(scelle.width).toBeCloseTo(352, 0);
+    expect(scelle.gauche - vraies.droite).toBeCloseTo(16, 0);
+    expect(scelle.droite - vraies.gauche).toBeCloseTo(720, 0);
+    expect(Math.abs(vraies.y - scelle.y)).toBeLessThan(0.5);
+    expect(Math.abs(vraies.height - scelle.height)).toBeLessThan(0.5);
+    // « Simulation approximative » et « Source des taux » en bas de la tuile, à la hauteur de
+    // « Créer le lot ».
+    expect(simulation.y).toBeGreaterThan(creer.y - 1);
+    expect(simulation.y + simulation.height).toBeLessThanOrEqual(creer.y + creer.height + 1);
+    await expect(nouveau.getByText('Simulation approximative')).toBeVisible();
+    await expect(nouveau.getByRole('link', { name: /^Source des taux/ })).toBeVisible();
+  }
+  if (captures) await page.screenshot({ path: `${captures}/nouveau-lot-scelle-ordinateur.png` });
+
+  // À 1024 px, la colonne est plus étroite que 720 px : les deux tuiles se la partagent, toujours
+  // côte à côte et de même hauteur, sans déborder.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const etroit = await mesurer();
+  const zone = await boite(page.locator('.nouveau-lot'));
+  expect(etroit.vraies.width).toBeCloseTo(etroit.scelle.width, 0);
+  expect(etroit.vraies.width).toBeGreaterThan(300);
+  expect(Math.abs(etroit.vraies.y - etroit.scelle.y)).toBeLessThan(0.5);
+  expect(Math.abs(etroit.vraies.height - etroit.scelle.height)).toBeLessThan(0.5);
+  expect(etroit.scelle.droite).toBeLessThanOrEqual(zone.droite + 0.5);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+  // Le scellé simulé reste à un clic.
+  await nouveau.getByRole('button', { name: /Scellé simulé/ }).click();
+  await expect(page).toHaveURL(new RegExp(`#/extensions/${EXTENSION_SCELLEE.code}/scelle/`));
 });
 
 test('un nom de 80 caractères est coupé : il n’élargit ni la ligne ni la page', async ({

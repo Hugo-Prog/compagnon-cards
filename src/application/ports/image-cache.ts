@@ -10,4 +10,6 @@ export interface ImageCache {
   /** Télécharge l'image (à un rythme mesuré) et la garde. */
   save(url: string): Promise<StoredImage>;
   remove(urls: readonly string[]): Promise<void>;
+  /** Adresses de toutes les images gardées (cartes et icônes). Aucun appel réseau. */
+  keys(): Promise<string[]>;
 }

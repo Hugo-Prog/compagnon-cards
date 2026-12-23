@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OfflineOverview } from '../../application/offline/get-offline-overview';
-import type { OfflineSet } from '../../domain/offline/offline-set';
+import { OFFLINE_IMAGE_FORMAT, type OfflineSet } from '../../domain/offline/offline-set';
 import { makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { DEFAULT_APPEARANCE, setAppearance } from '../app/appearance';
@@ -42,6 +42,7 @@ const gardee = (set: string, bytes: number): OfflineSet => ({
   downloadedAt: new Date(2026, 11, 11),
   imageCount: 600,
   bytes,
+  imageFormat: OFFLINE_IMAGE_FORMAT,
 });
 
 function renderSettings(
@@ -180,6 +181,21 @@ describe('SettingsPage', () => {
     expect(
       screen.getByText(/Retirer libère la place ; tes cartes et tes decks restent/),
     ).toBeVisible();
+  });
+
+  it('signale une extension gardée avant les images WebP, qui reste retirable', async () => {
+    const user = userEvent.setup();
+    renderSettings([{ ...gardee('tst', 30_000_000), imageFormat: undefined }], {}, HORS_LIGNE);
+
+    const lien = await screen.findByRole('link', { name: 'Terres de Test' });
+    const ligne = lien.closest('li');
+    expect(ligne).toHaveTextContent(
+      'Images à retélécharger (ouvre l’extension) · gardée le 11 décembre 2026',
+    );
+    expect(ligne).not.toHaveTextContent(/600 images/);
+
+    await user.click(screen.getByRole('button', { name: 'Retirer Terres de Test du hors ligne' }));
+    expect(await screen.findByText(/Aucune extension gardée hors ligne/)).toBeInTheDocument();
   });
 
   it('retire une extension du hors ligne', async () => {

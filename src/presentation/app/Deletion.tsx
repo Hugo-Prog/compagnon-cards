@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -55,6 +56,12 @@ function rowOf(zone: HTMLElement | null, id: string | undefined): HTMLElement | 
 }
 
 /**
+ * La propriété posée sur `<html>` tant que le message est là : la hauteur de sa bande, dont la
+ * feuille de style se sert pour allonger la page et arrêter le focus au-dessus d'elle.
+ */
+export const NOTICE_HEIGHT_PROPERTY = '--hauteur-annulation';
+
+/**
  * Suppression d'une ligne avec « Annuler » (choix de Hugo, 21 décembre 2026) : la poubelle
  * supprime tout de suite, et un bandeau propose pendant 8 secondes de tout remettre. Le bandeau
  * est annoncé aux lecteurs d'écran, le focus va sur « Annuler » (Entrée remet), « × » le ferme.
@@ -68,6 +75,16 @@ function rowOf(zone: HTMLElement | null, id: string | undefined): HTMLElement | 
  * revient sur la ligne remise ; quand le bandeau part sous le focus, il passe à la ligne voisine
  * de celle qui a été supprimée (à défaut, à l'écran). Le bandeau (`notice`) se pose à la fin de
  * cette zone.
+ *
+ * Sa place (choix de Hugo, 22 décembre 2026) : toujours en bas au centre de la fenêtre, à la
+ * taille de son texte, sur téléphone comme sur ordinateur. Pour ne rien cacher à moitié, il a sa
+ * propre bande au bas de la fenêtre (`annulation--bande`), opaque comme le menu du téléphone : la
+ * page défile dessous et y est coupée net. Le hook mesure la hauteur de cette bande et la donne à
+ * la feuille de style (`--hauteur-annulation` sur `<html>`) : la page s'allonge d'autant, pour
+ * que sa fin et le pied de page remontent au-dessus de la bande, et un bouton qui prend le focus
+ * au clavier s'arrête au-dessus d'elle, quelle que soit la longueur du nom affiché.
+ *
+ * Échap ferme le message, comme la croix : la suppression reste.
  */
 export function useDeletion(zone: RefObject<HTMLElement | null>): {
   remove: (request: DeletionRequest) => Promise<void>;
@@ -85,6 +102,7 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
   // La ligne voisine de celle qu'on vient de supprimer : la suivante, sinon la précédente.
   const neighbour = useRef<string | undefined>(undefined);
   const undoButton = useRef<HTMLButtonElement>(null);
+  const noticeBox = useRef<HTMLDivElement>(null);
   const messageId = useId();
 
   const remove = useCallback(
@@ -157,10 +175,11 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
     }
   }, [pending]);
 
-  // Le focus va sur « Annuler » : Entrée remet tout de suite.
+  // Le focus va sur « Annuler » : Entrée remet tout de suite. Sans faire défiler la page : la
+  // bande du message est fixée au bas de la fenêtre, il est déjà à l'écran.
   const shown = pending?.serial;
   useEffect(() => {
-    if (shown !== undefined) undoButton.current?.focus();
+    if (shown !== undefined) undoButton.current?.focus({ preventScroll: true });
   }, [shown]);
 
   // Au bout de 8 secondes, le bandeau part : la suppression est définitive.
@@ -172,6 +191,44 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
       window.clearTimeout(timer);
     };
   }, [counting, shown, close]);
+
+  // La hauteur de la bande, donnée à la feuille de style avant que le message soit peint, puis
+  // chaque fois qu'elle change pendant qu'il est là (un nom qui passe à la ligne dans une fenêtre
+  // plus étroite, « 2 lots supprimés », un message d'échec en plus). Elle est retirée avec lui.
+  const visible = pending !== null || failure !== null;
+  useLayoutEffect(() => {
+    const band = noticeBox.current;
+    if (!visible || !band) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const height = Math.ceil(band.getBoundingClientRect().height);
+      root.style.setProperty(NOTICE_HEIGHT_PROPERTY, `${String(height)}px`);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(band);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(NOTICE_HEIGHT_PROPERTY);
+    };
+  }, [visible, shown, failure]);
+
+  // Échap ferme le message, où que soit le focus. Une fenêtre ouverte par-dessus (elle a son
+  // propre Échap) ou un champ qui l'a déjà pris pour lui passent d'abord.
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      // Marqué comme traité : l'écran dessous ne réagit pas aussi.
+      event.preventDefault();
+      close();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [visible, close]);
 
   // Après « Annuler », le focus revient sur la ligne remise (ou sur l'écran, si elle est repliée).
   useEffect(() => {
@@ -190,7 +247,11 @@ export function useDeletion(zone: RefObject<HTMLElement | null>): {
   // Une clé : l'écran peut changer de forme autour du bandeau (dernier lot supprimé) sans que
   // le bandeau soit refait, ni « Annuler » perdu.
   const notice = (
-    <div key="annulation" className="annulation">
+    <div
+      key="annulation"
+      ref={noticeBox}
+      className={visible ? 'annulation annulation--bande' : 'annulation'}
+    >
       {/* La zone d'annonce reste en place, vide : les lecteurs d'écran lisent ce qui y arrive. */}
       <div role="status">
         {pending && (

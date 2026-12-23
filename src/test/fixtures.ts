@@ -40,11 +40,12 @@ export function makeCard(overrides: Partial<Card> = {}): Card {
     booster: true,
     artist: 'Artiste Fictif',
     layout: 'normal',
+    // Adresses fictives, à la forme des images WebP de Scryfall.
     images: {
-      small: 'https://cards.example.test/small/c001.jpg',
-      normal: 'https://cards.example.test/normal/c001.jpg',
-      large: 'https://cards.example.test/large/c001.jpg',
-      artCrop: 'https://cards.example.test/art_crop/c001.jpg',
+      small: 'https://cards.example.test/thumb/front/c/0/c001.webp?1700000000',
+      normal: 'https://cards.example.test/grid/front/c/0/c001.webp?1700000000',
+      large: 'https://cards.example.test/display/front/c/0/c001.webp?1700000000',
+      artCrop: 'https://cards.example.test/art/front/c/0/c001.webp?1700000000',
     },
     ...overrides,
   };

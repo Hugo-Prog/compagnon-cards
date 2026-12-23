@@ -7,6 +7,7 @@ const toOfflineSet = (record: DownloadRecord): OfflineSet => ({
   downloadedAt: new Date(record.downloadedAt),
   imageCount: record.imageCount,
   bytes: record.bytes,
+  imageFormat: record.imageFormat,
 });
 
 /** Adaptateur : réalise le port OfflineSetStore avec la table `downloads`. */
@@ -22,7 +23,13 @@ export class DexieOfflineSetStore implements OfflineSetStore {
   }
 
   async save(entry: OfflineSet): Promise<void> {
-    await this.db.downloads.put({ ...entry, downloadedAt: entry.downloadedAt.toISOString() });
+    const { imageFormat, ...rest } = entry;
+    await this.db.downloads.put({
+      ...rest,
+      downloadedAt: entry.downloadedAt.toISOString(),
+      // Jamais de champ vide : son absence veut dire « gardée avant les images WebP ».
+      ...(imageFormat === undefined ? {} : { imageFormat }),
+    });
   }
 
   async remove(setCode: string): Promise<void> {

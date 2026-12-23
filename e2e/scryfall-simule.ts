@@ -1,5 +1,6 @@
 /**
- * Scryfall simulé pour les tests de bout en bout, avec de fausses images en SVG :
+ * Scryfall simulé pour les tests de bout en bout, avec de fausses images (un dessin SVG,
+ * servi sous des adresses à la forme de celles de Scryfall) :
  * - « Aube des Cendres » (aaa), 8 cartes écrites à la main ;
  * - « Brumes de Test » (bbb), 60 cartes fabriquées, assez pour proposer des decks,
  *   et son extension bonus « Bonus des Brumes » (bbx), 2 cartes ;
@@ -11,9 +12,12 @@
  *   marquées « dans les boosters » : ses boosters doivent s'ouvrir pleins quand même ;
  * - « Reflets Jumeaux » (jum), 7 cartes écrites à la main, dont trois ne sont que le double
  *   brillant, en anglais seulement, d'une carte qui existe en français.
+ * « Aube des Cendres » porte les deux jeux d'images, comme l'API depuis le 14 octobre 2026
+ * (anciennes clés JPEG et nouvelles clés WebP) ; les autres extensions n'ont que ce qui
+ * reste après le 1er janvier 2027 (clés WebP, et `jpeg`).
  * Aucune donnée réelle de Scryfall.
  */
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 const CORS = { 'access-control-allow-origin': '*' };
 
@@ -31,6 +35,27 @@ const COULEURS = ['W', 'U', 'B', 'R', 'G'] as const;
 const SYMBOLES = ['W', 'U', 'B', 'R', 'G', 'C', 'T', '1', '2', '3', '4', '5'];
 
 export const EXTENSION = { code: 'aaa', nom: 'Aube des Cendres', cartes: NOMS.length };
+
+/** Adresse d'image fictive : « https://cards.scryfall.io/thumb/front/a/a/aaa-1.webp?1700000000 ». */
+const adresseImage = (version: string, fichier: string, extension: 'webp' | 'jpg') =>
+  `https://cards.scryfall.io/${version}/front/a/a/${fichier}.${extension}?1700000000`;
+
+/** Images WebP, et `jpeg` : l'ancienne image `normal`, seul JPEG gardé par Scryfall. */
+const imagesWebp = (fichier: string) => ({
+  thumb: adresseImage('thumb', fichier, 'webp'),
+  grid: adresseImage('grid', fichier, 'webp'),
+  display: adresseImage('display', fichier, 'webp'),
+  art: adresseImage('art', fichier, 'webp'),
+  jpeg: adresseImage('normal', fichier, 'jpg'),
+});
+
+/** Anciennes images JPEG, retirées par Scryfall après le 1er janvier 2027. */
+const imagesJpeg = (fichier: string) => ({
+  small: adresseImage('small', fichier, 'jpg'),
+  normal: adresseImage('normal', fichier, 'jpg'),
+  large: adresseImage('large', fichier, 'jpg'),
+  art_crop: adresseImage('art_crop', fichier, 'jpg'),
+});
 
 /** Nom anglais fictif : le nom français sans accents. */
 const sansAccents = (texte: string) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -59,10 +84,8 @@ function carte(n: number) {
     layout: 'normal',
     image_status: 'highres_scan',
     image_uris: {
-      small: `https://cards.scryfall.io/small/${String(n)}.svg`,
-      normal: `https://cards.scryfall.io/normal/${String(n)}.svg`,
-      large: `https://cards.scryfall.io/large/${String(n)}.svg`,
-      art_crop: `https://cards.scryfall.io/art_crop/${String(n)}.svg`,
+      ...imagesJpeg(`${EXTENSION.code}-${String(n)}`),
+      ...imagesWebp(`${EXTENSION.code}-${String(n)}`),
     },
   };
 }
@@ -106,8 +129,7 @@ export const EXTENSION_VERSIONS = { code: 'jum', nom: 'Reflets Jumeaux', cartes:
 function carteJumelle(numero: number, oeuvre: number, autres: Record<string, unknown> = {}) {
   const tour = oeuvre === 3;
   // La fausse image ne dépend que de l'illustration : deux impressions de la même se ressemblent.
-  const image = (format: string) =>
-    `https://cards.scryfall.io/${format}/jum-${String(numero)}-${String(oeuvre)}.svg`;
+  const fichier = `jum-${String(numero)}-${String(oeuvre)}`;
   return {
     object: 'card',
     id: `jum-0000-0000-0000-${String(numero).padStart(12, '0')}`,
@@ -135,7 +157,7 @@ function carteJumelle(numero: number, oeuvre: number, autres: Record<string, unk
     border_color: 'black',
     full_art: false,
     image_status: 'highres_scan',
-    image_uris: { small: image('small'), normal: image('normal'), art_crop: image('art_crop') },
+    image_uris: imagesWebp(fichier),
     ...autres,
   };
 }
@@ -186,7 +208,6 @@ function carteFabriquee(set: string, n: number) {
   const cmc = (n % 5) + 1;
   const creature = n % 4 !== 0;
   const nom = `${NOMS_GRANDE[n % NOMS_GRANDE.length] ?? ''} ${set.toUpperCase()}-${String(n)}`;
-  const image = (format: string) => `https://cards.scryfall.io/${format}/${set}-${String(n)}.svg`;
   const carte = {
     object: 'card',
     id: `${set}-0000-0000-0000-${String(n).padStart(12, '0')}`,
@@ -207,31 +228,18 @@ function carteFabriquee(set: string, n: number) {
     artist: 'Artiste Fictif',
     layout: 'normal',
     image_status: 'highres_scan',
-    image_uris: {
-      small: image('small'),
-      normal: image('normal'),
-      large: image('large'),
-      art_crop: image('art_crop'),
-    },
+    image_uris: imagesWebp(`${set}-${String(n)}`),
   };
   if (set !== EXTENSION_SCELLEE.code) return carte;
   if (n % 8 !== 1) return { ...carte, card_back_id: DOS_SIMULE };
   // Une commune recto verso de « Contrée Scellée » : une image par face, pas de dos à elle.
   const { mana_cost, oracle_text, power, toughness, ...reste } = carte;
-  const face = (f: number, nomFace: string) => {
-    const imageFace = (format: string) =>
-      `https://cards.scryfall.io/${format}/${set}-${String(n * 100 + f)}.svg`;
-    return {
-      name: nomFace,
-      ...(f === 1 ? { mana_cost, oracle_text, power, toughness } : { mana_cost: '' }),
-      type_line: carte.type_line,
-      image_uris: {
-        small: imageFace('small'),
-        normal: imageFace('normal'),
-        art_crop: imageFace('art_crop'),
-      },
-    };
-  };
+  const face = (f: number, nomFace: string) => ({
+    name: nomFace,
+    ...(f === 1 ? { mana_cost, oracle_text, power, toughness } : { mana_cost: '' }),
+    type_line: carte.type_line,
+    image_uris: imagesWebp(`${set}-${String(n * 100 + f)}`),
+  });
   return {
     ...reste,
     image_uris: undefined,
@@ -359,8 +367,19 @@ export async function simulerScryfall(context: BrowserContext): Promise<string[]
   );
   await context.route('https://cards.scryfall.io/**', (route) => {
     imagesServies.push(route.request().url());
-    const n = Number(/(\d+)\.svg$/.exec(route.request().url())?.[1] ?? 0);
+    const n = Number(/(\d+)\.(?:webp|jpg)\?/.exec(route.request().url())?.[1] ?? 0);
     return route.fulfill({ body: fausseImage(n), contentType: 'image/svg+xml', headers: CORS });
   });
   return imagesServies;
+}
+
+/** Vrai pour chaque image du sélecteur qui est bien affichée. */
+export async function imagesAffichees(page: Page, selecteur: string): Promise<boolean[]> {
+  return page.locator(selecteur).evaluateAll(async (images: HTMLImageElement[]) => {
+    for (const image of images) {
+      image.loading = 'eager';
+      await image.decode().catch(() => undefined);
+    }
+    return images.map((image) => image.naturalWidth > 0);
+  });
 }

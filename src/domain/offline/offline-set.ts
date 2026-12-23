@@ -5,7 +5,8 @@
 import type { Card, CardImages } from '../cards/card';
 
 /**
- * Formats d'image gardés hors ligne : la galerie (`small`), la fiche (`normal`) et le dos des
+ * Images gardées hors ligne : la vignette de la galerie (`small`) et la carte de la fiche
+ * (`normal`), au sens de `CardImages`, des images WebP depuis la 0.4.0-beta.2 ; et le dos des
  * cartes (`back`, pour ouvrir des boosters en mode avion ; un ou deux par extension).
  */
 export type OfflineImageKind = 'small' | 'normal' | 'back';
@@ -16,14 +17,24 @@ export interface OfflineImage {
 }
 
 /**
- * Poids moyen d'une image Scryfall, en octets, pour estimer la place avant de télécharger.
- * Ordre de grandeur : environ 100 Ko par carte, soit 30 Mo pour une extension de 300 cartes.
+ * Poids moyen d'une image WebP de Scryfall, en octets, pour estimer la place avant de
+ * télécharger. Ordre de grandeur : environ 60 Ko par carte, soit 18 Mo pour une extension de
+ * 300 cartes (mesuré le 22 décembre 2026 sur cinq cartes : vignettes de 7 à 9 Ko, cartes de
+ * 39 à 59 Ko ; les JPEG d'avant pesaient environ 100 Ko par carte).
  */
 export const ESTIMATED_IMAGE_BYTES: Readonly<Record<OfflineImageKind, number>> = {
-  small: 15_000,
-  normal: 85_000,
+  small: 9_000,
+  normal: 50_000,
+  // Le dos reste une image JPEG, servie par un autre hôte que les cartes.
   back: 85_000,
 };
+
+/**
+ * Version des adresses d'images gardées hors ligne. 2 : images WebP (`thumb` et `grid`),
+ * 22 décembre 2026. Une extension gardée avant (images JPEG `small` et `normal`, que Scryfall
+ * retire après le 1er janvier 2027) n'a pas de version : ses images sont à retélécharger.
+ */
+export const OFFLINE_IMAGE_FORMAT = 2;
 
 /** Extension gardée hors ligne. */
 export interface OfflineSet {
@@ -33,6 +44,16 @@ export interface OfflineSet {
   imageCount: number;
   /** Place occupée par ses images, en octets (mesurée, ou estimée quand le navigateur la cache). */
   bytes: number;
+  /** Version des adresses de ses images (`OFFLINE_IMAGE_FORMAT`) ; absente avant la version 2. */
+  imageFormat?: number | undefined;
+}
+
+/**
+ * Vrai si les images gardées pour cette extension datent d'un ancien format d'adresses :
+ * elle ne doit plus s'annoncer « gardée hors ligne » tant qu'elles ne sont pas retéléchargées.
+ */
+export function needsRedownload(set: Pick<OfflineSet, 'imageFormat'>): boolean {
+  return set.imageFormat !== OFFLINE_IMAGE_FORMAT;
 }
 
 /** Progression d'un téléchargement : `done` images traitées sur `total`. */
@@ -51,8 +72,9 @@ function imagesOf(images: CardImages | undefined): OfflineImage[] {
 }
 
 /**
- * Images `small` et `normal` de toutes les cartes, faces comprises, et leurs dos, sans
- * doublon (un même dos sert à presque toutes les cartes), dans l'ordre des cartes.
+ * Vignette et carte de toutes les cartes, faces comprises, et leurs dos, sans doublon (un
+ * même dos sert à presque toutes les cartes), dans l'ordre des cartes. L'illustration seule
+ * et la grande image ne sont jamais gardées.
  */
 export function offlineImagesOf(cards: readonly Card[]): OfflineImage[] {
   const seen = new Set<string>();

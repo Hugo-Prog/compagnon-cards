@@ -245,8 +245,9 @@ export function backdropForCard(
   const images = frontImages(card);
   if (!images) return undefined;
   const copyright = cardCopyright(card, { code: setCode, name: setName }, universesBeyondSet);
-  // Artiste inconnu : la carte entière, dont la ligne du bas le nomme.
-  if (card.artist === undefined) {
+  // Artiste inconnu : la carte entière, dont la ligne du bas le nomme. De même si Scryfall ne
+  // donne pas d'illustration seule pour cette carte : la carte entière porte ses crédits.
+  if (card.artist === undefined || images.artCrop === undefined) {
     return { kind: 'vedette', card, image: images.normal };
   }
   return {
