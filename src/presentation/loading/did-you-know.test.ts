@@ -38,6 +38,20 @@ describe('« Le savais-tu ? » : les phrases', () => {
       expect(tip, tip).not.toMatch(/€|\$|euro|prix|cote/i);
     }
   });
+
+  it('rien de repris d’un texte de rappel, rien d’inexact à la lettre (relecture du 24 décembre 2026)', () => {
+    const toutes = DID_YOU_KNOW.join('\n');
+    // Le flash et le lien de vie étaient presque mot pour mot ceux des cartes.
+    expect(toutes).not.toMatch(/à tout moment où tu pourrais/);
+    expect(toutes).not.toMatch(/te font gagner autant/);
+    // Il y a cinq types de terrain de base, pas cinq terrains de base.
+    expect(toutes).not.toMatch(/Cinq terrains de base/);
+    expect(toutes).toMatch(/Cinq types de terrain de base/);
+    // Une créature qui vient d'arriver peut être engagée pour un coût (convocation, équipage).
+    expect(toutes).not.toMatch(/ni s’engager pour une capacité/);
+    // Les cartes recto verso n'ont pas ce dos, et les formats limitent les époques.
+    expect(toutes).not.toMatch(/toutes les époques/);
+  });
 });
 
 describe('« Le savais-tu ? » : l’ordre', () => {

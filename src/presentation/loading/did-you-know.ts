@@ -21,7 +21,7 @@ export const DID_YOU_KNOW: readonly string[] = [
   'Un éphémère se lance même pendant le tour de l’adversaire. Un rituel, seulement pendant ta phase principale.',
   'Un terrain n’est pas un sort : le poser ne peut pas être contrecarré.',
   // Le combat
-  'Une créature qui vient d’arriver ne peut ni attaquer ni s’engager pour une capacité ce tour-ci, sauf si elle a la célérité.',
+  'Une créature qui vient d’arriver ne peut ni attaquer ni utiliser ses capacités qui demandent de l’engager, sauf célérité.',
   'L’attaquant choisit quelles créatures attaquent ; le défenseur choisit lesquelles bloquent.',
   'Une créature engagée ne peut pas bloquer : attaquer, c’est aussi baisser sa garde.',
   'Les blessures s’effacent à la fin du tour : une créature qui a survécu repart comme neuve.',
@@ -31,11 +31,11 @@ export const DID_YOU_KNOW: readonly string[] = [
   'La vigilance : attaquer n’engage pas la créature, elle reste disponible pour bloquer.',
   'Le piétinement : même bloquée, la créature inflige ses blessures en trop au joueur qu’elle attaque.',
   'Le contact mortel : une seule blessure infligée à une créature suffit à la détruire.',
-  'Le lien de vie : les blessures que la créature inflige te font gagner autant de points de vie.',
+  'Le lien de vie : chaque fois que la créature blesse, tu gagnes autant de points de vie.',
   'L’initiative : la créature inflige ses blessures de combat avant celles qui ne l’ont pas.',
   'La célérité : la créature peut attaquer dès le tour où elle arrive.',
   'La menace : il faut au moins deux créatures pour bloquer celle-ci.',
-  'Le flash : la carte se lance à tout moment où tu pourrais lancer un éphémère.',
+  'Le flash : la carte se joue même pendant le tour de l’adversaire.',
   'La défense talismanique : les sorts et les capacités de tes adversaires ne peuvent pas cibler ce permanent.',
   'Indestructible : ni les blessures ni les effets qui « détruisent » n’en viennent à bout.',
   // Le limité
@@ -49,13 +49,13 @@ export const DID_YOU_KNOW: readonly string[] = [
   'En limité, les sorts qui retirent une créature adverse sont précieux : garde-leur une place.',
   'En draft, chacun choisit une carte dans son booster, puis passe le reste à son voisin.',
   // Les cartes
-  'Cinq terrains de base : plaine (blanc), île (bleu), marais (noir), montagne (rouge) et forêt (vert).',
+  'Cinq types de terrain de base : plaine (blanc), île (bleu), marais (noir), montagne (rouge) et forêt (vert).',
   'La rareté se lit à la couleur du symbole d’extension : noir (commune), argent (inhabituelle), or (rare), orangé (mythique).',
   'Le nom de l’artiste est imprimé en bas de chaque carte.',
   'Un Play Booster contient 14 cartes de jeu, plus une carte hors jeu : un jeton, une carte d’art ou une publicité.',
   // Deux faits sûrs
   'Le jeu a été imaginé par Richard Garfield, un mathématicien, et publié pour la première fois en 1993.',
-  'Le dos des cartes n’a pas changé depuis 1993 : des cartes de toutes les époques se mélangent dans un même deck.',
+  'Le dos des cartes est le même depuis 1993.',
 ];
 
 /** Longueur maximale d'une phrase : au-delà, elle dépasse trois lignes sur un petit téléphone. */
