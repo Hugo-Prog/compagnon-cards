@@ -2250,6 +2250,17 @@ button.collection__toggle {
   border-radius: 0.5rem;
 }
 
+/* Le lot d'une extension que l'appli ne propose plus : il ne s'ouvre pas, sa ligne ne réagit
+   donc pas au survol. Le message qui le dit tient dans la tuile, sans marge de plus. */
+.collection__lots > .ligne:has(span.ligne__corps:hover) {
+  border-color: var(--bordure);
+  box-shadow: none;
+}
+
+.collection__non-proposee {
+  margin: 0;
+}
+
 .collection__lot-text {
   display: flex;
   flex: 1;

@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPoolUseCases } from '../../application/collection/pools';
+import { UnavailableSetError } from '../../application/cards/load-set-cards';
+import { createPoolUseCases, type PoolUseCases } from '../../application/collection/pools';
 import type { Card } from '../../domain/cards/card';
 import { avancerHorloge } from '../../test/clock';
 import { makeCard, makeSet } from '../../test/fixtures';
@@ -38,7 +39,11 @@ function ecran(large: boolean) {
   }));
 }
 
-async function setup(avecLots = true, adresse = '/mes-cartes') {
+async function setup(
+  avecLots = true,
+  adresse = '/mes-cartes',
+  autresLots?: (pools: PoolUseCases) => Promise<void>,
+) {
   let jour = 1;
   const pools = createPoolUseCases({
     store: new MemoryPoolStore(),
@@ -55,10 +60,14 @@ async function setup(avecLots = true, adresse = '/mes-cartes') {
     await pools.add(samedi.id, 'druide', 1);
     await pools.add(samedi.id, 'loup', 1);
   }
+  await autresLots?.(pools);
   const services = makeServices({
     collectionStore: createCollectionStore(pools),
     cardsStore: createCardsStore((code) =>
-      Promise.resolve({ cards: CARTES[code] ?? [], fetchedAt: new Date(), source: 'cache' }),
+      code === 'plst'
+        ? // Comme le cas d'usage : « The List » n'est pas proposée, rien n'est chargé.
+          Promise.reject(new UnavailableSetError(code))
+        : Promise.resolve({ cards: CARTES[code] ?? [], fetchedAt: new Date(), source: 'cache' }),
     ),
     setsStore: createSetsStore(() =>
       Promise.resolve({
@@ -336,6 +345,34 @@ describe('Mes cartes : toute la collection', () => {
       expect(await screen.findByRole('heading', { name: 'Boosters du dimanche' })).toBeVisible();
       expect(router.state.location.pathname).toMatch(/^\/extensions\/aaa\/mes-cartes\/lot-\d+$/);
     });
+  });
+
+  it('garde les lots d’une extension qui n’est plus proposée : son nom, la raison, la poubelle', async () => {
+    // Un lot créé dans « The List » avant que l'appli cesse de la proposer (elle n'est plus
+    // dans la liste des extensions), et un autre importé avec deux cartes.
+    ecran(false);
+    const { user } = await setup(false, '/mes-cartes', async (pools) => {
+      await pools.create({ set: 'plst', name: 'Lot vide' });
+      const importe = await pools.create({ set: 'plst', name: 'Lot importé' });
+      await pools.add(importe.id, 'inconnue', 2);
+    });
+
+    const extension = await screen.findByRole('region', { name: 'The List' });
+    expect(screen.queryByText('PLST')).not.toBeInTheDocument();
+    expect(extension).toHaveTextContent(
+      '« The List » n’est pas proposée dans Compagnon Cards : cette extension compte trop de cartes pour être chargée ici. Ses lots ne s’ouvrent plus : tu peux les supprimer ici.',
+    );
+    // Aucun écran de l'extension ne s'ouvrirait : ni lien sur les lots, ni raccourci.
+    expect(within(extension).getByText('Lot importé')).toBeVisible();
+    expect(within(extension).queryAllByRole('link')).toEqual([]);
+
+    // Les lots se suppriment toujours, et « Annuler » les remet.
+    await user.click(
+      within(extension).getByRole('button', { name: 'Supprimer le lot « Lot vide »' }),
+    );
+    expect(within(extension).queryByText('Lot vide')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(await within(extension).findByText('Lot vide')).toBeVisible();
   });
 
   describe('poubelle d’un lot', () => {
