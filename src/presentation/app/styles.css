@@ -604,6 +604,17 @@ a {
   rotate: calc(var(--quarts-de-tour, 0) * 90deg);
 }
 
+/* Pendant qu'elle tourne, les coins de la carte dépassent de sa place : sa diagonale est plus
+   longue que sa largeur. Sur un téléphone, ils sortaient de l'écran : la page s'élargissait le
+   temps de la rotation, et le navigateur pouvait la laisser dézoomée. Ce qui sort de l'écran
+   n'agrandit plus la page. La coupe se fait au bord de l'écran (la mise en page en occupe toute
+   la largeur), jamais dans l'écran : l'image n'est rognée ni en route ni à l'arrêt. La règle ne
+   vaut que pour la fiche d'une carte qui peut se tourner : ailleurs, un débordement de la page
+   reste un défaut qui se voit, et que les tests de largeur mesurent. */
+.layout:has(.card-details__place--tournable) {
+  overflow-x: clip;
+}
+
 /* Couchée (un quart de tour, ou trois) : le cadre prend la place de la carte couchée. La largeur
    de l'image vaut la hauteur du cadre (488 / 680 de sa largeur). */
 .card-details__cadre--couchee {
