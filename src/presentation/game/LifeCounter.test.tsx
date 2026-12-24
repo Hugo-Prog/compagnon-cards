@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UnavailableSetError } from '../../application/cards/load-set-cards';
 import type { Card } from '../../domain/cards/card';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
@@ -808,6 +809,50 @@ describe('compteur de points de vie', () => {
       );
     });
     expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument();
+  });
+
+  it('nomme une extension qui n’est plus proposée (« The List »), sans « Réessayer »', async () => {
+    // Une partie enregistrée avant que l'appli cesse de proposer « The List » : le côté la garde.
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'compagnon-cards.partie',
+      JSON.stringify({
+        game: { players: Array.from({ length: 2 }, () => ({ life: 20, poison: 0 })), history: [] },
+        sides: [{ name: 'Moi', color: 'R', set: 'plst', seed: 0.3, source: 'favorites' }],
+        showPoison: false,
+        wins: [0, 0],
+      }),
+    );
+    const services = makeServices({
+      setsStore: createSetsStore(() =>
+        Promise.resolve({ sets: SETS, fetchedAt: new Date(), source: 'cache' }),
+      ),
+      // Comme le cas d'usage : rien n'est chargé pour elle.
+      cardsStore: createCardsStore((code) => Promise.reject(new UnavailableSetError(code))),
+    });
+    renderRoute('/partie', services);
+
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    const ligne = await screen.findByRole('button', { name: 'Réglages de Moi' });
+    await vi.waitFor(() => {
+      expect(ligne).toHaveTextContent('Fond : Extension non proposée');
+    });
+    expect(ligne).toHaveTextContent('The List');
+    expect(ligne).not.toHaveTextContent('PLST');
+
+    const choix = await openSide(user, 'Réglages de Moi');
+    expect(within(choix).getByRole('option', { name: 'The List (non proposée)' })).toBeVisible();
+    const bloc = screen.getByRole('region', { name: 'Fond de Moi' });
+    expect(bloc).toHaveTextContent(
+      '« The List » n’est pas proposée dans Compagnon Cards : cette extension compte trop de cartes pour être chargée ici. Choisis une autre extension, ou la couleur seule.',
+    );
+    // Réessayer ne changerait rien : le bouton n'est pas proposé.
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Menu de la partie' })).not.toHaveTextContent('PLST');
+
+    // On en sort en choisissant une autre extension.
+    await user.selectOptions(choix, 'tst');
+    expect(screen.queryByRole('option', { name: /The List/ })).not.toBeInTheDocument();
   });
 
   it('garde le focus dans la galerie : à l’ouverture, et en retirant des favorites', async () => {
