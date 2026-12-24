@@ -99,6 +99,36 @@ describe('Mes cartes : toute la collection', () => {
     );
   });
 
+  it('garde, vide, l’en-tête des onglets à la place entière du bandeau, sans fond', async () => {
+    const { user } = await setup(false);
+    await screen.findByText(/Tu n'as encore saisi aucune carte/);
+    // Le titre de la page, seul titre de niveau 1 ; ni illustration ni crédit.
+    const titre = screen.getByRole('heading', { level: 1, name: 'Mes cartes' });
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([titre]);
+    const entete = titre.closest('header');
+    expect(entete).toHaveClass('bandeau--onglet');
+    expect(entete).not.toHaveClass('bandeau--court', 'bandeau--illustre');
+    expect(entete?.querySelector('.bandeau__surtitre')).toHaveTextContent('Ma collection');
+    expect(entete?.querySelector('.bandeau__credit')).toBeNull();
+    expect(entete?.querySelector('img')).toBeNull();
+    // Ni vues ni recherche tant qu'il n'y a rien à montrer.
+    expect(screen.queryByRole('group', { name: 'Affichage' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Recherche' })).toBeNull();
+    // Le bouton mène aux extensions, avec le rappel.
+    await user.click(screen.getByRole('link', { name: 'Choisir une extension' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Extensions' })).toBeVisible();
+    expect(screen.getByText(/Choisis d’abord l’extension de tes cartes/)).toBeVisible();
+  });
+
+  it('a son en-tête dès le chargement des lots', () => {
+    const services = makeServices();
+    // Les lots ne finissent pas de se lire.
+    services.collectionStore.setState({ status: 'loading', load: () => Promise.resolve() });
+    renderRoute('/mes-cartes', services);
+    expect(screen.getByRole('heading', { level: 1, name: 'Mes cartes' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement de tes cartes…');
+  });
+
   it('range les lots par extension, la dernière touchée ouverte d’abord', async () => {
     ecran(false);
     const { user } = await setup();
