@@ -128,6 +128,16 @@ Règles :
   se recoupent sur les fiches anglaises de Scryfall, où une famille est une suite de fiches de
   mêmes attributs. Le test des fiches livrées refuse une borne que les `notes` ne citent pas ;
 - une plage ne contient **que des nombres** : aucun nom de carte, aucune donnée Scryfall ;
+- une plage compare **la partie numérique en tête du numéro** : « 177† », « 12★ » ou « 342z »
+  comptent pour 177, 12 et 342 ; un numéro sans chiffre en tête (« A-12 ») n'entre dans aucune
+  plage. Comme une possibilité bornée ne lit plus la marque « dans les boosters », seuls les
+  attributs écartent encore une impression à lettre ou à signe, ou une impression d'un autre
+  produit numérotée dans la plage : avant d'écrire une plage, vérifier sur les fiches anglaises
+  qu'aucune impression de ce genre n'a son numéro dedans. Aucune dans les trois fiches livrées au
+  24 décembre 2026 ; dans le fichier groupé du 22 décembre, 27 extensions marquées ont en tout
+  1 034 cartes non marquées numérotées parmi les marquées, certaines à signe (« 177† »,
+  « 342z »). Le test du domaine fige ce comportement
+  (`src/domain/boosters/open-booster.test.ts`) ;
 - les impressions réservées à un autre produit restent hors de toute plage : elles ne sortent
   jamais, que Scryfall marque ou non l'extension « dans les boosters ». Une possibilité sans
   plage ne doit donc admettre, par ses seuls attributs, que des impressions des Play Boosters

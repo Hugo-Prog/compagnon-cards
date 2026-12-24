@@ -524,6 +524,44 @@ describe('plage de numéros : le profil fait autorité sur la marque « dans les
     );
   });
 
+  it('compare la partie numérique en tête du numéro : un signe ou une lettre n’écarte pas une carte', () => {
+    // Ce que la marque écartait, une plage ne l'écarte plus : dans la plage 11 à 14, « 12★ » et
+    // « 13a » comptent pour 12 et 13, et une impression d'un autre produit qui porte un numéro
+    // de la plage y entre aussi. C'est à qui écrit la plage de vérifier, sur les fiches
+    // anglaises, qu'aucune impression de ce genre n'a son numéro dedans (voir le README des
+    // profils). Un numéro sans chiffre en tête (« A-12 ») reste dehors.
+    const [, base2, base3] = base;
+    if (!base2 || !base3) throw new Error('extension fictive incomplète');
+    const impression = (id: string, numero: string, de: Card) =>
+      carte(id, 'rare', {
+        oracleId: de.oracleId,
+        name: de.name,
+        collectorNumber: numero,
+        borderColor: 'borderless',
+        booster: false,
+      });
+    const cartes = [
+      ...EXTENSION,
+      impression('etoile', '12★', base2),
+      impression('lettre', '13a', base3),
+      impression('dague', '15†', base3),
+      impression('autre-produit', '12', base2),
+      impression('prefixe', 'A-12', base2),
+    ];
+    const option = { weight: 1, printing: 'variant' as const, collectorNumbers: PLAGE };
+    expect(ids(option, cartes)).toEqual([
+      'autre-produit',
+      'etoile',
+      'lettre',
+      'variante11',
+      'variante12',
+      'variante13',
+      'variante14',
+    ]);
+    // Sans plage, la marque les écarte toutes, comme avant.
+    expect(ids({ weight: 1, printing: 'variant' }, cartes)).toEqual([]);
+  });
+
   it('fait sortir les variantes à leur poids, jamais une impression d’un autre produit', () => {
     const profil: BoosterProfile = {
       set: 'tst',
