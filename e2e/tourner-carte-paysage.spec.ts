@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { boite, captures } from './outils.ts';
+import { boite, captures, ORDINATEUR } from './outils.ts';
 import { EXTENSION_CURIOSITES, simulerScryfall } from './scryfall-simule.ts';
 
 /**
@@ -317,5 +317,35 @@ test('tablette et ordinateur : toutes les cartes arrivent droites, même en pays
       expect(await proportions(page), etape).toBeCloseTo(PORTRAIT, 2);
       await expect(retablir(page)).toBeDisabled();
     }
+  }
+});
+
+test.describe('fenêtre d’ordinateur basse', () => {
+  // Large et basse comme un téléphone couché, mais à la souris : une fenêtre réduite, ou un
+  // petit écran d'ordinateur très zoomé. Ce n'est pas un téléphone que l'on tourne dans sa main.
+  for (const viewport of [
+    { width: 1280, height: 480 },
+    { width: 911, height: 430 },
+  ]) {
+    test.describe(`${String(viewport.width)} × ${String(viewport.height)}`, () => {
+      test.use({ ...ORDINATEUR, viewport });
+
+      test('les cartes arrivent droites, comme sur tout ordinateur', async ({ page, context }) => {
+        await simulerScryfall(context);
+        for (const numero of [CARTE.partagee, CARTE.plan, CARTE.suite, CARTE.bataille]) {
+          const etape = `carte ${String(numero)}`;
+          await ouvrir(page, numero);
+          expect(await rotation(page), etape).toBe('none');
+          expect(await proportions(page), etape).toBeCloseTo(PORTRAIT, 2);
+          await expect(retablir(page)).toBeDisabled();
+        }
+        // Les boutons la tournent toujours, et « Rétablir » la remet droite.
+        await droite(page).click();
+        expect(await rotation(page)).toBe('90deg');
+        await retablir(page).click();
+        expect(await rotation(page)).toBe('0deg');
+        expect(await debordement(page)).toBeLessThanOrEqual(0);
+      });
+    });
   }
 });

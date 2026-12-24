@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import styles from './styles.css?raw';
-import { PHONE_LANDSCAPE, usePhoneLandscape } from './use-phone-landscape';
+import { LOW_LANDSCAPE, PHONE_LANDSCAPE, usePhoneLandscape } from './use-phone-landscape';
 
 /** Un écran qui dit ce qu'il est : téléphone tenu en paysage, ou non. */
 function Ecran() {
@@ -40,10 +40,14 @@ afterEach(() => {
 });
 
 describe('usePhoneLandscape', () => {
-  it('pose la requête de la feuille de style : un écran en paysage, et bas', () => {
-    expect(PHONE_LANDSCAPE).toBe('(orientation: landscape) and (max-height: 32rem)');
+  it('pose la requête de la feuille de style, et demande en plus un écran que l’on touche', () => {
+    expect(LOW_LANDSCAPE).toBe('(orientation: landscape) and (max-height: 32rem)');
     // La même, mot pour mot, que celle des écrans que styles.css adapte au téléphone couché.
-    expect(styles).toContain(`@media ${PHONE_LANDSCAPE} {`);
+    expect(styles).toContain(`@media ${LOW_LANDSCAPE} {`);
+    // Le doigt en plus : une fenêtre d'ordinateur basse n'est pas un téléphone couché.
+    expect(PHONE_LANDSCAPE).toBe(
+      '(orientation: landscape) and (max-height: 32rem) and (pointer: coarse)',
+    );
   });
 
   it('reconnaît un téléphone tenu en paysage, et lui seul', () => {
@@ -55,6 +59,12 @@ describe('usePhoneLandscape', () => {
 
     // Une tablette ou un ordinateur : larges, mais hauts ; un téléphone tenu droit.
     simulerRequetes(new Set(['(min-width: 48rem)', '(min-width: 64rem)']));
+    const haut = render(<Ecran />);
+    expect(screen.getByText('autre écran')).toBeInTheDocument();
+    haut.unmount();
+
+    // Une fenêtre d'ordinateur basse : large et basse, mais à la souris.
+    simulerRequetes(new Set([LOW_LANDSCAPE, '(min-width: 48rem)', '(min-width: 64rem)']));
     render(<Ecran />);
     expect(screen.getByText('autre écran')).toBeInTheDocument();
   });
