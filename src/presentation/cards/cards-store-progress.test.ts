@@ -164,6 +164,40 @@ describe('createCardsStore : premier téléchargement, au fil des pages', () => 
     ]);
   });
 
+  it('une liste complète posée entre-temps n’est jamais remplacée par les cartes d’une page', async () => {
+    const { store, fetches, de, avancement } = magasin();
+    const chargement = store.getState().load('tst');
+    await unInstant();
+    fetches[0]?.tell(EN_1, page1);
+    // L'entrée devient « prête » pendant que le téléchargement court encore (les cartes relues
+    // sur l'appareil après un téléchargement pour le hors ligne, par exemple).
+    const pretes = [en(1), en(2)];
+    store.setState((s) => ({
+      bySet: {
+        ...s.bySet,
+        tst: {
+          status: 'ready',
+          cards: pretes,
+          incomplete: false,
+          fetchedAt: maintenant,
+          source: 'cache',
+          refreshing: false,
+          errorMessage: null,
+        },
+      },
+    }));
+
+    // Une page de plus : plus de cartes que la liste prête, qui reste pourtant en place.
+    fetches[0]?.tell(EN_2, page2);
+    expect(de('tst')).toMatchObject({ status: 'ready', cards: pretes, incomplete: false });
+    // L'avancement, lui, suit toujours le téléchargement.
+    expect(avancement('tst')).toMatchObject({ state: 'running', english: { cardsReceived: 4 } });
+
+    fetches[0]?.finish(completes);
+    await chargement;
+    expect(de('tst')).toMatchObject({ status: 'ready', cards: completes, incomplete: false });
+  });
+
   it('depuis un cache valide : aucun avancement, donc aucune barre à montrer', async () => {
     const { store, fetchSetCards, de, avancement } = magasin({
       tst: {

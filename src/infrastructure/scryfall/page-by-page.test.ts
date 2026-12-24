@@ -445,6 +445,20 @@ describe('ScryfallCardCatalog, au fil des pages', () => {
       );
     });
 
+    it('une reprise menée au bout n’est pas resservie de mémoire : la demande d’après refait ses requêtes', async () => {
+      const { catalog, demandes } = catalogue({ tst }, 2, [
+        { lang: 'en', page: 3, erreur: TROP_DE_REQUETES() },
+      ]);
+      await expect(catalog.fetchSetCards('tst')).rejects.toMatchObject({ status: 429 });
+      await expect(catalog.fetchSetCards('tst')).resolves.toHaveLength(6);
+      demandes.length = 0;
+
+      // Dans le quart d'heure : le téléchargement repris est fini, il n'y a plus rien à
+      // reprendre. Le cache de l'appareil décide s'il faut redemander, pas cette mémoire.
+      await expect(catalog.fetchSetCards('tst')).resolves.toHaveLength(6);
+      expect(demandes).toEqual(['en 1', 'en 2', 'en 3', 'fr 1', 'fr 2']);
+    });
+
     it('arrêté pendant les françaises : les anglaises ne sont pas redemandées', async () => {
       const { catalog, demandes } = catalogue({ tst }, 2, [
         { lang: 'fr', page: 2, erreur: PANNE_RESEAU() },
