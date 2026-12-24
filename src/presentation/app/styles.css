@@ -12290,9 +12290,12 @@ button[aria-checked='true'] > .cadrage__picto .cadrage__picto-image {
     height: 100%;
     object-fit: contain;
   }
+}
 
-  /* La Partie : au milieu de la moitié, fondue des deux côtés dans la nuit du joueur. Les textes
-     gardent leur place, sur la scène. */
+/* La Partie : au milieu de la moitié, fondue des deux côtés dans la nuit du joueur. Les textes
+   gardent leur place, sur la scène. Un téléphone couché passe aussi 48rem de large : sa hauteur
+   l'écarte, l'illustration n'y serait qu'un timbre derrière le total. */
+@media (min-width: 48rem) and (min-height: 32.0625rem) {
   .partie__illustration--carte img {
     position: absolute;
     inset: 0 auto auto 50%;

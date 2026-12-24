@@ -409,7 +409,7 @@ test.describe('ordinateur, bande qui défile', () => {
 });
 
 test.describe('téléphone', () => {
-  test('À 412 px, rien ne change : l’illustration couvre toujours sa zone', async ({
+  test('Rien ne change sur téléphone : l’illustration couvre toujours sa zone', async ({
     page,
     context,
   }) => {
@@ -471,6 +471,14 @@ test.describe('téléphone', () => {
       100,
       'cover',
       '50% 50%',
+    ]);
+    // Couché, le téléphone garde aussi son fond de Partie, sur la scène (36rem).
+    await page.setViewportSize({ width: 844, height: 390 });
+    expect(await cadrage('.partie__illustration img', '.partie__joueur')).toEqual([
+      68,
+      100,
+      'cover',
+      '50% 30%',
     ]);
   });
 });
