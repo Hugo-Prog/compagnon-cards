@@ -98,6 +98,11 @@ const debordement = (page: Page) =>
 const defauts = (page: Page) =>
   page.evaluate(() => {
     const trouves: string[] = [];
+    // Les deux onglets, au nom entier, l'un à côté ou en dessous de l'autre.
+    for (const onglet of document.querySelectorAll('.sets__onglets button')) {
+      if (onglet.scrollWidth > onglet.clientWidth + 1)
+        trouves.push(`onglet coupé : ${onglet.textContent}`);
+    }
     for (const element of document.querySelectorAll('.ext-bloc')) {
       const code = element.getAttribute('data-code') ?? '?';
       const cadre = element.getBoundingClientRect();
@@ -266,7 +271,8 @@ test('de 320 × 568 à 2560 × 1300, en tuiles et en bandeaux : rien ne déborde
     ).toBeVisible();
     for (const { width, height, colonnes } of TAILLES) {
       await page.setViewportSize({ width, height });
-      for (const taille of ['100%', '125%']) {
+      // Le double du texte ordinaire, réglé dans le téléphone, tient aussi.
+      for (const taille of width < 640 ? ['100%', '125%', '200%'] : ['100%', '125%']) {
         await page.evaluate((t) => {
           document.documentElement.style.fontSize = t;
         }, taille);

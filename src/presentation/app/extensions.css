@@ -21,14 +21,16 @@
   margin-top: -0.375rem;
 }
 
+/* Au texte agrandi, un onglet dont le nom ne tient plus passe à la ligne : rien n'est coupé. */
 .sets__onglets {
   flex: 1;
-  min-width: 0;
+  flex-wrap: wrap;
+  min-width: min-content;
   margin: 0;
 }
 
 .sets__onglets button {
-  min-width: 0;
+  min-width: max-content;
 }
 
 .sets__etoile {
@@ -189,6 +191,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* Un bloc se range selon sa propre largeur, comptée en lettres (voir « Bloc très étroit »). */
+  container-type: inline-size;
 }
 
 /* Au clavier, le navigateur fait défiler la page jusqu'au lien ou à l'étoile qui prend le focus
@@ -767,6 +771,54 @@
   width: 62%;
   height: 0.9375rem;
   background: color-mix(in srgb, var(--texte) 18%, transparent);
+}
+
+/* --- Bloc très étroit (texte agrandi à 200 % sur un téléphone) : l'étoile et les pastilles ont
+   leur rangée, en haut, et les textes commencent dessous, sur toute la largeur. --- */
+@container (max-width: 14rem) {
+  .ext-bloc .ext-bloc__pastilles,
+  .ext-bloc--bandeau .ext-bloc__pastilles,
+  .ext-bloc--special .ext-bloc__pastilles {
+    position: static;
+    flex-wrap: wrap;
+    order: -1;
+    min-height: 3rem;
+    padding: 0.6875rem 3.25rem 0.25rem 0.75rem;
+    margin-bottom: auto;
+  }
+
+  .ext-bloc--tuile:not([data-pastilles]) .ext-bloc__texte,
+  .ext-bloc--special:not([data-pastilles]) .ext-bloc__texte {
+    padding-top: 3rem;
+  }
+
+  .ext-bloc--bandeau .ext-bloc__haut {
+    padding: 3rem 0.75rem 0.875rem;
+  }
+
+  .ext-bloc--bandeau[data-pastilles] .ext-bloc__haut {
+    padding-top: 0.25rem;
+  }
+
+  .ext-bloc--bandeau[data-pastilles] .ext-bloc__lien {
+    padding-right: 0;
+  }
+
+  .ext-bloc--special .ext-bloc__texte {
+    padding: 0.25rem 0.75rem 0.5rem;
+  }
+
+  .ext-bloc--special .ext-bloc__haut {
+    padding-left: 0;
+  }
+
+  .ext-bloc--special .ext-bloc__symbole {
+    top: 0.6875rem;
+  }
+
+  .ext-bloc--special .ext-bloc__pastilles {
+    padding-left: 3rem;
+  }
 }
 
 /* --- Très petit téléphone (320 px) : « Favorites (3) », puis la date et le compte, tiennent encore
