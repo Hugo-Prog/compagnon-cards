@@ -373,6 +373,35 @@ describe('createCardsStore : premier téléchargement, au fil des pages', () => 
       expect(de('tst')).toMatchObject({ status: 'ready', cards: completes });
     });
 
+    it('un nouvel essai reparti de la première page ne remet pas en anglais les cartes passées en français', async () => {
+      // Deux pages françaises : l'arrêt tombe après la première.
+      const FR_A = fakeProgress(fakeStage(6, 6, 3, 3), fakeStage(1, 2, 1, 2));
+      const mixtes = [fr(1), en(2), en(3), en(4), en(5), en(6)];
+      const { store, fetches, de } = magasin();
+      const premier = store.getState().load('tst');
+      await unInstant();
+      fetches[0]?.tell(EN_3, page3);
+      fetches[0]?.tell(FR_A, mixtes);
+      fetches[0]?.fail(coupure());
+      await premier;
+      expect(de('tst')?.cards).toBe(mixtes);
+
+      const second = store.getState().load('tst');
+      await unInstant();
+      // Trop tard pour reprendre : le catalogue repart de la première page, tout en anglais.
+      fetches[1]?.tell(EN_1, page1);
+      fetches[1]?.tell(EN_3, page3);
+      // Autant de cartes, mais aucune en français : la carte déjà en français le reste.
+      expect(de('tst')?.cards.map((c) => c.id)).toEqual(mixtes.map((c) => c.id));
+      // Les françaises rattrapées, puis dépassées : la liste reçue reprend la main.
+      const rattrapees = [...mixtes];
+      fetches[1]?.tell(FR_A, rattrapees);
+      expect(de('tst')?.cards).toBe(rattrapees);
+      fetches[1]?.finish(completes);
+      await second;
+      expect(de('tst')).toMatchObject({ status: 'ready', cards: completes });
+    });
+
     it('un second arrêt garde les cartes du nouvel essai', async () => {
       const { store, fetches, de } = magasin();
       const premier = store.getState().load('tst');

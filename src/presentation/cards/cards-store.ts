@@ -122,6 +122,11 @@ function errorMessageFor(error: unknown): string {
   return mustRetryLater(error) ? CARDS_BUSY_MESSAGE : CARDS_ERROR_MESSAGE;
 }
 
+/** Le nombre de cartes montrées en français. */
+function frenchCount(cards: readonly Card[]): number {
+  return cards.reduce((count, card) => count + (card.lang === 'fr' ? 1 : 0), 0);
+}
+
 /** Filtres en cours pour une extension (aucun filtre par défaut). */
 export function filtersOf(state: CardsState, setCode: string): CardFilters {
   return state.filtersBySet[setCode] ?? NO_FILTERS;
@@ -217,6 +222,10 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
             // Jamais moins de cartes qu'à l'écran : après un nouvel essai reparti de la
             // première page, celles d'avant restent jusqu'à ce qu'il les ait rattrapées.
             if (received.length === 0 || received.length < shown.cards.length) return;
+            // Ni moins de cartes en français : reparti de la première page après un arrêt
+            // pendant les françaises, le nouvel essai a d'abord toutes les cartes en anglais.
+            // Celles déjà passées en français le restent, jusqu'à ce qu'il les ait rattrapées.
+            if (frenchCount(received) < frenchCount(shown.cards)) return;
             update({ ...shown, cards: received, incomplete: true });
           },
         });
