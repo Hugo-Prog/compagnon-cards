@@ -132,8 +132,9 @@ export function readingTurn(card: OrientedCard, faceIndex = 0): QuarterTurn | un
 
 /**
  * Vrai si la face montrée d'une carte (la face avant par défaut) peut se tourner dans sa fiche :
- * une carte d'art (seule sa face avant se montre), une carte `flip`, dont la seconde moitié se
- * lit après un demi-tour, et toute face dont le sens de lecture est connu.
+ * une carte d'art (sa face avant, et son verso quand c'est une vraie face imprimée), une carte
+ * `flip`, dont la seconde moitié se lit après un demi-tour, et toute face dont le sens de
+ * lecture est connu.
  */
 export function canRotate(card: OrientedCard, faceIndex = 0): boolean {
   if (isArtCard(card) || card.layout === 'flip') return true;

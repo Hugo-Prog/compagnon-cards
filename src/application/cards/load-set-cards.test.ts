@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeCard, makeSet } from '../../test/fixtures';
 import type { CachedCards, CardStore } from '../ports/card-store';
-import { CARDS_FORMAT, createLoadSetCards } from './load-set-cards';
+import { CARDS_FORMAT, createLoadSetCards, UnavailableSetError } from './load-set-cards';
 
 const JOUR = 24 * 60 * 60 * 1000;
 const maintenant = new Date('2026-12-10T12:00:00Z');
@@ -42,6 +42,24 @@ describe('createLoadSetCards', () => {
     expect(fetchSetCards).toHaveBeenCalledWith('tst', []);
     expect(result).toMatchObject({ source: 'network', fetchedAt: maintenant });
     expect(store.entries.tst?.cards).toHaveLength(1);
+  });
+
+  it('refuse une extension que l’appli ne propose pas, sans lire le cache ni appeler le réseau', async () => {
+    const fetchSetCards = vi.fn(() => Promise.resolve([makeCard()]));
+    const store = memoryStore();
+    const read = vi.spyOn(store, 'read');
+    const listSets = vi.fn(() => Promise.resolve([makeSet({ code: 'plst' })]));
+    const onDeviceCards = vi.fn();
+    const load = createLoadSetCards({ catalog: { fetchSetCards }, store, clock, listSets });
+
+    const erreur: unknown = await load('PLST', { onDeviceCards }).catch((e: unknown) => e);
+    expect(erreur).toBeInstanceOf(UnavailableSetError);
+    expect((erreur as UnavailableSetError).setCode).toBe('plst');
+    expect(fetchSetCards).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    expect(listSets).not.toHaveBeenCalled();
+    expect(onDeviceCards).not.toHaveBeenCalled();
+    expect(store.entries).toEqual({});
   });
 
   it('sert le cache de moins de 7 jours sans appel réseau', async () => {

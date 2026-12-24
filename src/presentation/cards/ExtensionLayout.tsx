@@ -9,6 +9,7 @@ import {
   useParams,
 } from 'react-router';
 import { poolSize } from '../../domain/collection/pool';
+import { unavailableSet } from '../../domain/sets/unavailable-sets';
 import { decksPath, myCardsPath } from '../app/paths';
 import { useCollectionStore } from '../app/services';
 import { useBackTo } from '../app/use-back-to';
@@ -16,6 +17,8 @@ import { useSearchToggle } from '../app/use-search-toggle';
 import { SetBanner } from '../banner/SetBanner';
 import { collectionOfSet } from '../collection/collection-store';
 import { OfflineButton, OfflineDialog } from '../offline/OfflineDialog';
+import { unavailableSetMessage } from './cards-store';
+import { UnavailableSetNotice } from './CardsLoadError';
 import { useOpeningGallery, useSetCards } from './use-set-cards';
 
 export type PickingMode = 'favorites' | 'chosen' | null;
@@ -42,12 +45,30 @@ export function useExtensionContext(): ExtensionContext {
 }
 
 /**
+ * L'écran d'une extension, à tous ses onglets. Une extension que l'appli ne propose pas (une
+ * adresse tapée à la main, un ancien lien) n'a ni bandeau ni onglets : son nom, la raison, et
+ * un lien vers les extensions. Rien n'est chargé pour elle.
+ */
+export function ExtensionLayout() {
+  const setCode = (useParams().code ?? '').toLowerCase();
+  const unavailable = unavailableSet(setCode);
+  if (unavailable) {
+    return (
+      <section aria-labelledby="titre-extension-indisponible">
+        <h2 id="titre-extension-indisponible">{unavailable.name}</h2>
+        <UnavailableSetNotice message={unavailableSetMessage(setCode)} />
+      </section>
+    );
+  }
+  return <AvailableExtensionLayout setCode={setCode} />;
+}
+
+/**
  * Le cadre commun des onglets d'une extension : le bandeau (illustration, titre, boutons) et les
  * onglets Galerie, Mes cartes et Decks restent en place ; seul le contenu dessous change. Le fond
  * et les couleurs de l'extension ne bougent donc pas d'un onglet à l'autre.
  */
-export function ExtensionLayout() {
-  const setCode = (useParams().code ?? '').toLowerCase();
+function AvailableExtensionLayout({ setCode }: { setCode: string }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { entry, setInfo, filters } = useSetCards(setCode);

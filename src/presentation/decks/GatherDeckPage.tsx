@@ -12,6 +12,7 @@ import {
   type ColorPile,
 } from '../../domain/deck/gathering';
 import { useDecksStore, useServices } from '../app/services';
+import { CardsLoadError } from '../cards/CardsLoadError';
 import { Thumbnail } from '../cards/Thumbnail';
 import { useDeckLot, useReserve } from './use-reserve';
 import { decksPath, savedDeckPath } from '../app/paths';
@@ -46,7 +47,7 @@ export function GatherDeckPage() {
   const { decksStore } = useServices();
   const status = useDecksStore((s) => s.status);
   const deck = useDecksStore((s) => s.decks.find((d) => d.id === deckId));
-  const { cards, analyzer, ready } = useReserve(setCode, useDeckLot(deck?.poolIds));
+  const { entry, cards, analyzer, ready } = useReserve(setCode, useDeckLot(deck?.poolIds));
   const deckCards = useMemo(
     () => (deck && cards ? resolvePool(deck.cards, cards) : []),
     [deck, cards],
@@ -69,6 +70,17 @@ export function GatherDeckPage() {
       </section>
     ) : (
       <p role="status">Chargement…</p>
+    );
+  }
+  // Les cartes du deck ne se chargeront pas : le dire, avec de quoi réessayer ou revenir.
+  if (entry?.status === 'error') {
+    return (
+      <section>
+        <p>
+          <Link to={savedDeckPath(setCode, deck.id)}>← {deck.name}</Link>
+        </p>
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
+      </section>
     );
   }
   if (!ready || !basics) return <p role="status">Chargement…</p>;

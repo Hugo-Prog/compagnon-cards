@@ -717,4 +717,94 @@ describe('résumé d’un booster', () => {
     const titre = screen.getByRole('heading', { name: 'Les 6 cartes du booster' });
     expect(titre).toHaveFocus();
   });
+
+  describe('rangement de la grille dans la place libre', () => {
+    /** La place de la grille à l'écran, que jsdom ne calcule pas : elle est donnée ici. */
+    let taille = { largeur: 0, hauteur: 0 };
+    let surChangement: (() => void) | undefined;
+    const arrets = vi.fn();
+    const grille = () => {
+      const liste = document.querySelector<HTMLElement>('.resume__grille');
+      if (!liste) throw new Error('grille absente');
+      return liste;
+    };
+
+    beforeEach(() => {
+      taille = { largeur: 0, hauteur: 0 };
+      surChangement = undefined;
+      arrets.mockClear();
+      const estLaGrille = (element: Element) => element.classList.contains('resume__grille');
+      vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (
+        this: Element,
+      ) {
+        return estLaGrille(this) ? taille.largeur : 0;
+      });
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (
+        this: Element,
+      ) {
+        return estLaGrille(this) ? taille.hauteur : 0;
+      });
+      // Le bouton « autre face » : 44 px de haut, sous sa carte.
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.classList.contains('resume__autre-face') ? 44 : 0;
+      });
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(rappel: () => void) {
+            surChangement = rappel;
+          }
+          observe() {
+            // Rien à suivre : le test appelle `surChangement` lui-même.
+          }
+          disconnect() {
+            arrets();
+          }
+        },
+      );
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it('sans place mesurée, laisse la feuille de style ranger les cartes', () => {
+      resume();
+      expect(grille()).not.toHaveAttribute('data-rangement');
+      expect(grille()).not.toHaveAttribute('style');
+    });
+
+    it('range les cartes dans la place mesurée, et suit ses changements', () => {
+      // Six cartes, dont une recto verso, dans 320 × 360 : deux rangées de trois. (La liste a
+      // ici les 40 px de marge intérieure que jsdom donne à toute liste : 280 px de large.)
+      taille = { largeur: 320, hauteur: 360 };
+      const { unmount } = resume();
+      expect(grille()).toHaveAttribute('data-rangement', 'ajuste');
+      expect(grille().style.getPropertyValue('--colonnes')).toBe('3');
+      expect(grille().style.getPropertyValue('--carte-l')).toBe('93px');
+
+      // L'écran devient plus bas (téléphone qui tourne) : trois colonnes de plus.
+      taille = { largeur: 320, hauteur: 150 };
+      act(() => {
+        surChangement?.();
+      });
+      expect(grille()).toHaveAttribute('data-rangement', 'ajuste');
+      expect(grille().style.getPropertyValue('--colonnes')).toBe('6');
+      expect(grille().style.getPropertyValue('--carte-l')).toBe('46px');
+
+      // Trop bas pour des cartes qui se reconnaissent : la grille défile, les cartes restent
+      // à une largeur lisible.
+      taille = { largeur: 320, hauteur: 60 };
+      act(() => {
+        surChangement?.();
+      });
+      expect(grille()).toHaveAttribute('data-rangement', 'defile');
+      expect(grille().style.getPropertyValue('--carte-l')).toBe('46px');
+
+      unmount();
+      expect(arrets).toHaveBeenCalledOnce();
+    });
+  });
 });

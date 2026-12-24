@@ -75,8 +75,9 @@ function imagesOf(images: CardImages | undefined): OfflineImage[] {
 /**
  * Vignette et carte de toutes les cartes, faces comprises, et leurs dos, sans doublon (un
  * même dos sert à presque toutes les cartes), dans l'ordre des cartes. L'illustration seule
- * et la grande image ne sont jamais gardées, ni le verso d'une carte d'art, que l'appli ne
- * montre nulle part (`shownFaces`).
+ * et la grande image ne sont jamais gardées, ni le verso de remplacement d'une carte d'art, que
+ * l'appli ne montre nulle part (`shownFaces` ; le vrai verso imprimé de quelques-unes, lui, est
+ * gardé).
  */
 export function offlineImagesOf(cards: readonly Card[]): OfflineImage[] {
   const seen = new Set<string>();

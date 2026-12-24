@@ -49,6 +49,13 @@ Hugo : ancien développeur web (React, PHP/Symfony), aujourd'hui chef de projet,
 - Avec l'illustration seule (`art`, anciennement `art_crop`), artiste et copyright sont affichés ailleurs dans l'écran.
 - Illustration seule (décisions de Hugo, 20 décembre 2026) : l'illustration seule (`art`, anciennement `art_crop`) de **n'importe quelle carte de n'importe quelle extension, Universes Beyond compris**, peut servir de fond ou de bandeau **partout dans l'appli** (compteur de points de vie, en-têtes d'extension…), avec un dégradé sombre (`linear-gradient`) posé par-dessus pour la lisibilité. L'image elle-même n'est ni modifiée ni filtrée, et l'artiste (champ `artist`) et le copyright restent affichés dans la même vue, sur l'image ou juste à côté : ™ & © Wizards of the Coast, et pour Universes Beyond aussi celui de l'ayant droit de la licence (Marvel, CBS Studios, Square Enix…), tel qu'il est imprimé sur les cartes. Si l'ayant droit d'une carte n'est pas connu de l'appli (un Secret Lair, une licence toute nouvelle), le crédit dit « © leurs ayants droit respectifs » ; seule une carte sans artiste connu, ou sans illustration seule chez Scryfall, est montrée entière.
 - Point de vigilance : la politique des contenus de fans de Wizards ne couvre pas la propriété d'autrui (son point 3) ; Wizards peut demander le retrait d'un contenu qui l'utilise. Si une telle demande arrive, on revient à la carte entière pour Universes Beyond.
+- **Fresques reconstituées** (décision de Hugo, 24 décembre 2026) : plusieurs illustrations seules, ou plusieurs cartes entières, peuvent être posées bord à bord pour reformer l'image peinte sur plusieurs cartes, et servir de fond ou de bandeau comme une illustration seule.
+  - Chaque pièce reste telle que Scryfall la sert : ni déformée, ni filtrée, ni retouchée à la jointure (pas de fondu, pas de correction de couleur, pas de remplissage). Seul un quart de tour est permis pour une carte imprimée couchée.
+  - Seule entorse au « jamais recadrées » : le liseré blanc d'une carte d'art peut être rogné à l'affichage, en bandes droites, au plus court ; rien d'autre n'est coupé.
+  - L'assemblage se fait à l'affichage, sur l'appareil : aucune image assemblée dans le dépôt.
+  - L'artiste de chaque pièce et le copyright restent affichés dans la même vue, comme pour une illustration seule (ayant droit de la licence compris pour Universes Beyond).
+  - Une fresque de cartes entières se montre entière, sans que le cadre de l'écran masque l'artiste ou le copyright imprimés.
+  - La liste des fresques (numéros de cartes et disposition) est tenue à la main et validée par Hugo.
 
 **Interdits**
 

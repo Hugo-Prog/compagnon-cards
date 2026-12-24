@@ -604,6 +604,17 @@ a {
   rotate: calc(var(--quarts-de-tour, 0) * 90deg);
 }
 
+/* Pendant qu'elle tourne, les coins de la carte dépassent de sa place : sa diagonale est plus
+   longue que sa largeur. Sur un téléphone, ils sortaient de l'écran : la page s'élargissait le
+   temps de la rotation, et le navigateur pouvait la laisser dézoomée. Ce qui sort de l'écran
+   n'agrandit plus la page. La coupe se fait au bord de l'écran (la mise en page en occupe toute
+   la largeur), jamais dans l'écran : l'image n'est rognée ni en route ni à l'arrêt. La règle ne
+   vaut que pour la fiche d'une carte qui peut se tourner : ailleurs, un débordement de la page
+   reste un défaut qui se voit, et que les tests de largeur mesurent. */
+.layout:has(.card-details__place--tournable) {
+  overflow-x: clip;
+}
+
 /* Couchée (un quart de tour, ou trois) : le cadre prend la place de la carte couchée. La largeur
    de l'image vaut la hauteur du cadre (488 / 680 de sa largeur). */
 .card-details__cadre--couchee {
@@ -2248,6 +2259,17 @@ button.collection__toggle {
 .collection__lots > .ligne {
   background: var(--champ);
   border-radius: 0.5rem;
+}
+
+/* Le lot d'une extension que l'appli ne propose plus : il ne s'ouvre pas, sa ligne ne réagit
+   donc pas au survol. Le message qui le dit tient dans la tuile, sans marge de plus. */
+.collection__lots > .ligne:has(span.ligne__corps:hover) {
+  border-color: var(--bordure);
+  box-shadow: none;
+}
+
+.collection__non-proposee {
+  margin: 0;
 }
 
 .collection__lot-text {
@@ -6163,6 +6185,12 @@ html:has(.fond-ecran) {
   border-radius: 999px;
 }
 
+/* Dans la tuile « Scellé simulé », le badge est posé sur une surface déjà teintée de l'accent :
+   son texte prend l'or prévu pour ce fond (plus clair en thème sombre, inchangé en clair). */
+.nouveau-lot__simulation .badge-simulation {
+  color: var(--or-texte-sur-teinte);
+}
+
 /* --- Scellé simulé : écran d'ouverture, plein écran --- */
 .scelle {
   position: relative;
@@ -7161,13 +7189,23 @@ html:has(.fond-ecran) {
 /* --- La pile face cachée et la révélation, en grand ---
    L'écran prend alors exactement la hauteur de la fenêtre : la pile et la carte se mesurent à
    la place libre (unités de conteneur), ce qui demande une hauteur connue. Sur un écran
-   minuscule, l'écran garde une hauteur minimale et la page défile. */
+   minuscule, l'écran garde une hauteur minimale et la page défile.
+   Le résumé d'un booster fait de même : ses boutons restent en bas de l'écran, et sa grille
+   range les cartes dans la place qui reste, sans faire défiler la page. */
 .scelle--pret,
-.scelle--revelation {
+.scelle--revelation,
+.scelle--resume {
   box-sizing: border-box;
   height: 100vh;
   height: 100dvh;
   min-height: 20rem;
+}
+
+/* Le résumé tient dans moins de hauteur que la pile : l'en-tête, les deux boutons l'un sous
+   l'autre (téléphone couché) et la mention. Un téléphone couché dont le navigateur garde ses
+   barres n'a parfois que 250 à 300 px de haut : la page n'y défile pas non plus. */
+.scelle--resume {
+  min-height: 13rem;
 }
 
 /* --- La pile face cachée, en grand : elle est le bouton qui retourne la première carte --- */
@@ -9034,6 +9072,34 @@ html:has(.fond-ecran) {
   }
 }
 
+/* Résumé d'un booster sur un écran étroit : le badge ne passe plus sur le titre. Il garde ses
+   deux lignes à droite du titre tant qu'il y tient ; sinon (titre large d'un style d'extension)
+   il passe dessous, au centre, comme devant la pile et pendant la révélation. */
+@media (max-width: 30rem) {
+  .scelle--resume .scelle__entete {
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
+  }
+
+  .scelle--resume .scelle__progression {
+    flex: 1 1 auto;
+  }
+
+  .scelle--resume .scelle__entete .badge-simulation {
+    width: min-content;
+    margin-inline: auto;
+  }
+}
+
+/* Jusqu'à 372 px, il n'y tient jamais : il est dessous, sur une seule ligne. */
+@media (max-width: 23.25rem) {
+  .scelle--resume .scelle__entete .badge-simulation {
+    width: auto;
+    max-width: none;
+    white-space: nowrap;
+  }
+}
+
 /* --- Révélation des cartes : une à la fois, effets de rareté autour ou derrière --- */
 .scelle__passer {
   flex: none;
@@ -10230,23 +10296,27 @@ html:has(.fond-ecran) {
   background: rgb(107 114 128);
 }
 
+/* La grille prend la place qui reste entre la légende et les boutons. Le nombre de colonnes et
+   la largeur d'une carte sont calculés pour que toutes les cartes y tiennent, les plus grandes
+   possible (`--colonnes`, `--carte-l`, posés par `BoosterSummary`) ; avant la mesure, quatre
+   colonnes. Rien n'y est coupé : la lueur d'une rare déborde librement de la grille. Elle ne
+   défile que si les cartes devaient passer sous leur largeur minimale (un écran très petit) :
+   elle seule, de haut en bas, les boutons restant en vue. */
 .resume__grille {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--colonnes, 4), var(--carte-l, minmax(0, 1fr)));
   gap: 0.75rem 0.6rem;
-  align-content: start;
+  place-content: start center;
+  min-height: 0;
   padding: 0.6rem 1rem;
   margin: 0;
-  overflow: auto;
   list-style: none;
   isolation: isolate;
 }
 
-@media (min-width: 40rem) {
-  .resume__grille {
-    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-  }
+.resume__grille[data-rangement='defile'] {
+  overflow: hidden auto;
 }
 
 .resume__carte {
@@ -10341,6 +10411,85 @@ html:has(.fond-ecran) {
   background: var(--bouton-fond);
   border: none;
   box-shadow: var(--bouton-ombre);
+}
+
+/* Écran étroit : les deux boutons gardent chacun leur ligne de texte tant qu'ils tiennent côte
+   à côte (« Revoir une à une » passait sur deux lignes, et prenait de la hauteur aux cartes) ;
+   le bouton principal prend la place qui reste. S'ils n'y tiennent pas (texte agrandi dans les
+   réglages du téléphone ou du navigateur), ils passent l'un sous l'autre, sur toute la largeur ;
+   et un texte plus large que l'écran passe à la ligne dans son bouton. Rien ne sort de l'écran. */
+@media (max-width: 26rem) {
+  .resume__actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .resume__actions > button {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .resume__actions > .resume__suivant {
+    flex-grow: 999;
+  }
+}
+
+/* Écran bas : l'aide laisse sa place aux cartes. Elle reste lue par un lecteur d'écran. */
+@media (max-height: 42rem) {
+  .resume__aide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+}
+
+/* Téléphone couché : la hauteur manque, la largeur non. Les cartes prennent toute la hauteur à
+   gauche ; la légende et les deux boutons passent dans une colonne à droite, l'un sous l'autre
+   (leur texte passe à la ligne s'il est trop large pour la colonne, texte agrandi). */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .resume {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) clamp(10.5rem, 28vw, 13rem);
+    max-width: none;
+  }
+
+  .resume__grille {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    padding-right: 0.6rem;
+  }
+
+  .resume__legende {
+    grid-row: 1;
+    grid-column: 2;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.2rem;
+    min-height: 0;
+    padding: 0.3rem 1rem 0.3rem 0.4rem;
+    overflow: hidden;
+  }
+
+  .resume__actions {
+    display: grid;
+    grid-row: 2;
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.3rem 1rem 0.6rem 0.4rem;
+    border-top: none;
+  }
+
+  /* Un texte agrandi qui ne tient plus sur une ligne passe à la ligne dans son bouton. */
+  .resume__actions > button {
+    padding-inline: 0.5rem;
+    font-size: 0.9rem;
+  }
 }
 
 @keyframes rev-cascade {

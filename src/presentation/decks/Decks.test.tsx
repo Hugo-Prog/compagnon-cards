@@ -1,7 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { LoadSetCardsResult } from '../../application/cards/load-set-cards';
+import {
+  UnavailableSetError,
+  type LoadSetCardsResult,
+} from '../../application/cards/load-set-cards';
 import { createPoolUseCases } from '../../application/collection/pools';
 import { avancerHorloge } from '../../test/clock';
 import { makeCard, makeSet } from '../../test/fixtures';
@@ -591,6 +594,59 @@ describe('écrans des decks', () => {
     await setup('/extensions/tst/decks/proposition/RG', false);
     expect(await screen.findByText('Proposition introuvable', {}, attente)).toBeVisible();
     expect(screen.queryByText('Calcul des decks en cours…')).not.toBeInTheDocument();
+  });
+
+  it('dit qu’une extension n’est pas proposée à l’adresse d’une de ses propositions, sans attendre', async () => {
+    // Adresse tapée à la main : l'écran d'une proposition est hors du cadre de l'extension.
+    const cardsStore = createCardsStore(() => Promise.reject(new UnavailableSetError('plst')));
+    renderRoute('/extensions/plst/decks/proposition/p1', makeServices({ cardsStore }));
+
+    const alerte = await screen.findByRole('alert');
+    expect(alerte).toHaveTextContent(
+      '« The List » n’est pas proposée dans Compagnon Cards : cette extension compte trop de cartes pour être chargée ici.',
+    );
+    expect(
+      within(alerte).getByRole('link', { name: 'Voir les extensions proposées' }),
+    ).toBeVisible();
+    expect(screen.queryByText('Chargement…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument();
+  });
+
+  it('propose de réessayer quand les cartes d’une proposition ou d’un deck gardé ne se chargent pas', async () => {
+    let enPanne = true;
+    const charger = vi.fn(() =>
+      enPanne
+        ? Promise.reject(new Error('hors ligne'))
+        : Promise.resolve<LoadSetCardsResult>({ cards, fetchedAt: new Date(), source: 'network' }),
+    );
+    const services = makeServices({ cardsStore: createCardsStore(charger) });
+    const deck = await services.decksStore.getState().create({
+      set: 'tst',
+      name: 'Deck en panne',
+      poolIds: [],
+      cards: cards.slice(0, 23).map((card) => ({ cardId: card.id, qty: 1 })),
+    });
+    const { router } = renderRoute('/extensions/tst/decks/proposition/WU', services);
+
+    // La proposition : un message et « Réessayer », pas une attente sans fin.
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeVisible();
+    expect(screen.queryByText('Chargement…')).not.toBeInTheDocument();
+
+    // Le deck gardé : son nom, le retour à ses decks, le même message.
+    await act(() => router.navigate(`/extensions/tst/decks/${deck.id}`));
+    expect(await screen.findByRole('heading', { name: 'Deck en panne' })).toBeVisible();
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(screen.getByRole('link', { name: '← Mes decks gardés' })).toBeVisible();
+
+    // L'écran « constituer » : le retour au deck, puis les cartes dès qu'elles se chargent.
+    await act(() => router.navigate(`/extensions/tst/decks/${deck.id}/constituer`));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('link', { name: '← Deck en panne' })).toBeVisible();
+    enPanne = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('heading', { name: /Constituer/ }, attente)).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('dit quand un deck gardé n’existe pas', async () => {

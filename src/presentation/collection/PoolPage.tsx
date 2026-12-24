@@ -20,10 +20,12 @@ import { CardTile } from '../cards/CardTile';
 import { Thumbnail } from '../cards/Thumbnail';
 import { useCardsOfSets } from '../cards/use-set-cards';
 import { selectSets } from '../../domain/sets/select-sets';
+import { isUnavailableSet } from '../../domain/sets/unavailable-sets';
 import type { Pool } from '../../domain/collection/pool';
 import { formatCardCount } from '../format';
 import { POOL_GROUP_LABELS } from '../labels';
 import { CardsLoadError } from '../cards/CardsLoadError';
+import { unavailableSetMessage } from '../cards/cards-store';
 import { ScanPanel } from './ScanPanel';
 import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
 import { backState } from '../app/use-back-to';
@@ -109,12 +111,23 @@ export function PoolPage() {
             <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
           )}
 
-          {failedExtras.length > 0 && (
+          {failedExtras.some((code) => !isUnavailableSet(code)) && (
             <p role="alert" className="notice notice--error">
-              Cartes indisponibles pour {failedExtras.map((c) => c.toUpperCase()).join(', ')} :
-              vérifie ta connexion.
+              Cartes indisponibles pour{' '}
+              {failedExtras
+                .filter((code) => !isUnavailableSet(code))
+                .map((c) => c.toUpperCase())
+                .join(', ')}{' '}
+              : vérifie ta connexion.
             </p>
           )}
+          {/* Une extension ajoutée au lot avant que l'appli cesse de la proposer : aucune de ses
+              cartes n'a pu y entrer, et ce n'est pas la connexion. */}
+          {failedExtras.filter(isUnavailableSet).map((code) => (
+            <p key={code} role="status" className="notice notice--warning">
+              {unavailableSetMessage(code)} Tu peux la retirer des extensions du lot.
+            </p>
+          ))}
 
           {cards && (
             <>

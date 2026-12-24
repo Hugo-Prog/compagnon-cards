@@ -60,6 +60,24 @@ describe('offlineImagesOf', () => {
     ]);
   });
 
+  it('garde le vrai verso d’une carte d’art, qui se retourne dans sa fiche', () => {
+    // Deux faces de noms différents : le verso est une vraie face imprimée.
+    const card = makeCard({
+      layout: 'art_series',
+      images: undefined,
+      faces: [
+        { name: 'Guetteur des brumes', typeLine: 'Card', images: images('guetteur') },
+        { name: 'Guetteur', typeLine: 'Card', images: images('fiche-du-guetteur') },
+      ],
+    });
+    expect(offlineImagesOf([card]).map((i) => i.url)).toEqual([
+      'https://images.test/thumb/guetteur.webp',
+      'https://images.test/grid/guetteur.webp',
+      'https://images.test/thumb/fiche-du-guetteur.webp',
+      'https://images.test/grid/fiche-du-guetteur.webp',
+    ]);
+  });
+
   it('ignore les cartes sans image et les doublons', () => {
     const cards = [
       makeCard({ id: 'a', images: images('a') }),

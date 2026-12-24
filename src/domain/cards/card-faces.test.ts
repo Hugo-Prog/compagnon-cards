@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import type { Card, CardFace, CardImages } from './card';
-import { canFlip, cardTitle, isArtCard, readFaces, shownFaces, shownImages } from './card-faces';
+import {
+  canFlip,
+  cardTitle,
+  hasPrintedBack,
+  isArtCard,
+  readFaces,
+  shownFaces,
+  shownImages,
+} from './card-faces';
 
 const image = (nom: string): CardImages => ({
   small: `https://cards.example.test/thumb/${nom}.webp`,
@@ -50,6 +58,19 @@ const carteArt = (autres: Partial<Card> = {}): Card =>
     ...autres,
   });
 
+/**
+ * Une carte d'art fictive à vrai verso, décrite comme Scryfall décrit les dix de l'extension
+ * `aafr` : deux faces de type « Card », sans texte, de noms différents, chacune avec son image.
+ */
+const carteArtRectoVerso = (verso: Partial<CardFace> = {}): Card =>
+  carteArt({
+    name: 'Guetteur des brumes // Guetteur',
+    faces: [
+      face('Guetteur des brumes', { typeLine: 'Card', manaCost: '', oracleText: '' }),
+      face('Guetteur', { typeLine: 'Card', manaCost: '', oracleText: '', ...verso }),
+    ],
+  });
+
 describe('faces d’une carte', () => {
   it('reconnaît une carte d’art à sa seule disposition', () => {
     expect(isArtCard(carteArt())).toBe(true);
@@ -84,6 +105,40 @@ describe('faces d’une carte', () => {
       ],
     });
     expect(shownFaces(sansImage)).toEqual([]);
+  });
+
+  it('reconnaît le vrai verso d’une carte d’art à ses deux noms différents', () => {
+    expect(hasPrintedBack(carteArtRectoVerso())).toBe(true);
+    // Le verso de remplacement d'une carte d'art ordinaire reprend le nom du recto.
+    expect(hasPrintedBack(carteArt())).toBe(false);
+    // La règle ne vaut que pour les cartes d'art, et demande deux faces.
+    expect(hasPrintedBack(deuxFaces('transform'))).toBe(false);
+    expect(hasPrintedBack(carteArt({ faces: [face('Guetteur des brumes')] }))).toBe(false);
+    expect(hasPrintedBack(carteArt({ faces: undefined }))).toBe(false);
+  });
+
+  it('retourne une carte d’art à vrai verso, comme une carte recto verso', () => {
+    const carte = carteArtRectoVerso();
+    expect(shownFaces(carte).map((f) => f.name)).toEqual(['Guetteur des brumes', 'Guetteur']);
+    expect(canFlip(carte)).toBe(true);
+    expect(shownImages(carte)).toEqual([image('Guetteur des brumes'), image('Guetteur')]);
+    // Son titre reste le nom de sa face avant, et elle reste une carte d'art.
+    expect(cardTitle(carte)).toBe('Guetteur des brumes');
+    expect(isArtCard(carte)).toBe(true);
+  });
+
+  it('ne montre le vrai verso d’une carte d’art qu’avec son recto, images comprises', () => {
+    // Le verso n'a pas (encore) d'image : la face avant seule, sans bouton.
+    const sansVerso = carteArtRectoVerso({ images: undefined });
+    expect(shownFaces(sansVerso).map((f) => f.name)).toEqual(['Guetteur des brumes']);
+    expect(canFlip(sansVerso)).toBe(false);
+    // Le recto n'a pas d'image : rien, plutôt qu'un verso sous le titre du recto.
+    const sansRecto = carteArt({
+      name: 'Guetteur des brumes // Guetteur',
+      faces: [{ name: 'Guetteur des brumes', typeLine: 'Card' }, face('Guetteur')],
+    });
+    expect(shownFaces(sansRecto)).toEqual([]);
+    expect(canFlip(sansRecto)).toBe(false);
   });
 
   it.each(['transform', 'modal_dfc', 'reversible_card', 'double_faced_token'])(

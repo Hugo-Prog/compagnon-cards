@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ORDINATEUR } from './outils.ts';
 import {
   allerJusquA,
@@ -268,6 +268,18 @@ for (const [nom, format] of Object.entries({
   });
 }
 
+/**
+ * Le texte se lit à 4,5 pour 1 au moins, une fois l'écran posé. Le contraste se mesure sur une
+ * capture : prise pendant que l'écran arrive en fondu (220 ms), elle donnait de temps en temps
+ * 4,18 ou 4,47 pour un badge qui fait 5,1 à 5,8 une fois posé. On mesure donc jusqu'à ce que la
+ * valeur y soit, au lieu d'une seule fois juste après l'ouverture de l'écran.
+ */
+async function attendreLeContraste(page: Page, texte: Locator, quoi: string) {
+  await expect
+    .poll(() => contrasteDuTexte(page, texte), { message: quoi, timeout: 5000 })
+    .toBeGreaterThanOrEqual(4.5);
+}
+
 /*
  * « Simulation approximative » : la mention se lit partout où un booster est simulé, dans les
  * deux thèmes. En thème clair, l'or de la charte sur son propre voile ne fait que 2,5 pour 1 :
@@ -285,20 +297,54 @@ for (const theme of ['sombre', 'clair'] as const) {
       await expect(badge, ou).toHaveCount(1);
       await badge.scrollIntoViewIfNeeded();
       await expect(badge, ou).toBeVisible();
-      expect(await contrasteDuTexte(page, badge), `${ou} : contraste du badge`).toBeGreaterThan(
-        4.5,
-      );
+      await attendreLeContraste(page, badge, `${ou} : contraste du badge`);
     };
-    // La tuile « Scellé simulé » de « Mes cartes », en thème clair (en thème sombre, son fond
-    // teinté est un autre sujet que la couleur du badge).
+    // La tuile « Scellé simulé » de « Mes cartes » : son fond est déjà teinté de l'accent.
     await page.goto(`./#/extensions/${EXTENSION_SCELLEE.code}/mes-cartes`);
-    if (theme === 'clair') await lisible('tuile du scellé');
+    await lisible('tuile du scellé');
     // L'écran d'ouverture : devant la pile, puis pendant la révélation.
     const pile = await ouvrirJusquALaPile(page);
     await lisible('devant la pile');
     await pile.click();
     await attendreLaCartePosee(page);
     await lisible('pendant la révélation');
+  });
+}
+
+/*
+ * Le badge de la tuile « Scellé simulé » est posé sur une surface déjà teintée de l'accent. En
+ * sombre (thème de l'appli ou style d'une extension), son or est éclairci pour s'y lire ; en
+ * clair, il garde le bronze des autres badges (`--or-texte`), validé par Hugo.
+ */
+for (const [nom, apparence] of [
+  ['thème sombre de l’appli', { mode: 'sombre', ambiance: 'classique' }],
+  ['style sombre de l’extension', null],
+  ['thème clair de l’appli', { mode: 'clair', ambiance: 'classique' }],
+] as const) {
+  test(`Tuile « Scellé simulé », ${nom} : le badge se lit à 4,5 pour 1 au moins`, async ({
+    page,
+    context,
+  }) => {
+    await simulerScryfall(context);
+    await page.addInitScript((choix) => {
+      if (choix) localStorage.setItem('compagnon-cards.apparence', JSON.stringify(choix));
+    }, apparence);
+    await page.goto(`./#/extensions/${EXTENSION_SCELLEE.code}/mes-cartes`);
+    const badge = page.locator('.nouveau-lot__tuile--scelle .badge-simulation');
+    await expect(badge).toHaveText('Simulation approximative');
+    await badge.scrollIntoViewIfNeeded();
+    await attendreLeContraste(page, badge, 'contraste du badge de la tuile');
+    // La couleur du texte, comparée à celle des autres badges (`--or-texte`).
+    const couleurs = await badge.evaluate((element) => {
+      const temoin = document.createElement('span');
+      temoin.style.color = 'var(--or-texte)';
+      element.after(temoin);
+      const lues = [getComputedStyle(element).color, getComputedStyle(temoin).color];
+      temoin.remove();
+      return lues;
+    });
+    if (apparence?.mode === 'clair') expect(couleurs[0]).toBe(couleurs[1]);
+    else expect(couleurs[0]).not.toBe(couleurs[1]);
   });
 }
 

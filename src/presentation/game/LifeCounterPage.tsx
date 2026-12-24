@@ -27,6 +27,7 @@ import {
 } from '../../domain/game/card-backdrop';
 import { compareByReleaseDesc, isLimitedSet } from '../../domain/sets/select-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
+import { unavailableSet } from '../../domain/sets/unavailable-sets';
 import { FAN_CONTENT_NOTICE } from '../app/Layout';
 import { useCardsStore, useCollectionStore, useSetsStore } from '../app/services';
 import { CardSheet } from '../cards/CardSheet';
@@ -290,6 +291,14 @@ function DrawResult({ draw, onClose }: { draw: Draw; onClose: () => void }) {
 }
 
 /**
+ * Le nom d'une extension absente de la liste : celui d'une extension que l'appli ne propose pas
+ * (« The List », gardée par une partie enregistrée avant), sinon son code.
+ */
+function setLabel(code: string): string {
+  return unavailableSet(code)?.name ?? code.toUpperCase();
+}
+
+/**
  * Les extensions proposées pour un joueur : d'abord celles de tes lots, puis toutes celles qui
  * se jouent en limité, de la plus récente à la plus ancienne.
  */
@@ -308,7 +317,11 @@ function SetOptions(props: {
   return (
     <>
       {!known && props.current && (
-        <option value={props.current}>{props.current.toUpperCase()}</option>
+        <option value={props.current}>
+          {unavailableSet(props.current)
+            ? `${setLabel(props.current)} (non proposée)`
+            : setLabel(props.current)}
+        </option>
       )}
       {mine.length > 0 && (
         <optgroup label="Tes extensions">
@@ -366,6 +379,10 @@ function CardThumb({ card }: { card: Card | undefined }) {
 
 /** D'où vient le fond d'un joueur, en une ligne. */
 function modeText(side: Side, resolved: SideBackdrop, favoriteCount: number): string {
+  // Une extension que l'appli ne propose pas : réessayer ne changerait rien, on en change.
+  if (resolved.error && side.set && unavailableSet(side.set)) {
+    return `${resolved.error} Choisis une autre extension, ou la couleur seule.`;
+  }
   if (resolved.error) return resolved.error;
   const shown = resolved.backdrop && backdropKey(resolved.backdrop.card);
   if (side.chosen && shown === side.card) {
@@ -952,13 +969,15 @@ export function LifeCounterPage() {
   const sideLine = (side: Side, i: number) => {
     const r = resolved[i] ?? NO_BACKDROP;
     const image = backgrounds.imageOf(imageTargetOf(side));
-    const setName = side.set ? (r.loaded?.info.name ?? side.set.toUpperCase()) : 'Couleur seule';
+    const setName = side.set ? (r.loaded?.info.name ?? setLabel(side.set)) : 'Couleur seule';
     const fondText = image
       ? 'Ton image'
       : r.backdrop
         ? displayName(r.backdrop.card)
         : r.error
-          ? 'Cartes indisponibles'
+          ? side.set && unavailableSet(side.set)
+            ? 'Extension non proposée'
+            : 'Cartes indisponibles'
           : side.set
             ? 'Cartes en chargement…'
             : 'Couleur seule';
@@ -1127,7 +1146,8 @@ export function LifeCounterPage() {
                 </small>
               </p>
               <div className="partie__apercu-actions">
-                {r.error && (
+                {/* Pas pour une extension que l'appli ne propose pas : rien ne se chargerait. */}
+                {r.error && !unavailableSet(side.set) && (
                   <button
                     type="button"
                     className="button-secondary"
@@ -1171,11 +1191,11 @@ export function LifeCounterPage() {
 
           {target && (
             <ImportImage
-              setName={r.loaded?.info.name ?? target.code.toUpperCase()}
+              setName={r.loaded?.info.name ?? setLabel(target.code)}
               use="Fond des parties"
               hasImage={imageActive}
               onChoose={(file) => {
-                openCrop(target, r.loaded?.info.name ?? target.code.toUpperCase(), file);
+                openCrop(target, r.loaded?.info.name ?? setLabel(target.code), file);
               }}
               onReset={() => {
                 void backgrounds.reset(target);

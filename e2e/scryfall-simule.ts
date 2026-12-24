@@ -203,24 +203,27 @@ const CARTES_FR_JUMELLES = [
  * « Curiosités des Brumes » : des cartes d'art (extensions « Art Series » de Scryfall), dans
  * une extension de souvenirs que la liste des extensions ne montre qu'avec « toutes ».
  */
-export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 7 };
+export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 8 };
 
-/** Une carte d'art fictive : son illustration couchée au recto, un verso de remplacement. */
-function carteArt(numero: number, nom: string) {
+/**
+ * Une carte d'art fictive : son illustration couchée au recto, un verso de remplacement du même
+ * nom. Avec `verso`, le verso est une vraie face imprimée, d'un autre nom (une fiche, comme en
+ * ont dix cartes d'art réelles) : son image est rangée sous « fiche-… ».
+ */
+function carteArt(numero: number, nom: string, verso?: string) {
   const fichier = `couchee-cur-${String(numero)}`;
   const face = (cote: 'front' | 'back') => ({
     object: 'card_face',
-    name: nom,
+    name: cote === 'back' ? (verso ?? nom) : nom,
     mana_cost: '',
     type_line: 'Card',
     oracle_text: '',
     colors: [],
     artist: 'Artiste Fictif',
     image_uris: Object.fromEntries(
-      Object.entries(imagesWebp(fichier)).map(([cle, url]) => [
-        cle,
-        url.replace('/front/', `/${cote}/`),
-      ]),
+      Object.entries(
+        imagesWebp(cote === 'back' && verso ? `fiche-cur-${String(numero)}` : fichier),
+      ).map(([cle, url]) => [cle, url.replace('/front/', `/${cote}/`)]),
     ),
   });
   return {
@@ -229,7 +232,7 @@ function carteArt(numero: number, nom: string) {
     lang: 'en',
     set: EXTENSION_CURIOSITES.code,
     collector_number: String(numero),
-    name: `${nom} // ${nom}`,
+    name: `${nom} // ${verso ?? nom}`,
     cmc: 0,
     color_identity: [],
     type_line: 'Card // Card',
@@ -380,6 +383,8 @@ const CARTES_CURIOSITES = [
   PLAN,
   FLIP,
   SUITE,
+  // Une carte d'art à vrai verso : ses deux faces portent des noms différents.
+  carteArt(8, 'Mist Watcher', 'Watcher'),
 ];
 
 const NOMS_GRANDE = [
@@ -453,6 +458,12 @@ const fabriquer = (set: string, nombre: number) =>
  * c'est la même carte, et l'appli n'en montre qu'une, la française. Son extension bonus a elle
  * aussi un n° 177, une tout autre carte.
  */
+/**
+ * « The List », comme dans la liste des extensions de Scryfall : une extension de type
+ * « masters », montrée d'office, trop grande pour que l'appli la charge (33 pages de recherche).
+ * Le nombre de cartes est fictif.
+ */
+export const LA_LISTE = { code: 'plst', nom: 'The List', cartes: 5800 };
 export const EXTENSION_SIGNES = { code: 'sig', nom: 'Signes des Brumes', cartes: 3 };
 export const BONUS_SIGNES = { code: 'sgx', nom: 'Bonus des Signes', cartes: 1 };
 /** La carte au signe : son numéro et ses noms, et l'identifiant de chacune de ses impressions. */
@@ -518,13 +529,56 @@ const CARTES_FR_SCELLEE = fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.ca
   }),
 );
 
+/**
+ * Un terrain de base fictif pour « Contrée Scellée », qui n'en a pas d'elle-même (ses boosters
+ * simulés font 13 cartes : l'emplacement « Terrain » reste vide). Avec lui, ils en font 14,
+ * comme les vrais Play Boosters.
+ */
+const TERRAIN_SCELLE = {
+  ...carteFabriquee(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.cartes + 2),
+  name: 'Forest',
+  mana_cost: '',
+  cmc: 0,
+  colors: [],
+  color_identity: ['G'],
+  type_line: 'Basic Land — Forest',
+  oracle_text: '({T}: Add {G}.)',
+  power: undefined,
+  toughness: undefined,
+  keywords: [],
+  rarity: 'common',
+  full_art: false,
+};
+const TERRAIN_SCELLE_FR = {
+  ...TERRAIN_SCELLE,
+  id: `${EXTENSION_SCELLEE.code}-00fr-0000-0000-${String(EXTENSION_SCELLEE.cartes + 2).padStart(12, '0')}`,
+  lang: 'fr',
+  printed_name: 'Forêt',
+  booster: false,
+};
+
 /** Ce qu'un test peut demander de particulier à Scryfall simulé. */
 export interface OptionsSimulation {
+  /**
+   * « Contrée Scellée » reçoit un terrain de base : chaque booster du scellé simulé fait alors
+   * 14 cartes (13 sans lui).
+   */
+  terrain?: boolean;
+  /**
+   * Les communes recto verso de « Contrée Scellée » deviennent des cartes ordinaires, comme le
+   * sont presque toutes les cartes des extensions réelles : aucun bouton « autre face ».
+   */
+  sansRectoVerso?: boolean;
   /**
    * Les rares de « Contrée Scellée » deviennent des mythiques : chaque booster du scellé simulé
    * finit alors sur une mythique (l'extension n'en a pas d'elle-même).
    */
   mythiques?: boolean;
+  /**
+   * La liste des extensions contient aussi « The List » (code `plst`), que l'appli ne propose
+   * pas : trop de cartes pour être chargée. Ses cartes ne doivent jamais être demandées.
+   */
+  laListe?: boolean;
 }
 
 /** Recherche « (set:bbb or set:bbx) lang:en » : les cartes des extensions demandées. */
@@ -535,14 +589,39 @@ function rechercher(q: string, options: OptionsSimulation): unknown[] {
       ? { ...c, rarity: 'mythic' }
       : carte;
   };
+  // Une carte recto verso de « Contrée Scellée » réduite à sa face avant, sur une seule image.
+  const ordinaire = (carte: unknown) => {
+    const c = carte as {
+      set?: string;
+      card_faces?: { name: string; image_uris: unknown }[];
+      type_line?: string;
+    };
+    const [recto] = c.card_faces ?? [];
+    if (!options.sansRectoVerso || c.set !== EXTENSION_SCELLEE.code || !recto) return carte;
+    return {
+      ...c,
+      ...recto,
+      type_line: c.type_line?.split(' // ')[0],
+      layout: 'normal',
+      card_faces: undefined,
+      card_back_id: DOS_SIMULE,
+    };
+  };
+  const scellee = q.includes(`set:${EXTENSION_SCELLEE.code}`);
   if (q.includes('lang:fr')) {
     if (q.includes(`set:${EXTENSION.code}`)) return CARTES_FR;
     if (q.includes(`set:${EXTENSION_VERSIONS.code}`)) return CARTES_FR_JUMELLES;
     if (q.includes(`set:${EXTENSION_SIGNES.code}`)) return CARTES_FR_SIGNES.map(mythique);
-    return q.includes(`set:${EXTENSION_SCELLEE.code}`) ? CARTES_FR_SCELLEE.map(mythique) : [];
+    if (!scellee) return [];
+    return [...CARTES_FR_SCELLEE, ...(options.terrain ? [TERRAIN_SCELLE_FR] : [])]
+      .map(ordinaire)
+      .map(mythique);
   }
-  return [...q.matchAll(/set:(\w+)/g)]
-    .flatMap(([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? [])
+  return [
+    ...[...q.matchAll(/set:(\w+)/g)].flatMap(([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? []),
+    ...(scellee && options.terrain ? [TERRAIN_SCELLE] : []),
+  ]
+    .map(ordinaire)
     .map(mythique);
 }
 
@@ -591,6 +670,14 @@ function reponseApi(url: URL, options: OptionsSimulation): unknown {
           set_type: 'masterpiece',
           parent_set_code: EXTENSION_SIGNES.code,
         }),
+        ...(options.laListe
+          ? [
+              extension(LA_LISTE.code, LA_LISTE.nom, LA_LISTE.cartes, {
+                set_type: 'masters',
+                released_at: '2020-09-26',
+              }),
+            ]
+          : []),
       ]);
     case '/symbology':
       return liste(
@@ -642,6 +729,17 @@ const fausseImageRenversee = (n: number) =>
 const fausseImageCoucheeInverse = (n: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><g transform="translate(24,24)">${fausseMoitie(n * 45, `Moitié droite n° ${String(n)}`)}</g><g transform="translate(464,348) rotate(90) scale(0.7)">${fausseMoitie(n * 45 + 150, `Moitié couchée n° ${String(n)}`)}</g></svg>`;
 
+/** La fausse fiche imprimée au verso d'une carte d'art à vrai verso, en portrait. */
+const fausseFiche = (n: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><rect x="24" y="24" width="440" height="632" rx="12" fill="#e9e2cf"/><rect x="48" y="52" width="392" height="56" rx="8" fill="#7a2e22"/><text x="244" y="90" font-size="28" text-anchor="middle" fill="#fff">FICHE DE TEST n° ${String(n)}</text><g fill="#7a2e22">${[
+    160, 210, 260, 310, 360, 410,
+  ]
+    .map(
+      (y) =>
+        `<rect x="60" y="${String(y)}" width="${String(y % 100 === 60 ? 368 : 300)}" height="14" rx="4"/>`,
+    )
+    .join('')}</g></svg>`;
+
 /** Le faux verso d'une carte d'art : l'appli ne doit jamais le demander. */
 const fauxVerso = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#6b6475"/><text x="244" y="350" font-size="30" text-anchor="middle" fill="#fff">VERSO DE TEST</text></svg>`;
 
@@ -668,15 +766,17 @@ export async function simulerScryfall(
     imagesServies.push(route.request().url());
     const url = route.request().url();
     const n = Number(/(\d+)\.(?:webp|jpg)\?/.exec(url)?.[1] ?? 0);
-    const body = url.includes('/back/')
-      ? fauxVerso
-      : url.includes('/couchee-inverse-')
-        ? fausseImageCoucheeInverse(n)
-        : url.includes('/couchee-')
-          ? fausseImageCouchee(n)
-          : url.includes('/renversee-')
-            ? fausseImageRenversee(n)
-            : fausseImage(n);
+    const body = url.includes('/fiche-')
+      ? fausseFiche(n)
+      : url.includes('/back/')
+        ? fauxVerso
+        : url.includes('/couchee-inverse-')
+          ? fausseImageCoucheeInverse(n)
+          : url.includes('/couchee-')
+            ? fausseImageCouchee(n)
+            : url.includes('/renversee-')
+              ? fausseImageRenversee(n)
+              : fausseImage(n);
     return route.fulfill({ body, contentType: 'image/svg+xml', headers: CORS });
   });
   return imagesServies;

@@ -623,3 +623,70 @@ test('animation : la rotation prend le chemin court, dans le sens du bouton', as
   await expect(position(page)).toHaveText('Carte droite');
   await verifierImage(page, PORTRAIT, 'rétablie');
 });
+
+test('animation : la page ne s’élargit pas pendant que la carte tourne (téléphone debout)', async ({
+  page,
+  context,
+}) => {
+  // Constat de relecture (24 décembre 2026) : à 390 px de large, les coins de la carte en
+  // rotation sortaient de l'écran, la page passait de 390 à 500 px de large le temps de la
+  // rotation, et un téléphone la gardait parfois dézoomée.
+  await simulerScryfall(context);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  /**
+   * Appuie sur un bouton et relève, à chaque image dessinée jusqu'à la fin de la rotation, la
+   * largeur de la page et celle de l'écran. Rend les plus grandes, et dit si la rotation s'est
+   * vue (sans quoi la mesure ne prouverait rien).
+   */
+  const largeurs = (libelle: string) =>
+    page.evaluate(async (nom) => {
+      const bouton = [...document.querySelectorAll('button')].find((b) =>
+        b.textContent.includes(nom),
+      );
+      const img = document.querySelector('.card-details__image img');
+      if (!bouton || !img) return null;
+      const racine = document.documentElement;
+      let pageMax = racine.scrollWidth;
+      let ecranMax = window.innerWidth;
+      let enRoute = false;
+      bouton.click();
+      const debut = performance.now();
+      while (performance.now() - debut < 800) {
+        await new Promise((suite) => requestAnimationFrame(suite));
+        pageMax = Math.max(pageMax, racine.scrollWidth);
+        ecranMax = Math.max(ecranMax, window.innerWidth);
+        const anime = img.getAnimations().length > 0;
+        enRoute ||= anime;
+        if (performance.now() - debut > 100 && !anime) break;
+      }
+      return { pageMax, ecranMax, enRoute, defilement: window.scrollX };
+    }, libelle);
+
+  for (const numero of [CARTE.art, CARTE.suite]) {
+    await page.goto(fiche(numero));
+    await expect(image(page)).toBeVisible();
+    for (const libelle of [
+      'Tourner à droite',
+      'Tourner à droite',
+      'Rétablir',
+      'Tourner à gauche',
+      'Tourner à gauche',
+      'Tourner à gauche',
+    ]) {
+      const mesure = await largeurs(libelle);
+      const etape = `carte ${String(numero)}, « ${libelle} »`;
+      expect(mesure, etape).not.toBeNull();
+      expect(mesure?.enRoute, `${etape} : la rotation se voit`).toBe(true);
+      expect(mesure?.pageMax, `${etape} : largeur de la page`).toBeLessThanOrEqual(390);
+      expect(mesure?.ecranMax, `${etape} : largeur de l’écran`).toBe(390);
+      expect(mesure?.defilement, `${etape} : défilement de côté`).toBe(0);
+    }
+    // L'image n'est pas rognée pour autant : son cadre ne coupe rien, et elle tient dans l'écran.
+    expect((await rendu(page)).debordeCache).toBe('visible');
+    const b = await boite(image(page));
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+  }
+});

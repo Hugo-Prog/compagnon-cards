@@ -1,6 +1,7 @@
 import type { Card } from '../../domain/cards/card';
 import { bonusSetCodes } from '../../domain/sets/bonus-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
+import { isUnavailableSet } from '../../domain/sets/unavailable-sets';
 import type { CardCatalog } from '../ports/card-catalog';
 import type { CardStore } from '../ports/card-store';
 import type { Clock } from '../ports/clock';
@@ -65,6 +66,20 @@ class EmptySetError extends Error {
   constructor(setCode: string) {
     super(`Aucune carte reçue pour l'extension « ${setCode} », qui en a sur l'appareil`);
     this.name = 'EmptySetError';
+  }
+}
+
+/**
+ * L'extension demandée est de celles que l'appli ne propose pas (`isUnavailableSet`) : rien
+ * n'est lu ni demandé pour elle. L'écran en fait un message clair, pas une erreur de réseau.
+ */
+export class UnavailableSetError extends Error {
+  readonly setCode: string;
+
+  constructor(setCode: string) {
+    super(`L'extension « ${setCode} » n'est pas proposée par l'appli`);
+    this.name = 'UnavailableSetError';
+    this.setCode = setCode;
   }
 }
 
@@ -144,6 +159,8 @@ export function createLoadSetCards({
 
   return async (setCode, { onDeviceCards } = {}) => {
     const code = setCode.toLowerCase();
+    // Une extension non proposée (adresse tapée à la main, ancien lien) : ni cache ni réseau.
+    if (isUnavailableSet(code)) throw new UnavailableSetError(code);
     // Le cache est lu en premier, et ses cartes remises aussitôt : à jour ou non, elles peuvent
     // être montrées sans attendre la liste des extensions (elle-même en cache d'abord : passé
     // 7 jours, elle attend le réseau) ni le téléchargement. Un cache sans aucune carte n'a rien
