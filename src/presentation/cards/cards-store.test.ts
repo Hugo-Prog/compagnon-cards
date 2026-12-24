@@ -141,6 +141,7 @@ describe('createCardsStore', () => {
 
       expect(store.getState().bySet.tst).toMatchObject({
         status: 'ready',
+        incomplete: false,
         cards: [{ id: 'ancienne' }],
       });
     });
@@ -240,6 +241,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     expect(fetchSetCards).toHaveBeenCalledTimes(1);
     expect(tst()).toEqual({
       status: 'ready',
+      incomplete: false,
       cards: [ancienne],
       fetchedAt: hier,
       source: 'cache',
@@ -251,6 +253,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     await chargement;
     expect(tst()).toEqual({
       status: 'ready',
+      incomplete: false,
       cards: [fraiche],
       fetchedAt: maintenant,
       source: 'network',
@@ -262,9 +265,13 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
   it('ne repasse jamais par « chargement » une fois les cartes montrées', async () => {
     const { store, reseau } = magasin({ cards: [ancienne], fetchedAt: hier, format: 5 });
     const etats: string[] = [];
-    store.subscribe((state) => {
+    // Un état par changement de l'entrée, comme le voit un écran abonné à cette extension
+    // (l'avancement du téléchargement est noté à part, dans `downloads`).
+    store.subscribe((state, before) => {
       const entry = state.bySet.tst;
-      if (entry) etats.push(`${entry.status}${entry.refreshing ? ' (renouvellement)' : ''}`);
+      if (entry && entry !== before.bySet.tst) {
+        etats.push(`${entry.status}${entry.refreshing ? ' (renouvellement)' : ''}`);
+      }
     });
     const chargement = store.getState().load('tst');
     await unInstant();
@@ -284,6 +291,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     await chargement;
     expect(tst()).toEqual({
       status: 'ready',
+      incomplete: false,
       cards: [ancienne],
       // La vraie date du cache, pour « cartes en cache du … ».
       fetchedAt: hier,
@@ -339,6 +347,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     expect(listes.size).toBe(1);
     expect(store.getState().bySet.tst).toEqual({
       status: 'ready',
+      incomplete: false,
       cards: [ancienne],
       fetchedAt: hier,
       source: 'cache',
@@ -380,6 +389,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     expect(fetchAll).toHaveBeenCalledTimes(1);
     expect(tst()).toEqual({
       status: 'ready',
+      incomplete: false,
       cards: [ancienne],
       fetchedAt: hier,
       source: 'cache',
@@ -392,6 +402,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     await chargement;
     expect(tst()).toEqual({
       status: 'ready',
+      incomplete: false,
       cards: [ancienne],
       fetchedAt: hier,
       source: 'cache',
@@ -428,6 +439,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     await premier;
     expect(sansCache.tst()).toMatchObject({
       status: 'ready',
+      incomplete: false,
       cards: [],
       source: 'network',
       errorMessage: null,
@@ -441,6 +453,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     await second;
     expect(avecCache.tst()).toEqual({
       status: 'ready',
+      incomplete: false,
       cards: [ancienne],
       fetchedAt: hier,
       source: 'stale-cache',
@@ -473,6 +486,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     await second;
     expect(avecCache.tst()).toMatchObject({
       status: 'ready',
+      incomplete: false,
       cards: [ancienne],
       source: 'stale-cache',
       errorMessage: null,
@@ -493,6 +507,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
     await chargement;
     expect(store.getState().bySet.tst).toEqual({
       status: 'ready',
+      incomplete: false,
       cards: [ancienne],
       fetchedAt: hier,
       source: 'stale-cache',
@@ -539,9 +554,11 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
         format: 6,
       });
       const etats: string[] = [];
-      store.subscribe((state) => {
+      store.subscribe((state, before) => {
         const entry = state.bySet.tst;
-        if (entry) etats.push(`${entry.status} ${String(entry.cards.length)}`);
+        if (entry && entry !== before.bySet.tst) {
+          etats.push(`${entry.status} ${String(entry.cards.length)}`);
+        }
       });
       const chargement = store.getState().load('tst');
       await unInstant();
@@ -552,6 +569,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
 
       expect(tst()).toEqual({
         status: 'ready',
+        incomplete: false,
         cards: [jpeg],
         fetchedAt: hier,
         source: 'stale-cache',
@@ -577,6 +595,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
 
       expect(store.getState().bySet.tst).toEqual({
         status: 'ready',
+        incomplete: false,
         cards: [jpeg],
         fetchedAt: hier,
         source: 'stale-cache',
@@ -614,6 +633,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
 
       expect(store.getState().bySet.tst).toEqual({
         status: 'ready',
+        incomplete: false,
         cards: [fraiche],
         fetchedAt: maintenant,
         source: 'cache',
@@ -645,6 +665,7 @@ describe('createCardsStore : cartes montrées tout de suite, renouvelées en arr
       // Ni erreur, ni retour aux cartes d'avant, ni fausse origine « faute de réseau ».
       expect(store.getState().bySet.tst).toEqual({
         status: 'ready',
+        incomplete: false,
         cards: [fraiche],
         fetchedAt: maintenant,
         source: 'cache',

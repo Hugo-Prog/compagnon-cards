@@ -75,6 +75,11 @@ export function createAppServices(): AppServices {
     clock,
     // Pour charger avec une extension ses cartes bonus (« Marvel Universe » pour Spider-Man…).
     listSets: async () => (await loadSets()).sets,
+    // Tout téléchargement de cartes, quel que soit l'écran qui le lance (galerie, scellé
+    // simulé, « Garder hors ligne »…), dit où il en est au même endroit : une seule barre.
+    onDownloadProgress: (setCode, progress) => {
+      cardsStore.getState().noteDownload(setCode, progress);
+    },
   });
   const loadSymbols = createLoadSymbols({
     catalog: new ScryfallSymbolCatalog(scryfall),
