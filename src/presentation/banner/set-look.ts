@@ -5,7 +5,7 @@ import {
   cardCopyright,
   isUniversesBeyondSet,
 } from '../../domain/game/card-backdrop';
-import { bannerCards } from '../../domain/sets/banner';
+import { bannerCards, representativeCards, type BannerChoice } from '../../domain/sets/banner';
 import {
   defaultStyle,
   styleOf,
@@ -14,7 +14,12 @@ import {
 } from '../../domain/sets/set-style';
 import { useServices } from '../app/services';
 import { useFavorites, type BackdropFavorites } from '../backdrop/backdrop-favorites';
-import { defaultBannerPrefs, loadBannerPrefs, type AllBannerPrefs } from './banner-prefs';
+import {
+  defaultBannerPrefs,
+  loadBannerPrefs,
+  type AllBannerPrefs,
+  type BannerPrefs,
+} from './banner-prefs';
 import { keywordsOfSet, useKeywordEdits, type AllKeywordEdits } from './keyword-edits';
 import { FONT_FAMILIES, loadStyleFont } from './style-fonts';
 
@@ -71,30 +76,33 @@ function seedOf(code: string): number {
   return hash / 997;
 }
 
-/** L'allure d'une extension : fonction pure, testée sans écran. */
-export function setLook(
-  input: SetLookInput,
-  context: {
-    sheet: SetStyleSheet | undefined;
-    prefs: AllBannerPrefs;
-    favorites: BackdropFavorites;
-    /** Les mots-clés ajoutés ou retirés dans les Réglages, par extension. */
-    keywordEdits: AllKeywordEdits;
-  },
-): SetLook {
-  const { code, name, cards } = input;
-  const prefs = context.prefs[code] ?? defaultBannerPrefs(seedOf(code));
-  const style =
-    styleOf(context.sheet, prefs.style) ?? defaultStyle((cards ?? []).map((c) => c.colors));
-  const themed = context.sheet !== undefined;
-  if (!cards || cards.length === 0) return { code, style, themed, shown: undefined, strip: [] };
+/** Ce que la personne a réglé et qui compte dans le choix d'une illustration. */
+export interface SetLookContext {
+  sheet: SetStyleSheet | undefined;
+  prefs: AllBannerPrefs;
+  favorites: BackdropFavorites;
+  /** Les mots-clés ajoutés ou retirés dans les Réglages, par extension. */
+  keywordEdits: AllKeywordEdits;
+}
+
+/** Les réglages du bandeau d'une extension, avec une graine stable s'ils n'ont jamais changé. */
+const prefsOf = (prefs: AllBannerPrefs, code: string): BannerPrefs =>
+  prefs[code] ?? defaultBannerPrefs(seedOf(code));
+
+/** De quoi choisir une illustration parmi les cartes d'une extension, et la créditer. */
+function illustrationTools(
+  code: string,
+  name: string,
+  cards: readonly Card[],
+  context: SetLookContext,
+) {
   // Les mots-clés effectifs de l'extension (ceux de sa fiche et de ses noms récurrents, plus ou
   // moins ceux que la personne a ajoutés ou retirés dans les Réglages).
   const keywords = keywordsOfSet(context.keywordEdits, context.sheet, name, cards, code);
   const options = {
     favorites: context.favorites[code],
     representatives: context.sheet?.representatives,
-    chosen: prefs.card,
+    chosen: prefsOf(context.prefs, code).card,
     keywords,
   };
   const universesBeyond = isUniversesBeyondSet(cards, { code, name });
@@ -110,6 +118,60 @@ export function setLook(
       copyright: cardCopyright(card, { code, name }, universesBeyond),
     };
   };
+  return { keywords, options, illustrated };
+}
+
+/**
+ * L'illustration du bloc d'une extension dans l'écran Extensions, toujours la même d'une visite
+ * à l'autre (maquette v20, planche « Les trois états », et décision de Hugo du 24 décembre 2026) :
+ * la carte choisie pour son bandeau ; sinon la première de ses cartes étoilées, s'il y en a ; sinon le
+ * choix automatique du bandeau, une carte marquante. « Mon image » reste réservée au bandeau.
+ *
+ * Une carte sans illustration seule (ni artiste connu) est passée : le bloc prend la suivante de
+ * la même source, puis n'importe quelle autre de l'extension. Rien, si aucune n'en a.
+ */
+export function blockIllustration(
+  { code, name, cards }: SetLookInput,
+  context: SetLookContext,
+): ShownIllustration | undefined {
+  if (!cards || cards.length === 0) return undefined;
+  const { source, seed } = prefsOf(context.prefs, code);
+  const { options, illustrated } = illustrationTools(code, name, cards, context);
+  const firstIllustrated = (pool: readonly Card[]) => {
+    for (const card of pool) {
+      const shown = illustrated(card);
+      if (shown) return shown;
+    }
+    return undefined;
+  };
+  // Le choix de la personne : la carte du bandeau, puis ses étoiles dans l'ordre où elle les a mises.
+  const own = [
+    ...(source === 'chosen' && options.chosen ? [options.chosen] : []),
+    ...(options.favorites ?? []),
+  ];
+  const automatic = (choice: BannerChoice) =>
+    firstIllustrated(
+      bannerCards(cards, code, choice, { ...options, favorites: undefined, chosen: undefined })
+        .cards,
+    );
+  return (
+    firstIllustrated(representativeCards(cards, own)) ??
+    // Sans étoile, « favorites » donne les cartes de la fiche, puis les marquantes, puis les terrains.
+    automatic({ source: 'favorites', seed, display: 'one' }) ??
+    automatic({ source: 'favorites', seed, display: 'scroll' }) ??
+    automatic({ source: 'all', seed, display: 'scroll' })
+  );
+}
+
+/** L'allure d'une extension : fonction pure, testée sans écran. */
+export function setLook(input: SetLookInput, context: SetLookContext): SetLook {
+  const { code, name, cards } = input;
+  const prefs = prefsOf(context.prefs, code);
+  const style =
+    styleOf(context.sheet, prefs.style) ?? defaultStyle((cards ?? []).map((c) => c.colors));
+  const themed = context.sheet !== undefined;
+  if (!cards || cards.length === 0) return { code, style, themed, shown: undefined, strip: [] };
+  const { keywords, options, illustrated } = illustrationTools(code, name, cards, context);
   const first = bannerCards(cards, code, { ...prefs, display: 'one' }, options).cards[0];
   // Une carte sans artiste connu n'a pas d'illustration seule : l'extension garde sa couleur.
   const shown = first && illustrated(first);

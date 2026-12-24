@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import type { SetStyleSheet } from '../../domain/sets/set-style';
 import { mosaicCopyright } from './TabHeader';
-import { bannerVariables, gatheredStrip, setLook, STRIP_SIZE } from './set-look';
+import { bannerVariables, blockIllustration, gatheredStrip, setLook, STRIP_SIZE } from './set-look';
 import { defaultBannerPrefs } from './banner-prefs';
 
 const fiche: SetStyleSheet = {
@@ -256,3 +256,66 @@ describe('crédit du bandeau des écrans réunis', () => {
 function defaultStyleMissing(): never {
   throw new Error('fiche sans style');
 }
+
+describe('illustration du bloc d’une extension, dans l’écran Extensions', () => {
+  const cards = [
+    ...rares('zzz', 8),
+    makeCard({ id: 'commune', set: 'zzz', collectorNumber: '90', artist: 'Peintre Commun' }),
+    makeCard({
+      id: 'sans-art',
+      set: 'zzz',
+      collectorNumber: '91',
+      illustrationId: 'x',
+      images: {
+        small: 'https://cards.example.test/s.webp',
+        normal: 'https://cards.example.test/n.webp',
+      },
+    }),
+  ];
+  const input = { code: 'zzz', name: 'Zone Z', cards };
+  const rien = { sheet: undefined, prefs: {}, favorites: {}, keywordEdits: {} };
+  const regle = (
+    source: 'chosen' | 'emblematic' | 'lands' | 'image',
+    card: string | null = null,
+  ) => ({
+    zzz: { ...defaultBannerPrefs(0.3), source, card },
+  });
+
+  it('prend une carte marquante tant qu’aucune n’est étoilée, toujours la même', () => {
+    const premiere = blockIllustration(input, rien);
+    expect(premiere?.card.rarity).toBe('rare');
+    expect(premiere).toMatchObject({ copyright: '™ & © Wizards of the Coast' });
+    expect(blockIllustration(input, rien)?.card.id).toBe(premiere?.card.id);
+  });
+
+  it('passe aux étoiles dès qu’il y en a une pour cette extension, la première étoilée d’abord', () => {
+    const favorites = { zzz: ['zzz/90', 'zzz/2'], autre: ['autre/1'] };
+    expect(blockIllustration(input, { ...rien, favorites })?.card.id).toBe('commune');
+    // Même si le bandeau de l'extension est réglé sur ses cartes marquantes ou ses terrains.
+    for (const prefs of [regle('emblematic'), regle('lands'), regle('image')]) {
+      expect(blockIllustration(input, { ...rien, prefs, favorites })?.card.id).toBe('commune');
+    }
+    // Les étoiles d'une autre extension ne comptent pas.
+    const ailleurs = { autre: ['autre/1'] };
+    expect(blockIllustration(input, { ...rien, favorites: ailleurs })?.card.rarity).toBe('rare');
+  });
+
+  it('donne la carte choisie pour le bandeau avant les étoiles', () => {
+    const favorites = { zzz: ['zzz/2'] };
+    const choisie = { ...rien, prefs: regle('chosen', 'zzz/90'), favorites };
+    expect(blockIllustration(input, choisie)?.card.id).toBe('commune');
+    // La carte choisie a disparu : les étoiles.
+    const perdue = { ...rien, prefs: regle('chosen', 'zzz/999'), favorites };
+    expect(blockIllustration(input, perdue)?.card.id).toBe('zzz-1');
+  });
+
+  it('passe une carte sans illustration seule, et ne rend rien si aucune n’en a', () => {
+    const favorites = { zzz: ['zzz/91', 'zzz/3'] };
+    expect(blockIllustration(input, { ...rien, favorites })?.card.id).toBe('zzz-2');
+    const seule = { ...rien, favorites: { zzz: ['zzz/91'] } };
+    expect(blockIllustration(input, seule)?.card.rarity).toBe('rare');
+    const sansArt = { ...input, cards: cards.slice(-1) };
+    expect(blockIllustration(sansArt, rien)).toBeUndefined();
+    expect(blockIllustration({ ...input, cards: [] }, rien)).toBeUndefined();
+  });
+});
