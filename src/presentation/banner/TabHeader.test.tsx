@@ -335,7 +335,11 @@ describe('en-tête des onglets (feuille de style)', () => {
     );
     // Aucune règle ne touche aux illustrations ni à leur voile : ni filtre, ni transparence.
     for (const r of rules) {
-      expect(r.body).not.toMatch(/filter|opacity|object-fit|mask/);
+      // Seul le dégradé de la petite ligne du téléphone s'arrête en fondu, avant la loupe.
+      const ligne = r.selector.endsWith('.layout__side::before');
+      expect(r.body).not.toMatch(
+        ligne ? /filter|opacity|object-fit/ : /filter|opacity|object-fit|mask/,
+      );
       expect(r.selector).not.toMatch(/bandeau__(piste|image)/);
     }
   });
