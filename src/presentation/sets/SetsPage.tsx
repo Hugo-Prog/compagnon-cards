@@ -1,11 +1,22 @@
-import { useEffect, useId, useMemo } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
+import { useSearchParams } from 'react-router';
 import { selectSets } from '../../domain/sets/select-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
-import { formatCardCount, formatReleaseDate, formatShortDate } from '../format';
-import { Link, useSearchParams } from 'react-router';
-import { useCollectionStore, useSetsStore } from '../app/services';
+import { useAppearance } from '../app/appearance';
+import { useCollectionStore, useDecksStore, useServices, useSetsStore } from '../app/services';
+import { useFlatView } from '../app/use-flat-view';
+import { onSearchEscape, useSearchToggle } from '../app/use-search-toggle';
+import { useStuck } from '../app/use-stuck';
+import { useWideScreen } from '../app/use-wide-screen';
+import { useFavorites } from '../backdrop/backdrop-favorites';
+import { loadBannerPrefs } from '../banner/banner-prefs';
+import { useKeywordEdits } from '../banner/keyword-edits';
 import { TabHeader, tabTitleId } from '../banner/TabHeader';
 import { cardCountBySet } from '../collection/collection-store';
+import { formatShortDate } from '../format';
+import { toggleFavoriteSet, useFavoriteSets } from './favorite-sets';
+import { SetBlock } from './SetBlock';
+import { useStyleFonts } from './use-style-fonts';
 
 /**
  * Arrivée depuis l'onglet « Mes cartes » ou « Decks » sans extension en cours
@@ -28,7 +39,16 @@ function purposeOf(value: string | null): Purpose | undefined {
   return value === 'cartes' || value === 'decks' ? value : undefined;
 }
 
-/** Écran « Extensions » : liste triée par date, recherche et filtre. */
+const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
+
+/** Blocs gris affichés pendant le chargement : de quoi remplir l'écran, à la taille des vrais. */
+const SKELETONS = [0, 1, 2, 3, 4, 5];
+
+/**
+ * Écran « Extensions » (maquette v20, planches E, F et G) : les extensions en tuiles ou en
+ * bandeaux illustrés, de la plus récente à la plus ancienne, avec leurs favorites dans un onglet
+ * à part, une recherche et la case des produits spéciaux.
+ */
 export function SetsPage() {
   const status = useSetsStore((s) => s.status);
   const sets = useSetsStore((s) => s.sets);
@@ -37,9 +57,16 @@ export function SetsPage() {
   const load = useSetsStore((s) => s.load);
   const setQuery = useSetsStore((s) => s.setQuery);
   const setShowAll = useSetsStore((s) => s.setShowAll);
-  const searchId = useId();
+  const { setsDisplay } = useAppearance();
   const [params] = useSearchParams();
   const purpose = purposeOf(params.get('pour'));
+  const [favoritesOnly, setFavoritesOnly] = useFlatView('favorites');
+  const favorites = useFavoriteSets();
+  // Les étoiles retirées depuis qu'on est dans « Favorites » : ces extensions y restent affichées
+  // jusqu'au prochain changement d'onglet, pour qu'un doigt trop rapide ne perde rien.
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [announcement, setAnnouncement] = useState('');
+  const allTab = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (status === 'idle') {
@@ -47,7 +74,63 @@ export function SetsPage() {
     }
   }, [status, load]);
 
-  const visibles = useMemo(() => selectSets(sets, { query, showAll }), [sets, query, showAll]);
+  const starred = useMemo(() => new Set(favorites), [favorites]);
+  // Les favorites que la liste connaît : une extension que l'appli ne propose plus n'y est pas.
+  const favoriteCount = useMemo(
+    () => sets.filter((set) => starred.has(set.code)).length,
+    [sets, starred],
+  );
+  const everywhere = useMemo(() => selectSets(sets, { query, showAll }), [sets, query, showAll]);
+  const visible = useMemo(
+    () =>
+      favoritesOnly
+        ? // Une favorite reste dans son onglet même si la case des produits spéciaux est décochée.
+          selectSets(sets, { query, showAll: true }).filter(
+            (set) => starred.has(set.code) || removed.has(set.code),
+          )
+        : everywhere,
+    [favoritesOnly, sets, query, everywhere, starred, removed],
+  );
+
+  const showFavorites = (next: boolean) => {
+    setRemoved(new Set());
+    setAnnouncement('');
+    setFavoritesOnly(next);
+  };
+  /** Revient à « Toutes » depuis un bouton qui va disparaître : le focus passe à l'onglet ouvert. */
+  const backToAll = () => {
+    showFavorites(false);
+    allTab.current?.focus();
+  };
+
+  const toggleFavorite = useCallback(
+    (set: SetInfo) => {
+      const leaving = starred.has(set.code);
+      toggleFavoriteSet(set.code);
+      if (!favoritesOnly) return;
+      setRemoved((before) => {
+        const after = new Set(before);
+        if (leaving) after.add(set.code);
+        else after.delete(set.code);
+        return after;
+      });
+      setAnnouncement(
+        leaving
+          ? `« ${set.name} » n’est plus une favorite. Elle reste affichée jusqu’à ce que tu changes d’onglet.`
+          : `« ${set.name} » est de nouveau une favorite.`,
+      );
+    },
+    [favoritesOnly, starred],
+  );
+
+  const wanted = query.trim();
+  const shownFavorites = visible.filter((set) => starred.has(set.code)).length;
+  const what = favoritesOnly ? 'favorite' : 'extension';
+  const count = favoritesOnly ? shownFavorites : visible.length;
+  const countLabel =
+    count === 0
+      ? `Aucune ${what}`
+      : `${plural(count, what)}${wanted === '' ? '' : ` pour « ${wanted} »`}`;
 
   return (
     <section className="sets" aria-labelledby={tabTitleId('extensions')}>
@@ -58,48 +141,273 @@ export function SetsPage() {
         </p>
       )}
 
-      <div className="sets__filters">
-        <label htmlFor={searchId}>Rechercher une extension</label>
-        <input
-          id={searchId}
-          type="search"
-          value={query}
-          placeholder="Nom ou code"
-          onChange={(e) => {
-            setQuery(e.target.value);
-          }}
-        />
-        <label className="sets__toggle">
-          <input
-            type="checkbox"
-            checked={showAll}
-            onChange={(e) => {
-              setShowAll(e.target.checked);
-            }}
-          />
-          Afficher toutes les extensions (numériques, jetons, produits spéciaux…)
-        </label>
-      </div>
-
       <SetsStatus />
+
+      {status !== 'error' && (
+        <SetsBar
+          favoritesOnly={favoritesOnly}
+          favoriteCount={status === 'ready' ? favoriteCount : null}
+          onShowFavorites={showFavorites}
+          query={query}
+          onQuery={setQuery}
+          allTab={allTab}
+        />
+      )}
+
+      {(status === 'idle' || status === 'loading') && (
+        <ul className={`sets__liste sets__liste--${setsDisplay}`} aria-hidden="true">
+          {SKELETONS.map((i) => (
+            <li key={i} className="ext-ligne">
+              <div
+                className={`ext-bloc ext-bloc--attente ext-bloc--${
+                  setsDisplay === 'bandeaux' ? 'bandeau' : 'tuile'
+                }`}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
 
       {status === 'ready' && (
         <>
-          <p className="sets__count" aria-live="polite">
-            {visibles.length} extension{visibles.length > 1 ? 's' : ''}
+          <div className="sets__ligne">
+            <p className="sets__count" aria-live="polite">
+              {countLabel}
+            </p>
+            {/* Dans « Favorites », la case ne servirait à rien : on y voit tout ce qu'on a étoilé. */}
+            {!favoritesOnly && (
+              <label className="sets__toggle">
+                <input
+                  type="checkbox"
+                  checked={showAll}
+                  onChange={(e) => {
+                    setShowAll(e.target.checked);
+                  }}
+                />
+                <span>Afficher toutes les extensions (numériques, jetons, produits spéciaux…)</span>
+              </label>
+            )}
+          </div>
+          <p className="visually-hidden" aria-live="polite">
+            {announcement}
           </p>
-          {visibles.length === 0 ? (
-            <p>Aucune extension ne correspond à « {query} ».</p>
-          ) : (
-            <ul className="sets__list">
-              {visibles.map((set) => (
-                <SetItem key={set.code} set={set} purpose={purpose} />
-              ))}
-            </ul>
+
+          {visible.length > 0 && (
+            <SetsList
+              sets={visible}
+              favorites={starred}
+              removed={favoritesOnly ? removed : undefined}
+              onToggleFavorite={toggleFavorite}
+              purpose={purpose}
+            />
+          )}
+          {visible.length === 0 && !favoritesOnly && (
+            <p className="sets__vide">Aucune extension ne correspond à « {wanted} ».</p>
+          )}
+          {visible.length === 0 && favoritesOnly && wanted !== '' && favoriteCount > 0 && (
+            <div className="sets__vide">
+              <p>Aucune de tes favorites ne correspond à « {wanted} ».</p>
+              {everywhere.length > 0 && (
+                <button type="button" onClick={backToAll}>
+                  Chercher dans toutes les extensions ({everywhere.length})
+                </button>
+              )}
+            </div>
+          )}
+          {visible.length === 0 && favoritesOnly && (wanted === '' || favoriteCount === 0) && (
+            <div className="sets__vide">
+              <p>
+                Aucune extension favorite pour l’instant. Touche l’étoile d’une extension pour la
+                retrouver ici.
+              </p>
+              <button type="button" onClick={backToAll}>
+                Voir toutes les extensions
+              </button>
+            </div>
           )}
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * La rangée « Toutes », « Favorites (n) » et la recherche : une loupe qui déplie son champ sur
+ * téléphone, un champ toujours à l'écran sur ordinateur. Elle reste en haut quand la liste défile.
+ */
+function SetsBar({
+  favoritesOnly,
+  favoriteCount,
+  onShowFavorites,
+  query,
+  onQuery,
+  allTab,
+}: {
+  favoritesOnly: boolean;
+  /** Le nombre de favorites, ou null tant que la liste n'est pas là. */
+  favoriteCount: number | null;
+  onShowFavorites: (favorites: boolean) => void;
+  query: string;
+  onQuery: (query: string) => void;
+  allTab: RefObject<HTMLButtonElement | null>;
+}) {
+  const wide = useWideScreen();
+  const searchId = useId();
+  const {
+    open: searchOpen,
+    button: searchButton,
+    field: searchField,
+    toggle: toggleSearch,
+    close: closeSearch,
+  } = useSearchToggle(query !== '');
+  const bar = useStuck();
+  const loupe = (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-4-4" />
+    </svg>
+  );
+  return (
+    <div ref={bar} className="sets__barre">
+      <div className="extension-onglets sets__onglets" role="group" aria-label="Affichage">
+        <button
+          ref={allTab}
+          type="button"
+          aria-pressed={!favoritesOnly}
+          onClick={() => {
+            if (favoritesOnly) onShowFavorites(false);
+          }}
+        >
+          Toutes
+        </button>
+        <button
+          type="button"
+          aria-pressed={favoritesOnly}
+          onClick={() => {
+            if (!favoritesOnly) onShowFavorites(true);
+          }}
+        >
+          <span>
+            <span aria-hidden="true" className="sets__etoile">
+              ★
+            </span>{' '}
+            Favorites
+            {favoriteCount !== null && favoriteCount > 0 ? ` (${String(favoriteCount)})` : ''}
+          </span>
+        </button>
+      </div>
+      {!wide && (
+        <button
+          ref={searchButton}
+          type="button"
+          className="sets__loupe"
+          aria-label="Recherche"
+          aria-expanded={searchOpen}
+          onClick={toggleSearch}
+        >
+          {loupe}
+        </button>
+      )}
+      {(wide || searchOpen) && (
+        <div className="sets__recherche">
+          <label htmlFor={searchId} className="visually-hidden">
+            {favoritesOnly ? 'Rechercher dans mes favorites' : 'Rechercher une extension'}
+          </label>
+          {loupe}
+          <input
+            id={searchId}
+            ref={searchField}
+            type="search"
+            value={query}
+            placeholder="Nom ou code"
+            enterKeyHint="search"
+            onChange={(e) => {
+              onQuery(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              onSearchEscape(
+                e,
+                query,
+                () => {
+                  onQuery('');
+                },
+                () => {
+                  if (!wide) closeSearch();
+                },
+              );
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Les blocs, avec ce qu'on possède de chaque extension et de quoi choisir leur illustration. */
+function SetsList({
+  sets,
+  favorites,
+  removed,
+  onToggleFavorite,
+  purpose,
+}: {
+  sets: readonly SetInfo[];
+  favorites: ReadonlySet<string>;
+  /** Les étoiles retirées pendant ce passage dans « Favorites ». */
+  removed: ReadonlySet<string> | undefined;
+  onToggleFavorite: (set: SetInfo) => void;
+  purpose: Purpose | undefined;
+}) {
+  const { setsDisplay } = useAppearance();
+  const { setStyles } = useServices();
+  const pools = useCollectionStore((s) => s.pools);
+  const decks = useDecksStore((s) => s.decks);
+  const cardFavorites = useFavorites();
+  const keywordEdits = useKeywordEdits();
+  const owned = useMemo(() => cardCountBySet(pools), [pools]);
+  const keptDecks = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const deck of decks) counts.set(deck.set, (counts.get(deck.set) ?? 0) + 1);
+    return counts;
+  }, [decks]);
+  // Les réglages d'illustration, communs à tous les blocs ; ceux d'une extension y ajoutent sa
+  // fiche. Un contexte par fiche, stable : un bloc ne recalcule rien tant que rien ne change.
+  const lookOf = useMemo(() => {
+    const common = { prefs: loadBannerPrefs(), favorites: cardFavorites, keywordEdits };
+    const plain = { ...common, sheet: undefined };
+    const themed = new Map(
+      Object.entries(setStyles).map(([code, sheet]) => [code, { ...common, sheet }]),
+    );
+    return (code: string) => themed.get(code) ?? plain;
+  }, [cardFavorites, keywordEdits, setStyles]);
+  useStyleFonts(sets, setStyles);
+
+  return (
+    <ul className={`sets__liste sets__liste--${setsDisplay}`}>
+      {sets.map((set) => (
+        <SetBlock
+          key={set.code}
+          set={set}
+          to={`/extensions/${set.code}${purpose ? `/${PURPOSES[purpose].path}` : ''}`}
+          display={setsDisplay}
+          owned={owned.get(set.code) ?? 0}
+          keptDecks={keptDecks.get(set.code) ?? 0}
+          favorite={favorites.has(set.code)}
+          justRemoved={removed?.has(set.code) === true && !favorites.has(set.code)}
+          onToggleFavorite={onToggleFavorite}
+          look={lookOf(set.code)}
+        />
+      ))}
+    </ul>
   );
 }
 
@@ -159,41 +467,4 @@ function SetsStatus() {
     );
   }
   return null;
-}
-
-function SetItem({ set, purpose }: { set: SetInfo; purpose: Purpose | undefined }) {
-  const owned = useCollectionStore((s) => cardCountBySet(s.pools).get(set.code) ?? 0);
-  return (
-    <li className="set-item">
-      <Link
-        to={`/extensions/${set.code}${purpose ? `/${PURPOSES[purpose].path}` : ''}`}
-        className="set-item__link"
-      >
-        {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
-        <img
-          className="set-item__icon"
-          src={set.iconSvgUri}
-          alt=""
-          width={32}
-          height={32}
-          loading="lazy"
-        />
-        <span className="set-item__text">
-          <span className="set-item__name">{set.name}</span>
-          <span className="set-item__meta">
-            <abbr className="set-item__code" title="Code de l'extension">
-              {set.code.toUpperCase()}
-            </abbr>
-            {' · '}
-            {formatReleaseDate(set.releasedAt)}
-            {' · '}
-            {formatCardCount(set.cardCount)}
-          </span>
-          {owned > 0 && (
-            <span className="set-item__owned">Mes cartes : {formatCardCount(owned)}</span>
-          )}
-        </span>
-      </Link>
-    </li>
-  );
 }

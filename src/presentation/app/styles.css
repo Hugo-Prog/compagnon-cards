@@ -229,78 +229,6 @@ body {
   }
 }
 
-.sets__filters {
-  display: grid;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.sets__filters input[type='search'] {
-  width: 100%;
-  padding: 0.6rem 0.75rem;
-  font: inherit;
-  color: var(--texte);
-  background: var(--champ);
-  border: 1px solid var(--bordure-forte);
-  border-radius: 0.5rem;
-}
-
-.sets__toggle {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.sets__count,
-.sets__updated {
-  color: var(--texte-doux);
-}
-
-.sets__list {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0;
-  list-style: none;
-}
-
-@media (min-width: 48rem) {
-  .sets__list {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.set-item {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--bordure);
-  border-radius: 0.5rem;
-}
-
-.set-item__icon {
-  flex: none;
-}
-
-.set-item__text {
-  display: flex;
-  flex-direction: column;
-}
-
-.set-item__name {
-  font-weight: 600;
-}
-
-.set-item__meta {
-  font-size: 0.875rem;
-  color: var(--texte-doux);
-}
-
-.set-item__code {
-  text-decoration: none;
-}
-
 .notice {
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
@@ -365,24 +293,6 @@ a {
 .layout__home {
   color: inherit;
   text-decoration: none;
-}
-
-.set-item {
-  padding: 0;
-}
-
-.set-item__link {
-  display: flex;
-  flex: 1;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.75rem;
-  color: inherit;
-  text-decoration: none;
-}
-
-.set-item__link:hover .set-item__name {
-  text-decoration: underline;
 }
 
 .button-secondary {
@@ -893,13 +803,6 @@ a {
   color: var(--lien);
   text-decoration: underline;
   background: none;
-}
-
-.set-item__owned {
-  display: block;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--lien);
 }
 
 .notice--adding {
@@ -1677,8 +1580,7 @@ a {
   font-weight: 700;
 }
 
-.decks__proposal,
-.set-item {
+.decks__proposal {
   border-radius: var(--rayon);
 }
 
@@ -11300,7 +11202,6 @@ section[tabindex='-1']:focus {
   }
 
   /* Les champs de recherche : 480 px, le bouton d'à côté reste collé au champ. */
-  .sets__filters input[type='search'],
   .lexicon input[type='search'],
   .collection__search,
   .gallery-filters__recherche,
@@ -11317,11 +11218,6 @@ section[tabindex='-1']:focus {
   .guides__list {
     grid-template-columns: repeat(auto-fill, minmax(18rem, var(--largeur-tuile)));
     margin-top: 1.375rem;
-  }
-
-  /* La liste des extensions : des tuiles de la largeur commune, trois par ligne. */
-  .sets__list {
-    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   }
 
   /* Le total des cartes et, au bout de la même ligne, le raccourci vers les decks proposés. */

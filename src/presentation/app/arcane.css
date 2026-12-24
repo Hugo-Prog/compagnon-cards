@@ -99,7 +99,6 @@ h3,
 /* Panneaux en verre (si le thème a un flou). */
 :is(
   .panel,
-  .set-item,
   .my-cards__list > .ligne,
   .decks__proposal,
   .key-figure,
@@ -114,14 +113,6 @@ h3,
   backdrop-filter: var(--flou-verre);
 }
 
-.set-item__icon {
-  padding: var(--icone-extension-marge);
-  background: var(--icone-extension-fond);
-  border-radius: 50%;
-  box-shadow: var(--icone-extension-lueur);
-}
-
-.set-item,
 .guide-card,
 .decks__proposal {
   transition:
@@ -130,7 +121,6 @@ h3,
     border-color 0.2s ease;
 }
 
-.set-item:hover,
 a.guide-card:hover,
 .decks__proposal:hover {
   border-color: var(--bordure-forte);

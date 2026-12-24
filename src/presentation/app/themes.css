@@ -124,8 +124,6 @@
   --filet-titre: linear-gradient(90deg, var(--or), transparent);
   /* Le symbole d'extension de Scryfall est noir : sur fond sombre, on le pose sur un disque clair. */
   --icone-extension-fond: radial-gradient(circle, #f6efdc 60%, #d9c79a);
-  --icone-extension-marge: 0.3rem;
-  --icone-extension-lueur: 0 0 10px rgb(226 183 92 / 30%);
 
   /* Lueurs et halos. --lueur-rgb : la couleur des lueurs, en trois nombres pour rgb(). */
   --lueur-rgb: 226 183 92;
@@ -253,8 +251,6 @@
   --etoiles: none;
   --flou-verre: none;
   --icone-extension-fond: none;
-  --icone-extension-marge: 0;
-  --icone-extension-lueur: none;
 
   --lueur-rgb: 183 134 47;
   --ombre: 0 2px 6px rgb(27 34 48 / 18%);
