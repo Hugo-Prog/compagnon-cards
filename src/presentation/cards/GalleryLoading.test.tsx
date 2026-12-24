@@ -81,7 +81,7 @@ async function galerie(initial: Record<string, CachedCards> = {}) {
   );
   const rendu = renderRoute('/extensions/tst', makeServices({ cardsStore, setsStore }));
   await attendre();
-  return { ...rendu, ...reseau, cardsStore };
+  return { ...rendu, ...reseau, cardsStore, charger };
 }
 
 const fenetre = () => screen.queryByRole('dialog', { name: 'Chargement de Terres de Test' });
@@ -438,6 +438,35 @@ describe('galerie : arrêt en route', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuetext',
       'Cartes en français : chargement arrêté',
+    );
+  });
+
+  it('arrêtée à l’étape 1, puis un autre écran s’arrête à l’étape 2 : la galerie dit toujours qu’il manque des cartes', async () => {
+    const { fetches, charger } = await galerie();
+    act(() => {
+      fetches[0]?.tell(EN_1, page1);
+    });
+    await act(async () => {
+      fetches[0]?.fail(coupure());
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    // Le scellé simulé reprend le téléchargement de son côté, et s'arrête pendant les françaises.
+    const ailleurs = charger('tst').catch(() => undefined);
+    await attendre();
+    await act(async () => {
+      fetches[1]?.tell(EN_3, page3);
+      fetches[1]?.fail(coupure());
+      await ailleurs;
+    });
+    // Deux cartes sur six à l'écran : c'est toujours l'alerte de l'étape 1, pas « toutes les
+    // cartes de l'extension sont là ».
+    expect(cartesAffichees()).toHaveLength(2);
+    expect(screen.getByRole('alert')).toHaveTextContent('Le chargement s’est arrêté en route');
+    expect(document.querySelector('.chargement-arret--avis')).toBeNull();
+    expect(screen.getByText('Pour l’instant')).toBeVisible();
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      'Chargement arrêté : 2 cartes reçues sur 6',
     );
   });
 

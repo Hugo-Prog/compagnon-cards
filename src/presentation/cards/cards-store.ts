@@ -44,6 +44,13 @@ export interface SetCardsEntry {
    */
   refreshing: boolean;
   errorMessage: string | null;
+  /**
+   * Après un arrêt en route de ce chargement-ci : où il en était à cet instant (l'étape, les
+   * cartes reçues). Gardé dans l'entrée, et non relu dans `downloads` : un autre écran peut
+   * relancer le téléchargement de la même extension et s'arrêter ailleurs, sans que les cartes
+   * montrées ici aient changé. Absent sans arrêt, et dès qu'un nouvel essai part.
+   */
+  stopped?: SetCardsProgress | undefined;
 }
 
 export interface CardsState {
@@ -182,6 +189,8 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
         refreshing: false,
         errorMessage: null,
       });
+      /** Le dernier pas de ce chargement-ci : à son arrêt, il dit où il en était. */
+      let last: SetCardsProgress | undefined;
       try {
         const { cards, fetchedAt, source } = await loadSetCards(setCode, {
           // Des cartes sur l'appareil : montrées en attendant de les savoir à jour, ou que les
@@ -199,6 +208,7 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           },
           // Un téléchargement : où il en est, et les cartes des pages déjà reçues.
           onProgress: ({ progress, cards: received }) => {
+            last = progress;
             get().noteDownload(setCode, progress);
             const shown = get().bySet[setCode];
             // Rien à remettre : l'appareil a ses cartes, complètes, et elles restent ; ou le
@@ -254,6 +264,9 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           source: null,
           refreshing: false,
           errorMessage: errorMessageFor(error),
+          // Où ce chargement-ci s'est arrêté : l'écran le lit ici, pas dans `downloads`, qu'un
+          // autre écran peut faire avancer entre-temps.
+          ...(last?.state === 'stopped' ? { stopped: last } : {}),
         });
       }
     },

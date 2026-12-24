@@ -233,9 +233,50 @@ describe('createCardsStore : premier téléchargement, au fil des pages', () => 
         source: null,
         refreshing: false,
         errorMessage: CARDS_BUSY_MESSAGE,
+        // L'entrée garde l'endroit de son propre arrêt.
+        stopped: { ...EN_2, state: 'stopped' },
       });
       // L'avancement s'est figé là où le téléchargement s'est arrêté.
       expect(avancement('tst')).toEqual({ ...EN_2, state: 'stopped' });
+    });
+
+    it('un autre écran reprend le téléchargement et s’arrête plus loin : l’entrée garde son propre arrêt', async () => {
+      const { store, charger, fetches, de, avancement } = magasin();
+      const premier = store.getState().load('tst');
+      await unInstant();
+      fetches[0]?.tell(EN_1, page1);
+      fetches[0]?.fail(coupure());
+      await premier;
+
+      // Le scellé simulé redemande l'extension sans passer par le store, et s'arrête pendant
+      // les françaises : l'avancement commun le dit, les cartes montrées n'ont pas changé.
+      const ailleurs = charger('tst').catch(() => undefined);
+      await unInstant();
+      fetches[1]?.tell(EN_3, page3);
+      fetches[1]?.fail(coupure());
+      await ailleurs;
+
+      expect(avancement('tst')).toMatchObject({ state: 'stopped', stage: 'french' });
+      expect(de('tst')).toMatchObject({
+        status: 'error',
+        cards: page1,
+        incomplete: true,
+        stopped: { ...EN_1, state: 'stopped' },
+      });
+    });
+
+    it('un nouvel essai efface l’arrêt d’avant', async () => {
+      const { store, fetches, de } = magasin();
+      const premier = store.getState().load('tst');
+      await unInstant();
+      fetches[0]?.tell(EN_1, page1);
+      fetches[0]?.fail(coupure());
+      await premier;
+      expect(de('tst')?.stopped).toBeDefined();
+
+      void store.getState().load('tst');
+      expect(de('tst')).toMatchObject({ status: 'loading', cards: page1 });
+      expect(de('tst')?.stopped).toBeUndefined();
     });
 
     it('arrêté pendant les françaises : toutes les cartes sont là, certaines encore en anglais', async () => {

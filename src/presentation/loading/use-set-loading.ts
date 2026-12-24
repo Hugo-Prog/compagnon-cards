@@ -51,11 +51,13 @@ export function useSetLoading(setCode: string, entry: SetCardsEntry | undefined)
   // Arrêt en route avec des cartes à montrer. Sans aucune carte (hors ligne, extension jamais
   // ouverte), il n'y a pas de barre : le message et son bouton, comme toujours.
   const stopped = entry?.status === 'error' && hasCards;
-  const stoppedAt = stopped ? (progress?.state === 'stopped' ? progress.stage : 'english') : null;
+  // L'arrêt de ce chargement-ci, gardé dans l'entrée : un autre écran a pu relancer le
+  // téléchargement depuis et s'arrêter ailleurs, sans que les cartes montrées ici aient changé.
+  const stoppedAt = stopped ? (entry.stopped?.stage ?? 'english') : null;
   const over = display.bar === 'done' || display.bar === 'fading' || display.bar === 'gone';
   // La fenêtre reste un instant après la fin : elle montre alors la barre pleine, elle aussi.
   const view = stopped
-    ? stoppedView(progress)
+    ? stoppedView(entry.stopped)
     : over || entry?.status === 'ready'
       ? finishedView(progress)
       : runningView(progress);
