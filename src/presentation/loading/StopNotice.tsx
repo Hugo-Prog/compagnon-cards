@@ -4,7 +4,10 @@ import { CARDS_BUSY_MESSAGE, CARDS_OFFLINE_MESSAGE } from '../cards/cards-store'
 
 /**
  * Le chargement des cartes s'est arrêté en route, des cartes déjà à l'écran (maquette v21,
- * planche F). Les cartes reçues restent ; « Réessayer » ne redemande que la suite.
+ * planche F). Les cartes reçues restent. « Réessayer » ne redemande que la suite après une coupure
+ * (réseau, 429, page introuvable), pendant un quart d'heure ; plus tard, ou après une réponse que
+ * l'appli n'a pas su lire (une liste plus courte qu'annoncé, par exemple), il repart de la
+ * première page.
  *
  * - Pendant l'étape 1 (les fiches en anglais) : il manque des cartes. Une alerte.
  * - Pendant l'étape 2 (les fiches en français) : toutes les cartes sont là, certaines encore en
