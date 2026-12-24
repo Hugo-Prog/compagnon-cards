@@ -5,6 +5,7 @@ import { deckToText, findSameDeck } from '../../domain/deck/deck';
 import { gatheringProgress } from '../../domain/deck/gathering';
 import type { DeckProposal } from '../../domain/recommendation/deck-proposals';
 import { useDecksStore, useServices } from '../app/services';
+import { CardsLoadError } from '../cards/CardsLoadError';
 import { DeckView, deckCardsOf, swapCard } from './DeckView';
 import { useDeckLot, useLotParam, useProposals, useReserve } from './use-reserve';
 import {
@@ -50,7 +51,7 @@ export function ProposalPage() {
   const proposalId = params.proposalId ?? '';
   // Les propositions d'un lot simulé (scellé) gardent ce lot dans l'adresse.
   const lot = useLotParam();
-  const { reserve, seed, analyzer, ready, poolIds } = useReserve(setCode, lot);
+  const { entry, reserve, seed, analyzer, ready, poolIds } = useReserve(setCode, lot);
   const proposals = useProposals(reserve, seed, ready && reserve.length > 0);
   const original = proposals?.find((p) => p.id === proposalId);
   const [edited, setEdited] = useState<PoolCard[] | null>(null);
@@ -71,6 +72,15 @@ export function ProposalPage() {
     [savedDecks, setCode, deckCards],
   );
 
+  // Les cartes de l'extension ne se chargeront pas (réseau, ou extension que l'appli ne propose
+  // pas) : le dire, au lieu d'attendre sans fin.
+  if (entry?.status === 'error') {
+    return (
+      <section>
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
+      </section>
+    );
+  }
   if (!ready) return <p role="status">Chargement…</p>;
   // Plus aucune carte pour cette extension (lot supprimé, puis retour arrière ou favori) :
   // rien à calculer, la proposition n'existe plus.
@@ -152,7 +162,7 @@ export function SavedDeckPage() {
   const status = useDecksStore((s) => s.status);
   const deck = useDecksStore((s) => s.decks.find((d) => d.id === deckId));
   // Un deck gardé depuis un scellé simulé s'ajuste avec les cartes de ce scellé seulement.
-  const { cards, analyzer, ready } = useReserve(setCode, useDeckLot(deck?.poolIds));
+  const { entry, cards, analyzer, ready } = useReserve(setCode, useDeckLot(deck?.poolIds));
   const deckCards = useMemo(
     () => (deck && cards ? resolvePool(deck.cards, cards) : []),
     [deck, cards],
@@ -175,6 +185,18 @@ export function SavedDeckPage() {
       </section>
     ) : (
       <p role="status">Chargement…</p>
+    );
+  }
+  // Les cartes du deck ne se chargeront pas : le dire, avec de quoi réessayer ou revenir.
+  if (entry?.status === 'error') {
+    return (
+      <section>
+        <p>
+          <Link to={decksPath(setCode)}>← Mes decks gardés</Link>
+        </p>
+        <h2>{deck.name}</h2>
+        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
+      </section>
     );
   }
   if (!ready || !proposal) return <p role="status">Chargement…</p>;

@@ -59,7 +59,8 @@ test('« The List » n’est proposée ni dans les extensions, ni dans celles d�
   expect(recherches.filter((q) => q.includes(LA_LISTE.code))).toEqual([]);
 });
 
-for (const adresse of ['', '/mes-cartes', '/decks', '/cartes/12']) {
+// La dernière adresse, celle d'une proposition de deck, est hors du cadre de l'extension.
+for (const adresse of ['', '/mes-cartes', '/decks', '/cartes/12', '/decks/proposition/p1']) {
   test(`adresse directe de « The List »${adresse} : un message clair, rien n’est chargé`, async ({
     page,
     context,
