@@ -2,6 +2,7 @@ import { looksLikeNumber } from './PoolPage';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UnavailableSetError } from '../../application/cards/load-set-cards';
 import { createPoolUseCases } from '../../application/collection/pools';
 import type { ScanCards } from '../../application/scan/scan-cards';
 import type { Card } from '../../domain/cards/card';
@@ -140,11 +141,14 @@ async function setup(
     cardsStore: createCardsStore((code) =>
       code === 'err'
         ? Promise.reject(new Error('hors ligne'))
-        : Promise.resolve({
-            cards: code === 'inv' ? [invitee] : cartes,
-            fetchedAt: new Date(),
-            source: 'cache',
-          }),
+        : code === 'plst'
+          ? // Comme le cas d'usage : « The List » n'est pas proposée, rien n'est chargé.
+            Promise.reject(new UnavailableSetError(code))
+          : Promise.resolve({
+              cards: code === 'inv' ? [invitee] : cartes,
+              fetchedAt: new Date(),
+              source: 'cache',
+            }),
     ),
     setsStore: createSetsStore(() =>
       Promise.resolve({
@@ -604,6 +608,30 @@ describe('Écran d’un lot', () => {
     await user.click(screen.getByRole('button', { name: 'Retirer Invités de Test du lot' }));
     await vi.waitFor(() => {
       expect(memoire.pools.get('lot-1')?.extraSets).toEqual(['err']);
+    });
+  });
+
+  it('dit d’une extension complémentaire qui n’est plus proposée qu’elle peut être retirée du lot', async () => {
+    // « The List » ajoutée au lot avant que l'appli cesse de la proposer : elle n'est plus dans
+    // la liste des extensions, et aucune de ses cartes n'a pu entrer dans le lot.
+    ecran(false);
+    const { user, memoire } = await setup('/extensions/tst/mes-cartes/lot-1', async (pools) => {
+      const lot = await pools.create({ set: 'tst', name: 'Lot' });
+      await pools.addExtraSet(lot.id, 'plst');
+    });
+
+    expect(
+      await screen.findByText(
+        '« The List » n’est pas proposée dans Compagnon Cards : cette extension compte trop de cartes pour être chargée ici. Tu peux la retirer des extensions du lot.',
+      ),
+    ).toBeVisible();
+    // Ce n'est pas la connexion, et le reste du lot s'utilise.
+    expect(screen.queryByText(/Cartes indisponibles pour/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/son numéro ou son nom/)).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: 'Plus d’actions sur le lot' }));
+    await user.click(screen.getByRole('button', { name: 'Retirer PLST du lot' }));
+    await vi.waitFor(() => {
+      expect(memoire.pools.get('lot-1')?.extraSets).toEqual([]);
     });
   });
 

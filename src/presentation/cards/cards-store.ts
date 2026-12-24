@@ -1,9 +1,10 @@
 import { createStore } from 'zustand/vanilla';
-import type { LoadSetCards } from '../../application/cards/load-set-cards';
+import { UnavailableSetError, type LoadSetCards } from '../../application/cards/load-set-cards';
 import type { DataSource } from '../../application/shared/cache-first';
 import { mustRetryLater } from '../../application/shared/retry-later';
 import type { Card } from '../../domain/cards/card';
 import { NO_FILTERS, type CardFilters } from '../../domain/cards/card-filters';
+import { unavailableSet } from '../../domain/sets/unavailable-sets';
 
 export interface SetCardsEntry {
   status: 'loading' | 'ready' | 'error';
@@ -55,13 +56,23 @@ export const CARDS_OFFLINE_MESSAGE =
 export const CARDS_BUSY_MESSAGE =
   'Scryfall, la source des cartes, ne répond pas ou demande de ralentir. Patiente une minute, puis réessaie. Si cela dure, vérifie ta connexion.';
 
+/**
+ * L'extension est de celles que l'appli ne propose pas (trop de cartes pour être chargée) :
+ * ce n'est ni le réseau ni Scryfall, et réessayer ne changerait rien.
+ */
+export function unavailableSetMessage(setCode: string): string {
+  const name = unavailableSet(setCode)?.name ?? setCode.toUpperCase();
+  return `« ${name} » n’est pas proposée dans Compagnon Cards : cette extension compte trop de cartes pour être chargée ici.`;
+}
+
 /** Le navigateur se sait hors ligne (mode avion, réseau coupé). */
 function isOffline(): boolean {
   return typeof navigator !== 'undefined' && !navigator.onLine;
 }
 
-/** Message d'erreur selon la cause : hors ligne, appels à l'arrêt, ou autre. */
+/** Message d'erreur selon la cause : extension non proposée, hors ligne, appels à l'arrêt, ou autre. */
 function errorMessageFor(error: unknown): string {
+  if (error instanceof UnavailableSetError) return unavailableSetMessage(error.setCode);
   if (isOffline()) return CARDS_OFFLINE_MESSAGE;
   return mustRetryLater(error) ? CARDS_BUSY_MESSAGE : CARDS_ERROR_MESSAGE;
 }

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LoadSetCards } from '../../application/cards/load-set-cards';
+import { UnavailableSetError, type LoadSetCards } from '../../application/cards/load-set-cards';
 import type { Card } from '../../domain/cards/card';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import { makeCard, makeSet } from '../../test/fixtures';
@@ -243,6 +243,21 @@ describe('CardPage', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Ours de test' }),
     ).toBeInTheDocument();
+  });
+
+  it('dit qu’une extension n’est pas proposée (« The List »), avec un lien, sans « Réessayer »', async () => {
+    const cardsStore = createCardsStore(() => Promise.reject(new UnavailableSetError('plst')));
+    renderRoute('/extensions/plst/cartes/12', makeServices({ cardsStore, keywords: [vol] }));
+
+    const alerte = await screen.findByRole('alert');
+    expect(alerte).toHaveTextContent(
+      '« The List » n’est pas proposée dans Compagnon Cards : cette extension compte trop de cartes pour être chargée ici.',
+    );
+    expect(
+      within(alerte).getByRole('link', { name: 'Voir les extensions proposées' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Carte introuvable')).not.toBeInTheDocument();
   });
 
   it('montre l’image sans retouche et le texte français de la carte', async () => {

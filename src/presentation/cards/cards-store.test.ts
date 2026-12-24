@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CARDS_FORMAT,
   createLoadSetCards,
+  UnavailableSetError,
   type LoadSetCards,
   type LoadSetCardsResult,
 } from '../../application/cards/load-set-cards';
@@ -17,6 +18,7 @@ import {
   CARDS_OFFLINE_MESSAGE,
   createCardsStore,
   filtersOf,
+  unavailableSetMessage,
 } from './cards-store';
 
 const resultat = { cards: [makeCard()], fetchedAt: new Date(), source: 'network' as const };
@@ -47,6 +49,35 @@ describe('createCardsStore', () => {
     await store.getState().load('tst');
     expect(store.getState().bySet.tst?.errorMessage).toBe(CARDS_OFFLINE_MESSAGE);
     enLigne.mockRestore();
+  });
+
+  it('dit qu’une extension n’est pas proposée, sans parler de connexion, même hors ligne', async () => {
+    const message =
+      '« The List » n’est pas proposée dans Compagnon Cards : cette extension compte trop de cartes pour être chargée ici.';
+    expect(unavailableSetMessage('plst')).toBe(message);
+    for (const enLigne of [true, false]) {
+      const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(enLigne);
+      const store = createCardsStore(() => Promise.reject(new UnavailableSetError('plst')));
+      await store.getState().load('plst');
+      expect(store.getState().bySet.plst).toMatchObject({ status: 'error', errorMessage: message });
+      reseau.mockRestore();
+    }
+  });
+
+  it('charge vraiment le cas d’usage : « The List » passe en erreur sans aucun appel', async () => {
+    const fetchSetCards = vi.fn(() => Promise.resolve([makeCard()]));
+    const read = vi.fn(() => Promise.resolve(null));
+    const store = createCardsStore(
+      createLoadSetCards({
+        catalog: { fetchSetCards },
+        store: { read, write: () => Promise.resolve() } as unknown as CardStore,
+        clock: { now: () => new Date() },
+      }),
+    );
+    await store.getState().load('plst');
+    expect(store.getState().bySet.plst?.errorMessage).toBe(unavailableSetMessage('plst'));
+    expect(fetchSetCards).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('dit de patienter quand Scryfall répond « trop de requêtes »', async () => {

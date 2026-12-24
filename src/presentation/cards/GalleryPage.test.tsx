@@ -1044,3 +1044,31 @@ describe('GalleryPage : une impression par version', () => {
     ).toHaveLength(2);
   });
 });
+
+describe('extension que l’appli ne propose pas (« The List », trop grande pour être chargée)', () => {
+  const message =
+    '« The List » n’est pas proposée dans Compagnon Cards : cette extension compte trop de cartes pour être chargée ici.';
+
+  it.each(['/extensions/plst', '/extensions/PLST/mes-cartes', '/extensions/plst/decks'])(
+    'à l’adresse %s : un message clair, ni bandeau ni onglets, et rien n’est chargé',
+    async (adresse) => {
+      const loadSetCards = vi.fn<LoadSetCards>(() => Promise.resolve(result()));
+      renderRoute(adresse, makeServices({ cardsStore: createCardsStore(loadSetCards) }));
+
+      expect(await screen.findByRole('heading', { level: 2, name: 'The List' })).toBeVisible();
+      const alerte = screen.getByRole('alert');
+      expect(alerte).toHaveTextContent(message);
+      expect(
+        within(alerte).getByRole('link', { name: 'Voir les extensions proposées' }),
+      ).toHaveAttribute('href', '/');
+      // Ni attente sans fin, ni fausse erreur de réseau, ni bouton pour réessayer.
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Vérifie ta connexion/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('navigation', { name: 'Sections de l’extension' }),
+      ).not.toBeInTheDocument();
+      expect(loadSetCards).not.toHaveBeenCalled();
+    },
+  );
+});

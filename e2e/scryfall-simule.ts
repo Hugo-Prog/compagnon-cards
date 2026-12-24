@@ -458,6 +458,12 @@ const fabriquer = (set: string, nombre: number) =>
  * c'est la même carte, et l'appli n'en montre qu'une, la française. Son extension bonus a elle
  * aussi un n° 177, une tout autre carte.
  */
+/**
+ * « The List », comme dans la liste des extensions de Scryfall : une extension de type
+ * « masters », montrée d'office, trop grande pour que l'appli la charge (33 pages de recherche).
+ * Le nombre de cartes est fictif.
+ */
+export const LA_LISTE = { code: 'plst', nom: 'The List', cartes: 5800 };
 export const EXTENSION_SIGNES = { code: 'sig', nom: 'Signes des Brumes', cartes: 3 };
 export const BONUS_SIGNES = { code: 'sgx', nom: 'Bonus des Signes', cartes: 1 };
 /** La carte au signe : son numéro et ses noms, et l'identifiant de chacune de ses impressions. */
@@ -568,6 +574,11 @@ export interface OptionsSimulation {
    * finit alors sur une mythique (l'extension n'en a pas d'elle-même).
    */
   mythiques?: boolean;
+  /**
+   * La liste des extensions contient aussi « The List » (code `plst`), que l'appli ne propose
+   * pas : trop de cartes pour être chargée. Ses cartes ne doivent jamais être demandées.
+   */
+  laListe?: boolean;
 }
 
 /** Recherche « (set:bbb or set:bbx) lang:en » : les cartes des extensions demandées. */
@@ -659,6 +670,14 @@ function reponseApi(url: URL, options: OptionsSimulation): unknown {
           set_type: 'masterpiece',
           parent_set_code: EXTENSION_SIGNES.code,
         }),
+        ...(options.laListe
+          ? [
+              extension(LA_LISTE.code, LA_LISTE.nom, LA_LISTE.cartes, {
+                set_type: 'masters',
+                released_at: '2020-09-26',
+              }),
+            ]
+          : []),
       ]);
     case '/symbology':
       return liste(

@@ -1,4 +1,5 @@
 import type { SetInfo } from '../../domain/sets/set-info';
+import { availableSets } from '../../domain/sets/unavailable-sets';
 import type { Clock } from '../ports/clock';
 import type { SetCache } from '../ports/set-cache';
 import type { SetCatalog } from '../ports/set-catalog';
@@ -25,7 +26,12 @@ export interface LoadSetsDependencies {
 
 export type LoadSets = () => Promise<LoadSetsResult>;
 
-/** Cas d'usage « charger la liste des extensions », en cache d'abord. */
+/**
+ * Cas d'usage « charger la liste des extensions », en cache d'abord. Les extensions que l'appli
+ * ne propose pas (`availableSets`) sont retirées de la liste rendue, quelle que soit son
+ * origine : aucun écran ne les montre ni ne les offre au choix. Le cache, lui, garde la liste
+ * telle que la source la donne.
+ */
 export function createLoadSets({
   catalog,
   cache,
@@ -43,6 +49,6 @@ export function createLoadSets({
       clock,
       maxAgeMs,
     });
-    return { sets: data, fetchedAt, source };
+    return { sets: availableSets(data), fetchedAt, source };
   };
 }

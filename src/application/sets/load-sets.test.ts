@@ -86,6 +86,31 @@ describe('createLoadSets', () => {
     expect(result.source).toBe('network');
   });
 
+  describe('extensions que l’appli ne propose pas (« The List », trop grande)', () => {
+    const recues = [makeSet({ code: 'aaa' }), makeSet({ code: 'plst' }), makeSet({ code: 'bbb' })];
+
+    it('les retire de la liste reçue du réseau, et garde en cache la liste telle quelle', async () => {
+      const cache = memoryCache();
+      const result = await createLoadSets({ catalog: catalogReturning(recues), cache, clock })();
+
+      expect(result.source).toBe('network');
+      expect(result.sets.map((set) => set.code)).toEqual(['aaa', 'bbb']);
+      expect(cache.entry?.sets.map((set) => set.code)).toEqual(['aaa', 'plst', 'bbb']);
+    });
+
+    it('les retire aussi d’une liste lue dans le cache, valide ou servie faute de réseau', async () => {
+      const valide = memoryCache({ sets: recues, fetchedAt: ilYa(JOUR) });
+      const servi = await createLoadSets({ catalog: failingCatalog(), cache: valide, clock })();
+      expect(servi.source).toBe('cache');
+      expect(servi.sets.map((set) => set.code)).toEqual(['aaa', 'bbb']);
+
+      const perime = memoryCache({ sets: recues, fetchedAt: ilYa(30 * JOUR) });
+      const repli = await createLoadSets({ catalog: failingCatalog(), cache: perime, clock })();
+      expect(repli.source).toBe('stale-cache');
+      expect(repli.sets.map((set) => set.code)).toEqual(['aaa', 'bbb']);
+    });
+  });
+
   it('accepte une durée de cache personnalisée', async () => {
     const cache = memoryCache({ sets: [], fetchedAt: ilYa(2 * JOUR) });
     const result = await createLoadSets({
