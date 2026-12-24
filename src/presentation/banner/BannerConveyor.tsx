@@ -13,6 +13,9 @@ import { conveyorAdvance, conveyorWindow } from '../../domain/sets/banner';
  * sortie, la bande la retire et recule d'autant avant d'être peinte (`useLayoutEffect`) : aucun
  * saut visible. La boucle s'arrête quand l'onglet est caché et au démontage.
  *
+ * Sur ordinateur, chaque illustration garde ses proportions (aucune n'est rognée) : les largeurs
+ * diffèrent, la vitesse en pixels par seconde reste la même.
+ *
  * Une image cassée n'est pas retirée de l'ordre (sa longueur ne change pas) : elle est passée.
  * Les illustrations posées avant elle restent où elles sont ; seules celles d'après avancent
  * d'une place si elle était déjà dans la page.
@@ -30,12 +33,45 @@ export interface ConveyorItem {
   image: string;
 }
 
-/** La largeur d'une place : la première illustration de la bande et l'écart qui la suit. */
+/** L'écart entre deux illustrations de la bande. */
+function gapOf(track: HTMLElement): number {
+  const gap = Number.parseFloat(getComputedStyle(track).columnGap);
+  return Number.isFinite(gap) ? gap : 0;
+}
+
+/** La largeur de la première illustration de la bande et de l'écart qui la suit. */
+function firstWidth(track: HTMLElement): number {
+  const first = track.firstElementChild;
+  return first ? first.getBoundingClientRect().width + gapOf(track) : 0;
+}
+
+/**
+ * La largeur d'une place courante, qui règle la vitesse. Sur téléphone, toutes les illustrations
+ * ont la même : celle de la première. Sur ordinateur, chacune a ses proportions (« auto 626 /
+ * 457 » dans la feuille de style) : c'est le format courant qui compte, pour que la bande ne
+ * change pas d'allure d'une illustration à l'autre.
+ */
 function placeWidth(track: HTMLElement): number {
   const first = track.firstElementChild;
   if (!first) return 0;
-  const gap = Number.parseFloat(getComputedStyle(track).columnGap);
-  return first.getBoundingClientRect().width + (Number.isFinite(gap) ? gap : 0);
+  const ratio = /^auto ([\d.]+) \/ ([\d.]+)$/.exec(getComputedStyle(first).aspectRatio);
+  if (!ratio) return firstWidth(track);
+  const height = first.getBoundingClientRect().height;
+  return (height * Number(ratio[1])) / Number(ratio[2]) + gapOf(track);
+}
+
+/**
+ * Combien d'illustrations remplissent le bandeau même quand la première finit de sortir. Celles
+ * de la page comptent pour leur vraie largeur ; après elles, le format courant.
+ */
+function placesToFill(track: HTMLElement, width: number, unit: number): number {
+  const gap = gapOf(track);
+  let count = 1;
+  for (let filled = 0; filled < width; count += 1) {
+    const real = track.children[count]?.getBoundingClientRect().width ?? 0;
+    filled += real > 0 ? real + gap : unit;
+  }
+  return count;
 }
 
 /** Pousse la bande de tant de pixels vers la gauche. */
@@ -54,7 +90,7 @@ export function BannerConveyor({
   items: readonly ConveyorItem[];
   /** Les images qui n'ont pas pu se charger : le tapis les passe. */
   broken: ReadonlySet<string>;
-  /** Le temps qu'une illustration met à parcourir sa propre largeur (la vitesse choisie). */
+  /** Le temps que la bande met à avancer d'une illustration au format courant (la vitesse). */
   secondsPerCard: number;
   /** Faux quand les animations sont réduites : la bande reste immobile. */
   moving: boolean;
@@ -77,6 +113,8 @@ export function BannerConveyor({
     latest.current = { skipped, length: items.length };
   }, [skipped, items.length]);
   const [visible, setVisible] = useState(DEFAULT_VISIBLE);
+  // Les illustrations déjà chargées : leur largeur ne changera plus.
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
   // De combien de pixels la bande est poussée vers la gauche.
   const offset = useRef(0);
   // La largeur de l'illustration sortie, à reprendre sur le décalage quand elle sera retirée.
@@ -92,22 +130,22 @@ export function BannerConveyor({
     push(el, offset.current);
   }, [head]);
 
-  // Combien de places remplissent le bandeau : à chaque illustration sortie, et au
-  // redimensionnement.
+  // Combien de places remplissent le bandeau : à chaque illustration sortie ou chargée (elle
+  // prend sa vraie largeur), et au redimensionnement.
   useEffect(() => {
     const el = track.current;
     if (!el) return;
     const measure = () => {
       const unit = placeWidth(el);
       const width = el.parentElement?.clientWidth ?? 0;
-      if (unit > 0 && width > 0) setVisible(Math.ceil(width / unit) + 1);
+      if (unit > 0 && width > 0) setVisible(placesToFill(el, width, unit));
     };
     measure();
     window.addEventListener('resize', measure);
     return () => {
       window.removeEventListener('resize', measure);
     };
-  }, [head, items.length]);
+  }, [head, items.length, loaded]);
 
   // La boucle d'animation.
   useEffect(() => {
@@ -123,11 +161,12 @@ export function BannerConveyor({
       last = now;
       const unit = placeWidth(el);
       if (unit <= 0) return;
-      // Vitesse constante : une place tous les `secondsPerCard`.
+      // Vitesse constante : une place courante tous les `secondsPerCard`.
       offset.current += (unit / secondsPerCard) * (step / 1000);
-      if (offset.current >= unit && leaving.current === 0) {
+      const first = firstWidth(el);
+      if (offset.current >= first && leaving.current === 0) {
         // Entièrement sortie : elle laisse sa place à la suivante (voir l'effet sur `head`).
-        leaving.current = unit;
+        leaving.current = first;
         const { skipped: passed, length } = latest.current;
         setHead((h) => conveyorAdvance(h, length, passed));
       }
@@ -151,9 +190,12 @@ export function BannerConveyor({
   }, [moving, secondsPerCard, items.length]);
 
   const places = conveyorWindow(head, visible + PRELOADED, items.length, skipped);
+  // Sur ordinateur, une illustration peut changer de largeur en se chargeant et pousser celles
+  // d'après : elles ne se montrent qu'après elle, aucune ne saute sous les yeux.
+  const firstMissing = places.findIndex(({ index }) => !loaded.has(items[index]?.image ?? ''));
   return (
     <div ref={track} className="bandeau__piste" aria-hidden="true">
-      {places.map(({ position, index }) => {
+      {places.map(({ position, index }, i) => {
         const item = items[index];
         if (!item) return null;
         // Clé : la position sur le tapis. Les illustrations déjà posées gardent leur élément
@@ -163,6 +205,12 @@ export function BannerConveyor({
             key={position}
             src={item.image}
             alt=""
+            data-attente={firstMissing >= 0 && i > firstMissing ? '' : undefined}
+            onLoad={() => {
+              setLoaded((known) =>
+                known.has(item.image) ? known : new Set([...known, item.image]),
+              );
+            }}
             onError={() => {
               onBroken(item.image);
             }}
