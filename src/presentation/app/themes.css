@@ -38,6 +38,10 @@
   --or-clair: #f3d48b;
   /* L'or d'un petit texte posé sur son propre voile (le badge « Simulation approximative »). */
   --or-texte: var(--or);
+  /* Le même petit texte sur une surface déjà teintée d'or (le badge de la tuile « Scellé
+     simulé ») : l'or tel quel n'y fait que 3,1 à 3,9 pour 1 avec le style sombre d'une
+     extension. Éclairci, il passe 4,5 pour 1 partout, et suit toujours l'accent. */
+  --or-texte-sur-teinte: color-mix(in srgb, var(--or) 55%, white);
   --sur-or: #1a1406;
   --bordure: rgb(226 183 92 / 18%);
   --bordure-forte: rgb(226 183 92 / 38%);
@@ -204,6 +208,8 @@
   /* Sur fond clair, l'or tel quel ne fait que 2,5 pour 1 sur son voile : le petit texte prend
      un or plus soutenu, mélangé à partir de `--or` (il suit aussi l'accent d'une extension). */
   --or-texte: color-mix(in srgb, var(--or) 55%, black);
+  /* Sur une surface teintée aussi, ce bronze se lit (5,8 pour 1) : il ne change pas. */
+  --or-texte-sur-teinte: var(--or-texte);
   --sur-or: #1b2230;
   --bordure: #e2dccd;
   --bordure-forte: #cfc8b8;

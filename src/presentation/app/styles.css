@@ -6163,6 +6163,12 @@ html:has(.fond-ecran) {
   border-radius: 999px;
 }
 
+/* Dans la tuile « Scellé simulé », le badge est posé sur une surface déjà teintée de l'accent :
+   son texte prend l'or prévu pour ce fond (plus clair en thème sombre, inchangé en clair). */
+.nouveau-lot__simulation .badge-simulation {
+  color: var(--or-texte-sur-teinte);
+}
+
 /* --- Scellé simulé : écran d'ouverture, plein écran --- */
 .scelle {
   position: relative;
