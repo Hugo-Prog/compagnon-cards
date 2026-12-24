@@ -241,16 +241,19 @@ button:disabled {
   box-shadow: var(--image-ombre);
 }
 
-/* Carte tournée : l'ombre reste sous la carte. Elle passe au cadre, qui a alors exactement la
-   place de la carte couchée, au lieu de tourner avec l'image. */
-.card-details__cadre--horaire,
-.card-details__cadre--antihoraire {
-  border-radius: 3.5% / 4.75%;
+/* Carte tournée : l'ombre reste sous la carte. Elle passe au cadre, qui a exactement la place
+   de la carte (en portrait à l'envers, couchée aux quarts de tour), au lieu de tourner avec
+   l'image. */
+.card-details__cadre--tournee {
+  border-radius: 4.75% / 3.5%;
   box-shadow: var(--image-ombre);
 }
 
-.card-details__cadre--horaire img,
-.card-details__cadre--antihoraire img {
+.card-details__cadre--couchee {
+  border-radius: 3.5% / 4.75%;
+}
+
+.card-details__cadre--tournee img {
   box-shadow: none;
 }
 
@@ -498,9 +501,10 @@ button:disabled {
       animation: revele 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
     }
 
-    /* « Tourner la carte » : le quart de tour se voit ; sans animation, il est immédiat. La
-       transition n'est posée qu'après un appui sur ce bouton : l'autre face d'une carte tournée
-       (« Retourner la carte ») arrive droite d'un coup, sans se redresser à vue. */
+    /* Carte tournée : chaque quart de tour se voit ; sans animation, il est immédiat. La
+       transition n'est posée qu'après un appui sur « Tourner à gauche », « Tourner à droite » ou
+       « Rétablir » : l'autre face d'une carte tournée (« Retourner la carte ») arrive à sa
+       position d'arrivée d'un coup, sans se redresser à vue. */
     .card-details__cadre .card-details__quart-de-tour {
       transition: rotate 0.25s ease-out;
     }

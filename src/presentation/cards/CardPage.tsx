@@ -1,19 +1,28 @@
 import { CardsLoadError } from './CardsLoadError';
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
 import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
-import { quarterTurn } from '../../domain/cards/card-orientation';
+import { canRotate, readingTurn } from '../../domain/cards/card-orientation';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { cardCopyright, isUniversesBeyondSet } from '../../domain/game/card-backdrop';
 import { ART_CARD_TYPE, RARITY_LABELS } from '../labels';
 import { FROM_SHEET, isFromSheet } from './CardSheet';
 import { KeywordList } from './KeywordList';
 import { CardText, ManaCost } from './ManaSymbols';
+import {
+  POSITION_LABELS,
+  positionOf,
+  restored,
+  shownQuarts,
+  turned,
+  UNTURNED,
+} from './card-rotation';
 import { useCardSwipe } from './swipe';
 import { useGalleryCards } from './use-set-cards';
 import { cardPath } from '../app/paths';
 import { useSetsStore } from '../app/services';
+import { usePhoneLandscape } from '../app/use-phone-landscape';
 
 /** Écran « Fiche » : une carte en grand, avec tout son texte. */
 export function CardPage() {
@@ -111,7 +120,8 @@ export function CardPage() {
   return (
     <section className="card-page" aria-labelledby="titre-carte">
       {back}
-      {/* La clé remet la face visible au recto, et la carte en portrait, quand on change de carte. */}
+      {/* La clé remet la face visible au recto, et la carte à sa position d'arrivée, quand on
+          change de carte. */}
       <div className="card-page__swipe" {...swipe}>
         <CardDetails key={card.id} card={card} />
       </div>
@@ -157,31 +167,113 @@ function CardDetails({ card }: { card: Card }) {
   // La face visible d'une carte qui se retourne ; sinon les faces qui se lisent ensemble
   // (cartes partagées, aventures), ou la carte.
   const textFaces: (CardFace | Card)[] = face ? [face] : readFaces(card);
-  // Toutes les cartes arrivent en portrait. Celles qui se lisent couchées (règle du domaine :
-  // cartes d'art, cartes partagées, plans, face avant d'une bataille) peuvent se tourner d'un
-  // quart de tour ; un second appui les remet en portrait.
-  const [turned, setTurned] = useState(false);
-  // Le quart de tour ne se fait à vue (transition) qu'après un appui sur « Tourner la carte ».
-  // « Retourner la carte » l'éteint : l'autre face d'une carte tournée arrive droite d'un coup,
-  // au lieu d'arriver couchée et de se redresser sous les yeux.
+  // Toutes les cartes arrivent droites, en portrait (décision de Hugo du 22 décembre 2026).
+  // Celles qui ne se lisent pas ainsi (règle du domaine : cartes d'art, cartes partagées, plans,
+  // face avant d'une bataille, cartes « flip ») peuvent se tourner, par quarts de tour : à
+  // gauche, à droite, jusqu'à la carte à l'envers ; « Rétablir » les remet à leur position
+  // d'arrivée.
+  const shownFace = flippable ? faceIndex % faces.length : 0;
+  const rotatable = image !== undefined && canRotate(card, shownFace);
+  // Sur un téléphone tenu en paysage (idée de Hugo), une carte dont le sens de lecture est connu
+  // arrive couchée dans ce sens : pour qui a tourné son téléphone, elle « n'a pas tourné » et se
+  // lit. Les cartes d'art et les cartes « flip », sans sens connu d'un quart de tour, restent
+  // droites ; sur tablette et sur ordinateur, rien ne change.
+  const phoneLandscape = usePhoneLandscape();
+  const reading = phoneLandscape && rotatable ? readingTurn(card, shownFace) : undefined;
+  const arrival = reading === 'horaire' ? 1 : reading === 'antihoraire' ? -1 : 0;
+  // Sur ce téléphone couché, l'écran est trop bas pour une carte droite en grand. Une carte qui
+  // peut se tourner (l'une de ses faces au moins) y reçoit donc une place à la hauteur libre de
+  // l'écran, la même quelle que soit sa position ou sa face : couchée, elle la remplit ; droite,
+  // elle y tient réduite. Rien ne bouge sous elle quand elle tourne ou se retourne.
+  const fitsScreen =
+    phoneLandscape &&
+    image !== undefined &&
+    (flippable ? faces.some((_, index) => canRotate(card, index)) : canRotate(card));
+  // Cette place est amenée en haut de l'écran quand la carte arrive et quand le téléphone se
+  // couche : la carte se voit alors d'un coup, entière au-dessus de la barre d'onglets, sans
+  // faire défiler. L'effet passe après la remise en haut de page du routeur.
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = place.current;
+    if (fitsScreen && element && typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [fitsScreen]);
+  const [rotation, setRotation] = useState(UNTURNED);
+  // La rotation ne se fait à vue (transition) qu'après un appui sur l'un de ces boutons.
+  // « Retourner la carte » l'éteint : l'autre face d'une carte tournée arrive à sa position
+  // d'arrivée d'un coup, au lieu de se redresser sous les yeux.
   const [turningInView, setTurningInView] = useState(false);
-  const turn = image ? quarterTurn(card, flippable ? faceIndex % faces.length : 0) : undefined;
-  const rotated = turn !== undefined && turned;
+  // L'écran qui tourne l'éteint aussi : la position d'arrivée change alors sans appui, et la
+  // carte la rejoint d'un coup, sans rien annoncer, même si un bouton a déjà servi sur cette
+  // carte. La position d'arrivée du dernier rendu est gardée pour le voir, et l'état est remis
+  // pendant le rendu : la transition est retirée dans le rendu même où l'angle change.
+  const [lastArrival, setLastArrival] = useState(arrival);
+  if (lastArrival !== arrival) {
+    setLastArrival(arrival);
+    setTurningInView(false);
+  }
+  const quarts = rotatable ? shownQuarts(rotation, arrival) : 0;
+  const position = positionOf(quarts);
+  // Couchée : un quart de tour, ou trois. Le cadre et la fiche lui font alors sa place.
+  const lying = position % 2 === 1;
+  // Tournée, ou remise droite par un bouton : l'image suit le nombre de quarts de tour posé sur
+  // son cadre. Une carte qui arrive droite n'a rien de tout cela.
+  const turnedFrame = quarts !== 0 || (rotatable && turningInView);
+  const turn = (step: 1 | -1) => {
+    setRotation(turned(rotation, arrival, step));
+    setTurningInView(true);
+  };
+  // « Rétablir » s'éteint dès que la carte est à sa position d'arrivée. Éteint alors qu'il porte
+  // le focus (on vient de l'actionner, au clavier ou au doigt), il le perdrait : le navigateur le
+  // rend au document, et un lecteur d'écran y perd sa place. Le focus passe donc à son voisin,
+  // « Tourner à droite », toujours actif. L'effet passe avant que le navigateur ne s'en charge.
+  const restorable = rotatable && position !== positionOf(arrival);
+  const turnRightButton = useRef<HTMLButtonElement>(null);
+  const restoreButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!restorable && document.activeElement === restoreButton.current) {
+      turnRightButton.current?.focus({ preventScroll: true });
+    }
+  }, [restorable]);
 
   return (
-    <div className={rotated ? 'card-details card-details--tournee' : 'card-details'}>
+    <div
+      className={`card-details${lying ? ' card-details--couchee' : ''}${
+        fitsScreen ? ' card-details--telephone-couche' : ''
+      }`}
+    >
       <div className="card-details__image">
         {image ? (
           // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche. Tournée,
-          // elle reste entière : une rotation, dans un cadre qui lui réserve sa place couchée.
-          <div className={`card-details__cadre${rotated ? ` card-details__cadre--${turn}` : ''}`}>
-            <img
-              className={turningInView ? 'card-details__quart-de-tour' : undefined}
-              src={image.normal}
-              alt={face ? displayName(face) : title}
-              width={488}
-              height={680}
-            />
+          // elle reste entière : une rotation, dans un cadre qui lui réserve sa place (couchée
+          // aux quarts de tour, en portrait droite ou à l'envers). Le nombre de quarts de tour
+          // passe à la feuille de style par une variable, cumulé : la rotation continue dans le
+          // sens du bouton.
+          // Autour du cadre, la place de la carte dans la fiche : pour une carte qui peut se
+          // tourner, elle garde la hauteur de la carte droite, et la carte couchée y est centrée.
+          // Rien ne bouge donc sous la carte quand elle tourne : les boutons restent sous le
+          // doigt d'un appui à l'autre.
+          <div
+            ref={place}
+            className={`card-details__place${rotatable ? ' card-details__place--tournable' : ''}`}
+          >
+            <div
+              className={`card-details__cadre${turnedFrame ? ' card-details__cadre--tournee' : ''}${
+                lying ? ' card-details__cadre--couchee' : ''
+              }`}
+              style={
+                turnedFrame ? ({ '--quarts-de-tour': String(quarts) } as CSSProperties) : undefined
+              }
+            >
+              <img
+                className={turningInView ? 'card-details__quart-de-tour' : undefined}
+                src={image.normal}
+                alt={face ? displayName(face) : title}
+                width={488}
+                height={680}
+              />
+            </div>
           </div>
         ) : (
           <p className="gallery__placeholder">Image indisponible</p>
@@ -191,25 +283,54 @@ function CardDetails({ card }: { card: Card }) {
             type="button"
             onClick={() => {
               setFaceIndex((i) => i + 1);
-              // L'autre face arrive en portrait, comme toute carte, et sans transition.
-              setTurned(false);
+              // L'autre face arrive à sa position d'arrivée, comme toute carte, et sans transition.
+              setRotation(UNTURNED);
               setTurningInView(false);
             }}
           >
             Retourner la carte
           </button>
         )}
-        {turn !== undefined && (
-          <button
-            type="button"
-            aria-pressed={turned}
-            onClick={() => {
-              setTurned((t) => !t);
-              setTurningInView(true);
-            }}
-          >
-            Tourner la carte
-          </button>
+        {rotatable && (
+          <>
+            <div className="card-details__tourner" role="group" aria-label="Tourner la carte">
+              {/* Les flèches sont décoratives : le libellé dit déjà le sens. */}
+              <button
+                type="button"
+                onClick={() => {
+                  turn(-1);
+                }}
+              >
+                <span aria-hidden="true">↺</span> Tourner à gauche
+              </button>
+              <button
+                ref={turnRightButton}
+                type="button"
+                onClick={() => {
+                  turn(1);
+                }}
+              >
+                <span aria-hidden="true">↻</span> Tourner à droite
+              </button>
+              {/* Toujours là, pour que les deux autres ne changent pas de place ; éteint tant
+                  que la carte est à sa position d'arrivée. */}
+              <button
+                ref={restoreButton}
+                type="button"
+                disabled={!restorable}
+                onClick={() => {
+                  setRotation(restored(rotation, arrival));
+                  setTurningInView(true);
+                }}
+              >
+                Rétablir
+              </button>
+            </div>
+            {/* La position, dite à un lecteur d'écran après chaque appui (rien à l'arrivée). */}
+            <p className="visually-hidden" role="status">
+              {turningInView ? POSITION_LABELS[position] : ''}
+            </p>
+          </>
         )}
       </div>
 

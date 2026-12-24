@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import type { Card } from './card';
-import { canRotate, quarterTurn } from './card-orientation';
+import { canRotate, readingTurn } from './card-orientation';
 
 const moities = (typeLine: string) => [
   { name: 'Gauche', typeLine },
@@ -22,15 +22,48 @@ const bataille = (autres: Partial<Card> = {}): Card =>
   });
 
 describe('sens d’une carte', () => {
-  it('tourne toutes les cartes d’art d’un quart de tour vers la droite', () => {
+  it('laisse tourner toutes les cartes d’art, sans leur connaître de sens de lecture', () => {
     const art = makeCard({ layout: 'art_series', typeLine: 'Card // Card', keywords: [] });
-    expect(quarterTurn(art)).toBe('horaire');
+    // Leur sens change d'une extension à l'autre, et un tiers sont en portrait : pas de sens connu.
+    expect(readingTurn(art)).toBeUndefined();
     expect(canRotate(art)).toBe(true);
-    // Aucun autre champ ne compte : ni l'illustration intégrale, ni la bordure, ni le cadre.
-    for (const autres of [{ fullArt: true }, { borderColor: 'borderless' }, { frame: 'future' }]) {
-      expect(quarterTurn({ ...art, ...autres })).toBe('horaire');
-      expect(quarterTurn(makeCard(autres))).toBeUndefined();
+    // Aucun autre champ ne compte : ni l'extension, ni l'illustration intégrale, ni la bordure.
+    for (const autres of [
+      { set: 'ahob' },
+      { set: 'atrk' },
+      { fullArt: true },
+      { borderColor: 'borderless' },
+      { frame: 'future' },
+    ]) {
+      expect(readingTurn({ ...art, ...autres })).toBeUndefined();
+      expect(canRotate({ ...art, ...autres })).toBe(true);
+      expect(canRotate(makeCard(autres))).toBe(false);
     }
+    // Même dans une extension d'essai : la règle des cartes d'essai ne vaut pas pour elles.
+    expect(canRotate({ ...art, set: 'cmb1' })).toBe(true);
+  });
+
+  it('laisse tourner une carte « flip », dont la seconde moitié se lit après un demi-tour', () => {
+    // Comme Scryfall décrit les siennes : une seule image, deux moitiés sans image propre.
+    const flip = makeCard({
+      layout: 'flip',
+      name: 'Élève de test // Maître de test',
+      typeLine: 'Creature — Human Monk // Legendary Creature — Spirit',
+      faces: [
+        { name: 'Élève de test', typeLine: 'Creature — Human Monk' },
+        { name: 'Maître de test', typeLine: 'Legendary Creature — Spirit' },
+      ],
+      keywords: [],
+    });
+    expect(canRotate(flip)).toBe(true);
+    expect(canRotate(flip, 1)).toBe(true);
+    // Un demi-tour n'est pas un sens de lecture d'un quart de tour : la carte arrive droite.
+    expect(readingTurn(flip)).toBeUndefined();
+    expect(readingTurn(flip, 1)).toBeUndefined();
+    // Gardée sans ses faces, ou jeton de rôle à deux moitiés : la disposition seule compte.
+    expect(canRotate({ ...flip, faces: undefined })).toBe(true);
+    expect(canRotate({ ...flip, typeLine: 'Token Enchantment — Aura Role' })).toBe(true);
+    expect(canRotate({ ...flip, set: 'unk' })).toBe(true);
   });
 
   it('tourne vers la droite les cartes partagées, les pièces et les plans', () => {
@@ -49,7 +82,7 @@ describe('sens d’une carte', () => {
     const plan = makeCard({ layout: 'planar', typeLine: 'Plane — Test', keywords: [] });
     const phenomene = makeCard({ layout: 'planar', typeLine: 'Phenomenon', keywords: [] });
     for (const carte of [partagee, fusion, piece, plan, phenomene]) {
-      expect(quarterTurn(carte)).toBe('horaire');
+      expect(readingTurn(carte)).toBe('horaire');
       expect(canRotate(carte)).toBe(true);
     }
   });
@@ -60,44 +93,46 @@ describe('sens d’une carte', () => {
       typeLine: 'Instant // Sorcery',
       keywords: ['Aftermath'],
     });
-    expect(quarterTurn(aftermath)).toBe('antihoraire');
+    expect(readingTurn(aftermath)).toBe('antihoraire');
     // Le mot-clé seul ne suffit pas : il faut la disposition partagée.
-    expect(quarterTurn(makeCard({ keywords: ['Aftermath'] }))).toBeUndefined();
+    expect(readingTurn(makeCard({ keywords: ['Aftermath'] }))).toBeUndefined();
   });
 
   it('suit le dessin des impressions numériques d’une carte à « Aftermath »', () => {
     const aftermath = (set: string) =>
       makeCard({ set, layout: 'split', typeLine: 'Instant // Sorcery', keywords: ['Aftermath'] });
     // Arena (« Amonkhet Remastered ») : les deux moitiés sont droites, rien à tourner.
-    expect(quarterTurn(aftermath('akr'))).toBeUndefined();
+    expect(readingTurn(aftermath('akr'))).toBeUndefined();
     expect(canRotate(aftermath('akr'))).toBe(false);
     // Magic Online : dessinée comme une carte partagée ordinaire, haut à gauche.
-    expect(quarterTurn(aftermath('prm'))).toBe('horaire');
-    expect(quarterTurn(aftermath('PRM'))).toBe('horaire');
+    expect(readingTurn(aftermath('prm'))).toBe('horaire');
+    expect(readingTurn(aftermath('PRM'))).toBe('horaire');
     // Le papier, quelle que soit l'extension : vers la gauche.
     for (const set of ['akh', 'hou', 'mh2', 'ncc', 'sld']) {
-      expect(quarterTurn(aftermath(set))).toBe('antihoraire');
+      expect(readingTurn(aftermath(set))).toBe('antihoraire');
     }
     // L'exception ne vaut que pour « Aftermath » : une carte partagée ordinaire de ces
     // extensions se lit haut à gauche, comme les autres.
     for (const set of ['akr', 'prm']) {
       const partagee = makeCard({ set, layout: 'split', typeLine: 'Instant // Sorcery' });
-      expect(quarterTurn(partagee)).toBe('horaire');
+      expect(readingTurn(partagee)).toBe('horaire');
     }
   });
 
   it('tourne la face avant d’une bataille, pas son verso en portrait', () => {
     // Les batailles réelles sont des cartes `transform` : seul le type de la face avant le dit.
-    expect(quarterTurn(bataille())).toBe('horaire');
-    expect(quarterTurn(bataille(), 0)).toBe('horaire');
-    expect(quarterTurn(bataille(), 1)).toBeUndefined();
+    expect(readingTurn(bataille())).toBe('horaire');
+    expect(readingTurn(bataille(), 0)).toBe('horaire');
+    expect(readingTurn(bataille(), 1)).toBeUndefined();
     expect(canRotate(bataille())).toBe(true);
+    expect(canRotate(bataille(), 0)).toBe(true);
+    expect(canRotate(bataille(), 1)).toBe(false);
     // La disposition `battle` de la documentation de Scryfall, si elle sert un jour.
     const future = makeCard({ layout: 'battle', typeLine: 'Battle — Siege', keywords: [] });
-    expect(quarterTurn(future)).toBe('horaire');
-    expect(quarterTurn(future, 1)).toBeUndefined();
+    expect(readingTurn(future)).toBe('horaire');
+    expect(readingTurn(future, 1)).toBeUndefined();
     // Une bataille gardée sans ses faces : la ligne de type de la carte, avant « // ».
-    expect(quarterTurn(bataille({ faces: undefined }))).toBe('horaire');
+    expect(readingTurn(bataille({ faces: undefined }))).toBe('horaire');
     // « Battle » au verso seulement, ou dans un mot plus long : ce n'est pas une bataille.
     const verso = makeCard({
       layout: 'transform',
@@ -107,8 +142,8 @@ describe('sens d’une carte', () => {
         { name: 'Siège', typeLine: 'Battle — Siege' },
       ],
     });
-    expect(quarterTurn(verso)).toBeUndefined();
-    expect(quarterTurn(makeCard({ typeLine: 'Creature — Battlemage' }))).toBeUndefined();
+    expect(readingTurn(verso)).toBeUndefined();
+    expect(readingTurn(makeCard({ typeLine: 'Creature — Battlemage' }))).toBeUndefined();
   });
 
   describe('cartes imprimées en portrait que leur disposition ferait coucher', () => {
@@ -137,8 +172,8 @@ describe('sens d’une carte', () => {
           bataille({ set }),
           makeCard({ set, layout: 'normal', typeLine: 'Battle — Siege', keywords: [] }),
         ]) {
-          expect(quarterTurn(carte)).toBeUndefined();
-          expect(quarterTurn(carte, 1)).toBeUndefined();
+          expect(readingTurn(carte)).toBeUndefined();
+          expect(readingTurn(carte, 1)).toBeUndefined();
           expect(canRotate(carte)).toBe(false);
         }
       },
@@ -147,28 +182,28 @@ describe('sens d’une carte', () => {
     it('couche toujours un plan, même venu d’une extension d’essai', () => {
       for (const set of ['unk', 'ounk', 'cmb1']) {
         const plan = makeCard({ set, layout: 'planar', typeLine: 'Plane — Test', keywords: [] });
-        expect(quarterTurn(plan)).toBe('horaire');
+        expect(readingTurn(plan)).toBe('horaire');
       }
     });
 
     it('ne tient pour extension d’essai que celles de la liste', () => {
       for (const set of ['mb2', 'ounk', 'cmb', 'unknown', 'tst']) {
-        expect(quarterTurn(partagee({ set }))).toBe('horaire');
-        expect(quarterTurn(bataille({ set }))).toBe('horaire');
+        expect(readingTurn(partagee({ set }))).toBe('horaire');
+        expect(readingTurn(bataille({ set }))).toBe('horaire');
       }
     });
 
     it('laisse en portrait une carte « partagée » qui n’a pas exactement deux moitiés', () => {
       // Trois moitiés (une carte d'essai hors des extensions d'essai) ou cinq : dessinées droites.
       for (const n of [1, 3, 5]) {
-        expect(quarterTurn(partagee({ faces: faces(n) }))).toBeUndefined();
+        expect(readingTurn(partagee({ faces: faces(n) }))).toBeUndefined();
         expect(canRotate(partagee({ faces: faces(n) }))).toBe(false);
-        expect(quarterTurn(partagee({ faces: faces(n), keywords: ['Aftermath'] }))).toBeUndefined();
+        expect(readingTurn(partagee({ faces: faces(n), keywords: ['Aftermath'] }))).toBeUndefined();
       }
       // Deux moitiés, ou des moitiés que la carte gardée ne dit pas : une carte partagée ordinaire.
-      expect(quarterTurn(partagee())).toBe('horaire');
-      expect(quarterTurn(partagee({ faces: undefined }))).toBe('horaire');
-      expect(quarterTurn(partagee({ faces: undefined, keywords: ['Aftermath'] }))).toBe(
+      expect(readingTurn(partagee())).toBe('horaire');
+      expect(readingTurn(partagee({ faces: undefined }))).toBe('horaire');
+      expect(readingTurn(partagee({ faces: undefined, keywords: ['Aftermath'] }))).toBe(
         'antihoraire',
       );
     });
@@ -190,7 +225,6 @@ describe('sens d’une carte', () => {
     'prototype',
     'scheme',
     'vanguard',
-    'flip',
     'token',
     'double_faced_token',
     'emblem',
@@ -199,7 +233,7 @@ describe('sens d’une carte', () => {
     'front_card',
   ])('laisse en portrait une carte de disposition « %s »', (layout) => {
     const carte = makeCard({ layout });
-    expect(quarterTurn(carte)).toBeUndefined();
+    expect(readingTurn(carte)).toBeUndefined();
     expect(canRotate(carte)).toBe(false);
   });
 });
