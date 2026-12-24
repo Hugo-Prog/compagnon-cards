@@ -6,7 +6,8 @@ import { useSyncExternalStore } from 'react';
  * - l'ambiance : « extension » (le style de l'extension ouverte, s'il y en a un ; classique
  *   ailleurs), « classique » (Nuit arcane en sombre, Parchemin en clair, partout) ou « fiche »
  *   (le style d'une extension choisie, partout : `fiche` le nomme, « fin/clair ») ;
- * - les animations : « completes » ou « reduites ».
+ * - les animations : « completes » ou « reduites » ;
+ * - la forme des blocs de l'écran Extensions : « tuiles » (par défaut) ou « bandeaux ».
  * Les animations sont aussi réduites quand le système le demande
  * (`prefers-reduced-motion`), quel que soit ce réglage.
  * C'est une simple préférence d'affichage : elle vit dans `localStorage`, pas dans la base.
@@ -14,6 +15,7 @@ import { useSyncExternalStore } from 'react';
 export type Mode = 'sombre' | 'clair';
 export type AmbianceChoice = 'classique' | 'extension' | 'fiche';
 export type Motion = 'completes' | 'reduites';
+export type SetsDisplay = 'tuiles' | 'bandeaux';
 
 export interface Appearance {
   mode: Mode;
@@ -21,6 +23,8 @@ export interface Appearance {
   /** Le style choisi pour l'ambiance « fiche » : « extension/style » (« fin/clair »). */
   fiche: string | null;
   motion: Motion;
+  /** Comment l'écran Extensions montre chaque extension. */
+  setsDisplay: SetsDisplay;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -28,6 +32,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   ambiance: 'extension',
   fiche: null,
   motion: 'completes',
+  setsDisplay: 'tuiles',
 };
 
 const STORAGE_KEY = 'compagnon-cards.apparence';
@@ -54,7 +59,8 @@ function parseAmbiance(value: unknown, fiche: unknown): Pick<Appearance, 'ambian
 
 /**
  * Lit une apparence enregistrée ; une valeur absente ou abîmée donne l'apparence par défaut.
- * Reprend aussi l'ancien réglage « theme » (nuit ou parchemin), devenu le mode.
+ * Reprend aussi l'ancien réglage « theme » (nuit ou parchemin), devenu le mode. Une apparence
+ * gardée avant le choix « Afficher les extensions » n'a pas ce champ : elle prend les tuiles.
  */
 export function parseAppearance(raw: string | null): Appearance {
   if (raw === null) return DEFAULT_APPEARANCE;
@@ -66,6 +72,7 @@ export function parseAppearance(raw: string | null): Appearance {
       mode: clair ? 'clair' : 'sombre',
       ...parseAmbiance(value.ambiance, value.fiche),
       motion: value.motion === 'reduites' ? 'reduites' : 'completes',
+      setsDisplay: value.setsDisplay === 'bandeaux' ? 'bandeaux' : 'tuiles',
     };
   } catch {
     return DEFAULT_APPEARANCE;

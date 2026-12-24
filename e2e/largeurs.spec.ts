@@ -308,9 +308,9 @@ test('Réglages : alignés à gauche, des blocs de 720 px, les colonnes à la la
   // L'écran part du bord gauche de la page, comme le pied de page : il n'est plus centré.
   expect(Math.abs(titre.gauche - pied.gauche)).toBeLessThan(1);
 
-  // Apparence : deux blocs de lignes de 720 px, et leurs choix dedans.
+  // Apparence (mode, extensions, animations) : trois blocs de lignes de 720 px, et leurs choix dedans.
   const blocs = page.locator('.reglages__panneau > .reglages__bloc');
-  await expect(blocs).toHaveCount(2);
+  await expect(blocs).toHaveCount(3);
   for (const bloc of await blocs.all()) {
     const mesure = await boite(bloc);
     expect(mesure.width).toBeCloseTo(720, 0);

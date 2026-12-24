@@ -320,6 +320,22 @@ describe('Réglages : les onglets', () => {
     );
   });
 
+  it('choisit d’afficher les extensions en tuiles ou en bandeaux, gardé sur l’appareil', async () => {
+    renderSettings([]);
+    const groupe = await screen.findByRole('group', { name: 'Afficher les extensions' });
+    const tuiles = within(groupe).getByRole('radio', { name: /Tuiles/ });
+    const bandeaux = within(groupe).getByRole('radio', { name: /Bandeaux/ });
+    expect(tuiles).toBeChecked();
+    await userEvent.setup().click(bandeaux);
+    expect(bandeaux).toBeChecked();
+    expect(JSON.parse(localStorage.getItem('compagnon-cards.apparence') ?? '{}')).toMatchObject({
+      setsDisplay: 'bandeaux',
+    });
+    act(() => {
+      setAppearance({ setsDisplay: 'tuiles' });
+    });
+  });
+
   it('n’a plus de lien « ← Extensions » : le menu y mène déjà', async () => {
     renderSettings([]);
     await screen.findByRole('tablist');

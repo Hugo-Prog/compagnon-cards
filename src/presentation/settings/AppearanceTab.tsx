@@ -1,5 +1,11 @@
 import type { SettingsTab } from '../app/paths';
-import { setAppearance, useAppearance, type Mode, type Motion } from '../app/appearance';
+import {
+  setAppearance,
+  useAppearance,
+  type Mode,
+  type Motion,
+  type SetsDisplay,
+} from '../app/appearance';
 import { useChosenFiche } from '../banner/use-fiche-theme';
 import { TabLink } from './TabLink';
 
@@ -13,7 +19,15 @@ const MOTIONS: { value: Motion; label: string; hint: string }[] = [
   { value: 'reduites', label: 'Réduites', hint: 'aucun mouvement superflu' },
 ];
 
-/** Onglet « Apparence » : le mode (sombre ou clair) et les animations, gardés sur l'appareil. */
+const SETS_DISPLAYS: { value: SetsDisplay; label: string; hint: string }[] = [
+  { value: 'tuiles', label: 'Tuiles', hint: 'l’illustration en grand' },
+  { value: 'bandeaux', label: 'Bandeaux', hint: 'plus bas, la liste est plus courte' },
+];
+
+/**
+ * Onglet « Apparence » : le mode (sombre ou clair), la forme des blocs de l'écran Extensions et
+ * les animations, gardés sur l'appareil.
+ */
 export function AppearanceTab({
   nameOf,
   onOpenTab,
@@ -21,7 +35,7 @@ export function AppearanceTab({
   nameOf: (code: string) => string;
   onOpenTab: (tab: SettingsTab) => void;
 }) {
-  const { mode, ambiance, fiche, motion } = useAppearance();
+  const { mode, ambiance, fiche, motion, setsDisplay } = useAppearance();
   const chosen = useChosenFiche();
   // Un style choisi pour toute l'appli impose son ton : le mode se grise, et dit pourquoi.
   const imposed = ambiance === 'fiche' && chosen ? chosen.tone : undefined;
@@ -59,6 +73,31 @@ export function AppearanceTab({
             pour revenir au {other}.
           </p>
         )}
+      </div>
+
+      <div className="reglages__bloc">
+        <fieldset className="choix-groupe">
+          <legend className="reglages__titre">Afficher les extensions</legend>
+          {SETS_DISPLAYS.map((d) => (
+            <label key={d.value} className="choix">
+              <input
+                type="radio"
+                name="sets-display"
+                value={d.value}
+                checked={setsDisplay === d.value}
+                onChange={() => {
+                  setAppearance({ setsDisplay: d.value });
+                }}
+              />
+              <span className="choix__texte">
+                <strong>{d.label}</strong> <small>{d.hint}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="reglages__note">
+          Dans l’écran Extensions, sur téléphone comme sur ordinateur.
+        </p>
       </div>
 
       <div className="reglages__bloc">

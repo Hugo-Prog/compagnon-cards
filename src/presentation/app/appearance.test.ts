@@ -29,7 +29,13 @@ describe('parseAppearance', () => {
       parseAppearance(
         '{"mode":"clair","ambiance":"fiche","fiche":"fin/clair","motion":"reduites"}',
       ),
-    ).toEqual({ mode: 'clair', ambiance: 'fiche', fiche: 'fin/clair', motion: 'reduites' });
+    ).toEqual({
+      mode: 'clair',
+      ambiance: 'fiche',
+      fiche: 'fin/clair',
+      motion: 'reduites',
+      setsDisplay: 'tuiles',
+    });
     expect(parseAppearance('{"mode":"sombre","ambiance":"classique"}').ambiance).toBe('classique');
     // Un style mal nommé : retour à l'ambiance de l'extension ouverte.
     expect(parseAppearance('{"ambiance":"fiche","fiche":"../x"}')).toMatchObject({
@@ -49,12 +55,26 @@ describe('parseAppearance', () => {
     });
   });
 
+  it('reprend une apparence d’avant « Afficher les extensions » : des tuiles, le reste intact', () => {
+    const avant = '{"mode":"clair","ambiance":"classique","fiche":null,"motion":"reduites"}';
+    expect(parseAppearance(avant)).toEqual({
+      mode: 'clair',
+      ambiance: 'classique',
+      fiche: null,
+      motion: 'reduites',
+      setsDisplay: 'tuiles',
+    });
+    expect(parseAppearance('{"setsDisplay":"bandeaux"}').setsDisplay).toBe('bandeaux');
+    expect(parseAppearance('{"setsDisplay":"mosaïque"}').setsDisplay).toBe('tuiles');
+  });
+
   it('reprend l’ancien réglage « theme » comme mode', () => {
     expect(parseAppearance('{"theme":"parchemin","motion":"completes"}')).toEqual({
       mode: 'clair',
       ambiance: 'extension',
       fiche: null,
       motion: 'completes',
+      setsDisplay: 'tuiles',
     });
     expect(parseAppearance('{"theme":"nuit"}').mode).toBe('sombre');
   });
@@ -78,6 +98,7 @@ describe('setAppearance', () => {
       ambiance: 'classique',
       fiche: null,
       motion: 'completes',
+      setsDisplay: 'tuiles',
     });
     meta.remove();
   });
