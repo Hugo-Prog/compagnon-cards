@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetCardsProgress } from '../../application/cards/load-set-cards';
 import { fakeProgress, fakeStage } from '../../test/manual-catalog';
 import { DidYouKnow } from './DidYouKnow';
-import { DID_YOU_KNOW, tipAt, tipOrder } from './did-you-know';
+import { DID_YOU_KNOW, tipAt, tipOrder, withNoBreakSpaces } from './did-you-know';
 import { ANNOUNCE_DELAY_MS } from './LiveStatus';
 import { FineBar } from './LoadingBar';
 import { TIP_PERIOD_MS } from './loading-display';
@@ -87,7 +87,15 @@ describe('DidYouKnow', () => {
 
   it('sans graine, tire un ordre et montre une phrase de la liste', () => {
     render(<DidYouKnow />);
-    expect(DID_YOU_KNOW).toContain(phrase()?.textContent);
+    expect(DID_YOU_KNOW.map(withNoBreakSpaces)).toContain(phrase()?.textContent);
+  });
+
+  it('montre les phrases avec leurs espaces insécables', () => {
+    render(<DidYouKnow seed="graine" />);
+    for (let rang = 0; rang < DID_YOU_KNOW.length; rang += 1) {
+      expect(phrase()?.textContent).toBe(withNoBreakSpaces(tipAt(ordre, rang)));
+      fireEvent.click(screen.getByRole('button', { name: 'Phrase suivante' }));
+    }
   });
 });
 

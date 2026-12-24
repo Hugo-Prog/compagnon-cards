@@ -8,6 +8,7 @@ import { seededRandom, shuffled } from '../../domain/recommendation/random';
  *
  * Pour en ajouter une : une seule idée, exacte selon les règles de base (une carte peut toujours
  * dire le contraire, c'est le jeu), rien d'incertain, et pas plus de `MAX_TIP_LENGTH` caractères.
+ * Les espaces s'écrivent normalement : l'écran pose les insécables (`withNoBreakSpaces`).
  */
 export const DID_YOU_KNOW: readonly string[] = [
   // Le début d'une partie
@@ -60,6 +61,15 @@ export const DID_YOU_KNOW: readonly string[] = [
 
 /** Longueur maximale d'une phrase : au-delà, elle dépasse trois lignes sur un petit téléphone. */
 export const MAX_TIP_LENGTH = 125;
+
+/**
+ * La même phrase, avec les espaces insécables de la typographie française : avant « : », « ; »,
+ * « ? », « ! » et à l'intérieur des guillemets. Sans elles, une ligne pouvait commencer par
+ * « : » sur un téléphone.
+ */
+export function withNoBreakSpaces(text: string): string {
+  return text.replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0');
+}
 
 /**
  * L'ordre des phrases pour une attente : toutes les phrases, mélangées par une graine (la même
