@@ -79,10 +79,14 @@ async function reglerLeBandeau(
   );
 }
 
-/** Ouvre une adresse de l'appli en relisant les réglages gardés. */
+/**
+ * Ouvre une adresse de l'appli en relisant les réglages gardés. Par une page vide, et non par un
+ * rechargement : il couperait la recherche des cartes en route, que l'appli prendrait pour une
+ * panne de Scryfall (une minute d'arrêt).
+ */
 async function ouvrir(page: Page, adresse: string) {
+  await page.goto('about:blank');
   await page.goto(`./#${adresse}`);
-  await page.reload();
 }
 
 /** Ce qu'on voit d'une image : sa part visible en hauteur et en largeur, et sa taille peinte. */
@@ -421,6 +425,96 @@ test.describe('ordinateur, bande qui défile', () => {
     expect(releve.vitesse).toBeLessThan(104);
   });
 });
+
+/** Les illustrations peintes dans le bandeau, avec leur place par rapport à la première. */
+const peintes = (page: Page) =>
+  page.locator('.bandeau__piste').evaluate((piste) => {
+    const droite = piste.closest('.bandeau')?.getBoundingClientRect().right ?? 0;
+    const images = [...piste.querySelectorAll('img')];
+    const origine = images[0]?.getBoundingClientRect().left ?? 0;
+    return images
+      .map((image) => ({ image, boite: image.getBoundingClientRect() }))
+      .filter(
+        ({ image, boite }) =>
+          image.naturalWidth > 0 &&
+          getComputedStyle(image).visibility === 'visible' &&
+          boite.left < droite,
+      )
+      .map(({ image, boite }) => ({
+        src: image.src,
+        place: boite.left - origine,
+        finit: boite.right >= droite - 5,
+      }));
+  });
+
+for (const immobile of [false, true]) {
+  test.describe(`ordinateur, illustration bloquée${immobile ? ', animations réduites' : ''}`, () => {
+    test.use({
+      ...ORDINATEUR,
+      viewport: { width: 2560, height: 1300 },
+      contextOptions: { reducedMotion: immobile ? 'reduce' : 'no-preference' },
+      // Les illustrations viennent toujours du réseau simulé, jamais d'un passage précédent.
+      serviceWorkers: 'block',
+    });
+
+    test('Une illustration qui n’arrive pas ne vide pas la bande, et n’y pousse rien', async ({
+      page,
+      context,
+    }) => {
+      await simuler(context, FORMES);
+      await page.goto('./');
+      await expect(
+        page.getByRole('link', { name: new RegExp(GRANDE_EXTENSION.nom) }),
+      ).toBeVisible();
+      await ouvrir(page, `/extensions/${GRANDE_EXTENSION.code}`);
+      await expect(page.getByText(/^\d+ cartes sur \d+$/)).toBeVisible();
+      await reglerLeBandeau(page, { source: 'all', display: 'scroll' });
+      await page.reload();
+      const premiere = page.locator('.bandeau__piste img').first();
+      const src = await premiere.getAttribute('src');
+      if (!src) throw new Error('bande vide');
+
+      // La première illustration de la bande reste sans réponse, jusqu'à nouvel ordre.
+      let repondre: () => void = () => undefined;
+      const attente = new Promise<void>((suite) => {
+        repondre = suite;
+      });
+      await context.route(src, async (route) => {
+        await attente;
+        // Une illustration haute : à ses proportions, elle prendrait moins de place.
+        return route.fulfill({
+          body: illustration(FORMES[0]),
+          contentType: 'image/svg+xml',
+          headers: { 'access-control-allow-origin': '*' },
+        });
+      });
+      await page.reload({ waitUntil: 'commit' });
+      await expect(premiere).toHaveAttribute('src', src);
+
+      // Les autres se montrent sans elle, jusqu'au bord droit.
+      await expect
+        .poll(async () => (await peintes(page)).at(-1)?.finit ?? false, { timeout: 4000 })
+        .toBe(true);
+      const avant = await peintes(page);
+      expect(avant.length).toBeGreaterThanOrEqual(3);
+      expect(avant.map((i) => i.src)).not.toContain(src);
+      if (captures) {
+        await page.screenshot({
+          path: `${captures}/bloquee-${immobile ? 'immobile' : 'bouge'}.png`,
+        });
+      }
+
+      // Elle arrive enfin : entière, à la place gardée, sans déplacer les autres.
+      repondre();
+      await expect.poll(async () => (await peintes(page))[0]?.src).toBe(src);
+      const apres = new Map((await peintes(page)).map((i) => [i.src, i.place]));
+      for (const image of avant) expect(apres.get(image.src)).toBeCloseTo(image.place, 0);
+      const [vue] = await vues(page, '.bandeau__piste img');
+      expect(vue?.hauteur).toBeGreaterThan(0.99);
+      expect(vue?.deformation).toBeCloseTo(1, 1);
+    });
+  });
+}
 
 test.describe('téléphone', () => {
   test('Rien ne change sur téléphone : l’illustration couvre toujours sa zone', async ({

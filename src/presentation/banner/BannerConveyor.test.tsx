@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BannerConveyor, PRELOADED } from './BannerConveyor';
+import { BannerConveyor, MAX_WAIT_MS, PRELOADED } from './BannerConveyor';
 
 /** La hauteur de la bande simulée : le format courant (626 × 457) y fait 626 px de large. */
 const HAUTEUR = 457;
@@ -13,9 +13,18 @@ const COURANTE = 626;
 function simulerOrdinateur(largeurs: Readonly<Record<string, number>>, bandeau: number) {
   const chargees = new Set<string>();
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const src = this.getAttribute('src') ?? '';
-    const width = chargees.has(src) ? (largeurs[src] ?? COURANTE) : COURANTE;
-    return { width, height: HAUTEUR } as DOMRect;
+    if (!(this instanceof HTMLImageElement)) {
+      return { left: 0, right: bandeau, width: bandeau, height: HAUTEUR } as DOMRect;
+    }
+    const largeur = (image: Element) => {
+      const src = image.getAttribute('src') ?? '';
+      const naturelle = chargees.has(src) && !image.hasAttribute('data-tardive');
+      return naturelle ? (largeurs[src] ?? COURANTE) : COURANTE;
+    };
+    const toutes = images();
+    const left = toutes.slice(0, toutes.indexOf(this)).reduce((x, i) => x + largeur(i), 0);
+    const width = largeur(this);
+    return { left, right: left + width, width, height: HAUTEUR } as DOMRect;
   });
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(bandeau);
   vi.spyOn(window, 'getComputedStyle').mockReturnValue({
@@ -44,6 +53,7 @@ function simulerOrdinateur(largeurs: Readonly<Record<string, number>>, bandeau: 
 const images = () => [...document.querySelectorAll<HTMLImageElement>('.bandeau__piste img')];
 const sources = () => images().map((i) => i.getAttribute('src'));
 const enAttente = () => images().map((i) => 'attente' in i.dataset);
+const tardives = () => images().map((i) => 'tardive' in i.dataset);
 const decalage = () =>
   Number(
     /translate3d\(-([\d.]+)px/.exec(
@@ -64,6 +74,7 @@ const tapis = (secondsPerCard = 6.26) => (
 
 describe('tapis roulant sur ordinateur : des illustrations de toutes les formes', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -110,5 +121,42 @@ describe('tapis roulant sur ordinateur : des illustrations de toutes les formes'
     page.charger('i0');
     // La première a sa largeur : la deuxième, déjà chargée, se montre à sa place définitive.
     expect(enAttente().slice(0, 4)).toEqual([false, false, false, true]);
+  });
+
+  it('n’attend pas sans fin une illustration bloquée, qui garde ensuite sa place', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = simulerOrdinateur({ i0: 384, i1: 740 }, 1000);
+    render(tapis());
+    page.charger('i1');
+    act(() => {
+      vi.advanceTimersByTime(MAX_WAIT_MS - 1);
+    });
+    expect(enAttente().slice(0, 2)).toEqual([false, true]);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    // Les suivantes se montrent ; seule celle qui tarde garde la place du format courant.
+    expect(enAttente()).not.toContain(true);
+    expect(tardives().slice(0, 2)).toEqual([true, false]);
+    // Elle arrive : elle garde cette place, sans quoi la deuxième sauterait à l'écran.
+    const avant = images()[1]?.getBoundingClientRect().left;
+    page.charger('i0');
+    expect(tardives()[0]).toBe(true);
+    expect(images()[1]?.getBoundingClientRect().left).toBe(avant);
+  });
+
+  it('rend ses proportions à une retardataire qui arrive avant d’être en vue', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = simulerOrdinateur({ i1: 384, i2: 384 }, 1000);
+    render(tapis());
+    page.charger('i0');
+    act(() => {
+      vi.advanceTimersByTime(MAX_WAIT_MS);
+    });
+    expect(tardives().slice(0, 3)).toEqual([false, true, true]);
+    // La troisième commence après le bord droit (1 252 px sur 1 000) ; la deuxième se voit.
+    page.charger('i2');
+    page.charger('i1');
+    expect(tardives().slice(0, 3)).toEqual([false, true, false]);
   });
 });

@@ -12267,6 +12267,12 @@ button[aria-checked='true'] > .cadrage__picto .cadrage__picto-image {
     visibility: hidden;
   }
 
+  /* Trop longue à venir : elle garde cette place et s'y montre entière, sans pousser personne. */
+  .bandeau__piste img[data-tardive] {
+    aspect-ratio: 626 / 457;
+    object-fit: contain;
+  }
+
   /* Les vignettes : un cadre au format courant, où les autres formes tiennent entières. */
   .illustrations__cadre,
   .bandeau-menu__vignette {

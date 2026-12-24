@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { conveyorAdvance, conveyorWindow } from '../../domain/sets/banner';
 
 /*
@@ -14,7 +14,10 @@ import { conveyorAdvance, conveyorWindow } from '../../domain/sets/banner';
  * saut visible. La boucle s'arrête quand l'onglet est caché et au démontage.
  *
  * Sur ordinateur, chaque illustration garde ses proportions (aucune n'est rognée) : les largeurs
- * diffèrent, la vitesse en pixels par seconde reste la même.
+ * diffèrent, la vitesse en pixels par seconde reste la même. Une illustration ne se montre
+ * qu'une fois connues les largeurs de celles qui la précèdent, mais n'attend pas plus de
+ * `MAX_WAIT_MS` : au-delà, la retardataire garde la place du format courant, où elle se montrera
+ * entière si elle arrive, et les autres passent devant.
  *
  * Une image cassée n'est pas retirée de l'ordre (sa longueur ne change pas) : elle est passée.
  * Les illustrations posées avant elle restent où elles sont ; seules celles d'après avancent
@@ -27,6 +30,8 @@ export const PRELOADED = 3;
 const DEFAULT_VISIBLE = 4;
 /** Un long silence (appareil en veille) ne fait pas bondir la bande : au plus ce pas, en ms. */
 const MAX_STEP_MS = 100;
+/** Le temps laissé à une illustration pour se charger avant que les suivantes se montrent. */
+export const MAX_WAIT_MS = 1500;
 
 export interface ConveyorItem {
   /** L'illustration seule (`art_crop`), telle quelle. */
@@ -79,6 +84,54 @@ function push(track: HTMLElement, px: number): void {
   track.style.transform = px > 0 ? `translate3d(${String(-px)}px, 0, 0)` : '';
 }
 
+/** Une illustration de la bande, qui prévient si elle tarde à se charger. */
+function ConveyorImage({
+  place,
+  src,
+  known,
+  late,
+  waiting,
+  onLoad,
+  onLate,
+  onBroken,
+}: {
+  /** Sa position sur le tapis et son adresse : elle change quand l'une des deux change. */
+  place: string;
+  src: string;
+  /** Déjà chargée : sa largeur ne changera plus. */
+  known: boolean;
+  /** Arrivée trop tard, ou toujours pas : elle garde la place du format courant. */
+  late: boolean;
+  /** Une illustration d'avant peut encore changer de largeur. */
+  waiting: boolean;
+  onLoad: (image: HTMLImageElement) => void;
+  onLate: (place: string) => void;
+  onBroken: () => void;
+}) {
+  const settled = known || late;
+  useEffect(() => {
+    if (settled) return;
+    const timer = setTimeout(() => {
+      onLate(place);
+    }, MAX_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [settled, place, onLate]);
+  return (
+    <img
+      src={src}
+      alt=""
+      data-attente={waiting ? '' : undefined}
+      data-tardive={late ? '' : undefined}
+      onLoad={(e) => {
+        onLoad(e.currentTarget);
+      }}
+      onError={onBroken}
+    />
+  );
+}
+
 export function BannerConveyor({
   items,
   broken,
@@ -115,6 +168,11 @@ export function BannerConveyor({
   const [visible, setVisible] = useState(DEFAULT_VISIBLE);
   // Les illustrations déjà chargées : leur largeur ne changera plus.
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
+  // Les retardataires, par place sur le tapis : au passage suivant, elles auront leur largeur.
+  const [late, setLate] = useState<ReadonlySet<string>>(new Set());
+  const onLate = useCallback((place: string) => {
+    setLate((known) => new Set([...known, place]));
+  }, []);
   // De combien de pixels la bande est poussée vers la gauche.
   const offset = useRef(0);
   // La largeur de l'illustration sortie, à reprendre sur le décalage quand elle sera retirée.
@@ -189,34 +247,46 @@ export function BannerConveyor({
     };
   }, [moving, secondsPerCard, items.length]);
 
-  const places = conveyorWindow(head, visible + PRELOADED, items.length, skipped);
+  const places = conveyorWindow(head, visible + PRELOADED, items.length, skipped).flatMap(
+    ({ position, index }) => {
+      const src = items[index]?.image;
+      return src === undefined ? [] : [{ position, src, place: `${String(position)} ${src}` }];
+    },
+  );
   // Sur ordinateur, une illustration peut changer de largeur en se chargeant et pousser celles
   // d'après : elles ne se montrent qu'après elle, aucune ne saute sous les yeux.
-  const firstMissing = places.findIndex(({ index }) => !loaded.has(items[index]?.image ?? ''));
+  const firstMissing = places.findIndex(({ src, place }) => !loaded.has(src) && !late.has(place));
+
+  const onLoad = (src: string, place: string, image: HTMLImageElement) => {
+    setLoaded((known) => (known.has(src) ? known : new Set([...known, src])));
+    // Une retardataire encore hors de vue prend sa vraie largeur : personne ne voit le décalage.
+    const edge = track.current?.parentElement?.getBoundingClientRect().right ?? Infinity;
+    if (late.has(place) && image.getBoundingClientRect().left >= edge) {
+      setLate((known) => new Set([...known].filter((other) => other !== place)));
+    }
+  };
+
   return (
     <div ref={track} className="bandeau__piste" aria-hidden="true">
-      {places.map(({ position, index }, i) => {
-        const item = items[index];
-        if (!item) return null;
+      {places.map(({ position, src, place }, i) => (
         // Clé : la position sur le tapis. Les illustrations déjà posées gardent leur élément
         // (et leur image chargée) quand la première sort ou qu'une suivante casse.
-        return (
-          <img
-            key={position}
-            src={item.image}
-            alt=""
-            data-attente={firstMissing >= 0 && i > firstMissing ? '' : undefined}
-            onLoad={() => {
-              setLoaded((known) =>
-                known.has(item.image) ? known : new Set([...known, item.image]),
-              );
-            }}
-            onError={() => {
-              onBroken(item.image);
-            }}
-          />
-        );
-      })}
+        <ConveyorImage
+          key={position}
+          place={place}
+          src={src}
+          known={loaded.has(src)}
+          late={late.has(place)}
+          waiting={firstMissing >= 0 && i > firstMissing}
+          onLoad={(image) => {
+            onLoad(src, place, image);
+          }}
+          onLate={onLate}
+          onBroken={() => {
+            onBroken(src);
+          }}
+        />
+      ))}
     </div>
   );
 }
