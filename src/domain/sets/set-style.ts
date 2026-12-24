@@ -99,6 +99,40 @@ export function styleOf(
   return sheet?.styles.find((s) => s.id === id) ?? sheet?.styles[0];
 }
 
+/** Une couleur « #rrggbb » en trois nombres, ou rien si elle n'est pas écrite ainsi. */
+function rgbOf(color: string): Rgb | undefined {
+  const [, r, g, b] = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color) ?? [];
+  if (r === undefined || g === undefined || b === undefined) return undefined;
+  return [parseInt(r, 16), parseInt(g, 16), parseInt(b, 16)];
+}
+
+/**
+ * Le style d'une fiche pour un bloc de l'écran Extensions, toujours nocturne : l'illustration y
+ * est posée sous un dégradé sombre, en mode clair comme en mode sombre. C'est le style choisi
+ * s'il est sombre, sinon le premier style sombre de la fiche (« Menu de jeu » pour Final
+ * Fantasy). Une fiche qui n'a qu'un style clair (Avatar) est retournée : l'encre de ses titres
+ * fait le dégradé, et son papier les titres.
+ */
+export function nightStyle(
+  sheet: SetStyleSheet | undefined,
+  id: string | null | undefined,
+): SetStyle | undefined {
+  const chosen = styleOf(sheet, id);
+  if (!chosen || chosen.tone === 'sombre') return chosen;
+  const night = sheet?.styles.find((s) => s.tone === 'sombre');
+  if (night) return night;
+  const ink = rgbOf(chosen.title);
+  if (!ink) return undefined;
+  return {
+    ...chosen,
+    tone: 'sombre',
+    gradient: ink,
+    background: chosen.title,
+    title: chosen.background,
+    accent: chosen.background,
+  };
+}
+
 /** Couleurs d'un dégradé, par couleur du jeu, pour une extension sans fiche. */
 const MANA_GRADIENTS: Record<string, Rgb> = {
   W: [120, 104, 70],

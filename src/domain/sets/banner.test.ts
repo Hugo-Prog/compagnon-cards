@@ -14,7 +14,7 @@ import {
   pickWeightedBySeed,
   representativeCards,
 } from './banner';
-import { defaultStyle, styleOf, type SetStyleSheet } from './set-style';
+import { defaultStyle, nightStyle, styleOf, type SetStyleSheet } from './set-style';
 
 const carte = (n: number, overrides: Partial<Card> = {}): Card =>
   makeCard({
@@ -325,6 +325,28 @@ describe('fiche de style', () => {
     expect(styleOf(fiche, 'menu')?.id).toBe('menu');
     expect(styleOf(fiche, 'inconnu')?.id).toBe('clair');
     expect(styleOf(undefined, 'menu')).toBeUndefined();
+  });
+
+  it('donne aux blocs de la liste des extensions un style toujours sombre', () => {
+    // Le style choisi est clair, ou aucun ne l'est : le style sombre de la fiche.
+    expect(nightStyle(fiche, 'clair')?.id).toBe('menu');
+    expect(nightStyle(fiche, undefined)?.id).toBe('menu');
+    expect(nightStyle(fiche, 'menu')?.id).toBe('menu');
+    expect(nightStyle(undefined, 'menu')).toBeUndefined();
+  });
+
+  it('retourne une fiche qui n’a qu’un style clair : l’encre en fond, le papier en titre', () => {
+    const [clair] = fiche.styles;
+    if (!clair) throw new Error('style absent');
+    const papier = { ...clair, title: '#2b1d10', background: '#f6ead2' };
+    expect(nightStyle({ ...fiche, styles: [papier] }, null)).toMatchObject({
+      tone: 'sombre',
+      gradient: [43, 29, 16],
+      title: '#f6ead2',
+      accent: '#f6ead2',
+    });
+    // Une encre qui n'est pas écrite « #rrggbb » : les couleurs de l'appli.
+    expect(nightStyle({ ...fiche, styles: [clair] }, null)).toBeUndefined();
   });
 
   it('teinte le dégradé de la couleur dominante d’une extension sans fiche', () => {
