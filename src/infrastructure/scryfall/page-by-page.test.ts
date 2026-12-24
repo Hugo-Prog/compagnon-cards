@@ -567,6 +567,67 @@ describe('ScryfallCardCatalog, au fil des pages', () => {
       expect(demandes[0]).toBe('en 1');
     });
 
+    it('une page introuvable en cours de route est une coupure, pas la fin de la liste', async () => {
+      // Scryfall répond 404 à une recherche sans résultat : vrai pour la première page
+      // seulement. Plus loin, c'est une page qui manque, et la liste serait tronquée.
+      const { catalog, demandes } = catalogue({ tst }, 2, [
+        { lang: 'en', page: 2, erreur: new ScryfallError('http', 'Page introuvable', 404) },
+      ]);
+      const { lignes, onProgress } = journal();
+
+      await expect(catalog.fetchSetCards('tst', [], { onProgress })).rejects.toMatchObject({
+        kind: 'http',
+        status: 404,
+      });
+      // Les françaises ne sont pas demandées derrière une liste anglaise incomplète.
+      expect(demandes).toEqual(['en 1', 'en 2']);
+      expect(lignes.at(-1)).toBe('english | en running 2/5 p1/3 | fr waiting 0/? p0/? | en-1 en-2');
+
+      // La demande suivante reprend à la page qui manquait.
+      demandes.length = 0;
+      await expect(catalog.fetchSetCards('tst')).resolves.toHaveLength(6);
+      expect(demandes).toEqual(['en 2', 'en 3', 'fr 1', 'fr 2']);
+    });
+
+    it('une recherche qui finit avec moins de fiches qu’annoncé n’est pas rendue comme complète', async () => {
+      // Cinq fiches annoncées ; la deuxième page dit qu'il n'y en a plus, à quatre.
+      const adresse = 'https://api.scryfall.com/cards/search?q=set%3Atst+lang%3Aen&page=2';
+      const pages: Record<string, unknown> = {
+        'en 1': {
+          object: 'list',
+          total_cards: 5,
+          has_more: true,
+          next_page: adresse,
+          data: [en('1'), en('2')],
+        },
+        'en 2': { object: 'list', total_cards: 5, has_more: false, data: [en('3'), en('4')] },
+      };
+      const demandes: string[] = [];
+      const getJson = vi.fn((url: string) => {
+        const { searchParams } = new URL(url, 'https://api.scryfall.com');
+        const lang = (searchParams.get('q') ?? '').includes('lang:fr') ? 'fr' : 'en';
+        const cle = `${lang} ${searchParams.get('page') ?? '1'}`;
+        demandes.push(cle);
+        return cle in pages
+          ? Promise.resolve(pages[cle])
+          : Promise.reject(new ScryfallError('http', 'Aucune carte', 404));
+      });
+      const catalog = new ScryfallCardCatalog({ getJson } as unknown as ScryfallClient);
+
+      await expect(catalog.fetchSetCards('tst')).rejects.toMatchObject({
+        kind: 'invalid-response',
+        message: expect.stringContaining('4 fiches reçues sur 5') as unknown,
+      });
+      expect(demandes).toEqual(['en 1', 'en 2']);
+
+      // Rien à reprendre : la demande suivante repart de la première page.
+      demandes.length = 0;
+      await expect(catalog.fetchSetCards('tst')).rejects.toMatchObject({
+        kind: 'invalid-response',
+      });
+      expect(demandes).toEqual(['en 1', 'en 2']);
+    });
+
     it('chaque extension garde sa propre reprise, et une autre liste de bonus repart du début', async () => {
       const autre: FakeSetPrints = { english: [en('1', { set: 'aut' }), en('2', { set: 'aut' })] };
       const { catalog, demandes } = catalogue({ tst, aut: autre }, 1, [

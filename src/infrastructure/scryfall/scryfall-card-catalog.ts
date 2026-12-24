@@ -207,6 +207,10 @@ function canResumeAfter(error: unknown): boolean {
  * même extension reprend à la page qui manquait, au lieu de tout redemander à Scryfall ; passé
  * `RESUME_MAX_AGE_MS`, ou la page rechargée, elle repart de la première page.
  *
+ * Une liste n'est rendue que complète : une page introuvable après la première, ou une recherche
+ * qui finit avec moins de fiches que le total annoncé (`total_cards`), est une erreur, jamais
+ * une liste plus courte.
+ *
  * Deux façons de ne rendre aucune carte, à ne pas confondre : Scryfall ne trouve rien (deux
  * réponses 404 : une extension numérique, ou sans impression anglaise ni française) et la liste
  * est vide ; Scryfall envoie des fiches dont le schéma ne garde aucune, et c'est une erreur
@@ -312,7 +316,12 @@ export class ScryfallCardCatalog implements CardCatalog {
       if (search.pages >= MAX_PAGES) {
         throw new ScryfallError('invalid-response', 'Trop de pages dans la recherche de cartes');
       }
-      const json = await this.getJsonOrEmpty(search.next);
+      // Seule la première page peut dire « aucun résultat ». Plus loin, une page introuvable
+      // est une page qui manque : l'erreur remonte, et la demande suivante la redemandera.
+      const json =
+        search.pages === 0
+          ? await this.getJsonOrEmpty(search.next)
+          : await this.client.getJson(search.next);
       if (json === null) {
         search.next = undefined;
         break;
@@ -338,11 +347,23 @@ export class ScryfallCardCatalog implements CardCatalog {
         tell();
       }
     }
+    // Moins de fiches qu'annoncé : la pagination s'est coupée (une page vide, une suite qui
+    // manque). Rendue telle quelle, la liste tronquée passerait pour complète et serait gardée
+    // 7 jours. C'est une réponse que l'appli ne sait pas lire : rien n'en est gardé.
+    if (search.total !== undefined && search.received < search.total) {
+      throw new ScryfallError(
+        'invalid-response',
+        `Recherche de cartes incomplète : ${String(search.received)} fiches reçues sur ${String(search.total)} annoncées`,
+      );
+    }
     search.status = 'done';
     tell();
   }
 
-  /** Scryfall répond 404 à une recherche sans résultat : ce n'est pas une erreur ici. */
+  /**
+   * Scryfall répond 404 à une recherche sans résultat : pour la première page d'une recherche,
+   * ce n'est pas une erreur.
+   */
   private async getJsonOrEmpty(url: string): Promise<unknown> {
     try {
       return await this.client.getJson(url);
