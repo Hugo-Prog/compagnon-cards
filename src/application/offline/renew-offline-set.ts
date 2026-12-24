@@ -57,8 +57,10 @@ export function withOfflineRenewal(
   renew: RenewOfflineSet,
 ): LoadSetCards {
   // Les options passent telles quelles : sans `onDeviceCards`, l'écran ne recevrait plus les
-  // cartes de l'appareil avant la fin du chargement. La remise à jour, elle, ne suit que le
-  // résultat : des cartes de l'appareil pas encore confirmées ne lancent aucun téléchargement.
+  // cartes de l'appareil avant la fin du chargement, et sans `onProgress`, plus les pages d'un
+  // téléchargement au fil de leur arrivée. La remise à jour, elle, ne suit que le résultat : ni
+  // des cartes de l'appareil pas encore confirmées, ni une liste partielle ne lancent un
+  // téléchargement d'images.
   return async (setCode, options) => {
     const result = await loadSetCards(setCode, options);
     void renew(setCode, result).catch(() => false);
