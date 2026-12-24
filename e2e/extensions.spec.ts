@@ -213,9 +213,13 @@ test('des cartes gardées avant les images WebP : aucune ancienne image demandé
   const tuile = bloc(page, EXTENSION.code);
   await expect(tuile).toContainText('Ouvre l’extension pour mettre à jour son illustration.');
   expect(images.filter((adresse) => /art_crop|\.jpg/.test(adresse))).toEqual([]);
-  // Ouvrir l'extension suffit.
+  // Ouvrir l'extension suffit : ses images sont celles d'aujourd'hui. On regarde l'écran et non le
+  // réseau : une image déjà vue pendant ce test peut sortir du cache du service worker.
   await ouvrir(page, EXTENSION);
-  await expect.poll(() => images.some((adresse) => adresse.includes('.webp'))).toBe(true);
+  for (const images of ['.gallery img[src*="cards.scryfall.io"]', '.bandeau__image']) {
+    await expect(page.locator(images).first()).toHaveAttribute('src', /\.webp/);
+    await expect(page.locator(`${images}:not([src*=".webp"])`)).toHaveCount(0);
+  }
   await page.goto('./#/');
   await expect(tuile.locator('.ext-bloc__voile')).toBeAttached();
 });
