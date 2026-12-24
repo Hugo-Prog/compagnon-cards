@@ -127,19 +127,20 @@ test.describe('grand écran', () => {
     expect(await seChevauchent(menu, credit)).toBe(false);
     if (captures) await page.screenshot({ path: `${captures}/partie-pc-menu.png` });
 
-    // Menu fermé : l'illustration n'est pas étirée sur toute la largeur. Elle garde au plus
-    // 1,75 fois la hauteur de la moitié (60rem au plus), au centre.
+    // Menu fermé : l'illustration n'est pas étirée sur toute la largeur. Entière, elle prend
+    // toute la hauteur de la moitié, au centre.
     await menu.getByRole('button', { name: 'Fermer le menu' }).click();
     const moitie = await moi.boundingBox();
     const image = await moi.locator('.partie__illustration img').boundingBox();
     if (!moitie || !image) throw new Error('moitié ou illustration introuvable');
-    const scene = Math.min(moitie.width, Math.max(576, Math.min(1.75 * moitie.height, 960)));
-    expect(Math.abs(image.width - scene)).toBeLessThan(2);
+    expect(Math.abs(image.height - moitie.height)).toBeLessThan(2);
+    expect(image.width).toBeLessThan(moitie.width / 2);
     expect(Math.abs(image.x + image.width / 2 - (moitie.x + moitie.width / 2))).toBeLessThan(2);
-    // Le crédit suit l'illustration : il reste dans sa largeur.
+    // Le crédit reste sur la scène, au milieu : 1,75 fois la hauteur de la moitié, 60rem au plus.
+    const scene = Math.min(moitie.width, Math.max(576, Math.min(1.75 * moitie.height, 960)));
     const boite = await credit.boundingBox();
     if (!boite) throw new Error('crédit introuvable');
-    expect(boite.x + boite.width).toBeLessThanOrEqual(image.x + image.width + 1);
+    expect(boite.x + boite.width).toBeLessThanOrEqual(moitie.x + (moitie.width + scene) / 2 + 1);
     if (captures) await page.screenshot({ path: `${captures}/partie-pc.png` });
   });
 });

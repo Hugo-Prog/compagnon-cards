@@ -4188,18 +4188,10 @@ button.collection__toggle {
     border-radius: 0.9rem;
   }
 
-  /*
-   * Sur grand écran, l'illustration (de taille modeste chez Scryfall) reste à droite, nette ; son
-   * bord gauche se fond dans la couleur de l'extension, sans coupure visible.
-   */
+  /* L'illustration reste à droite, entière (voir la fin de la feuille), et se fond dans cette
+     couleur. */
   .bandeau {
     background: var(--bandeau-couleur);
-  }
-
-  .bandeau__image {
-    inset: 0 0 0 auto;
-    width: min(72%, 56rem);
-    mask-image: linear-gradient(90deg, transparent 0%, black 38%);
   }
 
   .bandeau__voile {
@@ -12245,5 +12237,103 @@ button[aria-checked='true'] > .cadrage__picto .cadrage__picto-image {
   .cadrage__actions {
     flex: none;
     width: 23.125rem;
+  }
+}
+
+/* --- Sur ordinateur, une illustration seule se montre entière ---
+ * Demande de Hugo (24 décembre 2026) : à partir de 48rem, elle garde ses proportions et tient
+ * dans sa zone, au lieu de la couvrir en perdant son haut et son bas. Ce bloc est à la fin de la
+ * feuille : il passe après les règles du téléphone, qui ne changent pas. */
+@media (min-width: 48rem) {
+  /* Les bandeaux : toute la hauteur, calée à droite. La boîte est l'image elle-même : le fondu
+     de son bord gauche la suit, quelle que soit sa forme. */
+  .bandeau__image,
+  .ext-bandeau__image,
+  .bilan__image {
+    inset: 0 0 auto auto;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    mask-image: linear-gradient(90deg, transparent, black 25%);
+  }
+
+  /* La bande : chaque illustration à ses proportions, une fois chargée. En attendant, la place
+     du format courant ; celles qui la suivent se montrent après elle (BannerConveyor.tsx). */
+  .bandeau__piste img {
+    aspect-ratio: auto 626 / 457;
+  }
+
+  .bandeau__piste img[data-attente] {
+    visibility: hidden;
+  }
+
+  /* Trop longue à venir : elle garde cette place et s'y montre entière, sans pousser personne. */
+  .bandeau__piste img[data-tardive] {
+    aspect-ratio: 626 / 457;
+    object-fit: contain;
+  }
+
+  /* Les vignettes : un cadre au format courant, où les autres formes tiennent entières. Celle de
+     « Mon image », dans son propre cadre, n'est pas une illustration de carte : inchangée. */
+  .illustrations__cadre,
+  .bandeau-menu__vignette:where(:not(.bandeau-menu__vignette-cadre > *)) {
+    aspect-ratio: 626 / 457;
+  }
+
+  .bandeau-menu__vignette--bande {
+    aspect-ratio: calc(3 * 626) / 457;
+  }
+
+  /* Une rangée à la hauteur du cadre : sans elle, elle suivrait l'image et déborderait. */
+  .bandeau-menu__vignette:where(:not(.bandeau-menu__vignette-cadre > *)),
+  .cadrage__vignette {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .illustrations__cadre img,
+  .bandeau-menu__vignette:where(:not(.bandeau-menu__vignette-cadre > *)) img,
+  .cadrage__vignette img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+/* La Partie : au milieu de la moitié, fondue des deux côtés dans la nuit du joueur. Les textes
+   gardent leur place, sur la scène. Un téléphone couché passe aussi 48rem de large :
+   l'illustration n'y serait qu'un timbre derrière le total. Sa hauteur l'écarte, sauf avec une
+   souris : c'est alors un ordinateur à la fenêtre basse, ou à la page agrandie. */
+@media (min-width: 48rem) and (min-height: 32.0625rem),
+  (min-width: 48rem) and (hover: hover) and (pointer: fine) {
+  .partie__illustration--carte img {
+    position: absolute;
+    inset: 0 auto auto 50%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    mask-image: linear-gradient(90deg, transparent, black 15%, black 85%, transparent);
+    transform: translateX(-50%);
+  }
+
+  /* Le liseré du joueur passe sous l'illustration : il ne dépasserait que de chaque côté. */
+  .partie__joueur--carte {
+    box-shadow: none;
+  }
+
+  /* Le dégradé sombre couvre toute la scène, donc l'illustration entière, et s'éteint au-delà. */
+  .partie__illustration--carte::after {
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--illustration-fond) 65%, transparent) 0%,
+      color-mix(in srgb, var(--illustration-fond) 35%, transparent) 50%,
+      color-mix(in srgb, var(--illustration-fond) 80%, transparent) 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent calc(var(--marge) - var(--fondu)),
+      black var(--marge),
+      black calc(100% - var(--marge)),
+      transparent calc(100% - var(--marge) + var(--fondu))
+    );
   }
 }
