@@ -33,12 +33,14 @@ test('« The List » n’est proposée ni dans les extensions, ni dans celles d�
 
   // L'écran Extensions : ni d'office (elle est de type « masters »), ni avec toutes les
   // extensions, ni en la cherchant par son nom ou son code.
-  const liste = page.locator('.sets__list');
+  const liste = page.locator('.sets__liste');
   await expect(liste.getByRole('link', { name: new RegExp(EXTENSION.nom) })).toBeVisible();
   await expect(page.getByText(LA_LISTE.nom, { exact: true })).toHaveCount(0);
   await page.getByLabel(/Afficher toutes les extensions/).check();
   await expect(liste.getByRole('link', { name: new RegExp(GRANDE_EXTENSION.nom) })).toBeVisible();
   await expect(page.getByText(LA_LISTE.nom, { exact: true })).toHaveCount(0);
+  // Sur téléphone, une loupe déplie la recherche.
+  await page.getByRole('button', { name: 'Recherche' }).click();
   for (const cherche of [LA_LISTE.nom, LA_LISTE.code]) {
     await page.getByLabel('Rechercher une extension').fill(cherche);
     await expect(liste.getByRole('link', { name: new RegExp(EXTENSION.nom) })).toHaveCount(0);
