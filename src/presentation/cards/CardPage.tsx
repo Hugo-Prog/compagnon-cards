@@ -1,5 +1,5 @@
 import { CardsLoadError } from './CardsLoadError';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
 import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
@@ -178,8 +178,27 @@ function CardDetails({ card }: { card: Card }) {
   // arrive couchée dans ce sens : pour qui a tourné son téléphone, elle « n'a pas tourné » et se
   // lit. Les cartes d'art et les cartes « flip », sans sens connu d'un quart de tour, restent
   // droites ; sur tablette et sur ordinateur, rien ne change.
-  const reading = usePhoneLandscape() && rotatable ? readingTurn(card, shownFace) : undefined;
+  const phoneLandscape = usePhoneLandscape();
+  const reading = phoneLandscape && rotatable ? readingTurn(card, shownFace) : undefined;
   const arrival = reading === 'horaire' ? 1 : reading === 'antihoraire' ? -1 : 0;
+  // Sur ce téléphone couché, l'écran est trop bas pour une carte droite en grand. Une carte qui
+  // peut se tourner (l'une de ses faces au moins) y reçoit donc une place à la hauteur libre de
+  // l'écran, la même quelle que soit sa position ou sa face : couchée, elle la remplit ; droite,
+  // elle y tient réduite. Rien ne bouge sous elle quand elle tourne ou se retourne.
+  const fitsScreen =
+    phoneLandscape &&
+    image !== undefined &&
+    (flippable ? faces.some((_, index) => canRotate(card, index)) : canRotate(card));
+  // Cette place est amenée en haut de l'écran quand la carte arrive et quand le téléphone se
+  // couche : la carte se voit alors d'un coup, entière au-dessus de la barre d'onglets, sans
+  // faire défiler. L'effet passe après la remise en haut de page du routeur.
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = place.current;
+    if (fitsScreen && element && typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [fitsScreen]);
   const [rotation, setRotation] = useState(UNTURNED);
   // La rotation ne se fait à vue (transition) qu'après un appui sur l'un de ces boutons.
   // « Retourner la carte » l'éteint : l'autre face d'une carte tournée arrive à sa position
@@ -219,7 +238,11 @@ function CardDetails({ card }: { card: Card }) {
   }, [restorable]);
 
   return (
-    <div className={lying ? 'card-details card-details--couchee' : 'card-details'}>
+    <div
+      className={`card-details${lying ? ' card-details--couchee' : ''}${
+        fitsScreen ? ' card-details--telephone-couche' : ''
+      }`}
+    >
       <div className="card-details__image">
         {image ? (
           // Image de la carte servie par Scryfall, sans recadrage, filtre ni retouche. Tournée,
@@ -232,6 +255,7 @@ function CardDetails({ card }: { card: Card }) {
           // Rien ne bouge donc sous la carte quand elle tourne : les boutons restent sous le
           // doigt d'un appui à l'autre.
           <div
+            ref={place}
             className={`card-details__place${rotatable ? ' card-details__place--tournable' : ''}`}
           >
             <div

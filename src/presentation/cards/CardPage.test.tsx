@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LoadSetCards } from '../../application/cards/load-set-cards';
 import type { Card } from '../../domain/cards/card';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
@@ -936,6 +936,124 @@ describe('CardPage', () => {
         expect(quarts()).toBe('1');
         expect(image()).not.toHaveAttribute('class');
         expect(position()).toBe('');
+      });
+
+      describe('la place de la carte', () => {
+        // jsdom ne fait pas défiler : la fonction est posée ici, et ses appels sont comptés.
+        const amenee = vi.fn();
+        const sansDefilement = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+        beforeEach(() => {
+          amenee.mockClear();
+          Object.defineProperty(Element.prototype, 'scrollIntoView', {
+            configurable: true,
+            writable: true,
+            value(this: Element, options: unknown) {
+              amenee(this, options);
+            },
+          });
+        });
+        afterEach(() => {
+          if (sansDefilement) {
+            Object.defineProperty(Element.prototype, 'scrollIntoView', sansDefilement);
+          } else {
+            Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+          }
+        });
+        const surEcranBas = () =>
+          document
+            .querySelector('.card-details')
+            ?.classList.contains('card-details--telephone-couche');
+
+        it('tient dans la hauteur de l’écran et y est amenée, pour toute carte qui se tourne', async () => {
+          telephone(true);
+          // Couchée d'office (carte partagée) ou laissée droite (carte d'art, carte « flip ») :
+          // la place est la même, et la fiche l'amène en haut de l'écran, d'un coup.
+          for (const [numero, carte] of [
+            ['20', partagee('20', [])],
+            ['9', poneys],
+            ['30', flip],
+          ] as const) {
+            amenee.mockClear();
+            const { unmount } = renderCard(numero, [carte]);
+            await screen.findByRole('heading', { level: 2 });
+            expect(surEcranBas(), numero).toBe(true);
+            expect(amenee.mock.calls, numero).toEqual([
+              [place(), { block: 'start', behavior: 'instant' }],
+            ]);
+            unmount();
+          }
+        });
+
+        it('ne bouge plus quand la carte tourne ou se retourne', async () => {
+          const user = userEvent.setup();
+          telephone(true);
+          renderCard('11', [bataille]);
+          await screen.findByRole('img', { name: 'Test Siege' });
+          expect(surEcranBas()).toBe(true);
+          expect(amenee).toHaveBeenCalledTimes(1);
+
+          // Les boutons tournent la carte dans sa place : la page ne défile pas sous le doigt.
+          await user.click(droite());
+          await user.click(gauche());
+          await user.click(gauche());
+          await user.click(retablir());
+          expect(surEcranBas()).toBe(true);
+          // Le verso, en portrait et sans boutons, garde la même place : « Retourner la carte »
+          // ne bouge pas non plus.
+          await user.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+          expect(screen.getByRole('img', { name: 'Test Victor' })).toBeVisible();
+          expect(surEcranBas()).toBe(true);
+          expect(place()).toHaveClass('card-details__place', { exact: true });
+          await user.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+          expect(surEcranBas()).toBe(true);
+          expect(amenee).toHaveBeenCalledTimes(1);
+        });
+
+        it('suit l’écran : amenée en haut quand le téléphone se couche, rendue quand il se redresse', async () => {
+          const tourner = telephone(false);
+          renderCard('20', [partagee('20', [])]);
+          await screen.findByRole('heading', { level: 2 });
+          // Téléphone tenu droit : la place de la carte droite, et la page ne défile pas.
+          expect(surEcranBas()).toBe(false);
+          expect(amenee).not.toHaveBeenCalled();
+
+          tourner(true);
+          expect(surEcranBas()).toBe(true);
+          expect(amenee.mock.calls).toEqual([[place(), { block: 'start', behavior: 'instant' }]]);
+          tourner(false);
+          expect(surEcranBas()).toBe(false);
+          expect(amenee).toHaveBeenCalledTimes(1);
+        });
+
+        it('reste celle de toutes les cartes pour une carte en portrait, ou sans image', async () => {
+          telephone(true);
+          const { unmount } = renderCard('1');
+          await screen.findByRole('img', { name: 'Ours de test' });
+          expect(surEcranBas()).toBe(false);
+          unmount();
+          // Une vraie carte recto verso en portrait : aucune de ses faces ne se tourne.
+          const deux = renderCard('2');
+          await screen.findByRole('img', { name: 'Villager' });
+          expect(surEcranBas()).toBe(false);
+          deux.unmount();
+          const sansImage = {
+            ...poneys,
+            faces: poneys.faces?.map((f) => ({ ...f, images: undefined })),
+          };
+          renderCard('9', [sansImage]);
+          expect(await screen.findByText('Image indisponible')).toBeVisible();
+          expect(surEcranBas()).toBe(false);
+          expect(amenee).not.toHaveBeenCalled();
+        });
+
+        it('se passe du défilement là où le navigateur ne le connaît pas', async () => {
+          Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+          telephone(true);
+          renderCard('20', [partagee('20', [])]);
+          await screen.findByRole('heading', { level: 2 });
+          expect(surEcranBas()).toBe(true);
+          expect(quarts()).toBe('1');
+        });
       });
     });
   });

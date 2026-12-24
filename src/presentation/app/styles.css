@@ -627,16 +627,38 @@ a {
   }
 }
 
-/* Téléphone tenu en paysage : une carte dont le sens de lecture est connu y arrive couchée (voir
-   la fiche). Couchée, elle tient alors entière dans la hauteur de l'écran, au-dessus de la barre
-   d'onglets ; les boutons et le texte suivent, à côté ou dessous. */
-@media (orientation: landscape) and (max-height: 32rem) {
-  .card-details__cadre--couchee {
-    max-width: min(
-      680px,
-      calc((100svh - var(--hauteur-menu) - env(safe-area-inset-bottom, 0px) - 1rem) * 680 / 488)
-    );
-  }
+/* Téléphone tenu en paysage (classe posée par la fiche, qui le reconnaît) : une carte dont le
+   sens de lecture est connu y arrive couchée. L'écran est trop bas pour une carte droite en
+   grand : la place d'une carte qui peut se tourner y prend la hauteur libre de l'écran, entre
+   le haut et la barre d'onglets, quelle que soit sa position. Couchée, la carte la remplit ;
+   droite ou à l'envers, elle y tient réduite, entière. Les boutons et le texte suivent, à côté
+   ou dessous, et ne bougent pas quand la carte tourne. La fiche amène cette place en haut de
+   l'écran (petite marge au-dessus). */
+.card-details--telephone-couche {
+  --hauteur-carte: calc(100svh - var(--hauteur-menu) - env(safe-area-inset-bottom, 0px) - 1rem);
+}
+
+.card-details--telephone-couche .card-details__place {
+  height: var(--hauteur-carte);
+  scroll-margin-top: 0.5rem;
+}
+
+.card-details--telephone-couche .card-details__place::before {
+  content: none;
+}
+
+.card-details--telephone-couche .card-details__cadre {
+  width: auto;
+  min-width: 0;
+  height: var(--hauteur-carte);
+  aspect-ratio: 488 / 680;
+}
+
+.card-details--telephone-couche .card-details__cadre--couchee {
+  width: 100%;
+  max-width: min(680px, calc(var(--hauteur-carte) * 680 / 488));
+  height: auto;
+  aspect-ratio: 680 / 488;
 }
 
 /* Les trois boutons qui tournent la carte, sur une ligne : ce sont des boutons ordinaires, dont

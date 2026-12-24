@@ -95,13 +95,11 @@ for (const ecran of TELEPHONES_COUCHES) {
       expect(carte.droite, etape).toBeLessThanOrEqual(ecran.width);
       expect(await debordement(page), etape).toBeLessThanOrEqual(0);
 
-      // Elle tient entière dans la hauteur de l'écran, au-dessus de la barre d'onglets : on la
-      // fait défiler jusqu'en haut de l'écran, et elle se voit d'un coup.
-      await cadre(page).evaluate((c) => {
-        window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - 8);
-      });
-      const visible = await boite(image(page));
+      // Elle se voit d'un coup, sans faire défiler : la fiche a amené sa place en haut de
+      // l'écran, et elle tient entière au-dessus de la barre d'onglets.
       const onglets = await boite(page.locator('.main-nav'));
+      await expect.poll(async () => (await boite(image(page))).y, etape).toBeLessThan(16);
+      const visible = await boite(image(page));
       expect(visible.y, etape).toBeGreaterThanOrEqual(0);
       expect(visible.y + visible.height, etape).toBeLessThanOrEqual(onglets.y);
       // Pas minuscule pour autant : au moins les deux tiers de la hauteur libre.
@@ -179,6 +177,18 @@ for (const ecran of TELEPHONES_COUCHES) {
       expect(await proportions(page), String(numero)).toBeCloseTo(PORTRAIT, 2);
       await expect(retablir(page)).toBeDisabled();
       expect(await debordement(page), String(numero)).toBeLessThanOrEqual(0);
+      // Droite, elle tient réduite dans la même place : entière à l'écran dès l'arrivée, sans
+      // faire défiler, et exactement dans son cadre.
+      const onglets = await boite(page.locator('.main-nav'));
+      await expect.poll(async () => (await boite(image(page))).y, String(numero)).toBeLessThan(16);
+      const carte = await boite(image(page));
+      const place = await boite(cadre(page));
+      expect(carte.y, String(numero)).toBeGreaterThanOrEqual(0);
+      expect(carte.y + carte.height, String(numero)).toBeLessThanOrEqual(onglets.y);
+      expect(carte.height, String(numero)).toBeGreaterThanOrEqual(onglets.y * 0.66);
+      for (const cote of ['x', 'y', 'width', 'height'] as const) {
+        expect(Math.abs(carte[cote] - place[cote]), `${String(numero)} : ${cote}`).toBeLessThan(1);
+      }
     }
     // Les boutons restent là : la carte d'art se couche à la main, entière dans l'écran.
     await ouvrir(page, CARTE.art);
@@ -195,6 +205,59 @@ for (const ecran of TELEPHONES_COUCHES) {
     expect(await rotation(page)).toBe('none');
     await expect(page.getByRole('group', { name: 'Tourner la carte' })).toHaveCount(0);
   });
+
+  test(`téléphone couché (${taille}) : appuis répétés au même endroit, le bouton reste sous le doigt`, async ({
+    page,
+    context,
+  }) => {
+    await simulerScryfall(context);
+    await page.setViewportSize(ecran);
+    // Les appuis sont donnés à des coordonnées fixes : un `click()` sur le bouton le ferait
+    // défiler jusqu'à lui et ne verrait pas qu'il est sorti de l'écran.
+    for (const [numero, bouton, angles] of [
+      // La carte « flip » arrive droite et se lit après deux appuis du même côté.
+      [CARTE.flip, droite, ['90deg', '180deg', '270deg', '360deg']],
+      // La carte partagée et le plan arrivent couchés vers la droite.
+      [CARTE.partagee, gauche, ['0deg', '-90deg', '-180deg', '-270deg']],
+      [CARTE.plan, droite, ['180deg', '270deg', '360deg', '450deg']],
+    ] as const) {
+      await ouvrir(page, numero);
+      await bouton(page).evaluate((b) => {
+        b.scrollIntoView({ block: 'center' });
+      });
+      const depart = await boite(bouton(page));
+      const doigt = { x: depart.x + depart.width / 2, y: depart.y + depart.height / 2 };
+      for (const [appui, attendu] of angles.entries()) {
+        const etape = `carte ${String(numero)}, appui ${String(appui + 1)}`;
+        await page.mouse.click(doigt.x, doigt.y);
+        expect(await rotation(page), etape).toBe(attendu);
+        const apres = await boite(bouton(page));
+        expect(Math.abs(apres.x - depart.x), etape).toBeLessThan(1);
+        expect(Math.abs(apres.y - depart.y), etape).toBeLessThan(1);
+        // Couchée ou droite, l'image est entière dans son cadre, et rien ne déborde.
+        const carte = await boite(image(page));
+        const place = await boite(cadre(page));
+        for (const cote of ['x', 'y', 'width', 'height'] as const) {
+          expect(Math.abs(carte[cote] - place[cote]), `${etape} : ${cote}`).toBeLessThan(1);
+        }
+        expect(await debordement(page), etape).toBeLessThanOrEqual(0);
+      }
+    }
+
+    // La bataille : son verso, en portrait, garde la même place. « Retourner la carte » ne
+    // bouge pas, d'une face à l'autre.
+    await ouvrir(page, CARTE.bataille);
+    await retourner(page).evaluate((b) => {
+      b.scrollIntoView({ block: 'center' });
+    });
+    const depart = await boite(retourner(page));
+    const doigt = { x: depart.x + depart.width / 2, y: depart.y + depart.height / 2 };
+    for (const face of [/cur-302\.webp/, /couchee-cur-301\.webp/, /cur-302\.webp/]) {
+      await page.mouse.click(doigt.x, doigt.y);
+      await expect(image(page)).toHaveAttribute('src', face);
+      expect(Math.abs((await boite(retourner(page))).y - depart.y)).toBeLessThan(1);
+    }
+  });
 }
 
 test('l’écran tourne : la carte suit, sauf si elle a été tournée à la main', async ({
@@ -210,11 +273,16 @@ test('l’écran tourne : la carte suit, sauf si elle a été tournée à la mai
   expect(await rotation(page)).toBe('none');
   expect(await proportions(page)).toBeCloseTo(PORTRAIT, 2);
 
-  // Le téléphone est couché : la carte l'est aussi, dans son sens de lecture, sans appui.
+  // Le téléphone est couché : la carte l'est aussi, dans son sens de lecture, sans appui. Elle
+  // est amenée en haut de l'écran : elle se lit sans faire défiler.
   await page.setViewportSize(couche);
   await expect.poll(() => rotation(page)).toBe('90deg');
   expect(await proportions(page)).toBeCloseTo(COUCHEE, 2);
   await expect(retablir(page)).toBeDisabled();
+  await expect.poll(async () => (await boite(image(page))).y).toBeLessThan(16);
+  const lue = await boite(image(page));
+  expect(lue.y).toBeGreaterThanOrEqual(0);
+  expect(lue.y + lue.height).toBeLessThanOrEqual((await boite(page.locator('.main-nav'))).y);
   if (captures) await page.screenshot({ path: `${captures}/paysage-ecran-couche.png` });
   // Redressé : elle revient droite.
   await page.setViewportSize(droit);
