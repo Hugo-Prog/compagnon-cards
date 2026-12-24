@@ -48,6 +48,7 @@ function renderPage(loadSets: LoadSets) {
 const noms = () =>
   within(screen.getByRole('list'))
     .getAllByRole('listitem')
+    .filter((li) => li.querySelector('.ext-bloc'))
     .map((li) => li.querySelector('.ext-bloc__nom')?.textContent);
 
 /** La ligne en petites capitales de l'en-tête, sans son pictogramme. */
@@ -522,10 +523,29 @@ describe('extensions favorites', () => {
     expect(screen.getByText('1 favorite')).toBeVisible();
     // Un second toucher la remet : la phrase s'en va.
     await user.click(etoile('Nouvelle Aube'));
-    expect(blocDe('Nouvelle Aube')).not.toHaveTextContent('n’est plus une favorite');
+    expect(document.querySelector('.ext-ligne__note')).toBeNull();
     expect(loadFavoriteSets()).toEqual(['anc', 'nou']);
 
     await user.click(etoile('Nouvelle Aube'));
+    await user.click(onglet('Toutes'));
+    await user.click(onglet(/Favorites/));
+    expect(noms()).toEqual(['Ancienne Époque']);
+  });
+
+  it('la garde encore au retour de l’extension qu’on vient d’ouvrir', async () => {
+    toggleFavoriteSet('anc');
+    toggleFavoriteSet('nou');
+    const user = userEvent.setup();
+    const { router } = renderRoute(
+      '/?vue=favorites',
+      makeServices({ setsStore: createSetsStore(() => Promise.resolve(result())) }),
+    );
+    await screen.findByText('2 favorites');
+    await user.click(etoile('Nouvelle Aube'));
+    await act(() => router.navigate('/guides'));
+    await act(() => router.navigate(-1));
+    expect(noms()).toEqual(['Nouvelle Aube', 'Ancienne Époque']);
+    expect(document.querySelector('.ext-ligne__note')).toHaveTextContent('n’est plus une favorite');
     await user.click(onglet('Toutes'));
     await user.click(onglet(/Favorites/));
     expect(noms()).toEqual(['Ancienne Époque']);

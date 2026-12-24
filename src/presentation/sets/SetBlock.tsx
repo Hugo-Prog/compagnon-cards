@@ -65,7 +65,7 @@ export interface SetBlockProps {
   favorite: boolean;
   /**
    * Vrai dans l'onglet « Favorites » pour une extension dont on vient de retirer l'étoile : elle
-   * reste affichée, avec une phrase dessous qui le dit.
+   * reste affichée, avec une phrase sous sa rangée qui le dit.
    */
   justRemoved: boolean;
   onToggleFavorite: (set: SetInfo) => void;
@@ -97,124 +97,128 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
   const visible = shown !== undefined && load.phase === 'loaded';
 
   return (
-    <li className="ext-ligne">
-      <div
-        ref={block}
-        className={`ext-bloc ext-bloc--${form}`}
-        style={blockVariables(style)}
-        data-code={set.code}
-        data-pastilles={pills > 0 ? pills : undefined}
-      >
-        {!special && !visible && (
-          <span className="ext-bloc__filigrane" aria-hidden="true">
-            <img src={set.iconSvgUri} alt="" loading="lazy" />
-          </span>
-        )}
-        {shown && load.phase !== 'failed' && (
-          <img
-            className={`ext-bloc__image${shape.tall ? ' ext-bloc__image--entiere' : ''}`}
-            src={shown.image}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            onLoad={(e) => {
-              shape.onLoad(e);
-              load.settle('loaded');
-            }}
-            onError={() => {
-              load.settle('failed');
-            }}
-          />
-        )}
-        {visible && <span className="ext-bloc__voile" aria-hidden="true" />}
-        <div className="ext-bloc__texte">
-          <div className="ext-bloc__haut">
-            <p className="ext-bloc__surtitre">
-              {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
-              <span className="ext-bloc__symbole">
-                <img src={set.iconSvgUri} alt="" width={14} height={14} loading="lazy" />
-              </span>
-              <span>
-                <strong>{set.code.toUpperCase()}</strong>
-                {' · '}
-                {date}
-                {' · '}
-                <span className="ext-bloc__compte">{formatCardCount(set.cardCount)}</span>
-              </span>
-            </p>
-            <Link
-              to={to}
-              className="ext-bloc__lien"
-              aria-label={linkLabel(set.name, owned, keptDecks)}
-              title={name.endsWith('…') ? set.name : undefined}
-            >
-              <span
-                className="ext-bloc__nom"
-                data-taille={setNameSize(name, width)}
-                data-capitales={style?.uppercase ? '' : undefined}
+    <>
+      <li className="ext-ligne">
+        <div
+          ref={block}
+          className={`ext-bloc ext-bloc--${form}`}
+          style={blockVariables(style)}
+          data-code={set.code}
+          data-pastilles={pills > 0 ? pills : undefined}
+        >
+          {!special && !visible && (
+            <span className="ext-bloc__filigrane" aria-hidden="true">
+              <img src={set.iconSvgUri} alt="" loading="lazy" />
+            </span>
+          )}
+          {shown && load.phase !== 'failed' && (
+            <img
+              className={`ext-bloc__image${shape.tall ? ' ext-bloc__image--entiere' : ''}`}
+              src={shown.image}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onLoad={(e) => {
+                shape.onLoad(e);
+                load.settle('loaded');
+              }}
+              onError={() => {
+                load.settle('failed');
+              }}
+            />
+          )}
+          {visible && <span className="ext-bloc__voile" aria-hidden="true" />}
+          <div className="ext-bloc__texte">
+            <div className="ext-bloc__haut">
+              <p className="ext-bloc__surtitre">
+                {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
+                <span className="ext-bloc__symbole">
+                  <img src={set.iconSvgUri} alt="" width={14} height={14} loading="lazy" />
+                </span>
+                <span>
+                  <strong>{set.code.toUpperCase()}</strong>
+                  {' · '}
+                  {date}
+                  {' · '}
+                  <span className="ext-bloc__compte">{formatCardCount(set.cardCount)}</span>
+                </span>
+              </p>
+              <Link
+                to={to}
+                className="ext-bloc__lien"
+                aria-label={linkLabel(set.name, owned, keptDecks)}
+                title={name.endsWith('…') ? set.name : undefined}
               >
-                {name}
-              </span>
-            </Link>
-          </div>
-          {/* La place du crédit est prise dès que l'illustration est choisie : rien ne bouge
-              quand elle arrive. */}
-          {!special && (
-            <div className="ext-bloc__bas">
-              {shown && (
-                <p className="ext-bloc__credit" aria-hidden={visible ? undefined : true}>
-                  {displayName(shown.card)} · Illustration : {shown.artist} · {shown.copyright}
-                </p>
-              )}
-              {!visible && (
-                <p
-                  className="ext-bloc__message"
-                  data-attente={load.phase === 'loading' && shown ? '' : undefined}
+                <span
+                  className="ext-bloc__nom"
+                  data-taille={setNameSize(name, width)}
+                  data-capitales={style?.uppercase ? '' : undefined}
                 >
-                  {whyNoIllustration(illustration.state, load.phase, online)}
-                </p>
+                  {name}
+                </span>
+              </Link>
+            </div>
+            {/* La place du crédit est prise dès que l'illustration est choisie : rien ne bouge
+              quand elle arrive. */}
+            {!special && (
+              <div className="ext-bloc__bas">
+                {shown && (
+                  <p className="ext-bloc__credit" aria-hidden={visible ? undefined : true}>
+                    {displayName(shown.card)} · Illustration : {shown.artist} · {shown.copyright}
+                  </p>
+                )}
+                {!visible && (
+                  <p
+                    className="ext-bloc__message"
+                    data-attente={load.phase === 'loading' && shown ? '' : undefined}
+                  >
+                    {whyNoIllustration(illustration.state, load.phase, online)}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+          {pills > 0 && (
+            <div className="ext-bloc__pastilles">
+              {owned > 0 && (
+                <Pill kind="cartes" count={owned} label={formatCardCount(owned)}>
+                  <path d="M7 3h9v12.5H7z" />
+                  <path d="M4 6v11.5h9" />
+                </Pill>
+              )}
+              {keptDecks > 0 && (
+                <Pill kind="decks" count={keptDecks} label={keptDecksLabel(keptDecks)}>
+                  <path d="M3 8h14v9H3z" />
+                  <path d="M5 5h10M7 2.5h6" />
+                </Pill>
               )}
             </div>
           )}
+          <button
+            type="button"
+            className="ext-bloc__etoile"
+            aria-pressed={favorite}
+            aria-label={`Favorite : ${set.name}`}
+            aria-describedby={justRemoved ? noteId : undefined}
+            onClick={() => {
+              onToggleFavorite(set);
+            }}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+              <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1-5.4-3-5.4 3 1.1-6.1L3.2 9.6l6.1-.8z" />
+            </svg>
+          </button>
         </div>
-        {pills > 0 && (
-          <div className="ext-bloc__pastilles">
-            {owned > 0 && (
-              <Pill kind="cartes" count={owned} label={formatCardCount(owned)}>
-                <path d="M7 3h9v12.5H7z" />
-                <path d="M4 6v11.5h9" />
-              </Pill>
-            )}
-            {keptDecks > 0 && (
-              <Pill kind="decks" count={keptDecks} label={keptDecksLabel(keptDecks)}>
-                <path d="M3 8h14v9H3z" />
-                <path d="M5 5h10M7 2.5h6" />
-              </Pill>
-            )}
-          </div>
-        )}
-        <button
-          type="button"
-          className="ext-bloc__etoile"
-          aria-pressed={favorite}
-          aria-label={`Favorite : ${set.name}`}
-          aria-describedby={justRemoved ? noteId : undefined}
-          onClick={() => {
-            onToggleFavorite(set);
-          }}
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
-            <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1-5.4-3-5.4 3 1.1-6.1L3.2 9.6l6.1-.8z" />
-          </svg>
-        </button>
-      </div>
+      </li>
       {justRemoved && (
-        <p id={noteId} className="ext-ligne__note">
-          « {set.name} » n’est plus une favorite. Elle reste affichée ici jusqu’à ce que tu changes
-          d’onglet : touche de nouveau son étoile pour la remettre.
-        </p>
+        <li className="ext-ligne ext-ligne--note">
+          <p id={noteId} className="ext-ligne__note">
+            « {set.name} » n’est plus une favorite. Elle reste affichée ici jusqu’à ce que tu
+            changes d’onglet : touche de nouveau son étoile pour la remettre.
+          </p>
+        </li>
       )}
-    </li>
+    </>
   );
 });
 

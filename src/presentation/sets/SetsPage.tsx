@@ -64,9 +64,11 @@ export function SetsPage() {
   const purpose = purposeOf(params.get('pour'));
   const [favoritesOnly, setFavoritesOnly] = useFlatView('favorites');
   const favorites = useFavoriteSets();
-  // Les étoiles retirées depuis qu'on est dans « Favorites » : ces extensions y restent affichées
-  // jusqu'au prochain changement d'onglet, pour qu'un doigt trop rapide ne perde rien.
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  // Une favorite dont on retire l'étoile reste affichée dans l'onglet jusqu'au prochain changement
+  // d'onglet, pour qu'un doigt trop rapide ne perde rien.
+  const removed = useSetsStore((s) => s.removedFavorites);
+  const noteRemoved = useSetsStore((s) => s.noteRemovedFavorite);
+  const forgetRemoved = useSetsStore((s) => s.forgetRemovedFavorites);
   const [announcement, setAnnouncement] = useState('');
   const allTab = useRef<HTMLButtonElement>(null);
 
@@ -97,7 +99,7 @@ export function SetsPage() {
   );
 
   const showFavorites = (next: boolean) => {
-    setRemoved(new Set());
+    forgetRemoved();
     setAnnouncement('');
     setFavoritesOnly(next);
   };
@@ -112,19 +114,14 @@ export function SetsPage() {
       const leaving = starred.has(set.code);
       toggleFavoriteSet(set.code);
       if (!favoritesOnly) return;
-      setRemoved((before) => {
-        const after = new Set(before);
-        if (leaving) after.add(set.code);
-        else after.delete(set.code);
-        return after;
-      });
+      noteRemoved(set.code, leaving);
       setAnnouncement(
         leaving
           ? `« ${set.name} » n’est plus une favorite. Elle reste affichée jusqu’à ce que tu changes d’onglet.`
           : `« ${set.name} » est de nouveau une favorite.`,
       );
     },
-    [favoritesOnly, starred],
+    [favoritesOnly, starred, noteRemoved],
   );
 
   const wanted = query.trim();

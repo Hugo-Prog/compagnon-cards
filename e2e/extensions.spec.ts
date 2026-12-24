@@ -319,6 +319,45 @@ test('étoiler une extension : son onglet, le geste rattrapable, et le souvenir 
   await expect(bloc(page, GRANDE_EXTENSION.code)).toBeVisible();
 });
 
+test('sur ordinateur, retirer une étoile ne déforme pas les blocs voisins', async ({ browser }) => {
+  const context = await browser.newContext(ORDINATEUR);
+  await simulerScryfall(context);
+  await longueListe(context);
+  const page = await context.newPage();
+  await page.goto('./');
+  await ecranPose(page);
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'compagnon-cards.extensions.favorites',
+      JSON.stringify({ schemaVersion: 1, codes: ['z10', 'z11', 'z12', 'z13', 'z14'] }),
+    );
+  });
+  await page.goto('./#/?vue=favorites');
+  await page.reload();
+  await ecranPose(page);
+  const boites = () =>
+    page.locator('.ext-bloc').evaluateAll((blocs) =>
+      blocs.map((b) => {
+        const { x, y, width, height } = b.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      }),
+    );
+  const avant = await boites();
+  await page.getByRole('button', { name: 'Favorite : Extension inventée n° 2' }).click();
+  // Elles se rangent toujours dans le même ordre, la première rangée au même endroit.
+  const apres = await boites();
+  expect(apres.slice(0, 3)).toEqual(avant.slice(0, 3));
+  expect(apres.map(([, , l, h]) => [l, h])).toEqual(avant.map(([, , l, h]) => [l, h]));
+  // La phrase est sous la rangée, sur toute sa largeur.
+  const note = await boite(page.locator('.ext-ligne__note'));
+  const [gauche = 0, haut = 0, , hauteur = 0] = avant[0] ?? [];
+  expect(note.y).toBeGreaterThanOrEqual(haut + hauteur);
+  expect(note.y).toBeLessThan(haut + hauteur + 24);
+  expect(Math.round(note.gauche)).toBe(gauche);
+  expect(Math.round(note.droite)).toBe((avant[2]?.[0] ?? 0) + (avant[2]?.[2] ?? 0));
+  await context.close();
+});
+
 test('longue liste : la rangée reste en haut, et l’on revient d’une extension où l’on était', async ({
   page,
   context,
