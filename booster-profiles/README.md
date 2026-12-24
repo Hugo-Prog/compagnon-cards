@@ -78,8 +78,9 @@ elle existe) et corrigeable sans toucher au code. Les taux non publiés en font 
 - `set` (facultatif) : extension d'une feuille bonus ou de cartes invitées, si ce n'est pas celle
   du profil. Ses cartes doivent être chargées avec celles de l'extension du profil.
 - `collectorNumbers` (facultatif) : plage de numéros de collection admis, bornes comprises, par
-  exemple `{ "from": 214, "to": 238 }`. Elle s'ajoute aux autres conditions. Voir « Plages de
-  numéros » : elle n'est permise que là où les attributs ne suffisent pas.
+  exemple `{ "from": 214, "to": 238 }`. Elle s'ajoute aux autres conditions, et fait autorité
+  sur la marque « dans les boosters » de Scryfall. Voir « Plages de numéros » : elle n'est
+  permise que là où les attributs et la marque ne suffisent pas.
 
 Les variantes d'impression se décrivent d'abord par leurs **attributs** (`printing`, `border`,
 `frameEffect`, `fullArt`) : l'appli fait elle-même le lien avec les cartes chargées, sans
@@ -88,10 +89,11 @@ numéro vérifié à la main.
 ## Plages de numéros
 
 Une plage de numéros (`collectorNumbers`) est permise **quand aucun attribut gardé par l'appli ne
-distingue les impressions**, et seulement alors. La carte ne garde ni ses finitions ni ses
-marques de promotion : pour l'appli, un double « surge foil » réservé aux Collector Boosters est
-la même carte que l'impression des Play Boosters dont il a le cadre et la bordure. Les cas
-rencontrés (vérifiés sur les vraies fiches le 23 décembre 2026) :
+distingue les impressions**, ou quand la marque « dans les boosters » de Scryfall manque sur des
+impressions que la source met dans les Play Boosters, et seulement alors. La carte ne garde ni
+ses finitions ni ses marques de promotion : pour l'appli, un double « surge foil » réservé aux
+Collector Boosters est la même carte que l'impression des Play Boosters dont il a le cadre et la
+bordure. Les cas rencontrés (vérifiés sur les vraies fiches les 23 et 24 décembre 2026) :
 
 - les doubles brillants d'une famille de variantes (« surge foil » des cadres Dragon hoard, book
   cover, LCARS, classic Enterprise), de mêmes bordure et cadre que leur carte ;
@@ -102,10 +104,22 @@ rencontrés (vérifiés sur les vraies fiches le 23 décembre 2026) :
 - une feuille bonus dont Scryfall range sous un même code les cartes de plusieurs extensions
   (MAR : 1 à 40 pour Spider-Man, 41 à 100 pour une autre extension) ;
 - une carte à sortir à part : le terrain commun qui n'est pas bicolore, que la source compte
-  parmi les communes et non parmi les terrains bicolores de l'emplacement Terrain.
+  parmi les communes et non parmi les terrains bicolores de l'emplacement Terrain ;
+- des variantes des Play Boosters que Scryfall ne marque pas « dans les boosters » alors qu'il
+  marque le reste de l'extension : les cartes scene, web-slinger et panel de Spider-Man (numéros
+  199 à 231, 33 cartes), quand les numéros 1 à 198 portent la marque. Sans plage elles ne
+  sortiraient jamais, et rien d'autre ne les sépare des impressions sans bordure des Collector
+  Boosters (232 à 243), non marquées elles aussi.
 
 Règles :
 
+- **le profil fait autorité sur ses plages** (règle validée par Hugo, écrite le 24 décembre 2026) : une
+  possibilité bornée par `collectorNumbers` prend les cartes de sa plage, que Scryfall les
+  marque « dans les boosters » ou non. Une plage est relevée à la main dans la source ; la
+  marque, elle, peut manquer sur toute une extension ou sur ses seules variantes. La plage ne
+  remplace que la marque : rareté, sorte, impression, bordure, cadre et illustration restent
+  exigés, et un jeton ne sort jamais. Une possibilité **sans** plage suit la marque comme avant
+  (voir « Bordure, cadre et marque « dans les boosters » ») ;
 - la plage **s'ajoute** aux attributs, elle ne les remplace pas : `printing`, `border`,
   `frameEffect` et `fullArt` restent écrits, ils disent ce qu'est la famille ;
 - **chaque plage a sa source dans `notes`** : la légende des images de l'article de Wizards
@@ -115,7 +129,9 @@ Règles :
   mêmes attributs. Le test des fiches livrées refuse une borne que les `notes` ne citent pas ;
 - une plage ne contient **que des nombres** : aucun nom de carte, aucune donnée Scryfall ;
 - les impressions réservées à un autre produit restent hors de toute plage : elles ne sortent
-  jamais, que Scryfall marque ou non l'extension « dans les boosters ».
+  jamais, que Scryfall marque ou non l'extension « dans les boosters ». Une possibilité sans
+  plage ne doit donc admettre, par ses seuls attributs, que des impressions des Play Boosters
+  (en général les cartes de base, `"printing": "main"`).
 
 Une extension sortie depuis mars 2026 n'a en général aucune carte marquée « dans les
 boosters » chez Scryfall (32 des 85 extensions et feuilles bonus du périmètre au 22 décembre 2026) : toutes ses cartes comptent alors, et seules les plages écartent les impressions des
@@ -133,15 +149,22 @@ marque « dans les boosters » et si la source la met dans un Play Booster (des 
 numéros seulement, aucune carte réelle). Il échoue si une possibilité n'y trouve aucune carte,
 si une impression réservée à un autre produit peut sortir, si une impression des Play Boosters
 ne sort jamais, si un emplacement n'admet pas exactement les cartes de chaque famille que la
-source y met (leur nombre, écrit à la main d'après l'article), ou si une famille n'est pas tirée
-à son taux publié : à chaque nouvelle fiche, y décrire la forme de l'extension, et y écrire les
+source y met (leur nombre, écrit à la main d'après l'article), si une famille n'est pas tirée
+à son taux publié, ou si la fiche n'admet plus les mêmes cartes le jour où Scryfall ne marque
+que l'extension principale (la forme de Spider-Man, appliquée à chaque extension) : à chaque
+nouvelle fiche, y décrire la forme de l'extension, et y écrire les
 taux de l'article emplacement par emplacement, joker et carte brillante compris (cartes de
 l'extension principale par rareté, variantes chiffrées, groupes « less than 1% » au prorata, part
 brillante de l'emplacement Terrain). Compter les cartes ne voit pas un poids faux.
 
-Seules sortent les cartes que Scryfall marque « dans les boosters » (`booster`), jamais un
-jeton. Deux précautions, parce que cette marque peut manquer sur une extension récente :
+Pour une possibilité sans plage de numéros, seules sortent les cartes que Scryfall marque « dans
+les boosters » (`booster`) ; jamais un jeton, plage ou non. Trois précautions, parce que cette
+marque peut manquer sur une extension récente ou sur ses variantes :
 
+- une possibilité bornée par ses numéros ne regarde pas la marque : le profil fait autorité sur
+  ses plages (voir « Plages de numéros »). C'est ce qui fait sortir les variantes de Spider-Man,
+  et ce qui garde les variantes de The Hobbit et de Star Trek si Scryfall y pose un jour la
+  marque sur les seules cartes de base ;
 - une carte vue en français est marquée dès que l'une de ses deux impressions (anglaise ou
   française) l'est : la marque tient au numéro de collection, pas à la langue ;
 - si **aucune** carte (hors jetons) d'une extension n'est marquée, toutes ses cartes comptent,
@@ -206,6 +229,13 @@ tirage ne dépend pas de l'ordre dans lequel les cartes ont été chargées.
 
 Jetons et cartes d'illustration ne sortent jamais. Aucune donnée Scryfall n'est rangée ici :
 seulement des taux, des noms d'attributs et des numéros de collection.
+
+Mesuré hors du dépôt le 24 décembre 2026, avec le code de l'appli sur les vraies fiches, 100 000
+boosters simulés par profil : aucune impression réservée à un autre produit, aucune possibilité
+vide, 14 cartes par booster. Spider-Man : 20,8 % des boosters contiennent une variante (20,7 %
+au calcul), et dans l'emplacement rare les rares web-slinger, panel et scene sortent à 1,18 %,
+2,00 % et 1,00 % (publiés : 1,2 %, 2,1 % et 1 %). The Hobbit et Star Trek : les mêmes boosters
+qu'avant la règle, à graine égale. Détail dans `docs/versions/v0.5.0.md`.
 
 Corriger une fiche change ce qu'une graine tire : un lot de scellé simulé ouvert avec l'ancienne
 fiche garde ses cartes, mais ses boosters ne se rejouent en général plus à l'identique (l'appli
