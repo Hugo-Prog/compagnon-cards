@@ -397,7 +397,9 @@ test('longue liste : la rangée reste en haut, et l’on revient d’une extensi
   await page.reload();
   await ecranPose(page);
   await expect(page.locator('.ext-bloc')).toHaveCount(43);
-
+  // La seule extension ouverte est près de l'écran : son illustration arrive d'abord, et une
+  // seule fois. Le journal ne se vide qu'ensuite.
+  await expect(bloc(page, EXTENSION.code).locator('.ext-bloc__voile')).toBeAttached();
   images.length = 0;
   const cible = bloc(page, 'z30');
   await cible.evaluate((e) => {
