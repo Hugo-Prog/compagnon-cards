@@ -107,7 +107,25 @@ test('carte d’art à vrai verso : elle se retourne, et se tourne sur ses deux 
     b.x + b.width <= a.x + 0.5 ||
     a.y + a.height <= b.y + 0.5 ||
     b.y + b.height <= a.y + 0.5;
+  /**
+   * La carte est posée : son cadre ne bouge plus. À l'arrivée de la fiche, elle paraît en
+   * tournant sur elle-même, et son cadre déborde un instant sur le bouton du dessous (une
+   * dizaine de pixels pendant moins de 0,1 s) : mesuré à ce moment-là, le test échouait une
+   * fois sur douze sur une machine chargée.
+   */
+  const carteImmobile = async () => {
+    let avant = '';
+    await expect
+      .poll(async () => {
+        const cadre = JSON.stringify(await boite(image));
+        const immobile = cadre === avant;
+        avant = cadre;
+        return immobile;
+      })
+      .toBe(true);
+  };
   const verifierLesBoutons = async (etat: string) => {
+    await carteImmobile();
     const carte = await boite(image);
     const haut = await boite(retourner);
     const ligne = [];
