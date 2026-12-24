@@ -174,6 +174,10 @@ test.describe('sur ordinateur', () => {
     await expect(grille).toHaveAttribute('data-zoom', '5');
     const tuiles = grille.locator('img');
     await expect(tuiles).toHaveCount(EXTENSION.cartes);
+    // Les cartes s'affichent dès la première page : on attend la liste définitive (le compte
+    // « sur » ne paraît qu'à la fin) avant de regarder les images une à une, la première
+    // changeant d'image quand sa version française arrive.
+    await expect(page.getByText(`${String(EXTENSION.cartes)} cartes sur`)).toBeVisible();
     const toutesChargees = async () => {
       for (const image of await tuiles.all()) {
         await image.scrollIntoViewIfNeeded();

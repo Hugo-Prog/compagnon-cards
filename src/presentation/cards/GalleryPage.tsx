@@ -32,6 +32,7 @@ import { FineBar } from '../loading/LoadingBar';
 import { LoadingWindow } from '../loading/LoadingWindow';
 import { StopNotice } from '../loading/StopNotice';
 import { useSetLoading } from '../loading/use-set-loading';
+import { tileKeys } from './tile-keys';
 
 /**
  * Onglet « Galerie » d'une extension : ses cartes, filtrables, une seule impression par version
@@ -102,6 +103,9 @@ export function GalleryPage() {
       ? mergeCopyrights(illustrated.map((c) => cardCopyright(c, set, universesBeyond)))
       : undefined;
   }, [illustrations, allCards, shown, setCode, setName]);
+
+  // Une clé par tuile, la même quand la carte française prend la place de sa jumelle anglaise.
+  const keys = useMemo(() => tileKeys(shown), [shown]);
 
   // Dernière carte ajoutée en mode ajout, pour l'annoncer et pouvoir l'annuler.
   const [lastAdded, setLastAdded] = useState<Card | null>(null);
@@ -273,12 +277,12 @@ export function GalleryPage() {
               {/* Une file pour toute la grille : 6 images à la fois, dans l'ordre de l'écran. */}
               <ImageQueueProvider>
                 <ul className="illustrations" aria-label={`Illustrations de ${setName}`}>
-                  {shown.map((card) => {
+                  {shown.map((card, index) => {
                     const key = backdropKey(card);
                     const name = cardTitle(card);
                     return picking === 'favorites' ? (
                       <IllustrationTile
-                        key={card.id}
+                        key={keys[index]}
                         card={card}
                         label={`Favorite : ${name}`}
                         pressed={representatives.includes(key)}
@@ -289,7 +293,7 @@ export function GalleryPage() {
                       />
                     ) : (
                       <IllustrationTile
-                        key={card.id}
+                        key={keys[index]}
                         card={card}
                         label={`Mettre dans le bandeau : ${name}`}
                         current={chosenCard === key}
@@ -307,8 +311,8 @@ export function GalleryPage() {
             </>
           ) : (
             <ul className="gallery__grid" data-zoom={zoom}>
-              {shown.map((card) => (
-                <GalleryItem key={card.id} card={card} addingTo={addingTo} onAdd={add} />
+              {shown.map((card, index) => (
+                <GalleryItem key={keys[index]} card={card} addingTo={addingTo} onAdd={add} />
               ))}
             </ul>
           )}

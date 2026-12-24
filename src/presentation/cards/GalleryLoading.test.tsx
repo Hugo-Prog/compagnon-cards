@@ -194,6 +194,32 @@ describe('galerie : premier chargement lent', () => {
     expect(within(fine).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
   });
 
+  it('la carte française prend la place de sa jumelle dans la même tuile, sans la retirer de l’écran', async () => {
+    const { fetches } = await galerie();
+    act(() => {
+      fetches[0]?.tell(EN_3, page3);
+    });
+    const tuiles = () => [...document.querySelectorAll('.gallery__grid > li')];
+    const avant = tuiles();
+    expect(cartesAffichees().slice(0, 2)).toEqual(['Card 1', 'Card 2']);
+    // Le focus est sur la première carte quand sa version française arrive.
+    const lien = avant[0]?.querySelector('a');
+    lien?.focus();
+
+    act(() => {
+      fetches[0]?.tell(FR_1, completes);
+    });
+    expect(cartesAffichees().slice(0, 2)).toEqual(['Carte 1', 'Carte 2']);
+    // Les mêmes éléments de la page : rien n'a été retiré puis remis (l'animation d'arrivée ne
+    // rejoue pas), et le focus est resté sur la carte.
+    const apres = tuiles();
+    expect(apres).toHaveLength(6);
+    apres.forEach((tuile, rang) => {
+      expect(tuile).toBe(avant[rang]);
+    });
+    expect(document.activeElement).toBe(lien);
+  });
+
   it('un clic en dehors ferme la fenêtre sans ouvrir la carte touchée', async () => {
     const { fetches, router } = await galerie();
     await attendre(1000);
