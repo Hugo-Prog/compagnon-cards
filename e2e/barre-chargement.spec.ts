@@ -405,6 +405,40 @@ test.describe('cartes bonus servies les premières, comme le fait Scryfall quand
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(defilement + 1000);
     });
   }
+
+  test('carte ouverte pendant le chargement, retour une fois tout arrivé : la carte est toujours là où on l’a touchée', async ({
+    page,
+    context,
+  }) => {
+    const recherches: RechercheSimulee[] = [];
+    await installer(context, { ...OPTIONS, recherches });
+    await page.goto(`./#/extensions/${GRANDE_EXTENSION.code}`);
+    await expect(tuiles(page)).toHaveCount(BONUS);
+    await page.keyboard.press('Escape');
+    await expect(fenetre(page)).toHaveCount(0);
+    const ouverte = (await lienDe(page, 12)) ?? '';
+    await tuileVers(page, ouverte).evaluate((tuile) => {
+      window.scrollBy(0, tuile.getBoundingClientRect().top - 200);
+    });
+    const haut = await hautDe(page, ouverte);
+    await tuileVers(page, ouverte).locator('a').click();
+    await expect(page).toHaveURL(/\/cartes\//);
+    // Le chargement finit pendant qu'on lit la fiche : sept pages anglaises, puis les françaises.
+    await expect
+      .poll(() => demandees(recherches).filter((r) => r.startsWith('fr')).length, {
+        timeout: 20_000,
+      })
+      .toBeGreaterThan(0);
+    await page.waitForTimeout(3000);
+
+    await page.goBack();
+    await expect(page.getByText(`${String(EN_TOUT)} cartes sur ${String(EN_TOUT)}`)).toBeVisible();
+    // L'extension est repassée devant : 60 cartes de plus au-dessus d'elle.
+    expect(await lienDe(page, GRANDE_EXTENSION.cartes + 12)).toBe(ouverte);
+    await expect
+      .poll(async () => Math.abs((await hautDe(page, ouverte)) - haut))
+      .toBeLessThanOrEqual(2);
+  });
 });
 
 test('bon réseau : aucune fenêtre, et la barre ne paraît pas pour disparaître aussitôt', async ({
