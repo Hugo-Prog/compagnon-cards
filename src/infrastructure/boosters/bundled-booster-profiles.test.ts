@@ -63,12 +63,6 @@ interface ExtensionFictive {
    * emplacement qui en a des deux sortes ont leur ligne (« Terrain (brillant) »).
    */
   parEmplacement: Record<string, string>;
-  /**
-   * Possibilités qu'on sait sans carte sur les vraies fiches, en attendant une décision (voir
-   * `docs/versions/v0.5.0.md`) : emplacement et poids. Toute autre possibilité vide est une
-   * faute de la fiche.
-   */
-  videsConnues?: string[];
 }
 
 const RARETES = ['common', 'uncommon', 'rare', 'mythic'] as const satisfies readonly Rarity[];
@@ -454,9 +448,12 @@ const STAR_TREK: ExtensionFictive = {
 
 /*
  * Spider-Man : Scryfall y marque « dans les boosters » les numéros 1 à 198 et eux seuls, pas
- * même les variantes que la source met dans les Play Boosters. La feuille bonus MAR compte
- * cent cartes de mêmes attributs, aucune marquée : les quarante premières sont celles de
- * Spider-Man, les soixante suivantes sont sorties avec une autre extension.
+ * même les variantes que la source met dans les Play Boosters (scene, web-slinger et panel,
+ * numéros 199 à 231). Elles sortent par les plages de numéros de la fiche, qui font autorité
+ * sur la marque ; les impressions sans bordure des Collector Boosters (232 à 243), hors de
+ * toute plage, ne sortent pas. La feuille bonus MAR compte cent cartes de mêmes attributs,
+ * aucune marquée : les quarante premières sont celles de Spider-Man, les soixante suivantes
+ * sont sorties avec une autre extension.
  */
 const SPIDER_MAN: ExtensionFictive = {
   set: 'spm',
@@ -570,37 +567,23 @@ const SPIDER_MAN: ExtensionFictive = {
       reservee: true,
     },
   ],
+  // Comme chez Scryfall : les numéros 1 à 198 de l'extension principale, et eux seuls.
   marquee: (famille) => famille.set === undefined && famille.de <= 198,
-  // Les variantes sans bordure de Spider-Man ne sont pas marquées « dans les boosters ».
-  videsConnues: [
-    'Peu communes 3',
-    'Joker 1.3',
-    'Rare ou mythique 4.3',
-    'Rare ou mythique 0.3',
-    'Carte brillante 1.2',
-  ],
-  // Sans les variantes, que Scryfall ne marque pas (voir `SPIDER_MAN_MARQUE`). « terrains » :
-  // la soixantième commune (1), le terrain peu commun, les trois rares (5 avec eux), ou les
-  // cinq terrains bicolores communs.
+  // « terrains » : la soixantième commune (1), le terrain peu commun, les trois rares (5 avec
+  // eux), ou les cinq terrains bicolores communs. Les variantes : 3 peu communes scene ; au
+  // joker et en carte brillante, les 33 ; en rare ou mythique, leurs 21 rares et 9 mythiques.
   parEmplacement: {
     Communes: 'base 59, terrains 1',
     'Commune ou source material': 'base 59, terrains 1, source-material 40',
-    'Peu communes': 'base 54, terrains 1',
-    Joker: 'base 177, base-sans-bordure 1, terrains 5',
-    'Rare ou mythique': 'base 64, base-sans-bordure 1, terrains 3',
-    'Carte brillante': 'base 177, base-sans-bordure 1, terrains 5',
+    'Peu communes': 'base 54, terrains 1, scene 3',
+    Joker: 'base 177, base-sans-bordure 1, terrains 5, scene 9, web-slinger 10, panel 14',
+    'Rare ou mythique':
+      'base 64, base-sans-bordure 1, terrains 3, scene 6, web-slinger 10, panel 14',
+    'Carte brillante':
+      'base 177, base-sans-bordure 1, terrains 5, scene 9, web-slinger 10, panel 14',
     Terrain: 'terrains 5, spiderweb 5, terrains-de-base 5',
     'Terrain (brillant)': 'terrains 5, spiderweb 5, terrains-de-base 5',
   },
-};
-
-/** Ce que la source met dans chaque emplacement de Spider-Man, variantes comprises. */
-const SPIDER_MAN_MARQUE: Record<string, string> = {
-  ...SPIDER_MAN.parEmplacement,
-  'Peu communes': 'base 54, terrains 1, scene 3',
-  Joker: 'base 177, base-sans-bordure 1, terrains 5, scene 9, web-slinger 10, panel 14',
-  'Rare ou mythique': 'base 64, base-sans-bordure 1, terrains 3, scene 6, web-slinger 10, panel 14',
-  'Carte brillante': 'base 177, base-sans-bordure 1, terrains 5, scene 9, web-slinger 10, panel 14',
 };
 
 const EXTENSIONS = [HOBBIT, STAR_TREK, SPIDER_MAN];
@@ -752,11 +735,12 @@ describe('fiches de boosters livrées avec l’appli', () => {
     it('trouve des cartes pour chaque possibilité de la fiche', () => {
       // Une possibilité sans carte ne sort jamais : son poids, publié par la source, est
       // perdu au profit des autres. C'est ce qui arrive quand la fiche suppose une bordure,
-      // un cadre ou des numéros que les fiches de Scryfall ne disent pas.
+      // un cadre ou des numéros que les fiches de Scryfall ne disent pas, ou quand elle compte
+      // sur une marque « dans les boosters » que Scryfall ne pose pas.
       const vides = emptyOptions(profil, cartes).map(
         ({ slot, option }) => `${slot} ${String(option.weight)}`,
       );
-      expect(vides).toEqual(ext.videsConnues ?? []);
+      expect(vides).toEqual([]);
     });
 
     it('n’admet aucune impression réservée à un autre produit', () => {
@@ -769,9 +753,7 @@ describe('fiches de boosters livrées avec l’appli', () => {
       const absentes = cartes.filter(
         (c) => c.layout !== 'token' && !reservee(c) && !admises.has(c),
       );
-      // Seules manquent les variantes des possibilités qu'on sait vides.
-      const attendues = ext.videsConnues === undefined ? [] : ['scene', 'web-slinger', 'panel'];
-      expect([...new Set(absentes.map((c) => familleDe.get(c.id)?.nom))]).toEqual(attendues);
+      expect(absentes.map((c) => `${c.set} ${c.collectorNumber}`)).toEqual([]);
     });
 
     it('admet dans chaque emplacement toutes les cartes de chaque famille que la source y met', () => {
@@ -844,6 +826,49 @@ describe('fiches de boosters livrées avec l’appli', () => {
       for (const booster of openBoosters(profil, sansMarque, `${ext.set}-vf`, 6)) {
         expect(booster).toHaveLength(14);
         for (const sortie of booster) expect(parId.get(sortie.cardId)?.layout).not.toBe('token');
+      }
+    });
+
+    it('admet les mêmes cartes si Scryfall ne marque que l’extension principale', () => {
+      // La forme de Spider-Man, appliquée à chaque extension : les cartes de base et les
+      // terrains marqués « dans les boosters », aucune variante, aucune impression d'un autre
+      // produit, rien dans la feuille bonus. La fiche fait autorité sur ses plages de
+      // numéros : elle admet exactement les mêmes cartes, emplacement par emplacement.
+      const principale = (carte: Card) => {
+        const famille = familleDe.get(carte.id);
+        return (
+          famille !== undefined &&
+          famille.set === undefined &&
+          famille.variante !== true &&
+          famille.doubleDe === undefined &&
+          famille.reservee !== true
+        );
+      };
+      const commeSpiderMan = cartes.map((c) => ({ ...c, booster: principale(c) }));
+      const marquees = commeSpiderMan.filter((c) => c.booster);
+      expect(marquees.length).toBeGreaterThan(0);
+      expect(marquees.length).toBeLessThan(cartes.length);
+      expect(emptyOptions(profil, commeSpiderMan)).toEqual([]);
+      expect(admisesParEmplacement(profil, ext, { cartes: commeSpiderMan, familleDe })).toEqual(
+        ext.parEmplacement,
+      );
+      expect(candidates(commeSpiderMan).filter(reservee)).toEqual([]);
+    });
+
+    it('ne compte pas sur la marque pour une possibilité bornée par ses numéros', () => {
+      // Que Scryfall marque tout, rien, ou ce qu'il marque aujourd'hui, une possibilité qui a
+      // sa plage de numéros admet les mêmes cartes.
+      const toutes = cartes.map((c) => ({ ...c, booster: true }));
+      const aucune = cartes.map((c) => ({ ...c, booster: false }));
+      const ids = (option: BoosterProfile['slots'][number]['options'][number], lot: Card[]) =>
+        optionCandidates(option, profil.set, lot).map((c) => c.id);
+      const bornees = profil.slots.flatMap((slot) =>
+        slot.options.filter((option) => option.collectorNumbers !== undefined),
+      );
+      expect(bornees.length).toBeGreaterThan(0);
+      for (const option of bornees) {
+        expect(ids(option, toutes)).toEqual(ids(option, cartes));
+        expect(ids(option, aucune)).toEqual(ids(option, cartes));
       }
     });
 
@@ -1089,47 +1114,146 @@ describe('fiches de boosters livrées avec l’appli', () => {
     attendre(part(profil, cartes, 'Communes', numero(1)), 100 / 60);
   });
 
-  it('tirerait les variantes de Spider-Man à leur taux publié si elles étaient marquées', () => {
-    // Le jour où les numéros 199 à 231 sortent, la plage écarte les impressions sans bordure
-    // des Collector Boosters (232 à 243), que rien d'autre ne distingue.
+  it('tire les variantes de Spider-Man à leur taux publié, sans marque de Scryfall', () => {
     const profil = fiche('spm');
-    const fictive = extensionFictive(SPIDER_MAN);
-    const { cartes, familleDe } = fictive;
-    const marquees = cartes.map((c) => (c.set === 'spm' ? { ...c, booster: true } : c));
-    expect(admisesParEmplacement(profil, SPIDER_MAN, { ...fictive, cartes: marquees })).toEqual(
-      SPIDER_MAN_MARQUE,
-    );
-    const variantes = (carte: Card) =>
-      ['scene', 'web-slinger', 'panel'].includes(familleDe.get(carte.id)?.nom ?? '');
+    const { cartes, familleDe } = extensionFictive(SPIDER_MAN);
+    const VARIANTES = ['scene', 'web-slinger', 'panel'];
+    const de =
+      (nom: string, rarity?: Rarity) =>
+      (carte: Card): boolean =>
+        familleDe.get(carte.id)?.nom === nom && (rarity === undefined || carte.rarity === rarity);
+    const variantes = (carte: Card) => VARIANTES.includes(familleDe.get(carte.id)?.nom ?? '');
     const principale = (rarity: Rarity) => (carte: Card) =>
       PRINCIPALES.includes(familleDe.get(carte.id)?.nom ?? '') && carte.rarity === rarity;
-    const variantesDe = (rarity: Rarity) => (carte: Card) =>
-      variantes(carte) && carte.rarity === rarity;
-    expect(emptyOptions(profil, marquees)).toEqual([]);
+    const groupe = (nom: string, rarity: Rarity): Groupe => [`${nom} ${rarity}`, de(nom, rarity)];
+    // Comme chez Scryfall : aucune des 33 variantes n'est marquée « dans les boosters », pas
+    // plus que les impressions sans bordure des Collector Boosters.
+    expect(cartes.filter(variantes)).toHaveLength(33);
+    expect(cartes.filter(variantes).filter((c) => c.booster)).toEqual([]);
+    expect(cartes.filter((c) => c.set === 'spm' && c.booster && c.layout !== 'token')).toHaveLength(
+      198,
+    );
     // Rare ou mythique : « 53 rares (83.7%) and 15 mythic rares (11.7%) from the main set » ;
-    // rares des variantes 1,2 + 2,1 + 1 %, mythiques « less than 1% ».
-    attendre(part(profil, marquees, 'Rare ou mythique', principale('rare')), 83.7);
-    attendre(part(profil, marquees, 'Rare ou mythique', principale('mythic')), 11.7);
-    attendre(part(profil, marquees, 'Rare ou mythique', variantesDe('rare')), 4.3);
-    attendre(part(profil, marquees, 'Rare ou mythique', variantesDe('mythic')), 0.3);
-    attendre(part(profil, marquees, 'Rare ou mythique', variantes), 4.6);
+    // « 7 rare (1.2%) […] web-slinger cards », « 10 rare (2.1%) […] panel cards », « 4 rare
+    // (1%) […] scene cards » ; leurs mythiques, « less than 1% », se partagent le reste (0,3 %).
+    attendre(part(profil, cartes, 'Rare ou mythique', principale('rare')), 83.7);
+    attendre(part(profil, cartes, 'Rare ou mythique', principale('mythic')), 11.7);
+    attendre(part(profil, cartes, 'Rare ou mythique', de('web-slinger', 'rare')), 1.2);
+    attendre(part(profil, cartes, 'Rare ou mythique', de('panel', 'rare')), 2.1);
+    attendre(part(profil, cartes, 'Rare ou mythique', de('scene', 'rare')), 1);
+    // Une rare de chaque famille à son propre taux : 1,2 / 7, 2,1 / 10 et 1 / 4.
+    const une = (nom: string) => cartes.find(de(nom, 'rare'));
+    for (const [nom, taux] of [
+      ['web-slinger', 1.2 / 7],
+      ['panel', 2.1 / 10],
+      ['scene', 1 / 4],
+    ] as const) {
+      expect(
+        part(profil, cartes, 'Rare ou mythique', (c) => c.id === une(nom)?.id),
+        nom,
+      ).toBeCloseTo(taux, 6);
+    }
+    attendreAuProrata(
+      profil,
+      cartes,
+      'Rare ou mythique',
+      [groupe('web-slinger', 'mythic'), groupe('panel', 'mythic'), groupe('scene', 'mythic')],
+      0.3,
+    );
+    attendre(part(profil, cartes, 'Rare ou mythique', variantes), 4.6);
+    // Peu communes : « 55 uncommons from the main set » et « 3 uncommon scene cards », sans
+    // taux publié : chaque peu commune au même taux (estimation au prorata, 3 sur 58).
+    attendre(part(profil, cartes, 'Peu communes', de('scene')), 300 / 58);
+    attendre(part(profil, cartes, 'Peu communes', principale('uncommon')), 5500 / 58);
+    expect(part(profil, cartes, 'Peu communes', variantes)).toBeCloseTo(300 / 58, 6);
     // Joker : « 60 commons (70.8%), 55 uncommons (4.1%), 53 rares (20.9%), and 15 mythic rares
     // (2.9%) » ; carte brillante : « 60 commons (65.8%), 55 uncommons (24.1%), 53 rares (7.8%),
-    // and 15 mythic rares (1.1%) ». Les variantes reçoivent le reste à 100 %.
+    // and 15 mythic rares (1.1%) ». Les sept groupes de variantes y sont « less than 1% » : ils
+    // se partagent le reste à 100 %, au prorata.
+    const sousUnPourCent = [
+      groupe('scene', 'uncommon'),
+      groupe('scene', 'rare'),
+      groupe('scene', 'mythic'),
+      groupe('web-slinger', 'rare'),
+      groupe('web-slinger', 'mythic'),
+      groupe('panel', 'rare'),
+      groupe('panel', 'mythic'),
+    ];
+    expect(sousUnPourCent.reduce((n, [, choisie]) => n + cartes.filter(choisie).length, 0)).toBe(
+      33,
+    );
     const publies = {
       Joker: { common: 70.8, uncommon: 4.1, rare: 20.9, mythic: 2.9, variantes: 1.3 },
       'Carte brillante': { common: 65.8, uncommon: 24.1, rare: 7.8, mythic: 1.1, variantes: 1.2 },
     };
     for (const [emplacement, publie] of Object.entries(publies)) {
       for (const rarity of RARETES) {
-        attendre(part(profil, marquees, emplacement, principale(rarity)), publie[rarity]);
+        attendre(part(profil, cartes, emplacement, principale(rarity)), publie[rarity]);
       }
-      attendre(part(profil, marquees, emplacement, variantes), publie.variantes);
+      attendreAuProrata(profil, cartes, emplacement, sousUnPourCent, publie.variantes);
     }
-    for (const emplacement of ['Peu communes', 'Joker', 'Rare ou mythique', 'Carte brillante']) {
+    // Aucune variante hors de ces quatre emplacements, et rien de réservé nulle part : classic
+    // comic, costume change et les deux vedettes sont sans bordure aussi, hors de toute plage.
+    for (const emplacement of ['Communes', 'Commune ou source material', 'Terrain']) {
+      expect(part(profil, cartes, emplacement, variantes), emplacement).toBe(0);
+    }
+    for (const slot of profil.slots) {
       expect(
-        part(profil, marquees, emplacement, (c) => familleDe.get(c.id)?.reservee === true),
+        part(profil, cartes, slot.label, (c) => familleDe.get(c.id)?.reservee === true),
+        slot.label,
       ).toBe(0);
     }
+  });
+
+  it('sort une variante de Spider-Man d’un booster sur cinq, jamais une impression réservée', () => {
+    const profil = fiche('spm');
+    const { cartes, familleDe } = extensionFictive(SPIDER_MAN);
+    const VARIANTES = ['scene', 'web-slinger', 'panel'];
+    const parId = new Map(cartes.map((c) => [c.id, c]));
+    const nom = (id: string) => familleDe.get(id)?.nom ?? 'inconnue';
+    const NOMBRE = 12000;
+    const boosters = openBoosters(profil, cartes, 'variantes-spm', NOMBRE);
+    const sorties = boosters.flat();
+    expect(sorties).toHaveLength(14 * NOMBRE);
+    expect(sorties.filter((c) => familleDe.get(c.cardId)?.reservee === true)).toEqual([]);
+    /** Part des cartes d'un emplacement (en pourcentage) qui sont de ces familles et raretés. */
+    const tiree = (emplacement: string, familles: readonly string[], rarity?: Rarity): number => {
+      const cartesDe = sorties.filter((c) => c.slot === emplacement);
+      const choisies = cartesDe.filter(
+        (c) =>
+          familles.includes(nom(c.cardId)) &&
+          (rarity === undefined || parId.get(c.cardId)?.rarity === rarity),
+      );
+      return (100 * choisies.length) / cartesDe.length;
+    };
+    /** Le taux tiré est le taux attendu, à l'échantillonnage près (graine fixe). */
+    const proche = (taux: number, attendu: number, marge: number) => {
+      expect(taux).toBeGreaterThan(attendu - marge);
+      expect(taux).toBeLessThan(attendu + marge);
+    };
+    // Taux publiés de l'emplacement rare, par famille ; restes à 100 % du joker et de la carte
+    // brillante ; peu communes scene au prorata (3 sur 58).
+    proche(tiree('Rare ou mythique', ['web-slinger'], 'rare'), 1.2, 0.4);
+    proche(tiree('Rare ou mythique', ['panel'], 'rare'), 2.1, 0.5);
+    proche(tiree('Rare ou mythique', ['scene'], 'rare'), 1, 0.4);
+    proche(tiree('Rare ou mythique', VARIANTES), 4.6, 0.7);
+    proche(tiree('Joker', VARIANTES), 1.3, 0.4);
+    proche(tiree('Carte brillante', VARIANTES), 1.2, 0.4);
+    proche(tiree('Peu communes', ['scene']), 300 / 58, 0.6);
+    // Les variantes brillantes ne sortent que de l'emplacement de la carte brillante.
+    for (const sortie of sorties) {
+      if (VARIANTES.includes(nom(sortie.cardId))) {
+        expect(sortie.foil).toBe(sortie.slot === 'Carte brillante');
+      }
+    }
+    // Chacune des 33 variantes sort au moins une fois.
+    const vues = new Set(sorties.map((c) => c.cardId).filter((id) => VARIANTES.includes(nom(id))));
+    expect(vues.size).toBe(33);
+    // Au moins une variante dans un booster sur cinq : 1 − (55/58)³ × 0,987 × 0,954 × 0,988,
+    // soit 20,7 % avec ces taux par emplacement.
+    const avecVariante = boosters.filter((b) => b.some((c) => VARIANTES.includes(nom(c.cardId))));
+    const calcule = 100 * (1 - (55 / 58) ** 3 * 0.987 * 0.954 * 0.988);
+    expect(calcule).toBeCloseTo(20.7, 1);
+    proche((100 * avecVariante.length) / NOMBRE, calcule, 1.5);
   });
 });

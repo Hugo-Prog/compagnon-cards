@@ -456,6 +456,103 @@ describe('extension sans aucune carte marquée « dans les boosters »', () => {
   });
 });
 
+describe('plage de numéros : le profil fait autorité sur la marque « dans les boosters »', () => {
+  /*
+   * Une extension où Scryfall ne marque que les cartes de base (numéros 1 à 4) : ni les variantes
+   * que la source met dans les boosters (11 à 14), ni celles d'un autre produit (21 et 22), de
+   * mêmes attributs. Seule une plage de numéros, relevée à la main, les sépare.
+   */
+  const base = Array.from({ length: 4 }, (_, i) =>
+    carte(`base${String(i + 1)}`, 'rare', { collectorNumber: String(i + 1) }),
+  );
+  const variante = (numero: number, de: Card) =>
+    carte(`variante${String(numero)}`, 'rare', {
+      oracleId: de.oracleId,
+      name: de.name,
+      collectorNumber: String(numero),
+      borderColor: 'borderless',
+      booster: false,
+    });
+  const variantes = base.map((c, i) => variante(11 + i, c));
+  const reservees = base.slice(0, 2).map((c, i) => variante(21 + i, c));
+  const jetonNonMarque = carte('jeton12', 'rare', {
+    collectorNumber: '12',
+    layout: 'token',
+    typeLine: 'Token Creature — Bear',
+    booster: false,
+  });
+  const EXTENSION = [...base, ...variantes, ...reservees, jetonNonMarque];
+  const ids = (option: BoosterProfile['slots'][number]['options'][number], cartes = EXTENSION) =>
+    optionCandidates(option, 'tst', cartes).map((c) => c.id);
+  const PLAGE = { from: 11, to: 14 };
+
+  it('suit la marque pour une possibilité sans plage', () => {
+    expect([...boosterMarkedSets(EXTENSION)]).toEqual(['tst']);
+    expect(ids({ weight: 1, rarity: ['rare'] })).toEqual(['base1', 'base2', 'base3', 'base4']);
+    // Sans plage, aucune variante non marquée ne sort, quels que soient les attributs demandés.
+    expect(ids({ weight: 1, printing: 'variant', border: 'borderless' })).toEqual([]);
+  });
+
+  it('prend les cartes de la plage que Scryfall ne marque pas', () => {
+    const option = { weight: 1, printing: 'variant' as const, collectorNumbers: PLAGE };
+    expect(ids(option)).toEqual(['variante11', 'variante12', 'variante13', 'variante14']);
+    // Les impressions d'un autre produit, hors de la plage, restent dehors ; un jeton aussi,
+    // même si son numéro est dans la plage.
+    expect(ids(option)).not.toContain('variante21');
+    expect(ids(option)).not.toContain('jeton12');
+  });
+
+  it('garde toutes les autres conditions de la possibilité', () => {
+    expect(ids({ weight: 1, rarity: ['mythic'], collectorNumbers: PLAGE })).toEqual([]);
+    expect(ids({ weight: 1, border: 'bordered', collectorNumbers: PLAGE })).toEqual([]);
+    expect(ids({ weight: 1, printing: 'main', collectorNumbers: PLAGE })).toEqual([]);
+    expect(ids({ weight: 1, set: 'bon', collectorNumbers: PLAGE })).toEqual([]);
+    expect(
+      ids({ weight: 1, border: 'borderless', collectorNumbers: { from: 12, to: 13 } }),
+    ).toEqual(['variante12', 'variante13']);
+  });
+
+  it('donne les mêmes cartes quelle que soit la marque', () => {
+    const option = { weight: 1, printing: 'variant' as const, collectorNumbers: PLAGE };
+    const toutes = EXTENSION.map((c) => ({ ...c, booster: true }));
+    const aucune = EXTENSION.map((c) => ({ ...c, booster: false }));
+    expect(ids(option, toutes)).toEqual(ids(option));
+    expect(ids(option, aucune)).toEqual(ids(option));
+    // Une plage sur des cartes marquées ne change rien non plus.
+    expect(ids({ weight: 1, collectorNumbers: { from: 1, to: 4 } })).toEqual(
+      ids({ weight: 1, rarity: ['rare'] }),
+    );
+  });
+
+  it('fait sortir les variantes à leur poids, jamais une impression d’un autre produit', () => {
+    const profil: BoosterProfile = {
+      set: 'tst',
+      version: 1,
+      source: 'https://exemple.test/profil-fictif',
+      slots: [
+        {
+          label: 'Rare',
+          count: 1,
+          options: [
+            { weight: 3, rarity: ['rare'], printing: 'main' },
+            { weight: 1, rarity: ['rare'], printing: 'variant', collectorNumbers: PLAGE },
+          ],
+        },
+      ],
+    };
+    expect(emptyOptions(profil, EXTENSION)).toEqual([]);
+    const sorties = openBoosters(profil, EXTENSION, 'plage', 2000).flat();
+    expect(sorties).toHaveLength(2000);
+    const part = sorties.filter((c) => c.cardId.startsWith('variante1')).length / sorties.length;
+    // Un quart des tirages, à l'échantillonnage près.
+    expect(part).toBeGreaterThan(0.22);
+    expect(part).toBeLessThan(0.28);
+    expect(sorties.map((c) => c.cardId)).not.toContain('variante21');
+    expect(sorties.map((c) => c.cardId)).not.toContain('variante22');
+    expect(sorties.map((c) => c.cardId)).not.toContain('jeton12');
+  });
+});
+
 describe('sortes de cartes', () => {
   it('distingue terrains de base, autres terrains et sorts', () => {
     const foret = { typeLine: 'Basic Land — Forest' };

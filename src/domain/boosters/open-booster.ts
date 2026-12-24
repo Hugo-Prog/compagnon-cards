@@ -66,7 +66,8 @@ function byId(a: Card, b: Card): number {
 
 /**
  * Extensions dont Scryfall marque au moins une carte (hors jetons) « dans les boosters », parmi
- * les cartes chargées. Dans ces extensions, la marque fait foi. Dans les autres, elle ne dit
+ * les cartes chargées. Dans ces extensions, la marque fait foi pour toute possibilité que le
+ * profil ne borne pas par ses numéros (voir `optionCandidates`). Dans les autres, elle ne dit
  * rien : Scryfall laisse toutes les cartes de certaines extensions à `booster: false`, en
  * anglais comme en français (The Hobbit, Star Trek et Reality Fracture au 22 décembre 2026).
  * Plutôt que d'ouvrir des boosters vides, toutes les cartes (hors jetons) d'une telle extension
@@ -102,8 +103,18 @@ export function indexCards(cards: readonly Card[]): CardIndex {
  * (principale ou variante), de la bordure, de l'effet de cadre, de l'illustration (intégrale ou
  * non) et des numéros demandés. Les jetons et cartes d'illustration ne comptent jamais. Si aucune carte de
  * l'extension n'est marquée « dans les boosters », toutes ses cartes comptent (voir
- * `boosterMarkedSets`). Elles sont rangées dans un ordre fixe : la même graine tire les mêmes
- * cartes, que l'extension vienne du réseau ou du cache.
+ * `boosterMarkedSets`).
+ *
+ * Le profil fait autorité sur ses plages de numéros : une possibilité bornée par
+ * `collectorNumbers` prend les cartes de sa plage que Scryfall les marque ou non. La marque
+ * peut manquer sur des impressions que la source met dans les Play Boosters (les variantes sans
+ * bordure de Spider-Man, numéros 199 à 231, quand les numéros 1 à 198 la portent), et une plage
+ * est une donnée sourcée, relevée à la main, plus précise qu'elle. La plage ne remplace que la
+ * marque : toutes les autres conditions restent, et une possibilité sans plage suit la marque
+ * comme avant. Rien ne change donc dans une extension sans aucune carte marquée.
+ *
+ * Les cartes sont rangées dans un ordre fixe : la même graine tire les mêmes cartes, que
+ * l'extension vienne du réseau ou du cache.
  * `index` (calculé par `indexCards` sur les mêmes cartes) évite de refaire ses calculs pour
  * chaque possibilité ; il est calculé ici s'il manque.
  */
@@ -115,12 +126,13 @@ export function optionCandidates(
 ): Card[] {
   const set = (option.set ?? profileSet).toLowerCase();
   const range = option.collectorNumbers;
-  // Sans aucune carte marquée dans cette extension, la marque ne trie rien.
-  const marked = index.markedSets.has(set);
+  // La marque « dans les boosters » ne trie que si l'extension a au moins une carte marquée, et
+  // seulement pour une possibilité sans plage de numéros : une plage fait autorité sur elle.
+  const byMark = range === undefined && index.markedSets.has(set);
   return cards
     .filter((card) => {
       if (card.set.toLowerCase() !== set || isToken(card)) return false;
-      if (marked && !card.booster) return false;
+      if (byMark && !card.booster) return false;
       if (option.rarity !== undefined && !option.rarity.includes(card.rarity)) return false;
       if (option.filter !== undefined && !matchesFilter(card, option.filter)) return false;
       if (option.printing !== undefined && index.printings.get(card.id) !== option.printing) {

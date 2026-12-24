@@ -88,6 +88,9 @@ export interface SlotOption {
    * réservé aux Collector Boosters, des terrains de base d'un autre produit ou la part d'une
    * feuille bonus sortie avec une autre extension ont les attributs d'une impression des Play
    * Boosters. Chaque plage a sa source dans les `notes` du profil.
+   * Le profil fait autorité sur ses plages : une possibilité qui en a une prend les cartes de sa
+   * plage que Scryfall les marque « dans les boosters » ou non (voir `optionCandidates`). C'est
+   * ce qui fait sortir des variantes des Play Boosters que Scryfall ne marque pas.
    */
   collectorNumbers?: { from: number; to: number };
 }
