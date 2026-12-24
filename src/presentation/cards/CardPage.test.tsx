@@ -387,6 +387,8 @@ describe('CardPage', () => {
 
   describe('tourner la carte : à gauche, à droite, « Rétablir »', () => {
     const cadre = () => document.querySelector<HTMLElement>('.card-details__cadre');
+    /** La place de la carte dans la fiche, autour de son cadre. */
+    const place = () => document.querySelector<HTMLElement>('.card-details__place');
     const fiche = () => document.querySelector('.card-details');
     const groupe = () => screen.getByRole('group', { name: 'Tourner la carte' });
     const gauche = () => screen.getByRole('button', { name: 'Tourner à gauche' });
@@ -444,7 +446,13 @@ describe('CardPage', () => {
         expect(bouton).not.toHaveAttribute('class');
         expect(bouton).not.toHaveAttribute('aria-pressed');
       }
-      expect(groupe().previousElementSibling).toBe(cadre());
+      expect(groupe().previousElementSibling).toBe(place());
+      // La place de la carte est réservée : elle ne change pas quand la carte se couche, et
+      // les boutons posés dessous ne bougent pas. Le cadre, dedans, suit la carte.
+      expect(place()).toHaveClass('card-details__place card-details__place--tournable', {
+        exact: true,
+      });
+      expect(cadre()?.parentElement).toBe(place());
       expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
       // Les flèches sont décoratives : masquées aux lecteurs d'écran, hors du nom des boutons.
@@ -469,6 +477,10 @@ describe('CardPage', () => {
       expect(quarts()).toBe('1');
       expect(cadre()).toHaveClass('card-details__cadre--tournee', 'card-details__cadre--couchee');
       expect(fiche()).toHaveClass('card-details--couchee');
+      // Sa place, elle, reste la même : celle de la carte droite.
+      expect(place()).toHaveClass('card-details__place card-details__place--tournable', {
+        exact: true,
+      });
       expect(position()).toBe('Carte couchée vers la droite');
       expect(retablir()).toBeEnabled();
       // La même image, entière : seule sa place tourne, sans style en ligne ni autre adresse.
@@ -633,7 +645,7 @@ describe('CardPage', () => {
       expect(recto).not.toHaveAttribute('class');
       const retourner = screen.getByRole('button', { name: 'Retourner la carte' });
       // « Retourner » garde sa place, sous l'image ; les boutons qui tournent suivent.
-      expect(retourner.previousElementSibling).toBe(cadre());
+      expect(retourner.previousElementSibling).toBe(place());
       expect(groupe().previousElementSibling).toBe(retourner);
 
       await user.click(droite());
@@ -651,6 +663,7 @@ describe('CardPage', () => {
         image('vainqueur').normal,
       );
       expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(place()).toHaveClass('card-details__place', { exact: true });
       expect(quarts()).toBe('');
       expect(fiche()).toHaveClass('card-details', { exact: true });
       aucunBouton();

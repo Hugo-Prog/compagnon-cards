@@ -218,21 +218,29 @@ function CardDetails({ card }: { card: Card }) {
           // aux quarts de tour, en portrait droite ou à l'envers). Le nombre de quarts de tour
           // passe à la feuille de style par une variable, cumulé : la rotation continue dans le
           // sens du bouton.
+          // Autour du cadre, la place de la carte dans la fiche : pour une carte qui peut se
+          // tourner, elle garde la hauteur de la carte droite, et la carte couchée y est centrée.
+          // Rien ne bouge donc sous la carte quand elle tourne : les boutons restent sous le
+          // doigt d'un appui à l'autre.
           <div
-            className={`card-details__cadre${turnedFrame ? ' card-details__cadre--tournee' : ''}${
-              lying ? ' card-details__cadre--couchee' : ''
-            }`}
-            style={
-              turnedFrame ? ({ '--quarts-de-tour': String(quarts) } as CSSProperties) : undefined
-            }
+            className={`card-details__place${rotatable ? ' card-details__place--tournable' : ''}`}
           >
-            <img
-              className={turningInView ? 'card-details__quart-de-tour' : undefined}
-              src={image.normal}
-              alt={face ? displayName(face) : title}
-              width={488}
-              height={680}
-            />
+            <div
+              className={`card-details__cadre${turnedFrame ? ' card-details__cadre--tournee' : ''}${
+                lying ? ' card-details__cadre--couchee' : ''
+              }`}
+              style={
+                turnedFrame ? ({ '--quarts-de-tour': String(quarts) } as CSSProperties) : undefined
+              }
+            >
+              <img
+                className={turningInView ? 'card-details__quart-de-tour' : undefined}
+                src={image.normal}
+                alt={face ? displayName(face) : title}
+                width={488}
+                height={680}
+              />
+            </div>
           </div>
         ) : (
           <p className="gallery__placeholder">Image indisponible</p>

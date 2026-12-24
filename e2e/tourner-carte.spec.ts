@@ -291,6 +291,63 @@ test('bataille tournée puis retournée : le verso arrive droit, sans se redress
   await expect.poll(async () => (await rendu(page)).rotation).toBe('90deg');
 });
 
+test('appuis répétés au même endroit : le bouton reste sous le doigt quand la carte tourne', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // Du plus petit téléphone à l'ordinateur. La place de la carte est réservée : la carte s'y
+  // couche sans que rien ne bouge dessous. Les appuis sont donnés à des coordonnées fixes (un
+  // `click()` sur le bouton le ferait défiler jusqu'à lui et ne verrait pas qu'il a bougé).
+  for (const ecran of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(ecran);
+    for (const [numero, bouton, pas] of [
+      // La carte « flip » se lit après deux appuis du même côté ; la carte partagée, après un.
+      [CARTE.flip, droite, 90],
+      [CARTE.partagee, gauche, -90],
+    ] as const) {
+      const etape = `carte ${String(numero)} à ${String(ecran.width)} px`;
+      await page.goto(fiche(numero));
+      await expect(image(page)).toBeVisible();
+      // Le bouton au milieu de l'écran, loin de la barre d'onglets ; puis le doigt ne bouge plus.
+      await bouton(page).evaluate((b) => {
+        b.scrollIntoView({ block: 'center' });
+      });
+      const depart = await boite(bouton(page));
+      const doigt = { x: depart.x + depart.width / 2, y: depart.y + depart.height / 2 };
+      for (const appui of [1, 2, 3, 4]) {
+        await page.mouse.click(doigt.x, doigt.y);
+        expect(await angle(page), `${etape}, appui ${String(appui)}`).toBe(appui * pas);
+        const apres = await boite(bouton(page));
+        expect(Math.abs(apres.x - depart.x), `${etape}, appui ${String(appui)}`).toBeLessThan(1);
+        expect(Math.abs(apres.y - depart.y), `${etape}, appui ${String(appui)}`).toBeLessThan(1);
+        await verifierImage(page, appui % 2 === 1 ? COUCHEE : PORTRAIT, etape);
+      }
+    }
+  }
+
+  // La bataille tournée : « Retourner la carte », posé sous la même place, ne bouge pas non plus.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(fiche(CARTE.bataille));
+  await expect(image(page)).toHaveAttribute('src', /couchee-cur-301\.webp/);
+  await droite(page).click();
+  await retourner(page).evaluate((b) => {
+    b.scrollIntoView({ block: 'center' });
+  });
+  const depart = await boite(retourner(page));
+  const doigt = { x: depart.x + depart.width / 2, y: depart.y + depart.height / 2 };
+  for (const face of [/cur-302\.webp/, /couchee-cur-301\.webp/, /cur-302\.webp/]) {
+    await page.mouse.click(doigt.x, doigt.y);
+    await expect(image(page)).toHaveAttribute('src', face);
+    expect(Math.abs((await boite(retourner(page))).y - depart.y)).toBeLessThan(1);
+  }
+});
+
 test('au clavier : « Rétablir » s’éteint sans perdre le focus, qui passe à « Tourner à droite »', async ({
   page,
   context,
