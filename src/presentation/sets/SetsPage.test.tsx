@@ -552,11 +552,15 @@ describe('extensions favorites', () => {
       makeServices({ setsStore: createSetsStore(() => Promise.resolve(result())) }),
     );
     await screen.findByText('1 favorite');
-    const champ = screen.getByRole('searchbox', { name: 'Rechercher dans mes favorites' });
+    const champ = screen.getByRole('searchbox', { name: 'Chercher dans tes favorites' });
+    expect(champ).toHaveAttribute('placeholder', 'Chercher dans tes favorites');
     await user.type(champ, 'epoque');
     expect(screen.getByText('1 favorite pour « epoque »')).toBeVisible();
     await user.clear(champ);
     await user.type(champ, 'aube');
+    // L'onglet en compte toujours une : c'est la recherche qui n'en trouve pas.
+    expect(screen.getByText('Aucune favorite pour « aube »')).toBeVisible();
+    expect(onglet(/Favorites/)).toHaveTextContent('★ Favorites (1)');
     expect(screen.getByText('Aucune de tes favorites ne correspond à « aube ».')).toBeVisible();
     await user.click(
       screen.getByRole('button', { name: 'Chercher dans toutes les extensions (1)' }),

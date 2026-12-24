@@ -41,6 +41,7 @@ function purposeOf(value: string | null): Purpose | undefined {
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
 
+const SEARCH_FAVORITES = 'Chercher dans tes favorites';
 const SHOW_ALL_LABEL = 'Afficher toutes les extensions (numériques, jetons, produits spéciaux…)';
 
 /** Blocs gris affichés pendant le chargement : de quoi remplir l'écran, à la taille des vrais. */
@@ -130,10 +131,9 @@ export function SetsPage() {
   const shownFavorites = visible.filter((set) => starred.has(set.code)).length;
   const what = favoritesOnly ? 'favorite' : 'extension';
   const count = favoritesOnly ? shownFavorites : visible.length;
-  const countLabel =
-    count === 0
-      ? `Aucune ${what}`
-      : `${plural(count, what)}${wanted === '' ? '' : ` pour « ${wanted} »`}`;
+  const countLabel = `${count === 0 ? `Aucune ${what}` : plural(count, what)}${
+    wanted === '' ? '' : ` pour « ${wanted} »`
+  }`;
 
   return (
     <section className="sets" aria-labelledby={tabTitleId('extensions')}>
@@ -192,7 +192,7 @@ export function SetsPage() {
               purpose={purpose}
             />
           )}
-          {visible.length === 0 && !favoritesOnly && (
+          {visible.length === 0 && !favoritesOnly && wanted !== '' && (
             <p className="sets__vide">Aucune extension ne correspond à « {wanted} ».</p>
           )}
           {visible.length === 0 && favoritesOnly && wanted !== '' && favoriteCount > 0 && (
@@ -309,7 +309,7 @@ function SetsBar({
       {(wide || searchOpen) && (
         <div className="sets__recherche">
           <label htmlFor={searchId} className="visually-hidden">
-            {favoritesOnly ? 'Rechercher dans mes favorites' : 'Rechercher une extension'}
+            {favoritesOnly ? SEARCH_FAVORITES : 'Rechercher une extension'}
           </label>
           {loupe}
           <input
@@ -317,7 +317,7 @@ function SetsBar({
             ref={searchField}
             type="search"
             value={query}
-            placeholder="Nom ou code"
+            placeholder={favoritesOnly ? SEARCH_FAVORITES : 'Nom ou code'}
             enterKeyHint="search"
             onChange={(e) => {
               onQuery(e.target.value);
