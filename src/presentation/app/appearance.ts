@@ -126,10 +126,15 @@ export function setForcedMode(mode: Mode | undefined): void {
   for (const listener of listeners) listener();
 }
 
-/** Reprend ce que l'appareil garde : un autre onglet du navigateur a pu y changer un réglage. */
+/**
+ * Reprend ce que l'appareil garde : un autre onglet du navigateur a pu y changer un réglage. Le
+ * dernier style choisi reste en mémoire, même quand une autre ambiance est en service.
+ */
 function takeStored(): void {
   const raw = readStored();
-  if (raw !== null && stored) current = parseAppearance(raw);
+  if (raw === null || !stored) return;
+  const kept = parseAppearance(raw);
+  current = { ...kept, fiche: kept.fiche ?? current.fiche };
 }
 
 /** Change l'apparence, l'enregistre et prévient les écrans qui l'affichent. */
