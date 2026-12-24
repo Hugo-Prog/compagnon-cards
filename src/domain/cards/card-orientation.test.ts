@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import type { Card } from './card';
-import { canRotate, readingTurn } from './card-orientation';
+import { arrivalTurn, canRotate, readingTurn } from './card-orientation';
 
 const moities = (typeLine: string) => [
   { name: 'Gauche', typeLine },
@@ -96,6 +96,28 @@ describe('sens d’une carte', () => {
     expect(readingTurn(aftermath)).toBe('antihoraire');
     // Le mot-clé seul ne suffit pas : il faut la disposition partagée.
     expect(readingTurn(makeCard({ keywords: ['Aftermath'] }))).toBeUndefined();
+  });
+
+  it('sur un téléphone couché, une carte à « Aftermath » de papier arrive droite, les autres dans leur sens', () => {
+    const partagee = (set: string, keywords: string[]) =>
+      makeCard({ set, layout: 'split', typeLine: 'Instant // Sorcery', keywords });
+    for (const set of ['akh', 'hou', 'mh2', 'ncc', 'sld']) {
+      const aftermath = partagee(set, ['Aftermath']);
+      expect(arrivalTurn(aftermath)).toBeUndefined();
+      // Elle se tourne toujours : ses boutons couchent la seconde moitié.
+      expect(canRotate(aftermath)).toBe(true);
+    }
+    expect(arrivalTurn(partagee('akr', ['Aftermath']))).toBeUndefined();
+    // Magic Online : dessinée comme une carte partagée ordinaire, elle arrive couchée.
+    expect(arrivalTurn(partagee('prm', ['Aftermath']))).toBe('horaire');
+    expect(arrivalTurn(partagee('akh', ['Fuse']))).toBe('horaire');
+    expect(arrivalTurn(makeCard({ layout: 'planar', typeLine: 'Plane — Test' }))).toBe('horaire');
+    // La face avant d'une bataille, pas son verso.
+    const bataille = makeCard({ layout: 'battle', typeLine: 'Battle — Siege' });
+    expect(arrivalTurn(bataille)).toBe('horaire');
+    expect(arrivalTurn(bataille, 1)).toBeUndefined();
+    expect(arrivalTurn(makeCard({ layout: 'art_series' }))).toBeUndefined();
+    expect(arrivalTurn(makeCard({ layout: 'flip' }))).toBeUndefined();
   });
 
   it('suit le dessin des impressions numériques d’une carte à « Aftermath »', () => {

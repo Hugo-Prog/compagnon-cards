@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
 import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
-import { canRotate, readingTurn } from '../../domain/cards/card-orientation';
+import { arrivalTurn, canRotate } from '../../domain/cards/card-orientation';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { cardCopyright, isUniversesBeyondSet } from '../../domain/game/card-backdrop';
 import { ART_CARD_TYPE, RARITY_LABELS } from '../labels';
@@ -181,10 +181,11 @@ function CardDetails({ card }: { card: Card }) {
   // Sur un téléphone tenu en paysage (idée de Hugo), une carte dont le sens de lecture est connu
   // arrive couchée dans ce sens : pour qui a tourné son téléphone, elle « n'a pas tourné » et se
   // lit. Les cartes d'art et les cartes « flip », sans sens connu d'un quart de tour, restent
-  // droites ; sur tablette et sur ordinateur, rien ne change.
+  // droites, comme les cartes à « Aftermath », dont la première moitié se lit droite ; sur
+  // tablette et sur ordinateur, rien ne change.
   const phoneLandscape = usePhoneLandscape();
-  const reading = phoneLandscape && rotatable ? readingTurn(card, shownFace) : undefined;
-  const arrival = reading === 'horaire' ? 1 : reading === 'antihoraire' ? -1 : 0;
+  const lyingTurn = phoneLandscape && rotatable ? arrivalTurn(card, shownFace) : undefined;
+  const arrival = lyingTurn === 'horaire' ? 1 : lyingTurn === 'antihoraire' ? -1 : 0;
   // Sur ce téléphone couché, l'écran est trop bas pour une carte droite en grand. Une carte qui
   // peut se tourner (l'une de ses faces au moins) y reçoit donc une place à la hauteur libre de
   // l'écran, la même quelle que soit sa position ou sa face : couchée, elle la remplit ; droite,
