@@ -31,7 +31,16 @@ export function useSetCards(setCode: string) {
   // Calculée sur la liste des cartes, pas sur son état : quand les cartes de l'appareil sont
   // confirmées à jour (ou restent, le réseau en échec), l'état change et la liste reste la même.
   const cards = entry?.cards ?? NO_CARDS;
-  const visible = useMemo(() => selectCards(cards, filters, setCode), [cards, filters, setCode]);
+  // Tant que la liste n'est pas complète (premier chargement, ou arrêté en route), les
+  // extensions restent dans l'ordre où Scryfall les envoie, celui de leurs codes : les cartes
+  // d'une extension bonus dont le code passe avant (« clu » avant « mkm ») arrivent les
+  // premières, et celles de l'extension se rangent à leur suite au lieu de les pousser sous le
+  // doigt. La liste complète prend son ordre définitif, l'extension d'abord.
+  const provisional = entry !== undefined && entry.status !== 'ready';
+  const visible = useMemo(
+    () => selectCards(cards, filters, provisional ? undefined : setCode),
+    [cards, filters, setCode, provisional],
+  );
 
   return { entry, filters, visible, setInfo };
 }

@@ -89,7 +89,11 @@ export function compareCollectorNumbers(a: string, b: string): number {
   return a.localeCompare(b, 'en');
 }
 
-/** Filtre puis trie par numéro de collection. Ne modifie pas la liste reçue. */
+/**
+ * Filtre puis trie par numéro de collection. Ne modifie pas la liste reçue. Sans extension
+ * principale, les extensions se suivent dans l'ordre de leurs codes : celui dans lequel
+ * Scryfall envoie les cartes d'une recherche sur plusieurs extensions.
+ */
 export function selectCards(
   cards: readonly Card[],
   filters: CardFilters,

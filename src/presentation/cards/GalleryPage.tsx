@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { frontImages, type Card } from '../../domain/cards/card';
@@ -33,6 +33,7 @@ import { LoadingWindow } from '../loading/LoadingWindow';
 import { StopNotice } from '../loading/StopNotice';
 import { useSetLoading } from '../loading/use-set-loading';
 import { tileKeys } from './tile-keys';
+import { KeepInPlace } from './KeepInPlace';
 
 /**
  * Onglet « Galerie » d'une extension : ses cartes, filtrables, une seule impression par version
@@ -106,6 +107,16 @@ export function GalleryPage() {
 
   // Une clé par tuile, la même quand la carte française prend la place de sa jumelle anglaise.
   const keys = useMemo(() => tileKeys(shown), [shown]);
+  // La galerie, mesurée (voir plus bas) et gardée pour `KeepInPlace`.
+  const root = useRef<HTMLDivElement | null>(null);
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    root.current = node;
+    const stop = measureGallery(node);
+    return () => {
+      root.current = null;
+      stop?.();
+    };
+  }, []);
 
   // Dernière carte ajoutée en mode ajout, pour l'annoncer et pouvoir l'annuler.
   const [lastAdded, setLastAdded] = useState<Card | null>(null);
@@ -118,7 +129,10 @@ export function GalleryPage() {
   return (
     // La largeur de la galerie est mesurée : le zoom ne propose que les crans qui changent
     // le nombre de cartes par rangée.
-    <div className={`gallery${loading.window ? ' gallery--fenetre' : ''}`} ref={measureGallery}>
+    <div className={`gallery${loading.window ? ' gallery--fenetre' : ''}`} ref={attach}>
+      {/* Tant que la liste se remplit, et quand elle prend son ordre définitif : la carte qu'on
+          regarde reste sous le doigt. */}
+      <KeepInPlace root={root} active={showCards && entry.status !== 'ready'} />
       {/* La fenêtre d'abord : elle se tient au plus près des onglets, par-dessus la place
           (vide tant qu'elle est ouverte) de la barre fine. */}
       {loading.window && (
@@ -312,7 +326,13 @@ export function GalleryPage() {
           ) : (
             <ul className="gallery__grid" data-zoom={zoom}>
               {shown.map((card, index) => (
-                <GalleryItem key={keys[index]} card={card} addingTo={addingTo} onAdd={add} />
+                <GalleryItem
+                  key={keys[index]}
+                  anchor={keys[index]}
+                  card={card}
+                  addingTo={addingTo}
+                  onAdd={add}
+                />
               ))}
             </ul>
           )}
@@ -324,10 +344,13 @@ export function GalleryPage() {
 
 function GalleryItem({
   card,
+  anchor,
   addingTo,
   onAdd,
 }: {
   card: Card;
+  /** La clé de la tuile : le repère de `KeepInPlace`. */
+  anchor: string | undefined;
   addingTo: Pool | undefined;
   onAdd: (card: Card) => void;
 }) {
@@ -353,7 +376,7 @@ function GalleryItem({
   if (addingTo) {
     const qty = quantityOf(addingTo.cards, card.id);
     return (
-      <li className="gallery__item">
+      <li className="gallery__item" data-ancre={anchor}>
         <button
           type="button"
           className="gallery__link gallery__add"
@@ -369,7 +392,7 @@ function GalleryItem({
     );
   }
   return (
-    <li className="gallery__item">
+    <li className="gallery__item" data-ancre={anchor}>
       <Link to={cardPath(card, setCode)} className="gallery__link">
         {content}
       </Link>

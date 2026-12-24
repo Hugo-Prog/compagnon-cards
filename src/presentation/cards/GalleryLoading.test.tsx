@@ -220,6 +220,40 @@ describe('galerie : premier chargement lent', () => {
     expect(document.activeElement).toBe(lien);
   });
 
+  it('cartes bonus arrivées les premières : celles de l’extension se rangent à la suite, puis l’ordre définitif', async () => {
+    // Le code du bonus (« abc ») passe avant celui de l'extension (« tst ») : Scryfall envoie
+    // ses cartes d'abord.
+    const bonus = (n: number) =>
+      makeCard({
+        id: `abc-en-${String(n)}`,
+        set: 'abc',
+        collectorNumber: String(n),
+        name: `Bonus ${String(n)}`,
+      });
+    const { fetches } = await galerie();
+    act(() => {
+      fetches[0]?.tell(fakeProgress(fakeStage(2, 4, 1, 2)), [bonus(1), bonus(2)]);
+    });
+    expect(cartesAffichees()).toEqual(['Bonus 1', 'Bonus 2']);
+    const premiere = document.querySelector('.gallery__grid > li');
+
+    // Le catalogue range déjà l'extension devant ; à l'écran, les cartes montrées ne sont pas
+    // poussées vers le bas par celles qui arrivent.
+    const toutes = [en(1), en(2), bonus(1), bonus(2)];
+    act(() => {
+      fetches[0]?.tell(fakeProgress(fakeStage(4, 4, 2, 2)), toutes);
+    });
+    expect(cartesAffichees()).toEqual(['Bonus 1', 'Bonus 2', 'Card 1', 'Card 2']);
+    expect(document.querySelector('.gallery__grid > li')).toBe(premiere);
+
+    // La liste complète : l'extension d'abord, comme toujours.
+    await act(async () => {
+      fetches[0]?.finish(toutes);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(cartesAffichees()).toEqual(['Card 1', 'Card 2', 'Bonus 1', 'Bonus 2']);
+  });
+
   it('un clic en dehors ferme la fenêtre sans ouvrir la carte touchée', async () => {
     const { fetches, router } = await galerie();
     await attendre(1000);

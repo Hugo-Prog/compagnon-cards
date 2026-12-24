@@ -112,6 +112,12 @@ const CARTES_FR = [
 
 export const GRANDE_EXTENSION = { code: 'bbb', nom: 'Brumes de Test', cartes: 60 };
 export const EXTENSION_BONUS = { code: 'bbx', nom: 'Bonus des Brumes', cartes: 2 };
+/**
+ * Une seconde extension bonus de « Brumes de Test », présente seulement avec l'option
+ * `bonusDAbord` : son code passe avant celui de l'extension, et ses cartes arrivent donc les
+ * premières (comme « clu » avant « mkm » ou « fca » avant « fin » chez Scryfall).
+ */
+export const BONUS_AVANT = { code: 'bba', nom: 'Avant-postes des Brumes' };
 /** Extension d'invités partagée, rattachée à aucune autre : à ajouter au lot à la main. */
 export const EXTENSION_INVITES = { code: 'inv', nom: 'Invités des Brumes', cartes: 3 };
 
@@ -597,6 +603,14 @@ export interface OptionsSimulation {
    */
   sansResultat404?: boolean;
   /**
+   * « Brumes de Test » reçoit une seconde extension bonus de ce nombre de cartes, « Avant-postes
+   * des Brumes » (`bba`), et ses recherches sont servies comme le fait Scryfall (`order=set`) :
+   * par code d'extension, puis par numéro. « bba » passe avant « bbb » : les cartes bonus
+   * arrivent d'abord, celles de l'extension ensuite. Sans cette option, les cartes sont servies
+   * dans l'ordre de la recherche, l'extension d'abord.
+   */
+  bonusDAbord?: number;
+  /**
    * Journal des recherches de cartes reçues : le test donne un tableau, Scryfall simulé y
    * ajoute chaque recherche à son arrivée.
    */
@@ -659,12 +673,22 @@ function rechercher(q: string, options: OptionsSimulation): unknown[] {
       .map(ordinaire)
       .map(mythique);
   }
-  return [
-    ...[...q.matchAll(/set:(\w+)/g)].flatMap(([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? []),
+  const parExtension: Record<string, unknown[]> = options.bonusDAbord
+    ? {
+        ...CARTES_PAR_EXTENSION,
+        [BONUS_AVANT.code]: fabriquer(BONUS_AVANT.code, options.bonusDAbord),
+      }
+    : CARTES_PAR_EXTENSION;
+  const trouvees = [
+    ...[...q.matchAll(/set:(\w+)/g)].flatMap(([, code]) => parExtension[code ?? ''] ?? []),
     ...(scellee && options.terrain ? [TERRAIN_SCELLE] : []),
   ]
     .map(ordinaire)
     .map(mythique);
+  if (!options.bonusDAbord) return trouvees;
+  // Comme Scryfall : par code d'extension (le tri garde l'ordre des numéros de chacune).
+  const code = (carte: unknown) => (carte as { set?: string }).set ?? '';
+  return trouvees.sort((a, b) => code(a).localeCompare(code(b)));
 }
 
 const extension = (
@@ -723,6 +747,14 @@ function reponseApi(url: URL, options: OptionsSimulation): unknown {
           set_type: 'masterpiece',
           parent_set_code: GRANDE_EXTENSION.code,
         }),
+        ...(options.bonusDAbord
+          ? [
+              extension(BONUS_AVANT.code, BONUS_AVANT.nom, options.bonusDAbord, {
+                set_type: 'masterpiece',
+                parent_set_code: GRANDE_EXTENSION.code,
+              }),
+            ]
+          : []),
         extension(EXTENSION_INVITES.code, EXTENSION_INVITES.nom, EXTENSION_INVITES.cartes, {
           set_type: 'masterpiece',
         }),

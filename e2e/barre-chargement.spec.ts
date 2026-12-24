@@ -1,8 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { captures, ORDINATEUR } from './outils.ts';
 import {
+  BONUS_AVANT,
   EXTENSION,
+  EXTENSION_BONUS,
   EXTENSION_SCELLEE,
+  GRANDE_EXTENSION,
   simulerScryfall,
   type OptionsSimulation,
   type RechercheSimulee,
@@ -256,6 +259,91 @@ for (const ecran of [
     });
   });
 }
+
+test.describe('cartes bonus servies les premières, comme le fait Scryfall quand leur code passe avant', () => {
+  /** 30 cartes bonus « bba », puis les 60 de « bbb » et les 2 de « bbx », par pages de 15. */
+  const BONUS = 30;
+  const EN_TOUT = BONUS + GRANDE_EXTENSION.cartes + EXTENSION_BONUS.cartes;
+  const OPTIONS = { cartesParPage: 15, delaiRechercheMs: 700, bonusDAbord: BONUS };
+  const lienDe = (page: Page, rang: number) =>
+    tuiles(page).nth(rang).locator('a').getAttribute('href');
+  const tuileVers = (page: Page, lien: string) =>
+    page.locator(`.gallery__grid > li:has(a[href="${lien}"])`);
+  const hautDe = async (page: Page, lien: string) =>
+    (await tuileVers(page, lien).boundingBox())?.y ?? Number.NaN;
+
+  test('en haut de la galerie : les cartes déjà affichées ne descendent pas quand celles de l’extension arrivent', async ({
+    page,
+    context,
+  }) => {
+    await installer(context, OPTIONS);
+    await page.goto(`./#/extensions/${GRANDE_EXTENSION.code}`);
+    await expect(tuiles(page)).toHaveCount(15);
+    // La fenêtre, si elle s'est ouverte : fermée, pour regarder la grille.
+    await page.keyboard.press('Escape');
+    await expect(fenetre(page)).toHaveCount(0);
+    const premiere = (await lienDe(page, 0)) ?? '';
+    expect(premiere).toContain(BONUS_AVANT.code.toUpperCase());
+    const haut = await hautDe(page, premiere);
+
+    // Les deux pages du bonus, puis deux pages de l'extension : elles se rangent à la suite.
+    await expect(tuiles(page)).toHaveCount(BONUS + 30);
+    expect(await lienDe(page, 0)).toBe(premiere);
+    expect(await lienDe(page, BONUS)).toMatch(/\/cartes\/1$/);
+    expect(await hautDe(page, premiere)).toBeCloseTo(haut, 0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    // La liste complète prend son ordre définitif : l'extension d'abord, ses bonus ensuite.
+    await expect(page.getByText(`${String(EN_TOUT)} cartes sur ${String(EN_TOUT)}`)).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(await lienDe(page, 0)).toMatch(/\/cartes\/1$/);
+    expect(await lienDe(page, GRANDE_EXTENSION.cartes)).toBe(premiere);
+  });
+
+  // Chromium garde de lui-même sa place à ce qu'on regarde (l'ancrage du défilement), Safari
+  // non : le second passage le coupe, pour que l'appli fasse le travail seule.
+  for (const ancrage of [true, false]) {
+    test(`après avoir fait défiler, ${ancrage ? 'avec' : 'sans'} l’ancrage du navigateur : la carte regardée reste sous le doigt jusqu’au rangement final`, async ({
+      page,
+      context,
+    }) => {
+      await installer(context, OPTIONS);
+      await page.goto(`./#/extensions/${GRANDE_EXTENSION.code}`);
+      if (!ancrage) {
+        await page.evaluate(() => {
+          document.documentElement.style.setProperty('overflow-anchor', 'none');
+          document.body.style.setProperty('overflow-anchor', 'none');
+        });
+      }
+      await expect(tuiles(page)).toHaveCount(BONUS);
+      await page.keyboard.press('Escape');
+      await expect(fenetre(page)).toHaveCount(0);
+      // La treizième carte bonus amenée à 100 px du haut de l'écran : on est dans la grille.
+      const regardee = (await lienDe(page, 12)) ?? '';
+      await tuileVers(page, regardee).evaluate((tuile) => {
+        window.scrollBy(0, tuile.getBoundingClientRect().top - 100);
+      });
+      const haut = await hautDe(page, regardee);
+      expect(haut).toBeCloseTo(100, 0);
+      const defilement = await page.evaluate(() => window.scrollY);
+
+      // Les cartes de l'extension arrivent : à la suite, rien ne bouge.
+      await expect(tuiles(page)).toHaveCount(BONUS + 30);
+      expect(Math.abs((await hautDe(page, regardee)) - haut)).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => window.scrollY)).toBe(defilement);
+
+      // Le rangement final met 60 cartes au-dessus d'elle : la page défile d'autant, et la
+      // carte est toujours au même endroit de l'écran.
+      await expect(page.getByText(`${String(EN_TOUT)} cartes sur ${String(EN_TOUT)}`)).toBeVisible({
+        timeout: 20_000,
+      });
+      expect(await lienDe(page, GRANDE_EXTENSION.cartes + 12)).toBe(regardee);
+      expect(Math.abs((await hautDe(page, regardee)) - haut)).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(defilement + 1000);
+    });
+  }
+});
 
 test('bon réseau : aucune fenêtre, et la barre ne paraît pas pour disparaître aussitôt', async ({
   page,
