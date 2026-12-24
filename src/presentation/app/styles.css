@@ -7190,6 +7190,13 @@ html:has(.fond-ecran) {
   min-height: 20rem;
 }
 
+/* Le résumé tient dans moins de hauteur que la pile : l'en-tête, les deux boutons l'un sous
+   l'autre (téléphone couché) et la mention. Un téléphone couché dont le navigateur garde ses
+   barres n'a parfois que 250 à 300 px de haut : la page n'y défile pas non plus. */
+.scelle--resume {
+  min-height: 13rem;
+}
+
 /* --- La pile face cachée, en grand : elle est le bouton qui retourne la première carte --- */
 .pile {
   display: flex;

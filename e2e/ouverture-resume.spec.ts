@@ -193,6 +193,10 @@ const ECRANS = [
   { nom: 'petit téléphone couché', largeur: 640, hauteur: 360 },
   // Deux rangées : la grille défile quand les deux portent un bouton « autre face ».
   { nom: 'plus petit téléphone couché', largeur: 568, hauteur: 320, rectoVerso: 2 },
+  // Téléphone couché dont le navigateur garde ses barres : moins de 320 px de haut. Les cartes
+  // sans bouton « autre face » y tiennent tout juste ; un seul bouton, et la grille défile.
+  { nom: 'téléphone couché, barres du navigateur', largeur: 640, hauteur: 280, rectoVerso: 1 },
+  { nom: 'petit téléphone couché, barres du navigateur', largeur: 568, hauteur: 250 },
   { nom: 'tablette', largeur: 768, hauteur: 1024 },
   { nom: 'ordinateur', largeur: 1440, hauteur: 900, rectoVerso: false },
 ] as const;
