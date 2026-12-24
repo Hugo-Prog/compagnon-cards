@@ -41,6 +41,8 @@ function purposeOf(value: string | null): Purpose | undefined {
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
 
+const SHOW_ALL_LABEL = 'Afficher toutes les extensions (numériques, jetons, produits spéciaux…)';
+
 /** Blocs gris affichés pendant le chargement : de quoi remplir l'écran, à la taille des vrais. */
 const SKELETONS = [0, 1, 2, 3, 4, 5];
 
@@ -57,7 +59,6 @@ export function SetsPage() {
   const load = useSetsStore((s) => s.load);
   const setQuery = useSetsStore((s) => s.setQuery);
   const setShowAll = useSetsStore((s) => s.setShowAll);
-  const { setsDisplay } = useAppearance();
   const [params] = useSearchParams();
   const purpose = purposeOf(params.get('pour'));
   const [favoritesOnly, setFavoritesOnly] = useFlatView('favorites');
@@ -75,10 +76,12 @@ export function SetsPage() {
   }, [status, load]);
 
   const starred = useMemo(() => new Set(favorites), [favorites]);
+  const loading = status === 'idle' || status === 'loading';
   // Les favorites que la liste connaît : une extension que l'appli ne propose plus n'y est pas.
+  // Elles sont gardées sur l'appareil : leur nombre se lit sans attendre la liste.
   const favoriteCount = useMemo(
-    () => sets.filter((set) => starred.has(set.code)).length,
-    [sets, starred],
+    () => (loading ? starred.size : sets.filter((set) => starred.has(set.code)).length),
+    [loading, sets, starred],
   );
   const everywhere = useMemo(() => selectSets(sets, { query, showAll }), [sets, query, showAll]);
   const visible = useMemo(
@@ -146,7 +149,7 @@ export function SetsPage() {
       {status !== 'error' && (
         <SetsBar
           favoritesOnly={favoritesOnly}
-          favoriteCount={status === 'ready' ? favoriteCount : null}
+          favoriteCount={favoriteCount}
           onShowFavorites={showFavorites}
           query={query}
           onQuery={setQuery}
@@ -154,19 +157,7 @@ export function SetsPage() {
         />
       )}
 
-      {(status === 'idle' || status === 'loading') && (
-        <ul className={`sets__liste sets__liste--${setsDisplay}`} aria-hidden="true">
-          {SKELETONS.map((i) => (
-            <li key={i} className="ext-ligne">
-              <div
-                className={`ext-bloc ext-bloc--attente ext-bloc--${
-                  setsDisplay === 'bandeaux' ? 'bandeau' : 'tuile'
-                }`}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {loading && <SetsWaiting favoritesOnly={favoritesOnly} />}
 
       {status === 'ready' && (
         <>
@@ -184,7 +175,7 @@ export function SetsPage() {
                     setShowAll(e.target.checked);
                   }}
                 />
-                <span>Afficher toutes les extensions (numériques, jetons, produits spéciaux…)</span>
+                <span>{SHOW_ALL_LABEL}</span>
               </label>
             )}
           </div>
@@ -244,8 +235,7 @@ function SetsBar({
   allTab,
 }: {
   favoritesOnly: boolean;
-  /** Le nombre de favorites, ou null tant que la liste n'est pas là. */
-  favoriteCount: number | null;
+  favoriteCount: number;
   onShowFavorites: (favorites: boolean) => void;
   query: string;
   onQuery: (query: string) => void;
@@ -300,8 +290,7 @@ function SetsBar({
             <span aria-hidden="true" className="sets__etoile">
               ★
             </span>{' '}
-            Favorites
-            {favoriteCount !== null && favoriteCount > 0 ? ` (${String(favoriteCount)})` : ''}
+            Favorites ({favoriteCount})
           </span>
         </button>
       </div>
@@ -349,6 +338,46 @@ function SetsBar({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * La liste qui se charge : le message, sous la rangée, puis des blocs vides à la taille des vrais.
+ * La case et le compte y sont déjà, invisibles, et le message se pose à leur place : quand la
+ * liste arrive, ni la rangée ni le premier bloc ne bougent.
+ */
+function SetsWaiting({ favoritesOnly }: { favoritesOnly: boolean }) {
+  const { setsDisplay } = useAppearance();
+  const form = setsDisplay === 'bandeaux' ? 'bandeau' : 'tuile';
+  return (
+    <>
+      <div className="sets__ligne sets__ligne--attente">
+        <p className="sets__count" aria-hidden="true">
+          0
+        </p>
+        {!favoritesOnly && (
+          <p className="sets__toggle" aria-hidden="true">
+            <input type="checkbox" disabled tabIndex={-1} />
+            <span>{SHOW_ALL_LABEL}</span>
+          </p>
+        )}
+        <p role="status" className="sets__attente">
+          Chargement des extensions…
+        </p>
+      </div>
+      <ul className={`sets__liste sets__liste--${setsDisplay}`} aria-hidden="true">
+        {SKELETONS.map((i) => (
+          <li key={i} className="ext-ligne">
+            <div className={`ext-bloc ext-bloc--attente ext-bloc--${form}`}>
+              <div className="ext-bloc__texte">
+                <span className="ext-bloc__barre" />
+                <span className="ext-bloc__barre ext-bloc__barre--nom" />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -436,7 +465,7 @@ function SetsHeader() {
   return <TabHeader tab="extensions" surtitle={surtitle} />;
 }
 
-/** Messages de chargement et d'erreur, et liste gardée en cache quand Scryfall ne répond pas. */
+/** Message d'erreur, et liste gardée en cache quand Scryfall ne répond pas. */
 function SetsStatus() {
   const status = useSetsStore((s) => s.status);
   const source = useSetsStore((s) => s.source);
@@ -444,9 +473,6 @@ function SetsStatus() {
   const errorMessage = useSetsStore((s) => s.errorMessage);
   const load = useSetsStore((s) => s.load);
 
-  if (status === 'idle' || status === 'loading') {
-    return <p role="status">Chargement des extensions…</p>;
-  }
   if (status === 'error') {
     return (
       <div role="alert" className="notice notice--error">

@@ -373,6 +373,43 @@ test('au clavier : du bloc à son étoile, et la recherche toujours à l’écra
   await context.close();
 });
 
+for (const { width, height } of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1440, height: 900 },
+]) {
+  test(`la liste arrive sans rien faire sauter (${String(width)} px)`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await simulerScryfall(context);
+    let repondre: () => void = () => undefined;
+    const attente = new Promise<void>((resolve) => (repondre = resolve));
+    await context.route('https://api.scryfall.com/sets', async (route) => {
+      await attente;
+      return route.fallback();
+    });
+    await page.goto('./');
+    await expect(page.locator('.ext-bloc--attente')).toHaveCount(6);
+    await page.evaluate(() => document.fonts.ready);
+    const places = async () => [
+      await boite(page.getByRole('button', { name: 'Toutes' })),
+      await boite(page.getByRole('button', { name: /Favorites/ })),
+      await boite(page.locator('.ext-bloc').first()),
+    ];
+    const avant = await places();
+    // Le message est sous la rangée, au-dessus du premier bloc.
+    const message = await boite(page.getByText('Chargement des extensions…'));
+    expect(message.y).toBeGreaterThan((avant[0]?.y ?? 0) + (avant[0]?.height ?? 0));
+    expect(message.y + message.height).toBeLessThanOrEqual(avant[2]?.y ?? 0);
+    repondre();
+    await ecranPose(page);
+    expect(await places()).toEqual(avant);
+  });
+}
+
 test('la liste : blocs d’attente à la taille des vrais, erreur, puis nouvel essai', async ({
   page,
   context,

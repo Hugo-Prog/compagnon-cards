@@ -141,6 +141,26 @@
   flex: none;
 }
 
+/* Pendant le chargement, la case et le compte tiennent leur place sans se voir (ils ne reçoivent
+   ni toucher ni focus) ; le message se pose sur eux, juste sous la rangée. */
+.sets__ligne--attente {
+  position: relative;
+}
+
+.sets__ligne--attente > :not(.sets__attente) {
+  visibility: hidden;
+}
+
+.sets__ligne--attente > .sets__toggle {
+  margin: 0;
+}
+
+.sets__attente {
+  position: absolute;
+  inset: 0 0 auto;
+  margin: 0;
+}
+
 .sets__vide {
   max-width: 40rem;
   margin-block: 1rem;
@@ -649,6 +669,31 @@
 .ext-bloc--attente {
   background: var(--surface-douce);
   border-color: var(--bordure);
+}
+
+/* Deux barres, là où viendront la petite ligne et le nom. */
+.ext-bloc--attente .ext-bloc__texte {
+  flex: none;
+  gap: 0.5625rem;
+  padding: 0.875rem 0.75rem 3rem;
+  background: none;
+}
+
+.ext-bloc--bandeau.ext-bloc--attente {
+  justify-content: flex-start;
+}
+
+.ext-bloc__barre {
+  width: 40%;
+  height: 0.5rem;
+  background: color-mix(in srgb, var(--texte) 14%, transparent);
+  border-radius: 0.25rem;
+}
+
+.ext-bloc__barre--nom {
+  width: 62%;
+  height: 0.9375rem;
+  background: color-mix(in srgb, var(--texte) 18%, transparent);
 }
 
 /* --- Très petit téléphone (320 px) : « Favorites (3) », puis la date et le compte, tiennent encore

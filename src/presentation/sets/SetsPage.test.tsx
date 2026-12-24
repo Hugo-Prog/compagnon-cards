@@ -472,7 +472,7 @@ describe('extensions favorites', () => {
       makeServices({ setsStore: createSetsStore(() => Promise.resolve(result())) }),
     );
     await screen.findByText('2 extensions');
-    expect(onglet(/Favorites/)).toHaveTextContent('★ Favorites');
+    expect(onglet(/Favorites/)).toHaveTextContent('★ Favorites (0)');
     await user.click(etoile('Ancienne Époque'));
     expect(etoile('Ancienne Époque')).toHaveAttribute('aria-pressed', 'true');
     expect(etoile('Ancienne Époque')).toHaveFocus();
@@ -576,9 +576,25 @@ describe('états de la liste', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Chargement des extensions…');
     expect(document.querySelectorAll('.ext-bloc--attente.ext-bloc--tuile')).toHaveLength(6);
     expect(onglet('Toutes')).toBeVisible();
-    // Le compte des favorites attend la liste.
-    expect(onglet(/Favorites/)).toHaveTextContent('★ Favorites');
+    expect(document.querySelectorAll('.ext-bloc--attente .ext-bloc__barre')).toHaveLength(12);
     expect(screen.queryByRole('listitem')).toBeNull();
+    // La case tient sa place sans se lire ni s'atteindre.
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('pose le message de chargement sous la rangée, là où viendront la case et le compte', () => {
+    renderPage(never);
+    const rangee = screen.getByRole('group', { name: 'Affichage' });
+    const message = screen.getByRole('status');
+    expect(rangee.compareDocumentPosition(message)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(message.closest('.sets__ligne')).toHaveTextContent(/Afficher toutes les extensions/);
+  });
+
+  it('donne le nombre de favorites sans attendre la liste', () => {
+    toggleFavoriteSet('anc');
+    toggleFavoriteSet('nou');
+    renderPage(never);
+    expect(onglet(/Favorites/)).toHaveTextContent('★ Favorites (2)');
   });
 
   it('ne laisse que le message et « Réessayer » quand la liste n’est pas venue', async () => {
