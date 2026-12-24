@@ -111,8 +111,31 @@ describe('createLoadSets', () => {
     });
   });
 
+  describe('liste reçue vide', () => {
+    it('compte comme un échec : la liste gardée reste, sinon l’erreur remonte', async () => {
+      const garde = { sets: [makeSet({ code: 'cac' })], fetchedAt: ilYa(30 * JOUR) };
+      const cache = memoryCache(garde);
+      const result = await createLoadSets({ catalog: catalogReturning([]), cache, clock })();
+      expect(result.source).toBe('stale-cache');
+      expect(result.sets[0]?.code).toBe('cac');
+      expect(cache.entry).toEqual(garde);
+
+      const neuf = memoryCache();
+      await expect(
+        createLoadSets({ catalog: catalogReturning([]), cache: neuf, clock })(),
+      ).rejects.toThrow('aucune');
+      expect(neuf.entry).toBeNull();
+    });
+
+    it('n’est pas servie si elle est déjà en cache : la liste est redemandée', async () => {
+      const cache = memoryCache({ sets: [], fetchedAt: ilYa(JOUR) });
+      const result = await createLoadSets({ catalog: catalogReturning(), cache, clock })();
+      expect(result.source).toBe('network');
+    });
+  });
+
   it('accepte une durée de cache personnalisée', async () => {
-    const cache = memoryCache({ sets: [], fetchedAt: ilYa(2 * JOUR) });
+    const cache = memoryCache({ sets: [makeSet()], fetchedAt: ilYa(2 * JOUR) });
     const result = await createLoadSets({
       catalog: catalogReturning(),
       cache,
