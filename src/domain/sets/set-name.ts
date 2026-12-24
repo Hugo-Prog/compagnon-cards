@@ -6,8 +6,8 @@
  */
 
 /**
- * Longueur limite d'un nom montré dans un bloc, en caractères. 60 : ce qui tient sur deux lignes,
- * au plus petit palier, dans une tuile de 352 px (trois dans un bloc plus étroit).
+ * Longueur limite d'un nom montré dans un bloc, en caractères. 60 : ce qui tient sur deux lignes
+ * dans une tuile de 352 px, réduit de 15 % (trois dans un bloc plus étroit ou une police large).
  * Aucune des 1 070 extensions de la liste du 22 décembre 2026 n'est coupée : la plus longue fait
  * 54 caractères, et 44 parmi celles montrées d'office. La limite protège d'un nom à venir.
  */
@@ -31,13 +31,19 @@ export function shortSetName(name: string, max: number = MAX_SET_NAME): string {
 /** La taille du nom dans son bloc : entière, puis deux paliers (−15 % et −28 %). */
 export type SetNameSize = 'entiere' | 'reduite' | 'petite';
 
+/** La forme du bloc où s'écrit le nom : un bandeau lui laisse moins de place qu'une tuile. */
+export type SetNameRoom = 'tuile' | 'bandeau';
+
+/** Jusqu'où le premier palier tient sur deux lignes, dans un bloc de 352 px (maquette v20). */
+const REDUCED_UP_TO: Record<SetNameRoom, number> = { tuile: 60, bandeau: 46 };
+
 /**
  * Le palier d'un nom, d'après la place qu'il demande : son nombre de caractères, multiplié par la
  * largeur de sa police (`width`, 1 pour le romain des titres). Calculé d'avance plutôt que mesuré
  * à l'écran : des centaines de blocs s'affichent d'un coup, sans que rien ne bouge ensuite.
  */
-export function setNameSize(name: string, width = 1): SetNameSize {
-  const room = Array.from(name).length * width;
-  if (room <= 34) return 'entiere';
-  return room <= 46 ? 'reduite' : 'petite';
+export function setNameSize(name: string, width = 1, room: SetNameRoom = 'tuile'): SetNameSize {
+  const needed = Array.from(name).length * width;
+  if (needed <= 34) return 'entiere';
+  return needed <= REDUCED_UP_TO[room] ? 'reduite' : 'petite';
 }

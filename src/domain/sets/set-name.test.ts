@@ -33,11 +33,22 @@ describe('setNameSize', () => {
     expect(setNameSize('Brumes de Test')).toBe('entiere');
     expect(setNameSize('n'.repeat(34))).toBe('entiere');
     expect(setNameSize('n'.repeat(35))).toBe('reduite');
-    expect(setNameSize('n'.repeat(47))).toBe('petite');
+    expect(setNameSize('n'.repeat(60))).toBe('reduite');
+    expect(setNameSize('n'.repeat(61))).toBe('petite');
   });
 
   it('compte la largeur de la police', () => {
     expect(setNameSize('n'.repeat(30), 1.5)).toBe('reduite');
-    expect(setNameSize('n'.repeat(32), 1.5)).toBe('petite');
+    expect(setNameSize('n'.repeat(41), 1.5)).toBe('petite');
+  });
+
+  it('écrit les noms longs de la maquette à −15 % dans une tuile, à −28 % dans un bandeau', () => {
+    const chroniques = 'Chroniques des Royaumes engloutis : l’Appel des profondeurs';
+    const anneaux = 'The Lord of the Rings: Tales of Middle-earth';
+    expect([setNameSize(chroniques), setNameSize(anneaux, 1.25)]).toEqual(['reduite', 'reduite']);
+    expect(setNameSize(chroniques, 1, 'bandeau')).toBe('petite');
+    expect(setNameSize(anneaux, 1.25, 'bandeau')).toBe('petite');
+    // Michroma, la police la plus large de l'appli : deux paliers partout.
+    expect(setNameSize('Star Trek : Voyages aux confins de la galaxie', 1.6)).toBe('petite');
   });
 });

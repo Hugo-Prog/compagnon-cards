@@ -151,7 +151,7 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
               >
                 <span
                   className="ext-bloc__nom"
-                  data-taille={setNameSize(name, width)}
+                  data-taille={setNameSize(name, width, form === 'bandeau' ? 'bandeau' : 'tuile')}
                   data-capitales={style?.uppercase ? '' : undefined}
                 >
                   {name}
