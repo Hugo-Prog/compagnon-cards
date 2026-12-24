@@ -452,6 +452,62 @@ describe('createCardsStore : premier téléchargement, au fil des pages', () => 
       expect(de('tst')).toMatchObject({ status: 'error', cards: page3, incomplete: true });
     });
 
+    it('un second arrêt avant d’avoir rattrapé les cartes montrées : l’entrée garde l’arrêt qui va avec elles', async () => {
+      const { store, fetches, de, avancement } = magasin();
+      const premier = store.getState().load('tst');
+      await unInstant();
+      fetches[0]?.tell(EN_3, page3);
+      fetches[0]?.fail(coupure());
+      await premier;
+      expect(de('tst')?.stopped).toEqual({ ...EN_3, state: 'stopped' });
+
+      // Trop tard pour reprendre : le catalogue repart de la première page, et s'arrête après.
+      const second = store.getState().load('tst');
+      await unInstant();
+      fetches[1]?.tell(EN_1, page1);
+      fetches[1]?.fail(coupure());
+      await second;
+      // Les six cartes d'avant sont toujours là : l'entrée dit leur arrêt, pas « 2 sur 6 ».
+      expect(de('tst')).toMatchObject({
+        status: 'error',
+        cards: page3,
+        stopped: { ...EN_3, state: 'stopped' },
+      });
+      // L'avancement commun, lui, dit où en est le téléchargement.
+      expect(avancement('tst')).toMatchObject({ english: { cardsReceived: 2 } });
+
+      // Un troisième, coupé avant même la première page : toujours l'arrêt des cartes montrées.
+      const troisieme = store.getState().load('tst');
+      await unInstant();
+      fetches[2]?.tell(fakeProgress(), []);
+      fetches[2]?.fail(coupure());
+      await troisieme;
+      expect(de('tst')).toMatchObject({
+        cards: page3,
+        stopped: { ...EN_3, state: 'stopped' },
+      });
+    });
+
+    it('un second arrêt après avoir rattrapé les cartes montrées : l’entrée prend le nouvel arrêt', async () => {
+      const { store, fetches, de } = magasin();
+      const premier = store.getState().load('tst');
+      await unInstant();
+      fetches[0]?.tell(EN_1, page1);
+      fetches[0]?.fail(coupure());
+      await premier;
+      const second = store.getState().load('tst');
+      await unInstant();
+      fetches[1]?.tell(EN_1, [...page1]);
+      fetches[1]?.tell(EN_2, page2);
+      fetches[1]?.fail(coupure());
+      await second;
+
+      expect(de('tst')).toMatchObject({
+        cards: page2,
+        stopped: { ...EN_2, state: 'stopped' },
+      });
+    });
+
     it('servie par le cache au nouvel essai (un autre écran a fini le téléchargement) : plus d’avancement « arrêté »', async () => {
       // Sans le branchement de la racine de composition : le store ne suit que ses demandes.
       const { store, charger, fetches, de, avancement } = magasin({}, { relie: false });

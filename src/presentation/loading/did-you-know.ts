@@ -8,6 +8,7 @@ import { seededRandom, shuffled } from '../../domain/recommendation/random';
  *
  * Pour en ajouter une : une seule idée, exacte selon les règles de base (une carte peut toujours
  * dire le contraire, c'est le jeu), rien d'incertain, et pas plus de `MAX_TIP_LENGTH` caractères.
+ * Les espaces s'écrivent normalement : l'écran pose les insécables (`withNoBreakSpaces`).
  */
 export const DID_YOU_KNOW: readonly string[] = [
   // Le début d'une partie
@@ -31,7 +32,7 @@ export const DID_YOU_KNOW: readonly string[] = [
   'La vigilance : attaquer n’engage pas la créature, elle reste disponible pour bloquer.',
   'Le piétinement : même bloquée, la créature inflige ses blessures en trop au joueur qu’elle attaque.',
   'Le contact mortel : une seule blessure infligée à une créature suffit à la détruire.',
-  'Le lien de vie : chaque fois que la créature blesse, tu gagnes autant de points de vie.',
+  'Le lien de vie : tu gagnes autant de points de vie que la créature inflige de blessures.',
   'L’initiative : la créature inflige ses blessures de combat avant celles qui ne l’ont pas.',
   'La célérité : la créature peut attaquer dès le tour où elle arrive.',
   'La menace : il faut au moins deux créatures pour bloquer celle-ci.',
@@ -60,6 +61,15 @@ export const DID_YOU_KNOW: readonly string[] = [
 
 /** Longueur maximale d'une phrase : au-delà, elle dépasse trois lignes sur un petit téléphone. */
 export const MAX_TIP_LENGTH = 125;
+
+/**
+ * La même phrase, avec les espaces insécables de la typographie française : avant « : », « ; »,
+ * « ? », « ! » et à l'intérieur des guillemets. Sans elles, une ligne pouvait commencer par
+ * « : » sur un téléphone.
+ */
+export function withNoBreakSpaces(text: string): string {
+  return text.replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0');
+}
 
 /**
  * L'ordre des phrases pour une attente : toutes les phrases, mélangées par une graine (la même

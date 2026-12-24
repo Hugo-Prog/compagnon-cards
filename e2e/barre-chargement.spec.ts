@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { verifierGrilleImmobile } from './chargement-outils.ts';
 import { captures, ORDINATEUR } from './outils.ts';
 import {
   BONUS_AVANT,
@@ -293,15 +294,10 @@ for (const ecran of [
   });
 }
 
+// Le même essai avec un texte à 125 % : `barre-chargement-texte-agrandi.spec.ts`.
 for (const ecran of [
-  { nom: 'petit téléphone (320 × 568)', largeur: 320, hauteur: 568, texte: 100 },
-  { nom: 'téléphone étroit (360 × 640)', largeur: 360, hauteur: 640, texte: 100 },
-  {
-    nom: 'téléphone en gros caractères (390 × 844, texte à 125 %)',
-    largeur: 390,
-    hauteur: 844,
-    texte: 125,
-  },
+  { nom: 'petit téléphone (320 × 568)', largeur: 320, hauteur: 568 },
+  { nom: 'téléphone étroit (360 × 640)', largeur: 360, hauteur: 640 },
 ]) {
   test.describe(ecran.nom, () => {
     test.use({ viewport: { width: ecran.largeur, height: ecran.hauteur } });
@@ -310,46 +306,7 @@ for (const ecran of [
       page,
       context,
     }) => {
-      await installer(context, { cartesParPage: 15, delaiRechercheMs: 700 });
-      if (ecran.texte !== 100) {
-        await page.addInitScript((taille) => {
-          const grossir = () => {
-            document.documentElement.style.fontSize = `${String(taille)}%`;
-          };
-          grossir();
-          document.addEventListener('DOMContentLoaded', grossir);
-        }, ecran.texte);
-      }
-      await page.goto(GALERIE);
-      await expect(tuiles(page)).toHaveCount(15);
-      await page.keyboard.press('Escape');
-      await expect(fenetre(page)).toHaveCount(0);
-      await expect(barreFine(page)).toBeVisible();
-      // Le haut de la grille dans la page (la page peut avoir défilé pour montrer la fenêtre).
-      const haut = () =>
-        page.evaluate(
-          () =>
-            (document.querySelector('.gallery__grid')?.getBoundingClientRect().top ?? Number.NaN) +
-            window.scrollY,
-        );
-      const debut = await haut();
-
-      // Chaque moment du chargement : étape 1, étape 2, la fin, la barre effacée.
-      const ligne = page.locator('.chargement-fin__ligne');
-      await expect(ligne).toContainText('30 cartes reçues');
-      expect(await haut()).toBe(debut);
-      await expect(ligne).toContainText('En français');
-      expect(await haut()).toBe(debut);
-      await expect(ligne).toContainText('30 cartes reçues');
-      expect(await haut()).toBe(debut);
-      await expect(page.getByText('✓ Toutes les cartes sont là')).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByText(TOUTES)).toBeVisible();
-      expect(await haut()).toBe(debut);
-      await expect(page.locator('.chargement-fin--gone')).toBeAttached();
-      expect(await haut()).toBe(debut);
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
-      ).toBe(false);
+      await verifierGrilleImmobile(page, context, '16px');
     });
   });
 }
@@ -448,6 +405,40 @@ test.describe('cartes bonus servies les premières, comme le fait Scryfall quand
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(defilement + 1000);
     });
   }
+
+  test('carte ouverte pendant le chargement, retour une fois tout arrivé : la carte est toujours là où on l’a touchée', async ({
+    page,
+    context,
+  }) => {
+    const recherches: RechercheSimulee[] = [];
+    await installer(context, { ...OPTIONS, recherches });
+    await page.goto(`./#/extensions/${GRANDE_EXTENSION.code}`);
+    await expect(tuiles(page)).toHaveCount(BONUS);
+    await page.keyboard.press('Escape');
+    await expect(fenetre(page)).toHaveCount(0);
+    const ouverte = (await lienDe(page, 12)) ?? '';
+    await tuileVers(page, ouverte).evaluate((tuile) => {
+      window.scrollBy(0, tuile.getBoundingClientRect().top - 200);
+    });
+    const haut = await hautDe(page, ouverte);
+    await tuileVers(page, ouverte).locator('a').click();
+    await expect(page).toHaveURL(/\/cartes\//);
+    // Le chargement finit pendant qu'on lit la fiche : sept pages anglaises, puis les françaises.
+    await expect
+      .poll(() => demandees(recherches).filter((r) => r.startsWith('fr')).length, {
+        timeout: 20_000,
+      })
+      .toBeGreaterThan(0);
+    await page.waitForTimeout(3000);
+
+    await page.goBack();
+    await expect(page.getByText(`${String(EN_TOUT)} cartes sur ${String(EN_TOUT)}`)).toBeVisible();
+    // L'extension est repassée devant : 60 cartes de plus au-dessus d'elle.
+    expect(await lienDe(page, GRANDE_EXTENSION.cartes + 12)).toBe(ouverte);
+    await expect
+      .poll(async () => Math.abs((await hautDe(page, ouverte)) - haut))
+      .toBeLessThanOrEqual(2);
+  });
 });
 
 test('bon réseau : aucune fenêtre, et la barre ne paraît pas pour disparaître aussitôt', async ({

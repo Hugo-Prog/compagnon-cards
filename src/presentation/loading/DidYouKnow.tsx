@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { tipAt, tipOrder } from './did-you-know';
+import { tipAt, tipOrder, withNoBreakSpaces } from './did-you-know';
 import { TIP_PERIOD_MS } from './loading-display';
 
 /**
@@ -57,7 +57,7 @@ export function DidYouKnow({ seed }: { seed?: string | undefined }) {
       </div>
       {/* La clé rejoue le fondu à chaque phrase (coupé avec « réduire les animations »). */}
       <p key={index} className="savais-tu__phrase">
-        {tipAt(order, index)}
+        {withNoBreakSpaces(tipAt(order, index))}
       </p>
     </aside>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { CardsLoadError } from './CardsLoadError';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { frontImages, type Card } from '../../domain/cards/card';
 import { cardTitle } from '../../domain/cards/card-faces';
 import {
@@ -45,6 +45,8 @@ import { KeepInPlace } from './KeepInPlace';
 export function GalleryPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
   const { cardsStore, collectionStore } = useServices();
+  // Cette page dans l'historique du navigateur : la même quand on y revient par « retour ».
+  const place = useLocation().key;
   const { searchOpen, searchField, closeSearch, picking, setPicking } = useExtensionContext();
   const representatives = useSetFavorites(setCode);
   const zoom = useCardZoom();
@@ -134,9 +136,9 @@ export function GalleryPage() {
     // La largeur de la galerie est mesurée : le zoom ne propose que les crans qui changent
     // le nombre de cartes par rangée.
     <div className={`gallery${loading.window ? ' gallery--fenetre' : ''}`} ref={attach}>
-      {/* Tant que la liste se remplit, et quand elle prend son ordre définitif : la carte qu'on
-          regarde reste sous le doigt. */}
-      <KeepInPlace root={root} active={showCards && entry.status !== 'ready'} />
+      {/* Tant que la liste se remplit, et quand elle prend son ordre définitif, même pendant qu'on
+          lit une fiche : la carte qu'on regarde reste sous le doigt. */}
+      <KeepInPlace root={root} place={place} active={showCards && entry.status !== 'ready'} />
       {/* La fenêtre d'abord : elle se tient au plus près des onglets, par-dessus la place
           (vide tant qu'elle est ouverte) de la barre fine. */}
       {loading.window && (

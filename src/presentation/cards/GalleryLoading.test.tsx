@@ -573,6 +573,37 @@ describe('galerie : arrêt en route', () => {
     );
   });
 
+  it('arrêtée à l’étape 2, puis un nouvel essai coupé à la première page : rien ne manque, et l’écran ne dit pas le contraire', async () => {
+    const { fetches } = await galerie();
+    act(() => {
+      fetches[0]?.tell(EN_3, page3);
+    });
+    await act(async () => {
+      fetches[0]?.fail(coupure());
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const barreArretee = screen.getByRole('progressbar').getAttribute('aria-valuetext');
+    expect(barreArretee).toBe('Cartes en français : chargement arrêté');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    await attendre();
+    // Trop tard pour reprendre : tout repart de la première page, et le réseau retombe.
+    act(() => {
+      fetches[1]?.tell(EN_1, page1);
+    });
+    await act(async () => {
+      fetches[1]?.fail(coupure());
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    // Les six cartes sont toujours à l'écran : l'avis de l'étape 2, pas « 2 cartes sur 6 ».
+    expect(cartesAffichees()).toHaveLength(6);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.querySelector('.chargement-arret--avis')).not.toBeNull();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', barreArretee);
+    expect(screen.queryByText('Pour l’instant')).toBeNull();
+    expect(screen.getByText('6 cartes sur 6')).toBeVisible();
+  });
+
   it('hors ligne en route : le message parle de la connexion', async () => {
     const { fetches } = await galerie();
     act(() => {

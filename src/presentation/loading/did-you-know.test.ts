@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DID_YOU_KNOW, MAX_TIP_LENGTH, tipAt, tipOrder } from './did-you-know';
+import { DID_YOU_KNOW, MAX_TIP_LENGTH, tipAt, tipOrder, withNoBreakSpaces } from './did-you-know';
 
 describe('« Le savais-tu ? » : les phrases', () => {
   it('en propose une trentaine', () => {
@@ -44,6 +44,9 @@ describe('« Le savais-tu ? » : les phrases', () => {
     // Le flash et le lien de vie étaient presque mot pour mot ceux des cartes.
     expect(toutes).not.toMatch(/à tout moment où tu pourrais/);
     expect(toutes).not.toMatch(/te font gagner autant/);
+    // « Autant » dit de quoi : autant de points de vie que de blessures.
+    expect(toutes).not.toMatch(/tu gagnes autant de points de vie\./);
+    expect(toutes).toMatch(/autant de points de vie que la créature inflige de blessures/);
     // Il y a cinq types de terrain de base, pas cinq terrains de base.
     expect(toutes).not.toMatch(/Cinq terrains de base/);
     expect(toutes).toMatch(/Cinq types de terrain de base/);
@@ -51,6 +54,26 @@ describe('« Le savais-tu ? » : les phrases', () => {
     expect(toutes).not.toMatch(/ni s’engager pour une capacité/);
     // Les cartes recto verso n'ont pas ce dos, et les formats limitent les époques.
     expect(toutes).not.toMatch(/toutes les époques/);
+  });
+});
+
+describe('« Le savais-tu ? » : les espaces insécables', () => {
+  it('avant « : », « ; », « ? », « ! » et à l’intérieur des guillemets ; ailleurs, rien ne change', () => {
+    expect(withNoBreakSpaces('Une, deux : trois ; quatre ? Cinq ! « Six sept ».')).toBe(
+      'Une, deux\u00a0: trois\u00a0; quatre\u00a0? Cinq\u00a0! «\u00a0Six sept\u00a0».',
+    );
+    expect(withNoBreakSpaces('Rien à changer, ici.')).toBe('Rien à changer, ici.');
+  });
+
+  it('dans les phrases de la liste, aucun signe double ne peut passer seul à la ligne', () => {
+    for (const tip of DID_YOU_KNOW) {
+      const shown = withNoBreakSpaces(tip);
+      expect(shown, tip).not.toMatch(/ [:;?!»]|« /);
+      // Chaque signe double a bien son espace (une phrase écrite sans se verrait ici).
+      expect(shown, tip).not.toMatch(/[^\u00a0][:;?!»]|«[^\u00a0]/);
+      // Seules les espaces changent : pas une lettre de plus ni de moins.
+      expect(shown.replaceAll('\u00a0', ' '), tip).toBe(tip);
+    }
   });
 });
 

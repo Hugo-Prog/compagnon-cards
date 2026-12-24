@@ -6,7 +6,7 @@ import { KeepInPlace } from './KeepInPlace';
 /*
  * La galerie qui se remplit : la carte qu'on regarde reste où elle est. La mise en page est
  * simulée (jsdom ne calcule rien) : chaque tuile fait 100 px de haut, l'une sous l'autre, sous
- * un message de 80 px quand il y en a un, et la page a défilé de `defilement` pixels.
+ * un message quand il y en a un (sa hauteur est donnée), et la page a défilé de `defilement` pixels.
  */
 
 let defilement = 0;
@@ -14,27 +14,36 @@ let defilement = 0;
 let defiler: MockInstance;
 let mesurer: MockInstance;
 const HAUTEUR = 100;
-const MESSAGE = 80;
 
 function Grille({
   cles,
+  place = 'galerie',
   active = true,
-  message = false,
+  message = 0,
 }: {
   cles: string[];
+  /** La page dans l'historique du navigateur. */
+  place?: string;
   active?: boolean;
-  message?: boolean;
+  /** La hauteur du message au-dessus de la grille ; 0 : pas de message. */
+  message?: number;
 }) {
   const root = useRef<HTMLDivElement>(null);
   return (
     <div ref={root}>
-      {message && <p role="alert">Le chargement s’est arrêté en route.</p>}
+      {message > 0 && (
+        <p role="alert" data-hauteur={message}>
+          Le chargement s’est arrêté en route.
+        </p>
+      )}
       <ul>
         {cles.map((cle) => (
-          <li key={cle} data-ancre={cle} />
+          <li key={cle} data-ancre={cle}>
+            <a href={`#${cle}`}>{cle}</a>
+          </li>
         ))}
       </ul>
-      <KeepInPlace root={root} active={active} />
+      <KeepInPlace root={root} place={place} active={active} />
     </div>
   );
 }
@@ -48,7 +57,8 @@ beforeEach(() => {
     this: HTMLElement,
   ) {
     const rang = [...(this.parentElement?.children ?? [])].indexOf(this);
-    const tete = document.querySelector('[role="alert"]') ? MESSAGE : 0;
+    const alerte = document.querySelector<HTMLElement>('[role="alert"]');
+    const tete = Number(alerte?.dataset.hauteur ?? 0);
     const top = tete + rang * HAUTEUR - defilement;
     return { top, bottom: top + HAUTEUR, height: HAUTEUR } as DOMRect;
   });
@@ -88,9 +98,17 @@ describe('KeepInPlace', () => {
   it('un message paraît au-dessus de la grille : même chose', () => {
     const { rerender } = render(<Grille cles={['a', 'b', 'c', 'd']} />);
     defilement = 150;
-    rerender(<Grille cles={['a', 'b', 'c', 'd']} message />);
+    rerender(<Grille cles={['a', 'b', 'c', 'd']} message={80} />);
     expect(hautDe('b')).toBe(-50);
     expect(defilement).toBe(230);
+  });
+
+  it('un petit décalage se compense aussi : une ligne de plus au-dessus de la grille', () => {
+    const { rerender } = render(<Grille cles={['a', 'b', 'c', 'd']} />);
+    defilement = 150;
+    rerender(<Grille cles={['a', 'b', 'c', 'd']} message={20} />);
+    expect(hautDe('b')).toBe(-50);
+    expect(defilement).toBe(170);
   });
 
   it('le début de la grille est à l’écran : on y reste, la page ne défile pas toute seule', () => {
@@ -122,5 +140,75 @@ describe('KeepInPlace', () => {
     rerender(<Grille cles={['x', 'a', 'b', 'c', 'd']} active={false} />);
     expect(defiler).not.toHaveBeenCalled();
     expect(mesurer).not.toHaveBeenCalled();
+  });
+
+  describe('retour sur la galerie quittée pendant qu’elle se remplissait', () => {
+    const pendant = ['b1', 'b2', 'b3', 'b4', 'a1', 'a2'];
+    const fini = ['a1', 'a2', 'b1', 'b2', 'b3', 'b4'];
+    /** L'image suivante : le navigateur a remis son défilement, la page peut s'ajuster. */
+    const uneImage = () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+
+    /** Une carte ouverte pendant le chargement, au défilement donné ; puis la galerie s'en va. */
+    async function ouvrirUneCarte(cles: string[], y: number, carte?: string, active = true) {
+      const { unmount } = render(<Grille cles={cles} active={active} />);
+      await uneImage();
+      defilement = y;
+      if (carte !== undefined) {
+        document.querySelector<HTMLElement>(`[data-ancre="${carte}"] a`)?.focus();
+      }
+      unmount();
+    }
+
+    it('le rangement final est passé entre-temps : la carte ouverte est à la même place de l’écran', async () => {
+      await ouvrirUneCarte(pendant, 120, 'b3');
+      render(<Grille cles={fini} active={false} />);
+      await uneImage();
+      expect(hautDe('b3')).toBe(80);
+      expect(defilement).toBe(320);
+    });
+
+    it('la carte ouverte sert de repère, pas la première visible, quand le rangement les sépare', async () => {
+      // « b4 » est en haut de l'écran, « a1 » dessous : c'est « a1 » qu'on a ouverte.
+      await ouvrirUneCarte(pendant, 310, 'a1');
+      expect(defilement).toBe(310);
+      render(<Grille cles={fini} active={false} />);
+      await uneImage();
+      expect(hautDe('a1')).toBe(90);
+    });
+
+    it('sans focus sur la carte (Safari n’en donne pas au toucher) : la première visible sert de repère', async () => {
+      await ouvrirUneCarte(pendant, 120);
+      render(<Grille cles={fini} active={false} />);
+      await uneImage();
+      expect(hautDe('b2')).toBe(-20);
+    });
+
+    it('quittée en haut de la galerie : on y revient', async () => {
+      await ouvrirUneCarte(pendant, 0, 'b1');
+      render(<Grille cles={fini} active={false} />);
+      await uneImage();
+      expect(defiler).not.toHaveBeenCalled();
+    });
+
+    it('une autre page de l’historique, ou un second retour : rien ne défile', async () => {
+      await ouvrirUneCarte(pendant, 120, 'b3');
+      const autre = render(<Grille cles={fini} place="autre" active={false} />);
+      await uneImage();
+      autre.unmount();
+      render(<Grille cles={fini} active={false} />);
+      await uneImage();
+      expect(defiler).not.toHaveBeenCalled();
+    });
+
+    it('quittée une fois la liste complète : rien n’est retenu, le navigateur fait le travail', async () => {
+      await ouvrirUneCarte(fini, 120, 'b1', false);
+      expect(mesurer).not.toHaveBeenCalled();
+      render(<Grille cles={fini} active={false} />);
+      await uneImage();
+      expect(defiler).not.toHaveBeenCalled();
+    });
   });
 });
