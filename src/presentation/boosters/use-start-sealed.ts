@@ -14,6 +14,10 @@ import { rememberOpening } from './sealed-session';
 export const EMPTY_BOOSTERS_MESSAGE =
   'Les boosters sont sortis vides : aucune carte de cette extension ne correspond à la composition de ses boosters. Aucun lot n’a été créé. Vérifie que ses cartes s’affichent dans la galerie, puis réessaie.';
 
+/** Les cartes de l'extension n'ont pas pu être chargées : rien à ouvrir, aucun lot créé. */
+export const SEALED_LOAD_ERROR =
+  'Impossible d’ouvrir les boosters : les cartes de l’extension n’ont pas pu être chargées.';
+
 export interface StartSealed {
   start: () => Promise<void>;
   busy: boolean;
@@ -46,9 +50,7 @@ export function useStartSealed(setCode: string): StartSealed {
       rememberOpening(result.poolId, result.opening);
       await navigate(sealedPath(setCode, result.poolId));
     } catch {
-      setError(
-        'Impossible d’ouvrir les boosters : les cartes de l’extension n’ont pas pu être chargées.',
-      );
+      setError(SEALED_LOAD_ERROR);
     } finally {
       setBusy(false);
     }

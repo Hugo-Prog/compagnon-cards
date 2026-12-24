@@ -86,8 +86,9 @@ describe('renouvellement des cartes en arrière-plan pendant un arrêt des appel
           ),
         ),
         tropDeRequetes(),
-        // Après l'arrêt : les anglaises en une page, aucune française.
-        jsonResponse(fakeList([fakeScryfallCard({ id: 'neuve-1', collector_number: '1' })])),
+        // Après l'arrêt, seule la suite est redemandée : la seconde page des anglaises, puis
+        // les françaises (aucune).
+        jsonResponse(fakeList([fakeScryfallCard({ id: 'neuve-2', collector_number: '2' })])),
         aucuneCarte(),
       ],
     );
@@ -114,10 +115,14 @@ describe('renouvellement des cartes en arrière-plan pendant un arrêt des appel
     await expect(load('tst')).resolves.toMatchObject({ source: 'stale-cache', outdated: true });
     expect(fetchFn).toHaveBeenCalledTimes(2);
 
-    // L'arrêt fini, le chargement suivant renouvelle le cache au format courant.
+    // L'arrêt fini, le chargement suivant renouvelle le cache au format courant, sans
+    // redemander la page déjà reçue.
     await scheduler.sleep(1_000);
     const renouvele = await load('tst', { onDeviceCards });
-    expect(renouvele).toMatchObject({ source: 'network', cards: [{ id: 'neuve-1' }] });
+    expect(renouvele).toMatchObject({
+      source: 'network',
+      cards: [{ id: 'neuve-1' }, { id: 'neuve-2' }],
+    });
     expect(renouvele).not.toHaveProperty('outdated');
     expect(renouvele.cards[0]?.images?.small).toContain('/thumb/');
     expect(cache()?.format).toBe(CARDS_FORMAT);

@@ -112,6 +112,12 @@ const CARTES_FR = [
 
 export const GRANDE_EXTENSION = { code: 'bbb', nom: 'Brumes de Test', cartes: 60 };
 export const EXTENSION_BONUS = { code: 'bbx', nom: 'Bonus des Brumes', cartes: 2 };
+/**
+ * Une seconde extension bonus de « Brumes de Test », présente seulement avec l'option
+ * `bonusDAbord` : son code passe avant celui de l'extension, et ses cartes arrivent donc les
+ * premières (comme « clu » avant « mkm » ou « fca » avant « fin » chez Scryfall).
+ */
+export const BONUS_AVANT = { code: 'bba', nom: 'Avant-postes des Brumes' };
 /** Extension d'invités partagée, rattachée à aucune autre : à ajouter au lot à la main. */
 export const EXTENSION_INVITES = { code: 'inv', nom: 'Invités des Brumes', cartes: 3 };
 
@@ -579,6 +585,56 @@ export interface OptionsSimulation {
    * pas : trop de cartes pour être chargée. Ses cartes ne doivent jamais être demandées.
    */
   laListe?: boolean;
+  /**
+   * Les recherches de cartes sont servies par pages de ce nombre de fiches, comme Scryfall le
+   * fait par 175 : chaque page dit s'il en reste (`has_more`) et donne l'adresse de la suivante
+   * (`next_page`, la même recherche avec `page=N`). Sans cette option, tout tient en une page.
+   * Avec 15, « Contrée Scellée » se charge en trois pages anglaises puis trois françaises.
+   */
+  cartesParPage?: number;
+  /**
+   * Temps que met chaque recherche de cartes à répondre, en millisecondes : un réseau lent.
+   * Les autres réponses (liste des extensions, symboles, images) restent immédiates.
+   */
+  delaiRechercheMs?: number;
+  /**
+   * Une recherche sans résultat répond 404, comme le fait le vrai Scryfall (par défaut, une
+   * liste vide) : le cas d'une extension qui n'existe qu'en anglais.
+   */
+  sansResultat404?: boolean;
+  /**
+   * « Brumes de Test » reçoit une seconde extension bonus de ce nombre de cartes, « Avant-postes
+   * des Brumes » (`bba`), et ses recherches sont servies comme le fait Scryfall (`order=set`) :
+   * par code d'extension, puis par numéro. « bba » passe avant « bbb » : les cartes bonus
+   * arrivent d'abord, celles de l'extension ensuite. Sans cette option, les cartes sont servies
+   * dans l'ordre de la recherche, l'extension d'abord.
+   */
+  bonusDAbord?: number;
+  /**
+   * Journal des recherches de cartes reçues : le test donne un tableau, Scryfall simulé y
+   * ajoute chaque recherche à son arrivée.
+   */
+  recherches?: RechercheSimulee[];
+  /**
+   * Pour faire échouer une recherche : si la fonction rend vrai, Scryfall simulé répond 429
+   * (« trop de requêtes », `retry-after: 40`, lisible par la page) au lieu de servir la page.
+   * `(r) => r.numero === 3` refuse la troisième recherche, une fois.
+   */
+  refuser?: (recherche: RechercheSimulee) => boolean;
+}
+
+/** Une recherche de cartes reçue par Scryfall simulé. */
+export interface RechercheSimulee {
+  /** Son rang parmi les recherches reçues depuis `simulerScryfall` ; la première porte le n° 1. */
+  numero: number;
+  /** Les extensions cherchées : « hob », ou « bbb bbx » avec une extension bonus. */
+  extensions: string;
+  langue: 'en' | 'fr';
+  page: number;
+  /** L'instant de son arrivée (millisecondes, horloge des tests). */
+  recueA: number;
+  /** L'instant où sa réponse est partie ; absent tant qu'elle attend. */
+  repondueA?: number;
 }
 
 /** Recherche « (set:bbb or set:bbx) lang:en » : les cartes des extensions demandées. */
@@ -617,12 +673,22 @@ function rechercher(q: string, options: OptionsSimulation): unknown[] {
       .map(ordinaire)
       .map(mythique);
   }
-  return [
-    ...[...q.matchAll(/set:(\w+)/g)].flatMap(([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? []),
+  const parExtension: Record<string, unknown[]> = options.bonusDAbord
+    ? {
+        ...CARTES_PAR_EXTENSION,
+        [BONUS_AVANT.code]: fabriquer(BONUS_AVANT.code, options.bonusDAbord),
+      }
+    : CARTES_PAR_EXTENSION;
+  const trouvees = [
+    ...[...q.matchAll(/set:(\w+)/g)].flatMap(([, code]) => parExtension[code ?? ''] ?? []),
     ...(scellee && options.terrain ? [TERRAIN_SCELLE] : []),
   ]
     .map(ordinaire)
     .map(mythique);
+  if (!options.bonusDAbord) return trouvees;
+  // Comme Scryfall : par code d'extension (le tri garde l'ordre des numéros de chacune).
+  const code = (carte: unknown) => (carte as { set?: string }).set ?? '';
+  return trouvees.sort((a, b) => code(a).localeCompare(code(b)));
 }
 
 const extension = (
@@ -644,6 +710,33 @@ const extension = (
 
 const liste = (data: unknown[]) => ({ object: 'list', has_more: false, data });
 
+/** Le numéro de page demandé par une recherche (1 sans paramètre `page`). */
+const pageDemandee = (url: URL) => Number(url.searchParams.get('page') ?? '1');
+
+/**
+ * Une recherche de cartes, à la façon de Scryfall : le total de la recherche sur chaque page
+ * (`total_cards`), et par pages si `cartesParPage` est donné.
+ */
+function pageDeRecherche(url: URL, options: OptionsSimulation): unknown {
+  const toutes = rechercher(url.searchParams.get('q') ?? '', options);
+  const taille = options.cartesParPage ?? Math.max(toutes.length, 1);
+  const page = pageDemandee(url);
+  const data = toutes.slice((page - 1) * taille, page * taille);
+  if (data.length === 0 && options.sansResultat404) {
+    return { object: 'error', status: 404, code: 'not_found', details: 'Fictif' };
+  }
+  const reste = page * taille < toutes.length;
+  const suivante = new URL(url);
+  suivante.searchParams.set('page', String(page + 1));
+  return {
+    object: 'list',
+    total_cards: toutes.length,
+    has_more: reste,
+    ...(reste ? { next_page: suivante.href } : {}),
+    data,
+  };
+}
+
 function reponseApi(url: URL, options: OptionsSimulation): unknown {
   switch (url.pathname) {
     case '/sets':
@@ -654,6 +747,14 @@ function reponseApi(url: URL, options: OptionsSimulation): unknown {
           set_type: 'masterpiece',
           parent_set_code: GRANDE_EXTENSION.code,
         }),
+        ...(options.bonusDAbord
+          ? [
+              extension(BONUS_AVANT.code, BONUS_AVANT.nom, options.bonusDAbord, {
+                set_type: 'masterpiece',
+                parent_set_code: GRANDE_EXTENSION.code,
+              }),
+            ]
+          : []),
         extension(EXTENSION_INVITES.code, EXTENSION_INVITES.nom, EXTENSION_INVITES.cartes, {
           set_type: 'masterpiece',
         }),
@@ -688,7 +789,7 @@ function reponseApi(url: URL, options: OptionsSimulation): unknown {
         })),
       );
     case '/cards/search':
-      return liste(rechercher(url.searchParams.get('q') ?? '', options));
+      return pageDeRecherche(url, options);
     default:
       return { object: 'error', status: 404 };
   }
@@ -752,9 +853,39 @@ export async function simulerScryfall(
   options: OptionsSimulation = {},
 ): Promise<string[]> {
   const imagesServies: string[] = [];
-  await context.route('https://api.scryfall.com/**', (route) =>
-    route.fulfill({ json: reponseApi(new URL(route.request().url()), options), headers: CORS }),
-  );
+  let recherches = 0;
+  await context.route('https://api.scryfall.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== '/cards/search') {
+      return route.fulfill({ json: reponseApi(url, options), headers: CORS });
+    }
+    const q = url.searchParams.get('q') ?? '';
+    const recherche: RechercheSimulee = {
+      numero: ++recherches,
+      extensions: [...q.matchAll(/set:(\w+)/g)].map(([, code]) => code).join(' '),
+      langue: q.includes('lang:fr') ? 'fr' : 'en',
+      page: pageDemandee(url),
+      recueA: Date.now(),
+    };
+    options.recherches?.push(recherche);
+    if (options.delaiRechercheMs) {
+      await new Promise((resolve) => setTimeout(resolve, options.delaiRechercheMs));
+    }
+    recherche.repondueA = Date.now();
+    if (options.refuser?.(recherche)) {
+      return route.fulfill({
+        status: 429,
+        json: { object: 'error', status: 429, code: 'rate_limited', details: 'Fictif' },
+        headers: { ...CORS, 'retry-after': '40', 'access-control-expose-headers': 'retry-after' },
+      });
+    }
+    const json = reponseApi(url, options) as { object?: string; status?: number };
+    return route.fulfill({
+      status: json.object === 'error' ? (json.status ?? 404) : 200,
+      json,
+      headers: CORS,
+    });
+  });
   await context.route('https://svgs.scryfall.io/**', (route) => {
     const nom = route.request().url().split('/').pop()?.replace('.svg', '') ?? '';
     return route.fulfill({ body: fausseIcone(nom), contentType: 'image/svg+xml', headers: CORS });

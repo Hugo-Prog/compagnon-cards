@@ -6,6 +6,8 @@ import { CARDS_FORMAT, createLoadSetCards, UnavailableSetError } from './load-se
 const JOUR = 24 * 60 * 60 * 1000;
 const maintenant = new Date('2026-12-10T12:00:00Z');
 const clock = { now: () => maintenant };
+/** Le troisième argument donné au catalogue : de quoi suivre le téléchargement. */
+const suivi = { onProgress: expect.any(Function) as unknown };
 
 function memoryStore(initial: Record<string, CachedCards> = {}): CardStore & {
   entries: Record<string, CachedCards>;
@@ -39,7 +41,7 @@ describe('createLoadSetCards', () => {
     const store = memoryStore();
     const result = await createLoadSetCards({ catalog: { fetchSetCards }, store, clock })('TST');
 
-    expect(fetchSetCards).toHaveBeenCalledWith('tst', []);
+    expect(fetchSetCards).toHaveBeenCalledWith('tst', [], suivi);
     expect(result).toMatchObject({ source: 'network', fetchedAt: maintenant });
     expect(store.entries.tst?.cards).toHaveLength(1);
   });
@@ -237,7 +239,7 @@ describe('createLoadSetCards', () => {
     });
     await load('tst');
 
-    expect(fetchSetCards).toHaveBeenCalledWith('tst', ['bon']);
+    expect(fetchSetCards).toHaveBeenCalledWith('tst', ['bon'], suivi);
     expect(store.entries.tst?.bonusSets).toEqual(['bon']);
   });
 
@@ -282,7 +284,7 @@ describe('createLoadSetCards', () => {
     });
     await load('tst');
 
-    expect(fetchSetCards).toHaveBeenCalledWith('tst', []);
+    expect(fetchSetCards).toHaveBeenCalledWith('tst', [], suivi);
   });
 
   it('renouvelle un cache récent d’un ancien format', async () => {
@@ -627,7 +629,7 @@ describe('createLoadSetCards', () => {
         source: 'network',
         cards: [{ id: 'neuve' }],
       });
-      expect(fetchSetCards).toHaveBeenCalledExactlyOnceWith('tst', ['bon']);
+      expect(fetchSetCards).toHaveBeenCalledExactlyOnceWith('tst', ['bon'], suivi);
       expect(onDeviceCards).toHaveBeenCalledTimes(1);
     });
 

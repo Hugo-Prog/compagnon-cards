@@ -104,3 +104,45 @@ export function fakeFrenchCard(overrides: Record<string, unknown> = {}) {
     ...overrides,
   });
 }
+
+/** Les fiches fictives d'une extension : ses impressions anglaises, et ses françaises s'il y en a. */
+export interface FakeSetPrints {
+  english: unknown[];
+  french?: unknown[];
+}
+
+/**
+ * Une recherche de cartes fictive servie page par page, à la façon de Scryfall : chaque page
+ * porte le total de la recherche (`total_cards`) et, s'il en reste, l'adresse de la suivante
+ * (`next_page`, la même recherche avec `page=N`). Une recherche sans résultat répond 404.
+ *
+ * `sets` : les fiches par code d'extension, la première nommée dans la recherche (« set:tst »
+ * ou « (set:tst or set:bon) ») ; ses extensions bonus sont à ranger avec elle.
+ * Rend, pour l'adresse demandée, le code HTTP et le corps de la réponse.
+ */
+export function fakeSearch(sets: Record<string, FakeSetPrints>, pageSize: number) {
+  return (address: string): { status: number; body: unknown } => {
+    const url = new URL(address, 'https://api.scryfall.com');
+    const q = url.searchParams.get('q') ?? '';
+    const prints = sets[/set:(\w+)/.exec(q)?.[1] ?? ''];
+    const all = (q.includes('lang:fr') ? prints?.french : prints?.english) ?? [];
+    const page = Number(url.searchParams.get('page') ?? '1');
+    const data = all.slice((page - 1) * pageSize, page * pageSize);
+    if (data.length === 0) {
+      return { status: 404, body: { object: 'error', status: 404, code: 'not_found' } };
+    }
+    const hasMore = page * pageSize < all.length;
+    const next = new URL(url);
+    next.searchParams.set('page', String(page + 1));
+    return {
+      status: 200,
+      body: {
+        object: 'list',
+        total_cards: all.length,
+        has_more: hasMore,
+        ...(hasMore ? { next_page: next.href } : {}),
+        data,
+      },
+    };
+  };
+}

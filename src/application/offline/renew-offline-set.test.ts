@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OFFLINE_IMAGE_FORMAT } from '../../domain/offline/offline-set';
 import { makeCard } from '../../test/fixtures';
+import { fakeProgress, fakeStage } from '../../test/manual-catalog';
 import { MemoryOfflineSetStore } from '../../test/offline-fakes';
 import type { LoadSetCardsResult } from '../cards/load-set-cards';
 import { createRenewOfflineSet, withOfflineRenewal } from './renew-offline-set';
@@ -187,5 +188,23 @@ describe('withOfflineRenewal', () => {
     finir(resultat);
     await expect(chargement).resolves.toBe(resultat);
     expect(renew).toHaveBeenCalledExactlyOnceWith('tst', resultat);
+  });
+
+  it('laisse passer `onProgress` : le téléchargement se suit au fil des pages, et une liste partielle ne relance rien', async () => {
+    const page = {
+      progress: { ...fakeProgress(fakeStage(1, 2, 1, 2)), state: 'running' as const },
+      cards: [makeCard({ id: 'page-1' })],
+    };
+    const renew = vi.fn(() => Promise.resolve(true));
+    const load = withOfflineRenewal((_code, options) => {
+      options?.onProgress?.(page);
+      return Promise.reject(new Error('arrêt en route'));
+    }, renew);
+    const onProgress = vi.fn();
+
+    await expect(load('tst', { onProgress })).rejects.toThrow('arrêt en route');
+
+    expect(onProgress).toHaveBeenCalledExactlyOnceWith(page);
+    expect(renew).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,617 @@
+/*
+ * Chargement des cartes d'une extension (maquette v21, décision de Hugo du 24 décembre 2026) :
+ * la barre en deux moitiés, la barre fine sous les onglets, la fenêtre au centre avec sa barre
+ * « ludique » et « Le savais-tu ? », et le bloc des écrans où l'attente bloque.
+ *
+ * Comme les autres feuilles : uniquement les variables de thème, aucune couleur en dur. Les
+ * effets vont autour des cartes, jamais dessus : la fenêtre passe devant la galerie sans voile
+ * assombri, et aucune image de carte n'est filtrée ni rendue transparente.
+ */
+
+/* --- La ligne : « Étape 1/2 », puis « En anglais : 175 cartes reçues sur 409 » --- */
+.chargement__etape {
+  flex: none;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.3;
+  /* Le texte dans la couleur du texte, l'accent sur le contour : la pastille se pose sur des
+     fonds variés (la page, la fenêtre, une tuile), où l'accent de certains styles d'extension
+     serait trop juste pour un texte si petit. */
+  color: var(--texte);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--or) 75%, transparent);
+  border-radius: 999px;
+}
+
+.chargement__texte {
+  min-width: 0;
+}
+
+.chargement__texte strong {
+  color: var(--texte);
+}
+
+/* --- La barre : deux moitiés, l'étape 1 puis l'étape 2 --- */
+.chargement__piste {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+
+.chargement__moitie {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--texte) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--bordure-forte);
+}
+
+.chargement__moitie:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.chargement__moitie:last-child {
+  border-radius: 0 999px 999px 0;
+}
+
+.chargement__moitie--seule:only-child {
+  border-radius: 999px;
+}
+
+.chargement__plein {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Sans nombre connu : un trait qui va et vient, aucun pourcentage. */
+.chargement__trait {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: var(--accent);
+  border-radius: 999px;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: chargement-va-et-vient 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes chargement-va-et-vient {
+  from {
+    left: 0;
+  }
+
+  to {
+    left: 70%;
+  }
+}
+
+/* Arrêtée : la barre se fige et devient grise (le gris du texte discret, lisible sur la piste
+   dans tous les thèmes). L'étape finie garde sa couleur. */
+.chargement__piste--stopped .chargement__plein {
+  background: var(--texte-doux);
+  box-shadow: none;
+}
+
+.chargement__piste--stopped .chargement__plein--complet {
+  background: var(--accent);
+}
+
+/* --- La barre fine, sous les onglets d'une extension --- */
+.chargement-fin {
+  margin: 0 0 0.75rem;
+}
+
+/* La ligne et ses gabarits, l'un sur l'autre : la hauteur est celle du plus haut. */
+.chargement-fin__lignes {
+  display: grid;
+}
+
+.chargement-fin__lignes > * {
+  grid-area: 1 / 1;
+}
+
+/* Un gabarit : la ligne la plus longue possible, invisible, qui garde sa place (deux lignes sur
+   un écran étroit). Ses mots viennent d'ici, pas de la page. */
+.chargement-fin__gabarit {
+  visibility: hidden;
+}
+
+.chargement-fin__gabarit [data-mots]::before {
+  content: attr(data-mots);
+}
+
+.chargement-fin__ligne,
+.chargement-fin__gabarit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.45rem;
+  align-items: center;
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.25rem;
+  color: var(--texte-doux);
+}
+
+/* La place de la barre existe avant elle (avant 0,4 s) et après (effacée) : rien ne bouge. */
+.chargement-fin__barre {
+  height: 6px;
+  margin-top: 0.375rem;
+}
+
+.chargement-fin--running .chargement-fin__barre {
+  animation: chargement-parait 0.25s ease-out;
+}
+
+.chargement-fin--fading .chargement-fin__ligne,
+.chargement-fin--fading .chargement-fin__barre {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+@keyframes chargement-parait {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Le compteur de la galerie pendant le chargement : « Pour l'instant · 163 cartes » --- */
+
+/* « Pour l'instant » se pose au-dessus du compte, dans sa marge : le compteur garde sa hauteur,
+   et la grille ne bouge pas quand le chargement finit et que ces mots s'en vont. */
+.gallery__count--partiel {
+  position: relative;
+  /* Le compte et son gabarit l'un sur l'autre : la largeur du compte définitif (« 409 cartes
+     sur 409 ») est gardée d'avance, pour que le réglage de la taille des cartes ne passe pas à
+     la ligne à la fin du chargement en poussant la grille. */
+  display: grid;
+}
+
+.gallery__count--partiel > span:last-child,
+.gallery__count--partiel::after {
+  grid-area: 1 / 1;
+}
+
+.gallery__count--partiel::after {
+  visibility: hidden;
+  white-space: nowrap;
+  content: attr(data-gabarit);
+}
+
+.gallery__pour-l-instant {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  font-size: 0.66rem;
+  line-height: 1.3;
+  color: var(--or-texte);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.gallery-filters__note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+/* Arrêt en route : le message, puis « Réessayer ». */
+.chargement-arret {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  margin-bottom: 0.9rem;
+}
+
+.chargement-arret p {
+  margin: 0;
+}
+
+/* Un simple avis (l'étape 2 s'est arrêtée, toutes les cartes sont là) : un filet, pas d'alerte. */
+.chargement-arret--avis {
+  border: 1px solid var(--bordure-forte);
+}
+
+/* --- La fenêtre de chargement, au centre de la galerie --- */
+
+/* La galerie porte le voile transparent qui reçoit le clic « en dehors » sur les cartes. */
+.gallery--fenetre {
+  position: relative;
+}
+
+.chargement-fenetre__voile {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  cursor: default;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+/*
+ * Écran vide : la fenêtre est dans le fil de la page, juste sous les onglets, et pousse le pied
+ * de page (la mention « contenu de fan non officiel » reste visible dessous). Des cartes sont
+ * là : elle ne prend plus de place (hauteur nulle, le panneau déborde par-dessus les cartes) et
+ * reste collée en haut de l'écran quand on fait défiler. Dans les deux cas le panneau est au
+ * même endroit : il ne bouge pas quand la première page arrive.
+ *
+ * Sur un téléphone, elle se tient au plus près des onglets : les cartes de la deuxième rangée
+ * se voient dessous, au-dessus du menu. Sur un grand écran, elles se voient autour.
+ */
+.chargement-fenetre {
+  --chargement-marge: 0.25rem;
+
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  /* Le voile transparent est dessous ; un clic à côté du panneau le traverse. */
+  pointer-events: none;
+}
+
+.chargement-fenetre--sur-cartes {
+  height: 0;
+}
+
+.chargement-fenetre__panneau {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.6rem;
+  /* Téléphone : toute la largeur, pour que rien de l'écran ne dépasse à moitié sur ses côtés. */
+  width: 100%;
+  /* Amenée à l'écran à son ouverture, elle s'arrête au-dessus du menu du bas. */
+  scroll-margin-block: 0.5rem calc(var(--hauteur-menu) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  /* Jamais plus haut que l'écran, menu du bas compris : au-delà, le panneau défile. */
+  max-height: calc(
+    100vh - var(--chargement-marge) - var(--hauteur-menu) - env(safe-area-inset-bottom, 0px) -
+      0.75rem
+  );
+  max-height: calc(
+    100dvh - var(--chargement-marge) - var(--hauteur-menu) - env(safe-area-inset-bottom, 0px) -
+      0.75rem
+  );
+  padding: 1rem 1.1rem 0.9rem;
+  margin: var(--chargement-marge) 0 1.5rem;
+  overflow-y: auto;
+  pointer-events: auto;
+  background: var(--surface-pleine);
+  border: 1px solid var(--accent);
+  border-radius: var(--rayon);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--fond) 70%, transparent),
+    0 18px 44px rgb(0 0 0 / 55%);
+  animation: chargement-fenetre-parait 0.25s ease-out;
+}
+
+/* Par-dessus les cartes : ni ombre portée ni liseré translucide, qui les assombriraient. Un
+   liseré plein, de la couleur du fond, détache le panneau sans rien poser sur les images. */
+.chargement-fenetre--sur-cartes .chargement-fenetre__panneau {
+  box-shadow: 0 0 0 4px var(--fond);
+}
+
+/* Plus haute que l'écran (texte agrandi, téléphone couché) : le panneau défile, ses lignes
+   gardent leur hauteur au lieu de se tasser les unes sur les autres. */
+.chargement-fenetre__panneau > * {
+  flex: none;
+}
+
+.chargement-fenetre__panneau:focus-visible {
+  outline-offset: -3px;
+}
+
+@keyframes chargement-fenetre-parait {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+.chargement-fenetre__tete {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  /* La hauteur de la croix, même avant qu'elle soit là : le titre ne bouge pas. */
+  min-height: 2.75rem;
+}
+
+.layout__main .chargement-fenetre__titre {
+  padding: 0;
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.layout__main .chargement-fenetre__titre::after {
+  content: none;
+}
+
+.chargement-fenetre__fermer {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+  font-size: 1.4rem;
+  border-radius: 50%;
+}
+
+.chargement-fenetre__ligne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.45rem;
+  align-items: center;
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.25rem;
+  color: var(--texte-doux);
+}
+
+.chargement-fenetre__note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+/* --- La barre « ludique » : une petite carte par page --- */
+.chargement__cartes {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+  height: 1.6rem;
+  margin-bottom: -0.2rem;
+}
+
+.chargement__lot {
+  display: flex;
+  flex: 1;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Une petite carte dessinée : un rectangle aux coins ronds, jamais l'image d'une carte. */
+.petite-carte {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 0.95rem;
+  height: 1.3rem;
+  border: 1px dashed color-mix(in srgb, var(--texte-doux) 75%, transparent);
+  border-radius: 0.18rem;
+}
+
+/* Reçue : la carte se pose, pleine, avec l'ovale d'un dos de carte. */
+.petite-carte--recue {
+  background: var(--accent);
+  border: 1px solid var(--accent-clair);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: petite-carte-se-pose 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.petite-carte--recue::after {
+  position: absolute;
+  inset: 22% 20%;
+  content: '';
+  border: 1px solid var(--sur-accent);
+  border-radius: 50%;
+  opacity: 0.55;
+}
+
+.petite-carte--attente {
+  animation: petite-carte-attend 1.4s ease-in-out infinite;
+}
+
+.chargement__cartes--stopped .petite-carte--recue {
+  background: var(--texte-doux);
+  border-color: var(--texte-doux);
+  box-shadow: none;
+}
+
+@keyframes petite-carte-se-pose {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6rem) rotate(-14deg);
+  }
+}
+
+@keyframes petite-carte-attend {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* --- « Le savais-tu ? » --- */
+.savais-tu {
+  padding: 0.5rem 0.7rem 0.6rem;
+  background: color-mix(in srgb, var(--texte) 6%, transparent);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 0.4rem 0.4rem 0;
+}
+
+.savais-tu__tete {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.savais-tu__titre {
+  margin: 0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  /* La couleur du texte, pas celle de l'accent : sur ce fond teinté, l'accent de certains
+     styles d'extension (le rouge des comics) n'atteint pas 4,5. */
+  color: var(--texte);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.savais-tu .savais-tu__suivante {
+  flex: none;
+  min-height: 1.75rem;
+  padding: 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--lien);
+  background: none;
+}
+
+/* Trois lignes réservées : la fenêtre ne change pas de taille à chaque phrase. */
+.savais-tu__phrase {
+  min-height: 3.9em;
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  color: var(--texte);
+  animation: chargement-parait 0.3s ease-out;
+}
+
+/* --- Les écrans où l'attente bloque (scellé, decks proposés, lot) : le même bloc --- */
+.chargement-bloc {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.chargement-bloc__ligne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.45rem;
+  align-items: center;
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.25rem;
+  color: var(--texte-doux);
+}
+
+.chargement-bloc__barre {
+  height: 6px;
+}
+
+.chargement-bloc__note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+/* Dans la tuile du scellé simulé : le bloc prend la largeur de la tuile, sur un fond plein. La
+   tuile est teintée de l'accent : posés dessus, la barre (de l'accent, elle aussi) et le texte
+   discret manqueraient de contraste avec certains styles d'extension. « Réessayer » se range à
+   gauche sous le message. */
+.nouveau-lot__tuile .chargement-bloc {
+  align-self: stretch;
+  padding: 0.6rem 0.7rem 0.7rem;
+  margin: 0;
+  background: var(--surface-pleine);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+.nouveau-lot__reessayer {
+  align-self: flex-start;
+}
+
+/* Les decks proposés : le bloc est un panneau, au centre de la zone. */
+.chargement-panneau {
+  max-width: var(--largeur-texte);
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon);
+}
+
+.layout__main .chargement-panneau__titre {
+  padding: 0;
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.layout__main .chargement-panneau__titre::after {
+  content: none;
+}
+
+.chargement-panneau > p {
+  margin: 0;
+}
+
+/* Assez de place sur les côtés : la fenêtre garde une largeur de lecture, les cartes se voient
+   autour. */
+@media (min-width: 34rem) {
+  .chargement-fenetre__panneau {
+    width: 25rem;
+  }
+}
+
+/* Grand écran : de la place autour, la fenêtre descend un peu et laisse voir le compteur. */
+@media (min-width: 64rem) {
+  .chargement-fenetre {
+    --chargement-marge: clamp(1rem, 8vh, 4.5rem);
+  }
+}
+
+/* Téléphone couché : la fenêtre se resserre pour tenir entre le haut de l'écran et le menu. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .chargement-fenetre {
+    --chargement-marge: 0.5rem;
+  }
+
+  .chargement-fenetre__panneau {
+    gap: 0.4rem;
+    width: min(100%, 34rem);
+    padding: 0.6rem 0.9rem;
+  }
+
+  .chargement-fenetre__tete {
+    min-height: 2.25rem;
+  }
+
+  .chargement-fenetre__fermer {
+    width: 2.25rem;
+    min-height: 2.25rem;
+  }
+
+  .savais-tu__phrase {
+    min-height: 2.6em;
+  }
+}
+
+/*
+ * « Réduire les animations » : arcane.css coupe déjà toutes les animations et les transitions,
+ * pour le réglage de l'appli comme pour celui du système. La barre avance alors par à-coups,
+ * les petites cartes sont posées d'emblée, la phrase change sans fondu. Reste le trait
+ * d'attente : immobile, il se tient au milieu de la barre plutôt que collé à gauche.
+ */
+:root[data-motion='reduites'] .chargement__trait {
+  left: 35%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chargement__trait {
+    left: 35%;
+  }
+}

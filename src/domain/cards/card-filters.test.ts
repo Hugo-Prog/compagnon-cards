@@ -126,4 +126,16 @@ describe('selectCards', () => {
       'bbx-1',
     ]);
   });
+
+  it('sans extension principale : les extensions dans l’ordre de leurs codes, comme Scryfall les envoie', () => {
+    const carte = (set: string, collectorNumber: string) =>
+      makeCard({ id: `${set}-${collectorNumber}`, set, collectorNumber });
+    const melange = [carte('bbb', '2'), carte('bbx', '1'), carte('bbb', '1'), carte('aab', '1')];
+    expect(selectCards(melange, NO_FILTERS).map((c) => c.id)).toEqual([
+      'aab-1',
+      'bbb-1',
+      'bbb-2',
+      'bbx-1',
+    ]);
+  });
 });

@@ -33,8 +33,9 @@ export function CardPage() {
   const navigate = useNavigate();
   // Venue de la fiche d'un écran (deck, lot, collection) : voir `back` plus bas.
   const fromSheet = isFromSheet(useLocation().state);
-  const card =
-    entry?.status === 'ready' ? findByCollectorNumber(entry.cards, number, setCode) : undefined;
+  // Cherchée parmi les cartes déjà là : pendant un premier chargement au fil des pages (ou
+  // après son arrêt en route), une carte reçue s'ouvre sans attendre les autres.
+  const card = entry ? findByCollectorNumber(entry.cards, number, setCode) : undefined;
   // Précédente et suivante parmi les cartes que montre la galerie, filtres compris. Une version
   // que la galerie masque (ouverte par son adresse) garde ses voisines parmi toutes les versions.
   const neighbours = card && !shown.some((c) => c.id === card.id) ? visible : shown;
@@ -72,7 +73,7 @@ export function CardPage() {
     </p>
   );
 
-  if (!entry || entry.status === 'loading') {
+  if (!card && (!entry || entry.status === 'loading')) {
     return (
       <section>
         {back}
@@ -81,7 +82,7 @@ export function CardPage() {
     );
   }
 
-  if (entry.status === 'error') {
+  if (!card && entry?.status === 'error') {
     return (
       <section>
         {back}
@@ -93,7 +94,7 @@ export function CardPage() {
   // Absente des cartes de l'appareil, encore en cours de renouvellement : elle peut arriver avec
   // les cartes fraîches (une carte bonus, « BON 12 » comprise, ou une carte parue depuis). On
   // attend avant de conclure, et avant de mener à une autre extension.
-  if (!card && entry.refreshing) {
+  if (!card && entry?.refreshing) {
     return (
       <section>
         {back}
@@ -121,9 +122,11 @@ export function CardPage() {
     <section className="card-page" aria-labelledby="titre-carte">
       {back}
       {/* La clé remet la face visible au recto, et la carte à sa position d'arrivée, quand on
-          change de carte. */}
+          change de carte. C'est l'adresse de la fiche, pas l'identifiant de la carte : pendant
+          un chargement au fil des pages, la carte française prend la place de sa jumelle
+          anglaise sous la même adresse, et la fiche garde la face et la position choisies. */}
       <div className="card-page__swipe" {...swipe}>
-        <CardDetails key={card.id} card={card} />
+        <CardDetails key={`${setCode}/${number}`} card={card} />
       </div>
       {(previous ?? next) && (
         <p className="card-page__hint">

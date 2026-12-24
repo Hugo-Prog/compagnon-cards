@@ -2,7 +2,7 @@ import type { Card } from '../../domain/cards/card';
 import { bonusSetCodes } from '../../domain/sets/bonus-sets';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { isUnavailableSet } from '../../domain/sets/unavailable-sets';
-import type { CardCatalog } from '../ports/card-catalog';
+import type { CardCatalog, CardFetchProgress, CardFetchStageProgress } from '../ports/card-catalog';
 import type { CardStore } from '../ports/card-store';
 import type { Clock } from '../ports/clock';
 import { cacheFirst, DEFAULT_MAX_AGE_MS, type DataSource } from '../shared/cache-first';
@@ -29,6 +29,41 @@ export interface LoadSetCardsDependencies {
    * (« Marvel Universe » pour Spider-Man…). Sans elle, aucune carte bonus.
    */
   listSets?: () => Promise<readonly SetInfo[]>;
+  /**
+   * Appelé à chaque pas de chaque téléchargement, quel que soit l'appelant qui l'a lancé
+   * (galerie, scellé simulé, « Garder hors ligne »…), avec le code de l'extension : de quoi
+   * montrer la même barre partout. Jamais appelé quand le cache suffit.
+   */
+  onDownloadProgress?: (setCode: string, progress: SetCardsProgress) => void;
+}
+
+/**
+ * Avancement du téléchargement des cartes d'une extension : la recherche en cours (les fiches
+ * anglaises, puis les françaises), ce que chacune a reçu et attend, et l'état de l'ensemble.
+ */
+export interface SetCardsProgress extends CardFetchProgress {
+  /**
+   * - « running » : des pages sont encore attendues ;
+   * - « stopped » : arrêté en route (réseau coupé, Scryfall demande de ralentir…). Les nombres
+   *   restent ceux du moment de l'arrêt, et `stage` dit pendant quelle recherche ;
+   * - « done » : toutes les cartes sont reçues.
+   */
+  state: 'running' | 'stopped' | 'done';
+}
+
+/** Ce qu'un écran peut montrer pendant le téléchargement d'une extension. */
+export interface SetCardsLoading {
+  progress: SetCardsProgress;
+  /**
+   * Les cartes déjà affichables : celles des pages reçues, rangées comme le résultat final. Les
+   * anglaises en attendant ; la française prend la place de sa jumelle quand elle arrive. Ce
+   * n'est qu'une partie de l'extension tant que `progress.state` n'est pas « done ».
+   *
+   * Absentes quand l'appareil a déjà des cartes de cette extension (remises par
+   * `onDeviceCards`) : une liste complète, même périmée, vaut mieux qu'une liste partielle, et
+   * elle reste à l'écran jusqu'au résultat.
+   */
+  cards: Card[] | undefined;
 }
 
 /**
@@ -83,6 +118,35 @@ export class UnavailableSetError extends Error {
   }
 }
 
+/** Une recherche dont aucune réponse n'est encore arrivée. */
+const WAITING: CardFetchStageProgress = {
+  status: 'waiting',
+  cardsReceived: 0,
+  cardsExpected: undefined,
+  pagesReceived: 0,
+  pagesExpected: undefined,
+};
+
+type DownloadListener = (progress: SetCardsProgress, cards: Card[]) => void;
+
+/** Un téléchargement en cours : sa promesse, où il en est, et ceux qui le suivent. */
+interface Download {
+  promise: Promise<Card[]>;
+  listeners: Set<DownloadListener>;
+  progress: SetCardsProgress;
+  /** Les cartes déjà affichables. */
+  cards: Card[];
+}
+
+/** Un rappel qui échoue ne fait jamais échouer le téléchargement qu'il suit. */
+function quietly(call: () => void): void {
+  try {
+    call();
+  } catch {
+    // Le téléchargement continue.
+  }
+}
+
 /** Vrai si les deux listes de codes sont identiques. */
 function sameCodes(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((code, i) => code === b[i]);
@@ -106,6 +170,16 @@ export interface LoadSetCardsOptions {
    * boosters, extension gardée hors ligne).
    */
   onDeviceCards?: ((device: DeviceSetCards) => void) | undefined;
+  /**
+   * Pour suivre un téléchargement au fil des pages : appelé avant la première requête, à
+   * chaque page reçue, puis une dernière fois quand il finit (« done ») ou s'arrête en route
+   * (« stopped »), juste avant que la promesse rende son résultat ou son erreur. Qui rejoint un
+   * téléchargement déjà lancé reçoit aussitôt son état du moment.
+   *
+   * Jamais appelé quand le cache suffit : aucune requête ne part, il n'y a rien à suivre.
+   * Sans ce rappel, rien ne change.
+   */
+  onProgress?: ((loading: SetCardsLoading) => void) | undefined;
 }
 
 export type LoadSetCards = (
@@ -134,6 +208,15 @@ export type LoadSetCards = (
  * (réseau, fiches illisibles), l'erreur remonte comme s'il n'y avait pas de cache. Un cache sans
  * carte n'a rien à sauver, et le servir ferait passer un chargement échoué pour une extension
  * vide.
+ *
+ * Au fil des pages (`onProgress`, `onDownloadProgress`) : un téléchargement dit où il en est et
+ * remet les cartes déjà affichables, sans une requête de plus. Seul un résultat complet entre
+ * dans le cache : un téléchargement arrêté en route n'y écrit rien, et ne remplace donc jamais
+ * les cartes de l'appareil. Ses cartes ne vivent que chez qui les a reçues par `onProgress`.
+ *
+ * Un téléchargement lancé va jusqu'au bout, même si l'écran qui l'a demandé est quitté : ses
+ * pages déjà reçues ne sont pas à redemander à Scryfall, et l'extension sera sur l'appareil à
+ * la prochaine visite.
  */
 export function createLoadSetCards({
   catalog,
@@ -141,23 +224,72 @@ export function createLoadSetCards({
   clock,
   maxAgeMs,
   listSets,
+  onDownloadProgress,
 }: LoadSetCardsDependencies): LoadSetCards {
   // Un seul téléchargement à la fois par extension : qui la demande pendant qu'elle se
   // renouvelle (ouvrir des boosters ou la garder hors ligne, ses cartes déjà à l'écran) attend
-  // ce téléchargement-là, au lieu d'en lancer un second derrière lui.
-  const downloads = new Map<string, Promise<Card[]>>();
-  const download = (code: string, bonus: string[]): Promise<Card[]> => {
+  // ce téléchargement-là, au lieu d'en lancer un second derrière lui, et le suit s'il le veut.
+  const downloads = new Map<string, Download>();
+  const download = (
+    code: string,
+    bonus: string[],
+    listener?: DownloadListener,
+  ): Promise<Card[]> => {
     const key = [code, ...bonus].join(',');
     const running = downloads.get(key);
-    if (running) return running;
-    const started = catalog.fetchSetCards(code, bonus).finally(() => {
-      downloads.delete(key);
-    });
+    if (running) {
+      if (listener) {
+        running.listeners.add(listener);
+        quietly(() => {
+          listener(running.progress, running.cards);
+        });
+      }
+      return running.promise;
+    }
+    const listeners = new Set(listener ? [listener] : []);
+    const report = (progress: SetCardsProgress, cards: Card[]) => {
+      started.progress = progress;
+      started.cards = cards;
+      quietly(() => onDownloadProgress?.(code, progress));
+      for (const each of listeners) {
+        quietly(() => {
+          each(progress, cards);
+        });
+      }
+    };
+    const started: Download = {
+      listeners,
+      progress: { state: 'running', stage: 'english', english: WAITING, french: WAITING },
+      cards: [],
+      promise: Promise.resolve([]),
+    };
     downloads.set(key, started);
-    return started;
+    // Appelé tout de suite, comme avant ; une erreur levée d'emblée devient un échec ordinaire.
+    const fetching = (async () =>
+      catalog.fetchSetCards(code, bonus, {
+        onProgress: (progress, cards) => {
+          report({ ...progress, state: 'running' }, cards);
+        },
+      }))();
+    started.promise = fetching
+      .then(
+        (cards) => {
+          report({ ...started.progress, state: 'done' }, cards);
+          return cards;
+        },
+        (error: unknown) => {
+          // Les cartes des pages reçues restent chez qui les a montrées : la liste est partielle.
+          report({ ...started.progress, state: 'stopped' }, started.cards);
+          throw error;
+        },
+      )
+      .finally(() => {
+        downloads.delete(key);
+      });
+    return started.promise;
   };
 
-  return async (setCode, { onDeviceCards } = {}) => {
+  return async (setCode, { onDeviceCards, onProgress } = {}) => {
     const code = setCode.toLowerCase();
     // Une extension non proposée (adresse tapée à la main, ancien lien) : ni cache ni réseau.
     if (isUnavailableSet(code)) throw new UnavailableSetError(code);
@@ -189,7 +321,17 @@ export function createLoadSetCards({
       write: ({ data, fetchedAt }) =>
         store.write(code, { cards: data, fetchedAt, bonusSets: bonus, format: CARDS_FORMAT }),
       fetch: async () => {
-        const cards = await download(code, bonus);
+        // Des cartes sur l'appareil : elles restent montrées jusqu'au résultat, les cartes des
+        // pages reçues ne sont pas remises.
+        const shown = entry !== null && entry.cards.length > 0;
+        const cards = await download(
+          code,
+          bonus,
+          onProgress &&
+            ((progress, partial) => {
+              onProgress({ progress, cards: shown ? undefined : partial });
+            }),
+        );
         if (cards.length === 0 && entry && entry.cards.length > 0) throw new EmptySetError(code);
         return cards;
       },

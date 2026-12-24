@@ -142,10 +142,10 @@ function AvailableExtensionLayout({ setCode }: { setCode: string }) {
                 className="bandeau__menu"
                 aria-label="Recherche et filtres"
                 aria-expanded={searchOpen}
-                // Inactive tant que les cartes ne sont pas là, comme « Garder hors ligne » : le
-                // champ n'existe pas encore, et un focus donné après coup n'ouvrirait pas le
-                // clavier d'un téléphone.
-                disabled={entry?.status !== 'ready'}
+                // Inactive tant qu'aucune carte n'est là : le champ n'existe pas encore, et un
+                // focus donné après coup n'ouvrirait pas le clavier d'un téléphone. Dès la
+                // première page reçue, on peut chercher parmi les cartes déjà là.
+                disabled={entry?.status !== 'ready' && (entry?.cards.length ?? 0) === 0}
                 // Ouvre la recherche, le focus dans son champ ; la replie, le focus sur la loupe.
                 onClick={toggleSearch}
               >

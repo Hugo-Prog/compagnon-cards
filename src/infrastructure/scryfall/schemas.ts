@@ -14,13 +14,19 @@ export const scryfallErrorSchema = z.object({
   details: z.string(),
 });
 
-/** Objet « list » : une page de résultats, éventuellement suivie d'autres. */
+/**
+ * Objet « list » : une page de résultats, éventuellement suivie d'autres. `total_cards` est le
+ * nombre de cartes de toute la recherche, que Scryfall donne sur chaque page d'une recherche de
+ * cartes : il ne sert qu'à montrer l'avancement, et une valeur absente ou inattendue ne fait
+ * pas refuser la page.
+ */
 export function scryfallListSchema<T extends z.ZodType>(item: T) {
   return z.object({
     object: z.literal('list'),
     data: z.array(item),
     has_more: z.boolean(),
     next_page: z.url().optional(),
+    total_cards: z.number().int().nonnegative().optional().catch(undefined),
   });
 }
 
