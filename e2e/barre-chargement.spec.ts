@@ -457,6 +457,32 @@ test('recherche pendant le chargement : la loupe ferme la fenêtre, et le résul
   await expect(champ).toHaveValue(nom);
 });
 
+test('fiche ouverte pendant le chargement : retournée, elle le reste quand le français arrive', async ({
+  page,
+  context,
+}) => {
+  const recherches: RechercheSimulee[] = [];
+  await installer(context, { cartesParPage: 15, delaiRechercheMs: 700, recherches });
+  // La première carte de « Contrée Scellée » est une commune recto verso.
+  await page.goto(`${GALERIE}/cartes/1`);
+  const image = page.locator('.card-details__image img');
+  const retourner = page.getByRole('button', { name: 'Retourner la carte' });
+  // Elle s'ouvre dès la première page, sans attendre les cinq autres.
+  await expect(image).toHaveAttribute('src', /hob-101\.webp/);
+  expect(recherches.length).toBeLessThan(PAGES.length);
+  await retourner.click();
+  await expect(image).toHaveAttribute('src', /hob-102\.webp/);
+
+  // Le chargement va au bout (la dernière réponse met 0,7 s à venir) : la carte française
+  // prend la place de sa jumelle anglaise sous la même adresse, la fiche garde la face choisie.
+  await expect.poll(() => demandees(recherches), { timeout: 20_000 }).toEqual(PAGES);
+  await page.waitForTimeout(1500);
+  await expect(image).toHaveAttribute('src', /hob-102\.webp/);
+  await expect(page.getByRole('heading', { level: 3, name: 'Revers 1' })).toBeVisible();
+  await retourner.click();
+  await expect(image).toHaveAttribute('src', /hob-101\.webp/);
+});
+
 test('scellé simulé sur un réseau lent : la barre dans la tuile, « Le savais-tu ? », puis les boosters', async ({
   page,
   context,

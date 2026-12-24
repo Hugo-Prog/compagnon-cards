@@ -122,9 +122,11 @@ export function CardPage() {
     <section className="card-page" aria-labelledby="titre-carte">
       {back}
       {/* La clé remet la face visible au recto, et la carte à sa position d'arrivée, quand on
-          change de carte. */}
+          change de carte. C'est l'adresse de la fiche, pas l'identifiant de la carte : pendant
+          un chargement au fil des pages, la carte française prend la place de sa jumelle
+          anglaise sous la même adresse, et la fiche garde la face et la position choisies. */}
       <div className="card-page__swipe" {...swipe}>
-        <CardDetails key={card.id} card={card} />
+        <CardDetails key={`${setCode}/${number}`} card={card} />
       </div>
       {(previous ?? next) && (
         <p className="card-page__hint">
