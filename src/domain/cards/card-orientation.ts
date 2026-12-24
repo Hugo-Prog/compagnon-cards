@@ -7,11 +7,14 @@ import { isArtCard } from './card-faces';
  * droites. Scryfall sert en effet toutes ses images en portrait, y compris celles des cartes
  * imprimées en paysage : leur dessin et leur texte y sont sur le côté.
  *
- * La règle répond à deux questions distinctes :
+ * La règle répond à trois questions distinctes :
  * - la carte peut-elle se tourner (`canRotate`) : la fiche lui donne alors ses boutons « Tourner
  *   à gauche », « Tourner à droite » et « Rétablir » (quatre positions, par quarts de tour) ;
  * - dans quel sens sa face se lit-elle (`readingTurn`) : le quart de tour qui la met à
- *   l'endroit, quand il est connu. Il ne l'est pas pour toutes les cartes qui se tournent.
+ *   l'endroit, quand il est connu. Il ne l'est pas pour toutes les cartes qui se tournent ;
+ * - arrive-t-elle couchée sur un téléphone tenu en paysage (`arrivalTurn`) : dans son sens de
+ *   lecture, sauf une carte à « Aftermath » de papier, dont la première moitié se lit droite
+ *   (décision de Hugo, 24 décembre 2026).
  *
  * Rien, dans les données de Scryfall, ne donne le sens d'une carte : la règle s'appuie sur sa
  * disposition (`layout`), vérifiée sur les cartes réelles le 23 décembre 2026 (fichier groupé
@@ -128,6 +131,21 @@ export function readingTurn(card: OrientedCard, faceIndex = 0): QuarterTurn | un
   }
   if (isBattle(card) && faceIndex === 0) return 'horaire';
   return undefined;
+}
+
+/**
+ * Le quart de tour qu'une face a dès l'arrivée sur un téléphone tenu en paysage, ou `undefined`
+ * si elle y arrive droite. C'est son sens de lecture, sauf pour une carte à « Aftermath » de
+ * papier : la moitié du haut, celle que l'on joue d'abord, est droite, et coucher la carte pour
+ * lire la seconde la mettrait de travers. Elle arrive donc droite, comme une carte d'art (choix
+ * de Hugo, 24 décembre 2026) ; ses boutons la couchent toujours. La promo de Magic Online,
+ * dessinée comme une carte partagée ordinaire, arrive couchée comme elles.
+ */
+export function arrivalTurn(card: OrientedCard, faceIndex = 0): QuarterTurn | undefined {
+  const reading = readingTurn(card, faceIndex);
+  const firstHalfUpright =
+    card.layout === 'split' && card.keywords.includes('Aftermath') && reading === 'antihoraire';
+  return firstHalfUpright ? undefined : reading;
 }
 
 /**

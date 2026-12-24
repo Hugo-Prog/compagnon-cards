@@ -4,10 +4,11 @@ import { EXTENSION_CURIOSITES, simulerScryfall } from './scryfall-simule.ts';
 
 /**
  * La fiche d'une carte sur un téléphone tenu en paysage (idée de Hugo) : une carte dont le sens
- * de lecture est connu (carte partagée, plan, face avant d'une bataille, carte à « Aftermath »)
- * arrive couchée dans ce sens, sans appui. Pour qui a tourné son téléphone, elle « n'a pas
- * tourné » et se lit. Les cartes d'art et les cartes « flip » restent droites ; de retour en
- * portrait, la carte revient droite ; sur tablette et sur ordinateur, rien ne change.
+ * de lecture est connu (carte partagée, plan, face avant d'une bataille) arrive couchée dans ce
+ * sens, sans appui. Pour qui a tourné son téléphone, elle « n'a pas tourné » et se lit. Les
+ * cartes d'art, les cartes « flip » et les cartes à « Aftermath », dont la première moitié se lit
+ * droite, restent droites ; de retour en portrait, la carte revient droite ; sur tablette et sur
+ * ordinateur, rien ne change.
  */
 
 test.use({ reducedMotion: 'reduce' });
@@ -71,12 +72,9 @@ for (const ecran of TELEPHONES_COUCHES) {
     await simulerScryfall(context);
     await page.setViewportSize(ecran);
 
-    // Carte partagée et plan : vers la droite. Carte à « Aftermath » : vers la gauche.
-    for (const [numero, sens] of [
-      [CARTE.partagee, '90deg'],
-      [CARTE.plan, '90deg'],
-      [CARTE.suite, '-90deg'],
-    ] as const) {
+    // Carte partagée et plan : vers la droite.
+    for (const numero of [CARTE.partagee, CARTE.plan]) {
+      const sens = '90deg';
       const etape = `carte ${String(numero)}`;
       await ouvrir(page, numero);
       expect(await rotation(page), etape).toBe(sens);
@@ -128,7 +126,7 @@ for (const ecran of TELEPHONES_COUCHES) {
 
       // Les boutons tournent depuis cette position, et « Rétablir » y ramène.
       await gauche(page).click();
-      expect(await rotation(page), etape).toBe(sens === '90deg' ? '0deg' : '-180deg');
+      expect(await rotation(page), etape).toBe('0deg');
       expect(await proportions(page), etape).toBeCloseTo(PORTRAIT, 2);
       await expect(retablir(page)).toBeEnabled();
       await retablir(page).click();
@@ -164,14 +162,15 @@ for (const ecran of TELEPHONES_COUCHES) {
     expect(await debordement(page)).toBeLessThanOrEqual(0);
   });
 
-  test(`téléphone couché (${taille}) : une carte d’art et une carte « flip » restent droites`, async ({
+  test(`téléphone couché (${taille}) : une carte d’art, une carte « flip » et une carte à « Aftermath » restent droites`, async ({
     page,
     context,
   }) => {
     await simulerScryfall(context);
     await page.setViewportSize(ecran);
-    // Leur sens n'est pas connu (carte d'art) ou n'est pas un quart de tour (carte « flip »).
-    for (const numero of [CARTE.art, CARTE.flip]) {
+    // Leur sens n'est pas connu (carte d'art), n'est pas un quart de tour (carte « flip »), ou
+    // ne vaut que pour la seconde moitié (carte à « Aftermath »).
+    for (const numero of [CARTE.art, CARTE.flip, CARTE.suite]) {
       await ouvrir(page, numero);
       expect(await rotation(page), String(numero)).toBe('none');
       expect(await proportions(page), String(numero)).toBeCloseTo(PORTRAIT, 2);
@@ -190,7 +189,23 @@ for (const ecran of TELEPHONES_COUCHES) {
         expect(Math.abs(carte[cote] - place[cote]), `${String(numero)} : ${cote}`).toBeLessThan(1);
       }
     }
-    // Les boutons restent là : la carte d'art se couche à la main, entière dans l'écran.
+    // Les boutons restent là. La seconde moitié d'une carte à « Aftermath » se couche vers la
+    // gauche, et « Rétablir » remet la carte droite.
+    await ouvrir(page, CARTE.suite);
+    await gauche(page).click();
+    expect(await rotation(page)).toBe('-90deg');
+    expect(await proportions(page)).toBeCloseTo(COUCHEE, 2);
+    if (captures)
+      await page.screenshot({
+        path: `${captures}/paysage-aftermath-couchee-${String(ecran.width)}.png`,
+      });
+    await retablir(page).click();
+    expect(await rotation(page)).toBe('0deg');
+    if (captures)
+      await page.screenshot({
+        path: `${captures}/paysage-aftermath-droite-${String(ecran.width)}.png`,
+      });
+    // La carte d'art se couche à la main, entière dans l'écran.
     await ouvrir(page, CARTE.art);
     await droite(page).click();
     expect(await rotation(page)).toBe('90deg');

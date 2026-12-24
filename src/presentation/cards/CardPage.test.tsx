@@ -848,7 +848,6 @@ describe('CardPage', () => {
         for (const [numero, carte, sens, annonce] of [
           ['20', partagee('20', []), '1', 'Carte couchée vers la droite'],
           ['31', plan, '1', 'Carte couchée vers la droite'],
-          ['21', partagee('21', ['Aftermath']), '-1', 'Carte couchée vers la gauche'],
         ] as const) {
           const user = userEvent.setup();
           const { unmount } = renderCard(numero, [carte]);
@@ -877,11 +876,12 @@ describe('CardPage', () => {
         }
       });
 
-      it('laisse droites les cartes d’art et les cartes « flip », et toute carte en portrait', async () => {
+      it('laisse droites les cartes d’art, « flip » et à « Aftermath », et toute carte en portrait', async () => {
         telephone(true);
         for (const [numero, carte] of [
           ['9', poneys],
           ['30', flip],
+          ['21', partagee('21', ['Aftermath'])],
         ] as const) {
           const { unmount } = renderCard(numero, [carte]);
           await screen.findByRole('heading', { level: 2 });
@@ -894,6 +894,20 @@ describe('CardPage', () => {
         await screen.findByRole('img', { name: 'Ours de test' });
         expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
         aucunBouton();
+      });
+
+      it('couche à la main la seconde moitié d’une carte à « Aftermath », arrivée droite', async () => {
+        const user = userEvent.setup();
+        telephone(true);
+        renderCard('21', [partagee('21', ['Aftermath'])]);
+        await screen.findByRole('heading', { level: 2 });
+        await user.click(gauche());
+        expect(quarts()).toBe('-1');
+        expect(position()).toBe('Carte couchée vers la gauche');
+        await user.click(retablir());
+        expect(quarts()).toBe('0');
+        expect(position()).toBe('Carte droite');
+        expect(retablir()).toBeDisabled();
       });
 
       it('couche la face avant d’une bataille, pas son verso', async () => {
