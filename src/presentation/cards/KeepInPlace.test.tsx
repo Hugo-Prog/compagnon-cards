@@ -6,7 +6,7 @@ import { KeepInPlace } from './KeepInPlace';
 /*
  * La galerie qui se remplit : la carte qu'on regarde reste où elle est. La mise en page est
  * simulée (jsdom ne calcule rien) : chaque tuile fait 100 px de haut, l'une sous l'autre, sous
- * un message de 80 px quand il y en a un, et la page a défilé de `defilement` pixels.
+ * un message quand il y en a un (sa hauteur est donnée), et la page a défilé de `defilement` pixels.
  */
 
 let defilement = 0;
@@ -14,21 +14,25 @@ let defilement = 0;
 let defiler: MockInstance;
 let mesurer: MockInstance;
 const HAUTEUR = 100;
-const MESSAGE = 80;
 
 function Grille({
   cles,
   active = true,
-  message = false,
+  message = 0,
 }: {
   cles: string[];
   active?: boolean;
-  message?: boolean;
+  /** La hauteur du message au-dessus de la grille ; 0 : pas de message. */
+  message?: number;
 }) {
   const root = useRef<HTMLDivElement>(null);
   return (
     <div ref={root}>
-      {message && <p role="alert">Le chargement s’est arrêté en route.</p>}
+      {message > 0 && (
+        <p role="alert" data-hauteur={message}>
+          Le chargement s’est arrêté en route.
+        </p>
+      )}
       <ul>
         {cles.map((cle) => (
           <li key={cle} data-ancre={cle} />
@@ -48,7 +52,8 @@ beforeEach(() => {
     this: HTMLElement,
   ) {
     const rang = [...(this.parentElement?.children ?? [])].indexOf(this);
-    const tete = document.querySelector('[role="alert"]') ? MESSAGE : 0;
+    const alerte = document.querySelector<HTMLElement>('[role="alert"]');
+    const tete = Number(alerte?.dataset.hauteur ?? 0);
     const top = tete + rang * HAUTEUR - defilement;
     return { top, bottom: top + HAUTEUR, height: HAUTEUR } as DOMRect;
   });
@@ -88,9 +93,17 @@ describe('KeepInPlace', () => {
   it('un message paraît au-dessus de la grille : même chose', () => {
     const { rerender } = render(<Grille cles={['a', 'b', 'c', 'd']} />);
     defilement = 150;
-    rerender(<Grille cles={['a', 'b', 'c', 'd']} message />);
+    rerender(<Grille cles={['a', 'b', 'c', 'd']} message={80} />);
     expect(hautDe('b')).toBe(-50);
     expect(defilement).toBe(230);
+  });
+
+  it('un petit décalage se compense aussi : une ligne de plus au-dessus de la grille', () => {
+    const { rerender } = render(<Grille cles={['a', 'b', 'c', 'd']} />);
+    defilement = 150;
+    rerender(<Grille cles={['a', 'b', 'c', 'd']} message={20} />);
+    expect(hautDe('b')).toBe(-50);
+    expect(defilement).toBe(170);
   });
 
   it('le début de la grille est à l’écran : on y reste, la page ne défile pas toute seule', () => {
