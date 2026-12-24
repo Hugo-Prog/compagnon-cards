@@ -518,8 +518,46 @@ const CARTES_FR_SCELLEE = fabriquer(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.ca
   }),
 );
 
+/**
+ * Un terrain de base fictif pour « Contrée Scellée », qui n'en a pas d'elle-même (ses boosters
+ * simulés font 13 cartes : l'emplacement « Terrain » reste vide). Avec lui, ils en font 14,
+ * comme les vrais Play Boosters.
+ */
+const TERRAIN_SCELLE = {
+  ...carteFabriquee(EXTENSION_SCELLEE.code, EXTENSION_SCELLEE.cartes + 2),
+  name: 'Forest',
+  mana_cost: '',
+  cmc: 0,
+  colors: [],
+  color_identity: ['G'],
+  type_line: 'Basic Land — Forest',
+  oracle_text: '({T}: Add {G}.)',
+  power: undefined,
+  toughness: undefined,
+  keywords: [],
+  rarity: 'common',
+  full_art: false,
+};
+const TERRAIN_SCELLE_FR = {
+  ...TERRAIN_SCELLE,
+  id: `${EXTENSION_SCELLEE.code}-00fr-0000-0000-${String(EXTENSION_SCELLEE.cartes + 2).padStart(12, '0')}`,
+  lang: 'fr',
+  printed_name: 'Forêt',
+  booster: false,
+};
+
 /** Ce qu'un test peut demander de particulier à Scryfall simulé. */
 export interface OptionsSimulation {
+  /**
+   * « Contrée Scellée » reçoit un terrain de base : chaque booster du scellé simulé fait alors
+   * 14 cartes (13 sans lui).
+   */
+  terrain?: boolean;
+  /**
+   * Les communes recto verso de « Contrée Scellée » deviennent des cartes ordinaires, comme le
+   * sont presque toutes les cartes des extensions réelles : aucun bouton « autre face ».
+   */
+  sansRectoVerso?: boolean;
   /**
    * Les rares de « Contrée Scellée » deviennent des mythiques : chaque booster du scellé simulé
    * finit alors sur une mythique (l'extension n'en a pas d'elle-même).
@@ -535,14 +573,39 @@ function rechercher(q: string, options: OptionsSimulation): unknown[] {
       ? { ...c, rarity: 'mythic' }
       : carte;
   };
+  // Une carte recto verso de « Contrée Scellée » réduite à sa face avant, sur une seule image.
+  const ordinaire = (carte: unknown) => {
+    const c = carte as {
+      set?: string;
+      card_faces?: { name: string; image_uris: unknown }[];
+      type_line?: string;
+    };
+    const [recto] = c.card_faces ?? [];
+    if (!options.sansRectoVerso || c.set !== EXTENSION_SCELLEE.code || !recto) return carte;
+    return {
+      ...c,
+      ...recto,
+      type_line: c.type_line?.split(' // ')[0],
+      layout: 'normal',
+      card_faces: undefined,
+      card_back_id: DOS_SIMULE,
+    };
+  };
+  const scellee = q.includes(`set:${EXTENSION_SCELLEE.code}`);
   if (q.includes('lang:fr')) {
     if (q.includes(`set:${EXTENSION.code}`)) return CARTES_FR;
     if (q.includes(`set:${EXTENSION_VERSIONS.code}`)) return CARTES_FR_JUMELLES;
     if (q.includes(`set:${EXTENSION_SIGNES.code}`)) return CARTES_FR_SIGNES.map(mythique);
-    return q.includes(`set:${EXTENSION_SCELLEE.code}`) ? CARTES_FR_SCELLEE.map(mythique) : [];
+    if (!scellee) return [];
+    return [...CARTES_FR_SCELLEE, ...(options.terrain ? [TERRAIN_SCELLE_FR] : [])]
+      .map(ordinaire)
+      .map(mythique);
   }
-  return [...q.matchAll(/set:(\w+)/g)]
-    .flatMap(([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? [])
+  return [
+    ...[...q.matchAll(/set:(\w+)/g)].flatMap(([, code]) => CARTES_PAR_EXTENSION[code ?? ''] ?? []),
+    ...(scellee && options.terrain ? [TERRAIN_SCELLE] : []),
+  ]
+    .map(ordinaire)
     .map(mythique);
 }
 

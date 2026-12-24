@@ -7161,9 +7161,12 @@ html:has(.fond-ecran) {
 /* --- La pile face cachée et la révélation, en grand ---
    L'écran prend alors exactement la hauteur de la fenêtre : la pile et la carte se mesurent à
    la place libre (unités de conteneur), ce qui demande une hauteur connue. Sur un écran
-   minuscule, l'écran garde une hauteur minimale et la page défile. */
+   minuscule, l'écran garde une hauteur minimale et la page défile.
+   Le résumé d'un booster fait de même : ses boutons restent en bas de l'écran, et sa grille
+   range les cartes dans la place qui reste, sans faire défiler la page. */
 .scelle--pret,
-.scelle--revelation {
+.scelle--revelation,
+.scelle--resume {
   box-sizing: border-box;
   height: 100vh;
   height: 100dvh;
@@ -10258,23 +10261,27 @@ html:has(.fond-ecran) {
   background: rgb(107 114 128);
 }
 
+/* La grille prend la place qui reste entre la légende et les boutons. Le nombre de colonnes et
+   la largeur d'une carte sont calculés pour que toutes les cartes y tiennent, les plus grandes
+   possible (`--colonnes`, `--carte-l`, posés par `BoosterSummary`) ; avant la mesure, quatre
+   colonnes. Rien n'y est coupé : la lueur d'une rare déborde librement de la grille. Elle ne
+   défile que si les cartes devaient passer sous leur largeur minimale (un écran très petit) :
+   elle seule, de haut en bas, les boutons restant en vue. */
 .resume__grille {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--colonnes, 4), var(--carte-l, minmax(0, 1fr)));
   gap: 0.75rem 0.6rem;
-  align-content: start;
+  place-content: start center;
+  min-height: 0;
   padding: 0.6rem 1rem;
   margin: 0;
-  overflow: auto;
   list-style: none;
   isolation: isolate;
 }
 
-@media (min-width: 40rem) {
-  .resume__grille {
-    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-  }
+.resume__grille[data-rangement='defile'] {
+  overflow: hidden auto;
 }
 
 .resume__carte {
@@ -10369,6 +10376,76 @@ html:has(.fond-ecran) {
   background: var(--bouton-fond);
   border: none;
   box-shadow: var(--bouton-ombre);
+}
+
+/* Écran étroit : les deux boutons gardent chacun leur ligne de texte (« Revoir une à une »
+   passait sur deux lignes, et prenait de la hauteur aux cartes). */
+@media (max-width: 26rem) {
+  .resume__actions {
+    grid-template-columns: auto 1fr;
+  }
+
+  .resume__actions > button {
+    padding-inline: 0.7rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+}
+
+/* Écran bas : l'aide laisse sa place aux cartes. Elle reste lue par un lecteur d'écran. */
+@media (max-height: 42rem) {
+  .resume__aide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+}
+
+/* Téléphone couché : la hauteur manque, la largeur non. Les cartes prennent toute la hauteur à
+   gauche ; la légende et les deux boutons passent dans une colonne à droite, l'un sous l'autre,
+   chacun sur une ligne de texte. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .resume {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) clamp(10.5rem, 28vw, 13rem);
+    max-width: none;
+  }
+
+  .resume__grille {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    padding-right: 0.6rem;
+  }
+
+  .resume__legende {
+    grid-row: 1;
+    grid-column: 2;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.2rem;
+    min-height: 0;
+    padding: 0.3rem 1rem 0.3rem 0.4rem;
+    overflow: hidden;
+  }
+
+  .resume__actions {
+    grid-row: 2;
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.3rem 1rem 0.6rem 0.4rem;
+    border-top: none;
+  }
+
+  .resume__actions > button {
+    padding-inline: 0.5rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
 }
 
 @keyframes rev-cascade {
