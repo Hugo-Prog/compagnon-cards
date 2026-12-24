@@ -12,30 +12,50 @@ import { displayName, type Card, type CardFace, type CardImages } from './card';
  * rien dans les données ne distingue d'un vrai verso. Décision de Hugo (décembre 2026) : une carte
  * d'art ne se retourne pas, on n'en montre que la face avant.
  *
+ * Exception (décision de Hugo, 24 décembre 2026) : une carte d'art dont les deux faces portent
+ * des noms différents a un vrai verso imprimé, et se retourne comme une carte recto verso
+ * (`hasPrintedBack`). Compté sur les 2 841 cartes d'art du fichier groupé de Scryfall du
+ * 22 décembre 2026 : dix cartes, toutes de l'extension `aafr` (numéros 1, 5, 9, 13, 19, 21, 22,
+ * 24, 25 et 30), dont le verso est la fiche d'un monstre (« Baleful Beholder » au recto,
+ * « Beholder » au verso) ; toutes ont l'image de ce verso. Les 2 831 autres ont deux faces du
+ * même nom.
+ *
  * Ce que la règle laisse de côté (cartes réelles regardées le 23 décembre 2026) : le verso porte
  * la ligne de l'artiste et le copyright, que le recto, illustration nue, n'a pas ; la fiche
- * d'une carte d'art les écrit donc elle-même. Et pour 10 cartes de l'extension `aafr`, le verso
- * est une vraie face imprimée, d'un autre nom : elle n'est plus visible (point ouvert de
- * `docs/versions/v0.5.0.md`).
+ * d'une carte d'art les écrit donc elle-même.
  */
 
 /** Une face qui a sa propre image. */
 export type ImageFace = CardFace & { images: CardImages };
 
-/** Vrai pour une carte d'art : la seule disposition dont le verso ne se montre jamais. */
+/** Vrai pour une carte d'art : la seule disposition dont le verso, d'ordinaire, ne se montre pas. */
 export function isArtCard(card: Pick<Card, 'layout'>): boolean {
   return card.layout === 'art_series';
+}
+
+/**
+ * Vrai pour une carte d'art à vrai verso : ses deux faces portent des noms différents (le nom
+ * de référence, celui de Scryfall). Le verso de remplacement d'une carte d'art ordinaire
+ * reprend toujours le nom du recto.
+ */
+export function hasPrintedBack(card: Pick<Card, 'layout' | 'faces'>): boolean {
+  const [front, back] = card.faces ?? [];
+  return isArtCard(card) && front !== undefined && back !== undefined && front.name !== back.name;
 }
 
 /**
  * Les faces à montrer une à une : celles qui ont leur propre image (cartes recto verso,
  * réversibles, jetons à deux faces…). Deux faces ou plus : la carte se retourne. Une carte
  * partagée ou à aventure n'en a aucune (ses moitiés sont sur la même image), et une carte d'art
- * n'a que sa face avant.
+ * n'a que sa face avant, sauf si son verso est une vraie face imprimée, image comprise.
  */
 export function shownFaces(card: Pick<Card, 'layout' | 'faces'>): ImageFace[] {
-  const faces = isArtCard(card) ? (card.faces ?? []).slice(0, 1) : (card.faces ?? []);
-  return faces.filter((face): face is ImageFace => face.images !== undefined);
+  const all = (card.faces ?? []).filter((face): face is ImageFace => face.images !== undefined);
+  if (!isArtCard(card)) return all;
+  // Le vrai verso d'une carte d'art ne se montre qu'avec son recto, quand les deux ont leur image.
+  if (hasPrintedBack(card) && all.length === card.faces?.length) return all;
+  const front = card.faces?.[0];
+  return all.filter((face) => face === front);
 }
 
 /** Vrai si la carte se retourne : elle a au moins deux faces à montrer une à une. */
@@ -54,7 +74,8 @@ export function shownImages(card: Pick<Card, 'layout' | 'faces' | 'images'>): Ca
 /**
  * Les faces dont le texte se lit d'un bloc, pour une carte qui ne se retourne pas : les deux
  * moitiés d'une carte partagée ou à aventure, la carte elle-même quand elle n'a pas de faces,
- * et la seule face avant d'une carte d'art (ses deux faces disent la même chose).
+ * et la seule face avant d'une carte d'art (ses deux faces disent la même chose ; celle qui a un
+ * vrai verso se retourne, et ne passe pas par ici tant que ce verso a son image).
  */
 export function readFaces(card: Card): (CardFace | Card)[] {
   if (isArtCard(card)) return [card.faces?.[0] ?? card];

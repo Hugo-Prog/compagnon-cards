@@ -150,7 +150,8 @@ export function CardPage() {
 function CardDetails({ card }: { card: Card }) {
   const [faceIndex, setFaceIndex] = useState(0);
   // Les faces à montrer une à une (règle du domaine) : deux ou plus, la carte se retourne. Une
-  // carte d'art n'a que sa face avant : pas de bouton, une image, un seul bloc de texte.
+  // carte d'art n'a que sa face avant (pas de bouton, une image, un seul bloc de texte), sauf
+  // les quelques-unes dont le verso est une vraie face imprimée, qui se retournent.
   const faces = shownFaces(card);
   const flippable = faces.length > 1;
   const face = flippable ? faces[faceIndex % faces.length] : undefined;

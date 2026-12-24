@@ -203,24 +203,27 @@ const CARTES_FR_JUMELLES = [
  * « Curiosités des Brumes » : des cartes d'art (extensions « Art Series » de Scryfall), dans
  * une extension de souvenirs que la liste des extensions ne montre qu'avec « toutes ».
  */
-export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 7 };
+export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 8 };
 
-/** Une carte d'art fictive : son illustration couchée au recto, un verso de remplacement. */
-function carteArt(numero: number, nom: string) {
+/**
+ * Une carte d'art fictive : son illustration couchée au recto, un verso de remplacement du même
+ * nom. Avec `verso`, le verso est une vraie face imprimée, d'un autre nom (une fiche, comme en
+ * ont dix cartes d'art réelles) : son image est rangée sous « fiche-… ».
+ */
+function carteArt(numero: number, nom: string, verso?: string) {
   const fichier = `couchee-cur-${String(numero)}`;
   const face = (cote: 'front' | 'back') => ({
     object: 'card_face',
-    name: nom,
+    name: cote === 'back' ? (verso ?? nom) : nom,
     mana_cost: '',
     type_line: 'Card',
     oracle_text: '',
     colors: [],
     artist: 'Artiste Fictif',
     image_uris: Object.fromEntries(
-      Object.entries(imagesWebp(fichier)).map(([cle, url]) => [
-        cle,
-        url.replace('/front/', `/${cote}/`),
-      ]),
+      Object.entries(
+        imagesWebp(cote === 'back' && verso ? `fiche-cur-${String(numero)}` : fichier),
+      ).map(([cle, url]) => [cle, url.replace('/front/', `/${cote}/`)]),
     ),
   });
   return {
@@ -229,7 +232,7 @@ function carteArt(numero: number, nom: string) {
     lang: 'en',
     set: EXTENSION_CURIOSITES.code,
     collector_number: String(numero),
-    name: `${nom} // ${nom}`,
+    name: `${nom} // ${verso ?? nom}`,
     cmc: 0,
     color_identity: [],
     type_line: 'Card // Card',
@@ -380,6 +383,8 @@ const CARTES_CURIOSITES = [
   PLAN,
   FLIP,
   SUITE,
+  // Une carte d'art à vrai verso : ses deux faces portent des noms différents.
+  carteArt(8, 'Mist Watcher', 'Watcher'),
 ];
 
 const NOMS_GRANDE = [
@@ -705,6 +710,17 @@ const fausseImageRenversee = (n: number) =>
 const fausseImageCoucheeInverse = (n: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><g transform="translate(24,24)">${fausseMoitie(n * 45, `Moitié droite n° ${String(n)}`)}</g><g transform="translate(464,348) rotate(90) scale(0.7)">${fausseMoitie(n * 45 + 150, `Moitié couchée n° ${String(n)}`)}</g></svg>`;
 
+/** La fausse fiche imprimée au verso d'une carte d'art à vrai verso, en portrait. */
+const fausseFiche = (n: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><rect x="24" y="24" width="440" height="632" rx="12" fill="#e9e2cf"/><rect x="48" y="52" width="392" height="56" rx="8" fill="#7a2e22"/><text x="244" y="90" font-size="28" text-anchor="middle" fill="#fff">FICHE DE TEST n° ${String(n)}</text><g fill="#7a2e22">${[
+    160, 210, 260, 310, 360, 410,
+  ]
+    .map(
+      (y) =>
+        `<rect x="60" y="${String(y)}" width="${String(y % 100 === 60 ? 368 : 300)}" height="14" rx="4"/>`,
+    )
+    .join('')}</g></svg>`;
+
 /** Le faux verso d'une carte d'art : l'appli ne doit jamais le demander. */
 const fauxVerso = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#6b6475"/><text x="244" y="350" font-size="30" text-anchor="middle" fill="#fff">VERSO DE TEST</text></svg>`;
 
@@ -731,15 +747,17 @@ export async function simulerScryfall(
     imagesServies.push(route.request().url());
     const url = route.request().url();
     const n = Number(/(\d+)\.(?:webp|jpg)\?/.exec(url)?.[1] ?? 0);
-    const body = url.includes('/back/')
-      ? fauxVerso
-      : url.includes('/couchee-inverse-')
-        ? fausseImageCoucheeInverse(n)
-        : url.includes('/couchee-')
-          ? fausseImageCouchee(n)
-          : url.includes('/renversee-')
-            ? fausseImageRenversee(n)
-            : fausseImage(n);
+    const body = url.includes('/fiche-')
+      ? fausseFiche(n)
+      : url.includes('/back/')
+        ? fauxVerso
+        : url.includes('/couchee-inverse-')
+          ? fausseImageCoucheeInverse(n)
+          : url.includes('/couchee-')
+            ? fausseImageCouchee(n)
+            : url.includes('/renversee-')
+              ? fausseImageRenversee(n)
+              : fausseImage(n);
     return route.fulfill({ body, contentType: 'image/svg+xml', headers: CORS });
   });
   return imagesServies;

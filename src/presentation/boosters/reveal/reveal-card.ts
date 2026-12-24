@@ -23,7 +23,8 @@ export interface RevealCard {
  * Les images de chaque face visible d'une carte : une seule pour une carte ordinaire (une carte
  * partagée ou à aventure a ses deux moitiés sur la même image), deux pour une carte recto verso.
  * La règle est celle du domaine (`shownImages`), la même que dans la fiche d'une carte : une
- * carte d'art, si elle arrivait un jour dans un booster, n'aurait pas d'« autre face ».
+ * carte d'art, si elle arrivait un jour dans un booster, n'aurait pas d'« autre face » (sauf
+ * vrai verso imprimé).
  */
 export function cardSides(card: Card | undefined): CardImages[] {
   return card ? shownImages(card) : [];

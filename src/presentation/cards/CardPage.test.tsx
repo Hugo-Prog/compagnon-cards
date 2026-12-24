@@ -97,6 +97,30 @@ const poneys = makeCard({
     },
   ],
 });
+// Une carte d'art fictive à vrai verso, comme les dix de l'extension `aafr` : deux faces de type
+// « Card », de noms différents, chacune avec son image.
+const guetteur = makeCard({
+  ...poneys,
+  id: 'c11',
+  collectorNumber: '11',
+  name: 'Mist Watcher // Watcher',
+  faces: [
+    {
+      name: 'Mist Watcher',
+      manaCost: '',
+      typeLine: 'Card',
+      oracleText: '',
+      images: image('guetteur'),
+    },
+    {
+      name: 'Watcher',
+      manaCost: '',
+      typeLine: 'Card',
+      oracleText: '',
+      images: image('fiche-du-guetteur'),
+    },
+  ],
+});
 // De vraies cartes à deux faces, sous les autres dispositions de Scryfall.
 const rectoVerso = (numero: string, layout: string) =>
   makeCard({
@@ -319,6 +343,45 @@ describe('CardPage', () => {
     // Le reste de la fiche ne change pas : rareté, numéro, artiste.
     expect(screen.getByText('TST 9')).toBeVisible();
     expect(screen.getByText('Artiste Fictif')).toBeVisible();
+  });
+
+  it('retourne une carte d’art à vrai verso, et la tourne sur ses deux faces', async () => {
+    const user = userEvent.setup();
+    renderCard('11', [guetteur]);
+    // Le titre reste le nom de la face avant ; la face montrée est nommée sous lui.
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Mist Watcher, en anglais' }),
+    ).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Mist Watcher' })).toHaveAttribute(
+      'src',
+      image('guetteur').normal,
+    );
+    expect(screen.getByRole('heading', { level: 3, name: 'Mist Watcher' })).toBeVisible();
+    // « Retourner la carte » et les trois boutons pour la tourner, ensemble.
+    const retourner = screen.getByRole('button', { name: 'Retourner la carte' });
+    const tourner = screen.getByRole('group', { name: 'Tourner la carte' });
+    expect(within(tourner).getAllByRole('button')).toHaveLength(3);
+    // Tournée d'un quart de tour, puis retournée : le verso arrive droit, « Rétablir » éteint.
+    await user.click(within(tourner).getByRole('button', { name: /Tourner à droite/ }));
+    expect(document.querySelector('.card-details__cadre--couchee')).not.toBeNull();
+    await user.click(retourner);
+    expect(screen.getByRole('img', { name: 'Watcher' })).toHaveAttribute(
+      'src',
+      image('fiche-du-guetteur').normal,
+    );
+    expect(screen.getByRole('heading', { level: 3, name: 'Watcher' })).toBeVisible();
+    expect(document.querySelector('.card-details__cadre--couchee')).toBeNull();
+    expect(within(tourner).getByRole('button', { name: 'Rétablir' })).toBeDisabled();
+    // Le verso se tourne lui aussi, et reste une carte d'art : type, artiste et copyright.
+    await user.click(within(tourner).getByRole('button', { name: /Tourner à gauche/ }));
+    expect(document.querySelector('.card-details__cadre--couchee')).not.toBeNull();
+    expect(document.querySelectorAll('.face')).toHaveLength(1);
+    expect(screen.getByText('Carte d’art')).toBeVisible();
+    expect(screen.getByText('Artiste Fictif')).toBeVisible();
+    expect(screen.getByText('Copyright')).toBeVisible();
+    // Et revient à sa face avant.
+    await user.click(retourner);
+    expect(screen.getByRole('img', { name: 'Mist Watcher' })).toBeVisible();
   });
 
   it('nomme une carte d’art voisine une seule fois dans les liens précédent et suivant', async () => {
