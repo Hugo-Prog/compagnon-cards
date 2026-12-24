@@ -66,10 +66,14 @@ export function useSetLoading(setCode: string, entry: SetCardsEntry | undefined)
   // téléchargement depuis et s'arrêter ailleurs, sans que les cartes montrées ici aient changé.
   const stoppedAt = stopped ? (entry.stopped?.stage ?? 'english') : null;
   const over = display.bar === 'done' || display.bar === 'fading' || display.bar === 'gone';
+  // La dernière page est reçue, la liste n'est pas encore rangée sur l'appareil (l'entrée est
+  // « en cours » un court instant de plus) : la barre est déjà pleine. Sans cela, elle
+  // retombait sur « Chargement des cartes… » et un trait qui va et vient juste avant la fin.
+  const received = entry?.status === 'loading' && hasCards && progress?.state === 'done';
   // La fenêtre reste un instant après la fin : elle montre alors la barre pleine, elle aussi.
   const view = stopped
     ? stoppedView(entry.stopped)
-    : over || entry?.status === 'ready'
+    : over || received || entry?.status === 'ready'
       ? finishedView(progress)
       : runningView(progress);
   return {

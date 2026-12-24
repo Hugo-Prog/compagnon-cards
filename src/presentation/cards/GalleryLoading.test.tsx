@@ -61,11 +61,11 @@ const attendre = async (ms = 0) => {
 };
 
 /** La galerie de « Terres de Test », branchée comme dans l'appli. */
-async function galerie(initial: Record<string, CachedCards> = {}) {
+async function galerie(initial: Record<string, CachedCards> = {}, store = appareil(initial)) {
   const reseau = manualCatalog();
   const charger = createLoadSetCards({
     catalog: reseau.catalog,
-    store: appareil(initial),
+    store,
     clock,
     onDownloadProgress: (code, progress) => {
       cardsStore.getState().noteDownload(code, progress);
@@ -192,6 +192,49 @@ describe('galerie : premier chargement lent', () => {
     expect(fenetre()).toBeNull();
     expect(cartesAffichees()).toHaveLength(4);
     expect(within(fine).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
+  });
+
+  it('dernière page reçue, les cartes pas encore rangées sur l’appareil : la barre est pleine, elle ne repart pas de zéro', async () => {
+    // L'appareil met du temps à écrire : la liste est reçue, pas encore « prête ».
+    const ecritures: (() => void)[] = [];
+    const lent: CardStore = {
+      ...appareil(),
+      write: () =>
+        new Promise<void>((resolve) => {
+          ecritures.push(resolve);
+        }),
+    };
+    const { fetches, cardsStore } = await galerie({}, lent);
+    act(() => {
+      fetches[0]?.tell(EN_3, page3);
+    });
+    await attendre(1500);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    act(() => {
+      fetches[0]?.tell(FR_1, completes);
+    });
+    expect(element('.chargement-fin__ligne')).toHaveTextContent(
+      'En français : 2 cartes reçues sur 2',
+    );
+
+    await act(async () => {
+      fetches[0]?.finish(completes);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    // Entre la dernière réponse et la fin de l'écriture : ni « Chargement des cartes… », ni un
+    // trait qui va et vient.
+    expect(cardsStore.getState().bySet.tst?.status).toBe('loading');
+    expect(element('.chargement-fin__ligne')).toHaveTextContent('✓ Toutes les cartes sont là');
+    expect(element('.chargement-fin__ligne')).not.toHaveTextContent('Chargement des cartes');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    expect(document.querySelector('.chargement__trait')).toBeNull();
+
+    await act(async () => {
+      for (const finir of ecritures) finir();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(cardsStore.getState().bySet.tst?.status).toBe('ready');
+    expect(element('.chargement-fin__ligne')).toHaveTextContent('✓ Toutes les cartes sont là');
   });
 
   it('la carte française prend la place de sa jumelle dans la même tuile, sans la retirer de l’écran', async () => {
