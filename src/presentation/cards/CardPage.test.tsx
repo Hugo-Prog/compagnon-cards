@@ -6,6 +6,7 @@ import type { Card } from '../../domain/cards/card';
 import type { KeywordDefinition } from '../../domain/keywords/keyword';
 import { makeCard, makeSet } from '../../test/fixtures';
 import { makeServices, never, renderRoute } from '../../test/render-app';
+import { PHONE_LANDSCAPE } from '../app/use-phone-landscape';
 import { createSetsStore } from '../sets/sets-store';
 import { reloadAllVersions } from './all-versions';
 import { createCardsStore } from './cards-store';
@@ -717,6 +718,166 @@ describe('CardPage', () => {
       renderCard('9', [sansImage]);
       expect(await screen.findByText('Image indisponible')).toBeVisible();
       aucunBouton();
+    });
+
+    describe('sur un téléphone tenu en paysage', () => {
+      /** `matchMedia` simulé : un téléphone, couché ou tenu droit, qui peut tourner. */
+      function telephone(couche: boolean) {
+        const etat = { couche };
+        const ecoutes = new Set<() => void>();
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          get matches() {
+            return etat.couche && query === PHONE_LANDSCAPE;
+          },
+          addEventListener: (_: string, ecoute: () => void) => ecoutes.add(ecoute),
+          removeEventListener: (_: string, ecoute: () => void) => ecoutes.delete(ecoute),
+        }));
+        return (versPaysage: boolean) => {
+          etat.couche = versPaysage;
+          act(() => {
+            for (const ecoute of ecoutes) ecoute();
+          });
+        };
+      }
+      const image = () => document.querySelector('.card-details__image img');
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it('couche d’office, dans son sens de lecture, une carte dont le sens est connu', async () => {
+        telephone(true);
+        for (const [numero, carte, sens, annonce] of [
+          ['20', partagee('20', []), '1', 'Carte couchée vers la droite'],
+          ['31', plan, '1', 'Carte couchée vers la droite'],
+          ['21', partagee('21', ['Aftermath']), '-1', 'Carte couchée vers la gauche'],
+        ] as const) {
+          const user = userEvent.setup();
+          const { unmount } = renderCard(numero, [carte]);
+          await screen.findByRole('heading', { level: 2 });
+          // Couchée dès l'arrivée, sans appui : rien à rétablir, rien d'annoncé, pas de
+          // transition (elle n'a pas tourné sous les yeux).
+          expect(quarts()).toBe(sens);
+          expect(cadre()).toHaveClass(
+            'card-details__cadre--tournee',
+            'card-details__cadre--couchee',
+          );
+          expect(fiche()).toHaveClass('card-details--couchee');
+          expect(retablir()).toBeDisabled();
+          expect(position()).toBe('');
+          expect(image()).not.toHaveAttribute('class');
+
+          // Les boutons tournent depuis cette position ; « Rétablir » y ramène.
+          await user.click(droite());
+          expect(quarts()).toBe(String(Number(sens) + 1));
+          expect(retablir()).toBeEnabled();
+          await user.click(retablir());
+          expect(quarts()).toBe(sens);
+          expect(position()).toBe(annonce);
+          expect(retablir()).toBeDisabled();
+          unmount();
+        }
+      });
+
+      it('laisse droites les cartes d’art et les cartes « flip », et toute carte en portrait', async () => {
+        telephone(true);
+        for (const [numero, carte] of [
+          ['9', poneys],
+          ['30', flip],
+        ] as const) {
+          const { unmount } = renderCard(numero, [carte]);
+          await screen.findByRole('heading', { level: 2 });
+          expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+          expect(cadre()).not.toHaveAttribute('style');
+          expect(retablir()).toBeDisabled();
+          unmount();
+        }
+        renderCard('1');
+        await screen.findByRole('img', { name: 'Ours de test' });
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+        aucunBouton();
+      });
+
+      it('couche la face avant d’une bataille, pas son verso', async () => {
+        const user = userEvent.setup();
+        telephone(true);
+        renderCard('11', [bataille]);
+        await screen.findByRole('img', { name: 'Test Siege' });
+        expect(quarts()).toBe('1');
+        const retourner = screen.getByRole('button', { name: 'Retourner la carte' });
+
+        // Le verso, en portrait, arrive droit ; le recto revient couché, d'un coup.
+        await user.click(droite());
+        await user.click(retourner);
+        expect(screen.getByRole('img', { name: 'Test Victor' })).not.toHaveAttribute('class');
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+        aucunBouton();
+        await user.click(retourner);
+        expect(screen.getByRole('img', { name: 'Test Siege' })).not.toHaveAttribute('class');
+        expect(quarts()).toBe('1');
+        expect(retablir()).toBeDisabled();
+      });
+
+      it('suit l’écran quand il tourne, tant que la carte n’a pas été tournée', async () => {
+        const tourner = telephone(false);
+        renderCard('20', [partagee('20', [])]);
+        await screen.findByRole('heading', { level: 2 });
+        // Téléphone tenu droit : la carte arrive droite.
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+        expect(cadre()).not.toHaveAttribute('style');
+
+        tourner(true);
+        expect(quarts()).toBe('1');
+        expect(cadre()).toHaveClass('card-details__cadre--couchee');
+        expect(retablir()).toBeDisabled();
+        // De retour en portrait, elle revient droite.
+        tourner(false);
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+        expect(fiche()).toHaveClass('card-details', { exact: true });
+        expect(retablir()).toBeDisabled();
+      });
+
+      it('garde le choix de l’utilisateur quand l’écran tourne ; « Rétablir » suit l’écran', async () => {
+        const user = userEvent.setup();
+        const tourner = telephone(false);
+        renderCard('20', [partagee('20', [])]);
+        await screen.findByRole('heading', { level: 2 });
+
+        // Tournée à gauche téléphone droit : elle le reste, téléphone couché.
+        await user.click(gauche());
+        expect(quarts()).toBe('-1');
+        tourner(true);
+        expect(quarts()).toBe('-1');
+        expect(retablir()).toBeEnabled();
+        // « Rétablir » remet la position d'arrivée de l'écran tel qu'il est tenu : couchée
+        // dans le sens de lecture.
+        await user.click(retablir());
+        expect(quarts()).toBe('1');
+        expect(position()).toBe('Carte couchée vers la droite');
+        expect(retablir()).toBeDisabled();
+
+        // Remise droite à la main, téléphone couché : elle reste droite quand il se redresse
+        // (rien à rétablir alors), et quand il se recouche (« Rétablir » la recouche).
+        await user.click(gauche());
+        expect(quarts()).toBe('0');
+        expect(retablir()).toBeEnabled();
+        tourner(false);
+        expect(quarts()).toBe('0');
+        expect(retablir()).toBeDisabled();
+        tourner(true);
+        expect(quarts()).toBe('0');
+        expect(retablir()).toBeEnabled();
+        await user.click(retablir());
+        expect(quarts()).toBe('1');
+
+        // Revenue à sa position d'arrivée par les boutons, elle suit de nouveau l'écran.
+        await user.click(droite());
+        await user.click(gauche());
+        expect(quarts()).toBe('1');
+        tourner(false);
+        expect(quarts()).toBe('0');
+        expect(position()).toBe('Carte droite');
+      });
     });
   });
 

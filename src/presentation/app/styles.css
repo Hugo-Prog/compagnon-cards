@@ -605,6 +605,18 @@ a {
   }
 }
 
+/* Téléphone tenu en paysage : une carte dont le sens de lecture est connu y arrive couchée (voir
+   la fiche). Couchée, elle tient alors entière dans la hauteur de l'écran, au-dessus de la barre
+   d'onglets ; les boutons et le texte suivent, à côté ou dessous. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .card-details__cadre--couchee {
+    max-width: min(
+      680px,
+      calc((100svh - var(--hauteur-menu) - env(safe-area-inset-bottom, 0px) - 1rem) * 680 / 488)
+    );
+  }
+}
+
 /* Les trois boutons qui tournent la carte, sur une ligne : ce sont des boutons ordinaires, dont
    le libellé passe sur deux lignes quand la place manque (téléphone). */
 .card-details__tourner {

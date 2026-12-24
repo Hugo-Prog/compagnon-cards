@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
 import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
-import { canRotate } from '../../domain/cards/card-orientation';
+import { canRotate, readingTurn } from '../../domain/cards/card-orientation';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { cardCopyright, isUniversesBeyondSet } from '../../domain/game/card-backdrop';
 import { ART_CARD_TYPE, RARITY_LABELS } from '../labels';
@@ -22,6 +22,7 @@ import { useCardSwipe } from './swipe';
 import { useGalleryCards } from './use-set-cards';
 import { cardPath } from '../app/paths';
 import { useSetsStore } from '../app/services';
+import { usePhoneLandscape } from '../app/use-phone-landscape';
 
 /** Écran « Fiche » : une carte en grand, avec tout son texte. */
 export function CardPage() {
@@ -171,9 +172,14 @@ function CardDetails({ card }: { card: Card }) {
   // face avant d'une bataille, cartes « flip ») peuvent se tourner, par quarts de tour : à
   // gauche, à droite, jusqu'à la carte à l'envers ; « Rétablir » les remet à leur position
   // d'arrivée.
-  const rotatable =
-    image !== undefined && canRotate(card, flippable ? faceIndex % faces.length : 0);
-  const arrival = 0;
+  const shownFace = flippable ? faceIndex % faces.length : 0;
+  const rotatable = image !== undefined && canRotate(card, shownFace);
+  // Sur un téléphone tenu en paysage (idée de Hugo), une carte dont le sens de lecture est connu
+  // arrive couchée dans ce sens : pour qui a tourné son téléphone, elle « n'a pas tourné » et se
+  // lit. Les cartes d'art et les cartes « flip », sans sens connu d'un quart de tour, restent
+  // droites ; sur tablette et sur ordinateur, rien ne change.
+  const reading = usePhoneLandscape() && rotatable ? readingTurn(card, shownFace) : undefined;
+  const arrival = reading === 'horaire' ? 1 : reading === 'antihoraire' ? -1 : 0;
   const [rotation, setRotation] = useState(UNTURNED);
   // La rotation ne se fait à vue (transition) qu'après un appui sur l'un de ces boutons.
   // « Retourner la carte » l'éteint : l'autre face d'une carte tournée arrive à sa position
