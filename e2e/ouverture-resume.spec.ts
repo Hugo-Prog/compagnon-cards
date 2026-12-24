@@ -84,6 +84,7 @@ async function mesurer(page: Page) {
       boutons: tous('.resume__actions button').map(boite),
       actions: boite(un('.resume__actions')),
       mention: boite(un('.scelle__mention')),
+      aide: boite(un('.resume__aide')),
       badge: boite(un('.scelle__entete .badge-simulation')),
       titre: boite(titre),
     };
@@ -160,19 +161,40 @@ function verifierToutEnVue(mesure: Mesure) {
 }
 
 /**
+ * La ligne d'aide (« Touche une carte pour la voir en grand… ») : sur un écran de 672 px de
+ * haut ou moins, elle laisse sa place aux cartes (réduite à un point, toujours lue par un
+ * lecteur d'écran) ; au-dessus, elle se lit sous les cartes.
+ */
+function verifierLAide(mesure: Mesure) {
+  if (mesure.fenetre.hauteur <= 672) {
+    expect(mesure.aide.largeur, 'aide masquée à l’œil sur un écran bas').toBeLessThanOrEqual(1);
+    expect(mesure.aide.hauteur).toBeLessThanOrEqual(1);
+  } else {
+    expect(mesure.aide.hauteur, 'aide en vue sur un écran haut').toBeGreaterThan(12);
+    expect(mesure.aide.largeur).toBeGreaterThan(100);
+    expect(mesure.aide.y).toBeGreaterThanOrEqual(mesure.grille.bas - 0.5);
+    expect(mesure.aide.bas).toBeLessThanOrEqual(mesure.actions.y + 0.5);
+  }
+}
+
+/**
  * Les écrans mesurés. `rectoVerso` : l'écran est aussi mesuré avec des cartes recto verso, dont
- * le bouton « autre face » prend de la place sous la carte.
+ * le bouton « autre face » prend de la place sous la carte ; sa valeur dit si la grille peut
+ * alors défiler, elle seule : `false`, jamais ; un nombre, à partir de ce nombre de cartes recto
+ * verso (une par rangée au moins : les cartes ne passent pas sous leur largeur minimale).
  */
 const ECRANS = [
-  { nom: 'téléphone de Hugo', largeur: 445, hauteur: 815, rectoVerso: true },
+  { nom: 'téléphone de Hugo', largeur: 445, hauteur: 815, rectoVerso: false },
   { nom: 'téléphone récent', largeur: 390, hauteur: 844 },
-  { nom: 'petit téléphone', largeur: 360, hauteur: 640 },
-  { nom: 'plus petit téléphone', largeur: 320, hauteur: 568, rectoVerso: true },
-  { nom: 'téléphone couché', largeur: 844, hauteur: 390, rectoVerso: true },
+  { nom: 'petit téléphone', largeur: 360, hauteur: 640, rectoVerso: false },
+  // Trois rangées : la grille défile quand chacune porte un bouton « autre face ».
+  { nom: 'plus petit téléphone', largeur: 320, hauteur: 568, rectoVerso: 3 },
+  { nom: 'téléphone couché', largeur: 844, hauteur: 390, rectoVerso: false },
   { nom: 'petit téléphone couché', largeur: 640, hauteur: 360 },
-  { nom: 'plus petit téléphone couché', largeur: 568, hauteur: 320 },
+  // Deux rangées : la grille défile quand les deux portent un bouton « autre face ».
+  { nom: 'plus petit téléphone couché', largeur: 568, hauteur: 320, rectoVerso: 2 },
   { nom: 'tablette', largeur: 768, hauteur: 1024 },
-  { nom: 'ordinateur', largeur: 1440, hauteur: 900, rectoVerso: true },
+  { nom: 'ordinateur', largeur: 1440, hauteur: 900, rectoVerso: false },
 ] as const;
 
 for (const ecran of ECRANS) {
@@ -198,6 +220,7 @@ for (const ecran of ECRANS) {
       verifierLEcran(mesure);
       verifierLesCartes(mesure, 14);
       verifierToutEnVue(mesure);
+      verifierLAide(mesure);
       expect(mesure.autresFaces).toHaveLength(0);
       if (captures) {
         await page.screenshot({
@@ -224,13 +247,15 @@ for (const ecran of ECRANS) {
       verifierLesCartes(mesure, 14);
       for (const bouton of mesure.autresFaces) expect(bouton.hauteur).toBeGreaterThanOrEqual(44);
       if (mesure.rangement === 'defile') {
-        // Seul cas admis : le plus petit téléphone, avec un bouton « autre face » dans chacune
-        // de ses trois rangées. Les cartes ne passent pas sous leur largeur minimale : la
-        // grille défile, elle seule, et les boutons du bas restent en vue.
-        expect(taille).toBe('320 × 568');
-        expect(mesure.autresFaces.length).toBeGreaterThanOrEqual(3);
+        // Seuls cas admis : les plus petits écrans, quand chaque rangée porte un bouton « autre
+        // face ». Les cartes ne passent pas sous leur largeur minimale : la grille défile, elle
+        // seule, et les boutons du bas (ou de droite, téléphone couché) restent en vue.
+        expect(ecran.rectoVerso, `la grille ne défile pas à ${taille}`).not.toBe(false);
+        expect(mesure.autresFaces.length).toBeGreaterThanOrEqual(Number(ecran.rectoVerso));
         expect(mesure.grille.contenu).toBeGreaterThan(mesure.grille.visible);
-        expect(mesure.grille.bas).toBeLessThanOrEqual(mesure.actions.y + 0.5);
+        const auDessus = mesure.grille.bas <= mesure.actions.y + 0.5;
+        const aGauche = mesure.grille.droite <= mesure.actions.x + 0.5;
+        expect(auDessus || aGauche, 'la grille ne passe pas derrière les boutons').toBe(true);
       } else {
         verifierToutEnVue(mesure);
       }
