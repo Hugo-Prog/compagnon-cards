@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OfflineOverview } from '../../application/offline/get-offline-overview';
@@ -6,7 +6,9 @@ import { OFFLINE_IMAGE_FORMAT, type OfflineSet } from '../../domain/offline/offl
 import { makeSet } from '../../test/fixtures';
 import { makeServices, renderRoute } from '../../test/render-app';
 import { DEFAULT_APPEARANCE, setAppearance } from '../app/appearance';
+import { FAN_CONTENT_NOTICE } from '../app/Layout';
 import reglages from '../app/reglages.css?raw';
+import styles from '../app/styles.css?raw';
 import { createSetsStore } from '../sets/sets-store';
 import { createOfflineStore } from './offline-store';
 import type { SetStyle, SetStyleSheet } from '../../domain/sets/set-style';
@@ -276,7 +278,7 @@ describe('Réglages : les onglets', () => {
   it('range les réglages en quatre onglets, « Apparence » ouvert par défaut', async () => {
     renderSettings([]);
 
-    const rangee = await screen.findByRole('tablist', { name: 'Onglets des réglages' });
+    const rangee = await screen.findByRole('tablist', { name: 'Rubriques des réglages' });
     const onglets = within(rangee).getAllByRole('tab');
     expect(onglets.map((o) => o.textContent)).toEqual([
       'Apparence',
@@ -306,9 +308,25 @@ describe('Réglages : les onglets', () => {
     expect(screen.queryByRole('group', { name: 'Ambiance' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Extensions gardées hors ligne/)).not.toBeInTheDocument();
 
-    // Le titre de l'écran et la mention de contenu de fan restent.
-    expect(screen.getByRole('heading', { level: 2, name: 'Réglages' })).toBeInTheDocument();
-    expect(screen.getByText(/contenu de fan non officiel/)).toBeInTheDocument();
+    // L'en-tête commun des onglets : le titre de la page, seul titre de niveau 1.
+    const titre = screen.getByRole('heading', { level: 1, name: 'Réglages' });
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([titre]);
+    expect(titre.closest('header')).toHaveClass('bandeau--onglet', 'bandeau--court');
+    expect(document.querySelector('.bandeau__surtitre')).toHaveTextContent('Sur cet appareil');
+    // La mention de contenu de fan reste : au pied de la page, et sur la petite ligne du haut.
+    expect(screen.getByText(FAN_CONTENT_NOTICE)).toBeInTheDocument();
+    expect(document.querySelector('.layout__nom')).toHaveTextContent(
+      'Compagnon Cards · contenu de fan non officiel',
+    );
+  });
+
+  it('n’a plus de lien « ← Extensions » : le menu y mène déjà', async () => {
+    renderSettings([]);
+    await screen.findByRole('tablist');
+    expect(screen.queryByRole('link', { name: /← Extensions/ })).toBeNull();
+    expect(document.querySelector('.reglages__retour')).toBeNull();
+    const menu = within(screen.getByRole('navigation', { name: 'Menu principal' }));
+    expect(menu.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/');
   });
 
   it('ouvre l’onglet que dit l’adresse', async () => {
@@ -459,53 +477,26 @@ describe('Réglages : les onglets', () => {
     }
   });
 
-  it('amène l’onglet ouvert dans la vue, sans faire défiler la page', async () => {
-    const amenes: { onglet: string | null; options: unknown }[] = [];
-    Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
-      amenes.push({ onglet: this.textContent, options });
+  it('montre les quatre rubriques d’un coup, dans les onglets des autres écrans', async () => {
+    const amenes: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      amenes.push(this.textContent);
     };
     const user = userEvent.setup();
     renderSettings([], {}, HORS_LIGNE);
     await screen.findByRole('tabpanel', { name: 'Hors ligne' });
-
-    const voulu = { block: 'nearest', inline: 'center' };
-    expect(amenes).toEqual([{ onglet: 'Hors ligne', options: voulu }]);
+    const rangee = screen.getByRole('tablist');
+    // La même rangée que « Par extension / Toutes mes cartes » : mêmes règles, même forme.
+    expect(rangee).toHaveClass('extension-onglets', 'reglages__onglets');
+    for (const onglet of within(rangee).getAllByRole('tab')) {
+      expect(onglet.tagName).toBe('BUTTON');
+      expect(onglet.parentElement).toBe(rangee);
+    }
+    // Plus de rangée qui défile de côté : ni fondu sur ses bords, ni onglet à amener dans la vue.
+    expect(rangee.className).not.toMatch(/--debut|--fin/);
+    expect(rangee.parentElement).toHaveClass('reglages');
     await user.click(screen.getByRole('tab', { name: 'Ambiance' }));
-    expect(amenes.at(-1)).toEqual({ onglet: 'Ambiance', options: voulu });
-  });
-
-  it('marque d’un fondu chaque bord où il reste des onglets à faire défiler', async () => {
-    renderSettings([]);
-    const rangee = await screen.findByRole('tablist');
-    const cadre = rangee.parentElement;
-    // Tout tient dans l'écran : aucun fondu.
-    expect(cadre).not.toHaveClass('reglages__onglets--debut');
-    expect(cadre).not.toHaveClass('reglages__onglets--fin');
-
-    // Une rangée plus large que l'écran (téléphone), d'abord tout à gauche.
-    const defiler = (scrollLeft: number) => {
-      Object.defineProperties(rangee, {
-        scrollWidth: { value: 560, configurable: true },
-        clientWidth: { value: 360, configurable: true },
-        scrollLeft: { value: scrollLeft, configurable: true },
-      });
-      fireEvent.scroll(rangee);
-    };
-    defiler(0);
-    expect(cadre).toHaveClass('reglages__onglets--fin');
-    expect(cadre).not.toHaveClass('reglages__onglets--debut');
-    defiler(90);
-    expect(cadre).toHaveClass('reglages__onglets--debut', 'reglages__onglets--fin');
-    defiler(200);
-    expect(cadre).toHaveClass('reglages__onglets--debut');
-    expect(cadre).not.toHaveClass('reglages__onglets--fin');
-
-    // La fenêtre change de taille : la mesure est refaite.
-    Object.defineProperty(rangee, 'clientWidth', { value: 560, configurable: true });
-    Object.defineProperty(rangee, 'scrollLeft', { value: 0, configurable: true });
-    fireEvent(window, new Event('resize'));
-    expect(cadre).not.toHaveClass('reglages__onglets--debut');
-    expect(cadre).not.toHaveClass('reglages__onglets--fin');
+    expect(amenes).toEqual([]);
   });
 });
 
@@ -518,33 +509,46 @@ describe('Réglages : la feuille de style des onglets', () => {
     return trouvee[2];
   };
 
-  it('fait défiler la rangée de côté, sans barre ni débordement de la page', () => {
-    const rangee = regle('.reglages__liste-onglets');
-    expect(rangee).toMatch(/overflow-x:\s*auto/);
-    expect(rangee).toMatch(/scrollbar-width:\s*none/);
-    // Les pilules gardent leur largeur et leur libellé sur une ligne : c'est la rangée qui défile.
-    const pilule = regle('.reglages__onglet');
-    expect(pilule).toMatch(/flex:\s*none/);
-    expect(pilule).toMatch(/white-space:\s*nowrap/);
-    expect(pilule).toMatch(/border-radius:\s*999px/);
+  /** Les règles « à partir de 768 px » de la feuille, bout à bout. */
+  const moyen = [...reglages.matchAll(/@media \(min-width: 48rem\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)]
+    .map((m) => m[1] ?? '')
+    .join('\n');
+
+  it('range les rubriques sur deux rangées de deux sur téléphone, sans rien cacher', () => {
+    const rangee = regle('.reglages__onglets');
+    expect(rangee).toMatch(/display:\s*grid/);
+    expect(rangee).toMatch(/grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+    // Plus rien ne défile de côté ni ne s'efface sous un fondu.
+    expect(reglages).not.toMatch(/overflow-x:\s*auto/);
+    expect(reglages).not.toContain('reglages__liste-onglets');
+    expect(reglages).not.toMatch(/reglages__onglets--(debut|fin)/);
+    // Un libellé trop long pour sa moitié d'écran passe à la ligne, sans déborder.
+    const onglet = regle('.extension-onglets .reglages__onglet');
+    expect(onglet).toMatch(/min-width:\s*0/);
+    expect(onglet).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(onglet).not.toMatch(/white-space/);
   });
 
-  it('pose un fondu au bord où il reste des onglets', () => {
-    expect(regle('.reglages__onglets--fin .reglages__liste-onglets')).toMatch(
-      /mask-image:\s*linear-gradient\(270deg, transparent/,
-    );
-    expect(regle('.reglages__onglets--debut .reglages__liste-onglets')).toMatch(
-      /mask-image:\s*linear-gradient\(90deg, transparent/,
-    );
+  it('les met sur une seule rangée à partir de 768 px', () => {
+    expect(moyen).toMatch(/\.reglages__onglets\s*\{[^}]*display:\s*flex/);
+    expect(moyen).toMatch(/\.extension-onglets \.reglages__onglet\s*\{[^}]*white-space:\s*nowrap/);
   });
 
-  it('remplit d’or l’onglet ouvert, et borde les autres', () => {
-    const pilule = regle('.reglages__onglet');
-    expect(pilule).toMatch(/background:\s*transparent/);
-    expect(pilule).toMatch(/border:\s*1px solid/);
-    const ouverte = regle(".reglages__onglet[aria-selected='true']");
-    expect(ouverte).toMatch(/background:\s*var\(--or\)/);
-    expect(ouverte).toMatch(/color:\s*var\(--sur-or\)/);
+  it('laisse leur forme aux onglets communs : 44 px de haut, l’ouvert à la couleur d’accent', () => {
+    // Ni hauteur, ni fond, ni bordure, ni arrondi propres aux Réglages.
+    for (const corps of [
+      regle('.reglages__onglets'),
+      regle('.extension-onglets .reglages__onglet'),
+    ]) {
+      expect(corps).not.toMatch(/(^|\s)(min-)?height:|background|border|color/);
+    }
+    // La règle commune (styles.css) : 44 px, et l'onglet ouvert d'une rangée d'onglets ARIA.
+    expect(styles).toMatch(/\.extension-onglets :is\(a, button\) \{[^}]*min-height: 2\.75rem/);
+    expect(styles).toMatch(
+      /\.extension-onglets button\[aria-selected='true'\] \{\s*color: var\(--sur-accent\);\s*background: var\(--accent\)/,
+    );
+    // Les formes d'une fiche d'extension (pilule, cadre…) valent aussi pour la rubrique ouverte.
+    expect(styles.match(/\[aria-pressed='true'\], \[aria-selected='true'\]/g)).toHaveLength(3);
   });
 
   it('ne recadre jamais les petites cartes trouvées', () => {

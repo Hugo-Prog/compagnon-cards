@@ -34,9 +34,9 @@ export function OfflineTab({ nameOf }: { nameOf: (code: string) => string }) {
     <>
       <section className="reglages__bloc" aria-labelledby="titre-hors-ligne">
         <div className="reglages__tete">
-          <h3 ref={heading} id="titre-hors-ligne" className="reglages__titre" tabIndex={-1}>
+          <h2 ref={heading} id="titre-hors-ligne" className="reglages__titre" tabIndex={-1}>
             Extensions gardées hors ligne
-          </h3>
+          </h2>
           {sets.length > 0 && (
             <span className="reglages__total">Place occupée : {formatBytes(totalBytes)}</span>
           )}
@@ -133,9 +133,9 @@ export function OfflineTab({ nameOf }: { nameOf: (code: string) => string }) {
       </section>
 
       <section className="reglages__bloc" aria-labelledby="titre-stockage">
-        <h3 id="titre-stockage" className="reglages__titre">
+        <h2 id="titre-stockage" className="reglages__titre">
           Stockage de l’appareil
-        </h3>
+        </h2>
         {storage ? (
           <>
             <p className="stockage__chiffres">

@@ -755,8 +755,8 @@ describe('Cartes représentatives sur téléphone : un accordéon', () => {
     renderRoute(CARTES, services());
     const zone = await detail();
 
-    // Niveau 3 pour les extensions (sous « Réglages », de niveau 2), 4 pour leurs groupes.
-    const titres = screen.getAllByRole('heading', { level: 3 });
+    // Niveau 2 pour les extensions (sous « Réglages », le titre de la page), 3 pour leurs groupes.
+    const titres = screen.getAllByRole('heading', { level: 2 });
     expect(titres.map((t) => t.textContent)).toEqual([
       'Terres de Test3 mots',
       'Vallée Fictive2 mots',
@@ -767,8 +767,8 @@ describe('Cartes représentatives sur téléphone : un accordéon', () => {
         .getAllByRole('heading')
         .map((t) => [t.tagName, t.textContent]),
     ).toEqual([
-      ['H4', 'Trouvés automatiquement'],
-      ['H4', 'Cartes trouvées · 8'],
+      ['H3', 'Trouvés automatiquement'],
+      ['H3', 'Cartes trouvées · 8'],
     ]);
   });
 
@@ -831,20 +831,20 @@ describe('Cartes représentatives sur ordinateur : la liste à gauche, le détai
     const zone = await detail();
 
     // Le détail rappelle l'extension (la liste est à côté), et la rangée compte six cartes.
-    expect(within(zone).getByRole('heading', { level: 3, name: 'Terres de Test' })).toBeVisible();
+    expect(within(zone).getByRole('heading', { level: 2, name: 'Terres de Test' })).toBeVisible();
     expect(within(zone).getByText('3 mots')).toBeVisible();
     expect(cartesTrouvees(zone)).toHaveLength(6);
     expect(
       within(zone).getByRole('button', { name: 'Voir les 2 autres cartes trouvées' }),
     ).toHaveTextContent('+ 2');
-    // Les en-têtes sont réunies dans la liste, hors du détail ; le seul titre de niveau 3 est
+    // Les en-têtes sont réunies dans la liste, hors du détail ; le seul titre de niveau 2 est
     // celui du détail.
     for (const tete of await tetes()) expect(zone).not.toContainElement(tete);
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: /Vallée Fictive/ }));
     const autre = await detail('Vallée Fictive');
-    expect(within(autre).getByRole('heading', { level: 3, name: 'Vallée Fictive' })).toBeVisible();
+    expect(within(autre).getByRole('heading', { level: 2, name: 'Vallée Fictive' })).toBeVisible();
     expect(details()).toHaveLength(1);
     expect(router.state.location.search).toBe('?onglet=cartes&extension=val');
 

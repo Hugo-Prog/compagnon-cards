@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useCallback, useEffect, useRef, type KeyboardEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   SETTINGS_TAB_PARAM,
   SETTINGS_TABS,
@@ -8,6 +8,7 @@ import {
   type SettingsTab,
 } from '../app/paths';
 import { useServices, useSetsStore } from '../app/services';
+import { TabHeader, tabTitleId } from '../banner/TabHeader';
 import { AmbianceTab } from '../settings/AmbianceTab';
 import { AppearanceTab } from '../settings/AppearanceTab';
 import { KeywordsTab } from '../settings/KeywordsTab';
@@ -24,9 +25,12 @@ const tabId = (tab: SettingsTab) => `onglet-reglages-${tab}`;
 const PANEL_ID = 'panneau-reglages';
 
 /**
- * Écran « Réglages », en quatre onglets : Apparence (mode, animations), Ambiance, Cartes
- * représentatives (les mots-clés de chaque extension) et Hors ligne. L'onglet ouvert est dans
- * l'adresse (`?onglet=ambiance`) : le retour arrière et les liens y mènent.
+ * Écran « Réglages », sous l'en-tête commun des onglets, en quatre rubriques : Apparence (mode,
+ * animations), Ambiance, Cartes représentatives (les mots-clés de chaque extension) et Hors
+ * ligne. Leurs onglets ont la forme de ceux des autres écrans (maquette v20, planche D) : sur
+ * téléphone, deux rangées de deux, les quatre visibles d'un coup ; sur ordinateur, une rangée.
+ * La rubrique ouverte est dans l'adresse (`?onglet=ambiance`) : le retour arrière et les liens y
+ * mènent.
  */
 export function SettingsPage() {
   const { offlineStore, setsStore } = useServices();
@@ -82,81 +86,44 @@ export function SettingsPage() {
     if (target !== active) open(target, { replace: true, focus: true });
   };
 
-  // La rangée d'onglets, quand elle est plus large que l'écran (téléphone) : elle défile de
-  // côté, et un fondu marque chaque bord où il reste des onglets.
-  const listRef = useRef<HTMLDivElement>(null);
-  const [fades, setFades] = useState({ start: false, end: false });
-  const measure = useCallback(() => {
-    const element = listRef.current;
-    if (!element) return;
-    const start = element.scrollLeft > 2;
-    const end = element.scrollLeft + element.clientWidth < element.scrollWidth - 2;
-    setFades((previous) =>
-      previous.start === start && previous.end === end ? previous : { start, end },
-    );
-  }, []);
-
-  // L'onglet ouvert est amené dans la vue : seulement la rangée, de côté, sans défilement
-  // vertical de la page.
+  // Un changement de rubrique demandé au clavier, ou par un lien : son onglet prend le focus.
   useEffect(() => {
-    const tab = tabs.current[active];
-    if (tab && typeof tab.scrollIntoView === 'function') {
-      tab.scrollIntoView({ block: 'nearest', inline: 'center' });
-    }
-    if (focusNext.current) tab?.focus();
+    if (focusNext.current) tabs.current[active]?.focus();
     focusNext.current = false;
-    measure();
-  }, [active, measure]);
-
-  useEffect(() => {
-    window.addEventListener('resize', measure);
-    return () => {
-      window.removeEventListener('resize', measure);
-    };
-  }, [measure]);
+  }, [active]);
 
   return (
-    <section className="reglages" aria-labelledby="titre-reglages">
-      <p className="reglages__retour">
-        <Link to="/">← Extensions</Link>
-      </p>
-      <h2 id="titre-reglages">Réglages</h2>
+    <section className="reglages" aria-labelledby={tabTitleId('reglages')}>
+      <TabHeader tab="reglages" surtitle="Sur cet appareil" />
 
+      {/* Les mêmes onglets que Mes cartes, Decks et une extension (`.extension-onglets`). */}
       <div
-        className={`reglages__onglets${fades.start ? ' reglages__onglets--debut' : ''}${
-          fades.end ? ' reglages__onglets--fin' : ''
-        }`}
+        className="extension-onglets reglages__onglets"
+        role="tablist"
+        aria-label="Rubriques des réglages"
+        onKeyDown={onKeyDown}
       >
-        <div
-          ref={listRef}
-          className="reglages__liste-onglets"
-          role="tablist"
-          aria-label="Onglets des réglages"
-          onKeyDown={onKeyDown}
-          onScroll={measure}
-        >
-          {SETTINGS_TABS.map((tab) => (
-            <button
-              key={tab}
-              ref={(element) => {
-                tabs.current[tab] = element;
-              }}
-              type="button"
-              role="tab"
-              id={tabId(tab)}
-              className="reglages__onglet"
-              aria-selected={tab === active}
-              // Seul le panneau de l'onglet ouvert existe dans la page.
-              aria-controls={tab === active ? PANEL_ID : undefined}
-              tabIndex={tab === active ? 0 : -1}
-              onClick={() => {
-                if (tab !== active) open(tab);
-              }}
-            >
-              {TAB_LABELS[tab]}
-            </button>
-          ))}
-        </div>
+        {SETTINGS_TABS.map((tab) => (
+          <button
+            key={tab}
+            ref={(element) => {
+              tabs.current[tab] = element;
+            }}
+            type="button"
+            role="tab"
+            id={tabId(tab)}
+            className="reglages__onglet"
+            aria-selected={tab === active}
+            // Seul le panneau de l'onglet ouvert existe dans la page.
+            aria-controls={tab === active ? PANEL_ID : undefined}
+            tabIndex={tab === active ? 0 : -1}
+            onClick={() => {
+              if (tab !== active) open(tab);
+            }}
+          >
+            {TAB_LABELS[tab]}
+          </button>
+        ))}
       </div>
 
       <div
