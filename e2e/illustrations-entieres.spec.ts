@@ -21,6 +21,14 @@ const FENETRES = [
   [2560, 1300],
 ] as const;
 
+/** Des fenêtres basses, comme un portable de 1366 × 768 où la page est agrandie à 150 %. */
+const FENETRES_BASSES = [
+  [911, 433],
+  [960, 500],
+  [1093, 512],
+  [1280, 500],
+] as const;
+
 /** Les formes relevées chez Scryfall : haute, presque carrée, courante, large. */
 const FORMES = [
   { nom: 'haute (0,84)', largeur: 626, hauteur: 745 },
@@ -163,9 +171,12 @@ async function verifierEntieres(
   page: Page,
   ecran: string,
   selecteur: string,
-  { bande = false }: { bande?: boolean } = {},
+  {
+    bande = false,
+    fenetres = FENETRES,
+  }: { bande?: boolean; fenetres?: readonly (readonly [number, number])[] } = {},
 ) {
-  for (const [width, height] of FENETRES) {
+  for (const [width, height] of fenetres) {
     await page.setViewportSize({ width, height });
     for (const vue of await vues(page, selecteur)) {
       const ou = `${ecran}, fenêtre ${String(width)} × ${String(height)}`;
@@ -280,6 +291,9 @@ test.describe('ordinateur', () => {
         partie([1, 2]),
       );
       await ouvrir(page, '/partie');
+      await verifierEntieres(page, 'Partie, fenêtre basse', '.partie__illustration img', {
+        fenetres: FENETRES_BASSES,
+      });
       await verifierEntieres(page, 'Partie', '.partie__illustration img');
       await expect(page.locator('.partie__credit').last()).toBeInViewport({ ratio: 1 });
       if (captures) await page.screenshot({ path: `${captures}/entiere-partie.png` });
