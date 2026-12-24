@@ -45,10 +45,11 @@ export interface SetCardsEntry {
   refreshing: boolean;
   errorMessage: string | null;
   /**
-   * Après un arrêt en route de ce chargement-ci : où il en était à cet instant (l'étape, les
-   * cartes reçues). Gardé dans l'entrée, et non relu dans `downloads` : un autre écran peut
+   * Après un arrêt en route : où en était le chargement qui a apporté les cartes montrées
+   * (l'étape, les cartes reçues). Gardé dans l'entrée, et non relu dans `downloads` : un autre écran peut
    * relancer le téléchargement de la même extension et s'arrêter ailleurs, sans que les cartes
-   * montrées ici aient changé. Absent sans arrêt, et dès qu'un nouvel essai part.
+   * montrées ici aient changé. Un nouvel essai arrêté avant de les avoir rattrapées ne le change
+   * pas non plus. Absent sans arrêt, et pendant un nouvel essai.
    */
   stopped?: SetCardsProgress | undefined;
 }
@@ -195,7 +196,7 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
         errorMessage: null,
       });
       /** Le dernier pas de ce chargement-ci : à son arrêt, il dit où il en était. */
-      let last: SetCardsProgress | undefined;
+      let latest: SetCardsProgress | undefined;
       try {
         const { cards, fetchedAt, source } = await loadSetCards(setCode, {
           // Des cartes sur l'appareil : montrées en attendant de les savoir à jour, ou que les
@@ -213,7 +214,7 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           },
           // Un téléchargement : où il en est, et les cartes des pages déjà reçues.
           onProgress: ({ progress, cards: received }) => {
-            last = progress;
+            latest = progress;
             get().noteDownload(setCode, progress);
             const shown = get().bySet[setCode];
             // Rien à remettre : l'appareil a ses cartes, complètes, et elles restent ; ou le
@@ -265,6 +266,12 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
         // Arrêt en route d'un premier téléchargement : les cartes des pages reçues restent
         // affichables, et l'état dit que la liste est incomplète.
         const received = shown?.cards ?? [];
+        // Où ce chargement-ci s'est arrêté : l'écran le lit dans l'entrée, pas dans `downloads`,
+        // qu'un autre écran peut faire avancer entre-temps. Mais un nouvel essai reparti de la
+        // première page et arrêté avant d'avoir rattrapé les cartes montrées n'en dit rien :
+        // elles viennent de l'essai d'avant, et c'est son arrêt qui va avec elles. Sinon l'écran
+        // annonçait « 2 cartes reçues sur 6 » devant les six cartes.
+        const last = kept.length > 0 && received === kept ? current?.stopped : latest;
         update({
           status: 'error',
           cards: received,
@@ -273,8 +280,6 @@ export function createCardsStore(loadSetCards: LoadSetCards) {
           source: null,
           refreshing: false,
           errorMessage: errorMessageFor(error),
-          // Où ce chargement-ci s'est arrêté : l'écran le lit ici, pas dans `downloads`, qu'un
-          // autre écran peut faire avancer entre-temps.
           ...(last?.state === 'stopped' ? { stopped: last } : {}),
         });
       }
