@@ -28,6 +28,10 @@ import {
 import { ImageQueueProvider } from '../backdrop/ImageQueueProvider';
 import { measureGallery, useCardZoom } from './card-zoom';
 import { GalleryImage } from './GalleryImage';
+import { FineBar } from '../loading/LoadingBar';
+import { LoadingWindow } from '../loading/LoadingWindow';
+import { StopNotice } from '../loading/StopNotice';
+import { useSetLoading } from '../loading/use-set-loading';
 
 /**
  * Onglet « Galerie » d'une extension : ses cartes, filtrables, une seule impression par version
@@ -81,8 +85,14 @@ export function GalleryPage() {
   );
   const illustrations = picking !== null;
   const setName = setInfo?.name ?? setCode.toUpperCase();
-  // Le copyright des illustrations seules affichées (les cartes entières portent le leur).
-  const allCards = entry?.status === 'ready' ? entry.cards : undefined;
+  // Le premier chargement, au fil des pages : la barre fine, la fenêtre au centre, l'arrêt.
+  const loading = useSetLoading(setCode, entry);
+  // Les cartes s'affichent dès la première page reçue, sans attendre la liste complète.
+  const showCards = entry !== undefined && (entry.status === 'ready' || loading.hasCards);
+  const barLabel = `Chargement des cartes de ${setName}`;
+  // Le copyright des illustrations seules affichées (les cartes entières portent le leur) : dès
+  // que des illustrations se montrent, même sur une liste encore partielle.
+  const allCards = showCards ? entry.cards : undefined;
   const copyright = useMemo(() => {
     if (!illustrations || !allCards) return undefined;
     const set = { code: setCode, name: setName };
@@ -104,7 +114,39 @@ export function GalleryPage() {
   return (
     // La largeur de la galerie est mesurée : le zoom ne propose que les crans qui changent
     // le nombre de cartes par rangée.
-    <div className="gallery" ref={measureGallery}>
+    <div className={`gallery${loading.window ? ' gallery--fenetre' : ''}`} ref={measureGallery}>
+      {/* La fenêtre d'abord : elle se tient au plus près des onglets, par-dessus la place
+          (vide tant qu'elle est ouverte) de la barre fine. */}
+      {loading.window && (
+        <LoadingWindow
+          title={`Chargement de ${setName}`}
+          label={barLabel}
+          view={loading.view}
+          closable={loading.closable}
+          onClose={loading.closeWindow}
+        />
+      )}
+      {loading.bar !== 'none' && (
+        <FineBar
+          bar={loading.bar}
+          view={loading.view}
+          label={barLabel}
+          masked={loading.window}
+          hasCards={loading.hasCards}
+        />
+      )}
+      {/* Le clic « en dehors » sur les cartes : un voile transparent le reçoit, pour qu'il
+          ferme la fenêtre sans ouvrir la carte touchée. Rien n'est assombri : les cartes se
+          voient derrière la fenêtre, telles quelles. */}
+      {loading.window && loading.closable && (
+        <button
+          type="button"
+          className="chargement-fenetre__voile voile-plein"
+          aria-label="Fermer la fenêtre de chargement"
+          tabIndex={-1}
+          onClick={loading.closeWindow}
+        />
+      )}
       {picking === 'chosen' && (
         <div role="status" className="notice notice--adding">
           <p>Touche la carte dont l’illustration restera dans le bandeau de l’extension.</p>
@@ -158,13 +200,19 @@ export function GalleryPage() {
         </div>
       )}
 
-      {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
+      {entry?.status === 'error' &&
+        (loading.stoppedAt === null ? (
+          <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
+        ) : (
+          <StopNotice
+            setCode={setCode}
+            stage={loading.stoppedAt}
+            message={entry.errorMessage ?? ''}
+            shown={total}
+          />
+        ))}
 
-      {entry?.status === 'error' && (
-        <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
-      )}
-
-      {entry?.status === 'ready' && (
+      {showCards && (
         <>
           {entry.source === 'stale-cache' && entry.fetchedAt && (
             <p role="status" className="notice notice--warning">
@@ -183,13 +231,38 @@ export function GalleryPage() {
               versions={{ hidden: hiddenCount, all: allVersions, onChange: setAllVersions }}
               fieldRef={searchField}
               onClose={closeSearch}
+              note={
+                // Tant que le chargement n'est pas fini, une recherche peut manquer une carte :
+                // elle le dit. Étape 1 : des cartes ne sont pas arrivées. Étape 2 : elles sont
+                // toutes là, mais certaines portent encore leur nom anglais.
+                !loading.partial
+                  ? undefined
+                  : loading.step === 1
+                    ? `Recherche parmi les ${String(total)} cartes déjà reçues.${
+                        loading.stoppedAt === null ? ' Les suivantes s’ajoutent toutes seules.' : ''
+                      }`
+                    : 'Certaines cartes sont encore en anglais : leur nom français arrive.'
+              }
             />
           )}
           <div className="gallery__barre-compte">
-            {/* Le compteur compte ce qui est affichable : sans les versions masquées. */}
-            <p className="gallery__count" aria-live="polite">
-              {shown.length} carte{shown.length > 1 ? 's' : ''} sur {total}
-            </p>
+            {/* Le compteur compte ce qui est affichable : sans les versions masquées. Pendant
+                le chargement, il n'annonce pas chaque page : la barre a déjà dit que les
+                premières cartes sont là. */}
+            {loading.partial ? (
+              <p className="gallery__count gallery__count--partiel">
+                <span className="gallery__pour-l-instant">Pour l’instant</span>
+                <span>
+                  {shown.length === total
+                    ? `${String(total)} carte${total > 1 ? 's' : ''}`
+                    : `${String(shown.length)} carte${shown.length > 1 ? 's' : ''} sur ${String(total)}`}
+                </span>
+              </p>
+            ) : (
+              <p className="gallery__count" aria-live="polite">
+                {shown.length} carte{shown.length > 1 ? 's' : ''} sur {total}
+              </p>
+            )}
             {/* Le zoom règle la taille des cartes entières, pas celle des illustrations. */}
             {!illustrations && <CardZoom />}
           </div>

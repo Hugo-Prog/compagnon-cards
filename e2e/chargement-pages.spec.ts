@@ -14,8 +14,8 @@ import {
  * Scryfall (une requête à la fois, espacées) ; un arrêt en route ne laisse aucune demi-liste
  * sur l'appareil, et « Réessayer » ne redemande que la suite.
  *
- * L'écran, lui, n'a pas encore changé : il dit « Chargement des cartes… » jusqu'à la dernière
- * page. La fenêtre et la barre viennent ensuite.
+ * L'écran montre les cartes dès la première page, avec la barre de chargement : la fenêtre, la
+ * barre fine et leurs cas limites sont vérifiés par `barre-chargement.spec.ts`.
  */
 
 const TOUTES = `${String(EXTENSION_SCELLEE.cartes)} cartes sur ${String(EXTENSION_SCELLEE.cartes)}`;
@@ -50,10 +50,13 @@ test('une extension de plusieurs pages sur un réseau lent : tout arrive, une re
   await installer(context, { cartesParPage: 15, delaiRechercheMs: 200, recherches });
 
   await page.goto(`./#/extensions/${EXTENSION_SCELLEE.code}`);
-  // Des pages sont déjà arrivées, l'écran attend encore : il ne montre pas de demi-liste.
+  // Des pages sont déjà arrivées : leurs cartes sont à l'écran, et le compteur ne prétend pas
+  // que la liste est complète (« Pour l'instant »), ni la barre que le chargement est fini.
   await expect.poll(() => recherches.length).toBeGreaterThanOrEqual(3);
-  await expect(page.getByText('Chargement des cartes…')).toBeVisible();
-  await expect(page.locator('.gallery__grid')).toHaveCount(0);
+  await expect(page.locator('.gallery__grid > li').first()).toBeVisible();
+  await expect(page.getByText('Pour l’instant')).toBeVisible();
+  await expect(page.getByText(TOUTES)).toHaveCount(0);
+  await expect(page.locator('.chargement-fin').getByRole('progressbar')).toBeVisible();
 
   await expect(page.getByText(TOUTES)).toBeVisible({ timeout: 20_000 });
   // Les mêmes requêtes qu'avant, dans le même ordre : les anglaises, puis les françaises.
@@ -122,14 +125,21 @@ test('un 429 en route : aucune demi-liste sur l’appareil, et « Réessayer » 
   await page.clock.install();
 
   await page.goto(`./#/extensions/${EXTENSION_SCELLEE.code}`);
-  await expect(page.getByRole('alert')).toContainText('demande de ralentir', { timeout: 20_000 });
+  // L'arrêt tombe pendant l'étape 2 : toutes les cartes sont à l'écran, en anglais. L'écran le
+  // dit par un avis (ce n'est plus une alerte : rien ne manque), avec la cause et « Réessayer ».
+  const avis = page.locator('.chargement-arret');
+  await expect(avis).toContainText('demande de ralentir', { timeout: 20_000 });
+  await expect(avis).toContainText('Les cartes en français n’ont pas toutes pu être chargées');
+  await expect(avis).toHaveAttribute('role', 'status');
+  expect(await cartesAffichees(page)).toHaveLength(EXTENSION_SCELLEE.cartes);
   expect(demandees(recherches)).toEqual(['en 1', 'en 2', 'en 3', 'fr 1']);
   // Rien n'est gardé d'un téléchargement arrêté en route.
   expect(await formatDuCache(page, EXTENSION_SCELLEE)).toBe('');
 
   // Pendant l'arrêt demandé par Scryfall (40 secondes), « Réessayer » n'envoie rien.
   await page.getByRole('button', { name: 'Réessayer' }).click();
-  await expect(page.getByRole('alert')).toContainText('demande de ralentir');
+  await expect(avis).toContainText('demande de ralentir');
+  expect(await cartesAffichees(page)).toHaveLength(EXTENSION_SCELLEE.cartes);
   expect(recherches).toHaveLength(4);
 
   // L'arrêt fini : seules la page refusée et les suivantes sont redemandées.

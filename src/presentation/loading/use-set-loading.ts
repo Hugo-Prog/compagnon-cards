@@ -1,0 +1,76 @@
+import type { CardFetchStage } from '../../application/ports/card-catalog';
+import { useCardsStore } from '../app/services';
+import { downloadOf, type SetCardsEntry } from '../cards/cards-store';
+import type { LoadingDisplay } from './loading-display';
+import { finishedView, runningView, stoppedView, type ProgressView } from './loading-progress';
+import { useLoadingDisplay } from './use-loading-display';
+
+/** Ce que la galerie d'une extension montre du chargement de ses cartes. */
+export interface SetLoading {
+  /**
+   * La barre fine sous les onglets : absente (« none », pas même sa place), ou son état. Une
+   * extension lue sur l'appareil n'en a jamais ; celle qu'on renouvelle derrière des cartes
+   * déjà affichées non plus.
+   */
+  bar: LoadingDisplay['bar'] | 'stopped';
+  /** Les mots et les valeurs de la barre. */
+  view: ProgressView;
+  /** La fenêtre au centre est ouverte. */
+  window: boolean;
+  /** Des cartes sont là : la fenêtre peut se fermer. */
+  closable: boolean;
+  closeWindow: () => void;
+  /** Des cartes sont à l'écran. */
+  hasCards: boolean;
+  /**
+   * Vrai tant que la liste affichée n'est pas la liste définitive de l'extension : le compteur
+   * dit « Pour l'instant », et la recherche prévient que son résultat est partiel.
+   */
+  partial: boolean;
+  /** L'étape du chargement : 1, des cartes manquent ; 2, elles passent en français. */
+  step: 1 | 2;
+  /** Le chargement s'est arrêté en route, des cartes à l'écran : pendant quelle étape. */
+  stoppedAt: CardFetchStage | null;
+}
+
+/**
+ * Le chargement des cartes d'une extension, vu par sa galerie : l'entrée du magasin, l'avancement
+ * du téléchargement et les délais d'affichage réunis.
+ */
+export function useSetLoading(setCode: string, entry: SetCardsEntry | undefined): SetLoading {
+  const progress = useCardsStore((s) => downloadOf(s, setCode));
+  const loading = !entry || entry.status === 'loading';
+  const hasCards = (entry?.cards.length ?? 0) > 0;
+  const display = useLoadingDisplay({
+    key: setCode,
+    loading,
+    downloading: loading && progress?.state === 'running',
+    hasCards,
+    finished: entry?.status === 'ready',
+  });
+  // Arrêt en route avec des cartes à montrer. Sans aucune carte (hors ligne, extension jamais
+  // ouverte), il n'y a pas de barre : le message et son bouton, comme toujours.
+  const stopped = entry?.status === 'error' && hasCards;
+  const stoppedAt = stopped ? (progress?.state === 'stopped' ? progress.stage : 'english') : null;
+  const over = display.bar === 'done' || display.bar === 'fading' || display.bar === 'gone';
+  // La fenêtre reste un instant après la fin : elle montre alors la barre pleine, elle aussi.
+  const view = stopped
+    ? stoppedView(progress)
+    : over || entry?.status === 'ready'
+      ? finishedView(progress)
+      : runningView(progress);
+  return {
+    bar: stopped ? 'stopped' : display.bar,
+    view,
+    window: display.window,
+    closable: hasCards,
+    closeWindow: display.dismiss,
+    hasCards,
+    // La liste n'est définitive qu'à la fin : pendant l'étape 2, les cartes passent encore en
+    // français, et le compte peut bouger avec elles. Arrêtée pendant l'étape 2, elle ne
+    // bougera plus sans un nouvel essai : toutes les cartes sont là, le compte est le bon.
+    partial: entry?.incomplete === true && stoppedAt !== 'french',
+    step: view.step,
+    stoppedAt,
+  };
+}

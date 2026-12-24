@@ -60,7 +60,8 @@ export function useGalleryCards(setCode: string, pinned?: (card: Card) => boolea
   const base = useSetCards(setCode);
   const allVersions = useAllVersions();
   const pools = useCollectionStore((s) => s.pools);
-  const cards = base.entry?.status === 'ready' ? base.entry.cards : NO_CARDS;
+  // Pendant un premier chargement, ou après son arrêt en route, ce sont les cartes déjà reçues.
+  const cards = base.entry?.cards ?? NO_CARDS;
 
   const hidden = useMemo(() => hiddenFromGallery(cards, pools, pinned), [cards, pools, pinned]);
   const shown = useMemo(

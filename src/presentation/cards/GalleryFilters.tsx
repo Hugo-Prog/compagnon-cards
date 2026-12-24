@@ -71,6 +71,8 @@ interface GalleryFiltersProps {
   fieldRef?: RefObject<HTMLInputElement | null> | undefined;
   /** Échap dans le champ de recherche vide : replier la recherche. */
   onClose?: (() => void) | undefined;
+  /** Une précision sous la barre : pendant le chargement, la recherche ne porte que sur les cartes reçues. */
+  note?: string | undefined;
 }
 
 /**
@@ -85,6 +87,7 @@ export function GalleryFilters({
   versions,
   fieldRef,
   onClose,
+  note,
 }: GalleryFiltersProps) {
   const searchId = useId();
   const panelId = useId();
@@ -163,6 +166,7 @@ export function GalleryFilters({
           {active > 0 && <span className="gallery-filters__compte">{active}</span>}
         </button>
       </div>
+      {note !== undefined && <p className="gallery-filters__note">{note}</p>}
       <div id={panelId} className="gallery-filters__panel" hidden={!open}>
         <ChipGroup
           legend="Couleur"
