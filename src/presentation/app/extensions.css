@@ -17,6 +17,8 @@
   gap: 0.5rem;
   align-items: stretch;
   padding-block: 0.25rem 0.5rem;
+  /* Un peu plus près du titre que le contenu des autres onglets : la liste commence plus haut. */
+  margin-top: -0.375rem;
 }
 
 .sets__onglets {
@@ -120,7 +122,7 @@
   display: flex;
   flex-direction: column-reverse;
   gap: 0;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.375rem;
   color: var(--texte-doux);
 }
 
@@ -737,6 +739,7 @@
     flex-wrap: nowrap;
     justify-content: space-between;
     padding-block: 0.5rem;
+    margin-top: -0.5rem;
   }
 
   .sets__recherche {
@@ -764,9 +767,22 @@
   }
 }
 
+/* À la souris, la case n'a pas besoin des 44 px du doigt : la liste commence plus haut. */
+@media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
+  .sets__toggle {
+    min-height: 2.125rem;
+  }
+}
+
 /* À partir de 1071 px, deux colonnes de 352 px tiennent à côté du menu ; avant, elles se
-   partagent la place. */
+   partagent la place. La rangée et la ligne du compte s'arrêtent au bord de la dernière colonne
+   (autant de colonnes entières qu'il en tient), et non au bord de l'écran. */
 @media (min-width: 67rem) {
+  .sets__barre,
+  .sets__ligne {
+    max-width: calc(round(down, 100% + 1rem, var(--largeur-tuile) + 1rem) - 1rem);
+  }
+
   .sets__liste {
     grid-template-columns: repeat(auto-fill, minmax(0, var(--largeur-tuile)));
   }

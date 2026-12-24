@@ -254,6 +254,17 @@ test('de 320 × 568 à 2560 × 1300, en tuiles et en bandeaux : rien ne déborde
         expect(await debordement(page), ou).toBe(0);
         expect(await defauts(page), ou).toEqual([]);
         if (taille === '100%') {
+          // Sur ordinateur, la recherche et la case s'arrêtent au bord de la dernière colonne.
+          if (width >= 1440) {
+            const bords = await page.evaluate(
+              (n) =>
+                ['.sets__recherche', '.sets__toggle', `.ext-ligne:nth-child(${String(n)})`].map(
+                  (s) => Math.round(document.querySelector(s)?.getBoundingClientRect().right ?? 0),
+                ),
+              colonnes,
+            );
+            expect(new Set(bords).size, `${ou} : ${bords.join(', ')}`).toBe(1);
+          }
           const rangee = await page
             .locator('.sets__liste')
             .evaluate((l) => getComputedStyle(l).gridTemplateColumns.split(' ').length);
@@ -409,6 +420,30 @@ for (const { width, height } of [
     expect(await places()).toEqual(avant);
   });
 }
+
+test('sous l’en-tête court, la rangée et la liste commencent où la maquette les met', async ({
+  browser,
+}) => {
+  for (const { ecran, rangee, liste } of [
+    { ecran: { viewport: { width: 390, height: 844 }, hasTouch: true }, rangee: 142, liste: 268 },
+    { ecran: ORDINATEUR, rangee: 198, liste: 288 },
+  ]) {
+    const context = await browser.newContext(ecran);
+    await simulerScryfall(context);
+    const page = await context.newPage();
+    await page.goto('./');
+    await ecranPose(page);
+    const ou = `${String(ecran.viewport.width)} px`;
+    const haut = await boite(page.getByRole('button', { name: 'Toutes' }));
+    expect(Math.abs(haut.y - rangee), `rangée, ${ou}`).toBeLessThanOrEqual(1);
+    const bloc = await boite(page.locator('.ext-bloc').first());
+    expect(Math.abs(bloc.y - liste), `liste, ${ou}`).toBeLessThanOrEqual(2);
+    // La case garde 44 px sous le doigt.
+    const { height } = await boite(page.locator('.sets__toggle'));
+    expect(height, ou).toBeGreaterThanOrEqual(ecran.hasTouch ? 44 : 34);
+    await context.close();
+  }
+});
 
 test('la liste : blocs d’attente à la taille des vrais, erreur, puis nouvel essai', async ({
   page,
