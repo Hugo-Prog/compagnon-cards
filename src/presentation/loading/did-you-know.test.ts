@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { DID_YOU_KNOW, MAX_TIP_LENGTH, tipAt, tipOrder } from './did-you-know';
+
+describe('« Le savais-tu ? » : les phrases', () => {
+  it('en propose une trentaine', () => {
+    expect(DID_YOU_KNOW.length).toBeGreaterThanOrEqual(30);
+    expect(DID_YOU_KNOW.length).toBeLessThanOrEqual(45);
+  });
+
+  it('chacune est courte, et finit par un point', () => {
+    for (const tip of DID_YOU_KNOW) {
+      expect(tip.length, tip).toBeGreaterThanOrEqual(30);
+      expect(tip.length, tip).toBeLessThanOrEqual(MAX_TIP_LENGTH);
+      expect(tip, tip).toMatch(/\.$/);
+      expect(tip.trim(), tip).toBe(tip);
+    }
+  });
+
+  it('aucune n’est en double, même à la casse et à la ponctuation près', () => {
+    const cle = (tip: string) =>
+      tip
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
+    expect(new Set(DID_YOU_KNOW.map(cle)).size).toBe(DID_YOU_KNOW.length);
+  });
+
+  it('aucune ne commence comme une autre (deux phrases sur le même sujet se distinguent)', () => {
+    const debuts = DID_YOU_KNOW.map((tip) => tip.slice(0, 24));
+    expect(new Set(debuts).size).toBe(DID_YOU_KNOW.length);
+  });
+
+  it('écrit en typographie française : apostrophes courbes, pas de nom de l’appli ni du jeu', () => {
+    for (const tip of DID_YOU_KNOW) {
+      expect(tip, tip).not.toContain("'");
+      expect(tip, tip).not.toMatch(/magic|gathering|wizards|scryfall/i);
+      // Aucun prix : l'appli est un pur compagnon de jeu.
+      expect(tip, tip).not.toMatch(/€|\$|euro|prix|cote/i);
+    }
+  });
+});
+
+describe('« Le savais-tu ? » : l’ordre', () => {
+  it('la même graine donne le même ordre, une autre graine un autre', () => {
+    expect(tipOrder('hob:0')).toEqual(tipOrder('hob:0'));
+    expect(tipOrder('hob:0')).not.toEqual(tipOrder('hob:1'));
+  });
+
+  it('garde toutes les phrases, une fois chacune', () => {
+    const ordre = tipOrder('graine');
+    expect(ordre).toHaveLength(DID_YOU_KNOW.length);
+    expect([...ordre].sort()).toEqual([...DID_YOU_KNOW].sort());
+  });
+
+  it('ne montre jamais deux fois la même à la suite, même en reprenant au début', () => {
+    for (const graine of ['a', 'b', 'c', 'hob:0', 'spm:3']) {
+      const ordre = tipOrder(graine);
+      for (let i = 0; i < ordre.length * 2 + 3; i++) {
+        expect(tipAt(ordre, i + 1)).not.toBe(tipAt(ordre, i));
+      }
+    }
+  });
+
+  it('reprend au début après la dernière, et ne renvoie rien d’une liste vide', () => {
+    const ordre = ['un', 'deux', 'trois'];
+    expect(tipAt(ordre, 0)).toBe('un');
+    expect(tipAt(ordre, 3)).toBe('un');
+    expect(tipAt(ordre, 5)).toBe('trois');
+    expect(tipAt(ordre, -1)).toBe('trois');
+    expect(tipAt([], 2)).toBe('');
+  });
+});
