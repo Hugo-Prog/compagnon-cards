@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ORDINATEUR } from './outils.ts';
 import {
   allerJusquA,
@@ -268,6 +268,18 @@ for (const [nom, format] of Object.entries({
   });
 }
 
+/**
+ * Le texte se lit à 4,5 pour 1 au moins, une fois l'écran posé. Le contraste se mesure sur une
+ * capture : prise pendant que l'écran arrive en fondu (220 ms), elle donnait de temps en temps
+ * 4,18 ou 4,47 pour un badge qui fait 5,1 à 5,8 une fois posé. On mesure donc jusqu'à ce que la
+ * valeur y soit, au lieu d'une seule fois juste après l'ouverture de l'écran.
+ */
+async function attendreLeContraste(page: Page, texte: Locator, quoi: string) {
+  await expect
+    .poll(() => contrasteDuTexte(page, texte), { message: quoi, timeout: 5000 })
+    .toBeGreaterThanOrEqual(4.5);
+}
+
 /*
  * « Simulation approximative » : la mention se lit partout où un booster est simulé, dans les
  * deux thèmes. En thème clair, l'or de la charte sur son propre voile ne fait que 2,5 pour 1 :
@@ -285,9 +297,7 @@ for (const theme of ['sombre', 'clair'] as const) {
       await expect(badge, ou).toHaveCount(1);
       await badge.scrollIntoViewIfNeeded();
       await expect(badge, ou).toBeVisible();
-      expect(await contrasteDuTexte(page, badge), `${ou} : contraste du badge`).toBeGreaterThan(
-        4.5,
-      );
+      await attendreLeContraste(page, badge, `${ou} : contraste du badge`);
     };
     // La tuile « Scellé simulé » de « Mes cartes » : son fond est déjà teinté de l'accent.
     await page.goto(`./#/extensions/${EXTENSION_SCELLEE.code}/mes-cartes`);
@@ -323,7 +333,7 @@ for (const [nom, apparence] of [
     const badge = page.locator('.nouveau-lot__tuile--scelle .badge-simulation');
     await expect(badge).toHaveText('Simulation approximative');
     await badge.scrollIntoViewIfNeeded();
-    expect(await contrasteDuTexte(page, badge)).toBeGreaterThanOrEqual(4.5);
+    await attendreLeContraste(page, badge, 'contraste du badge de la tuile');
     // La couleur du texte, comparée à celle des autres badges (`--or-texte`).
     const couleurs = await badge.evaluate((element) => {
       const temoin = document.createElement('span');
