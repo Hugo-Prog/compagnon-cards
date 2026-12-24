@@ -320,12 +320,17 @@ describe('« Garder hors ligne » pendant que la liste des cartes se télécharg
     expect(screen.getByText('Préparation du téléchargement…')).toBeVisible();
     expect(screen.queryByText(/Les images se téléchargeront/)).toBeNull();
 
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+
     noter(EN_COURS);
     await attendre(400);
     expect(screen.getByRole('progressbar', { name: /Chargement des cartes de/ })).toHaveAttribute(
       'aria-valuenow',
       '21',
     );
+    // Une seule barre : celle des cartes a pris la place de la préparation des images.
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+    expect(screen.queryByText('Préparation du téléchargement…')).toBeNull();
     expect(
       screen.getByText('Les images se téléchargeront dès que la liste des cartes sera complète.'),
     ).toBeVisible();

@@ -26,21 +26,26 @@ export function KeepOffline({ setCode, cards }: { setCode: string; cards: readon
       download.total === 0
         ? 'Préparation du téléchargement…'
         : `Téléchargement : ${String(download.done)} sur ${String(download.total)} images`;
+    const images = (
+      <label className="offline__progress">
+        {label}
+        <progress value={download.done} max={download.total || 1} aria-valuetext={label} />
+      </label>
+    );
     return (
       <div className="offline">
-        {/* La liste des cartes d'abord, si elle n'est plus à jour sur l'appareil : la même barre
-            qu'ailleurs dit où en est ce téléchargement-là. Les images viennent ensuite. */}
-        {download.total === 0 && (
-          <SetLoadingBlock setCode={setCode} setName={setName} active tip={false}>
+        {/* Une seule barre à la fois. La liste des cartes d'abord, si elle n'est plus à jour sur
+            l'appareil : la même barre qu'ailleurs dit où en est ce téléchargement-là, à la
+            place de « Préparation du téléchargement… ». Les images viennent ensuite. */}
+        {download.total === 0 ? (
+          <SetLoadingBlock setCode={setCode} setName={setName} active tip={false} idle={images}>
             <p className="chargement-bloc__note">
               Les images se téléchargeront dès que la liste des cartes sera complète.
             </p>
           </SetLoadingBlock>
+        ) : (
+          images
         )}
-        <label className="offline__progress">
-          {label}
-          <progress value={download.done} max={download.total || 1} aria-valuetext={label} />
-        </label>
         <button
           type="button"
           className="button-secondary"
