@@ -310,6 +310,50 @@ test.describe('ordinateur', () => {
   }
 });
 
+test.describe('ordinateur, « Mon image »', () => {
+  test.use(ORDINATEUR);
+
+  test('La vignette de « Mon image » reste remplie : ce n’est pas une illustration de carte', async ({
+    page,
+    context,
+  }) => {
+    await simuler(context, [FORMES[2]]);
+    await page.goto('./');
+    await expect(page.getByRole('link', { name: new RegExp(GRANDE_EXTENSION.nom) })).toBeVisible();
+    await ouvrir(page, `/extensions/${GRANDE_EXTENSION.code}`);
+    await page.getByRole('button', { name: 'Bandeau de l’extension' }).click();
+    const menu = page.getByRole('dialog', { name: /^Bandeau de/ });
+    await menu.getByRole('button', { name: 'Mon image', exact: true }).click();
+    // Une image haute, faite d'un morceau de la page : aucun fichier dans le dépôt.
+    const haute = await page.screenshot({ clip: { x: 0, y: 0, width: 200, height: 300 } });
+    await menu
+      .getByLabel('Image à importer')
+      .setInputFiles({ name: 'haute.png', mimeType: 'image/png', buffer: haute });
+    const cadrer = page.getByRole('dialog', { name: 'Cadrer mon image' });
+    await cadrer.getByRole('radio', { name: 'Remplir' }).click();
+    await cadrer.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(cadrer).toBeHidden();
+    await page.getByRole('button', { name: 'Bandeau de l’extension' }).click();
+    await expect(menu.locator('.bandeau-menu__resume')).toContainText('Remplir');
+    const vignette = await menu.locator('.bandeau-menu__vignette img').evaluate((image) => {
+      const cadre = image.parentElement?.getBoundingClientRect();
+      const boite = image.getBoundingClientRect();
+      if (!cadre) throw new Error('cadre absent');
+      return {
+        remplissage: getComputedStyle(image).objectFit,
+        largeur: boite.width / cadre.width,
+        hauteur: boite.height / cadre.height,
+        forme: cadre.width / cadre.height,
+      };
+    });
+    expect(vignette.remplissage).toBe('cover');
+    expect(vignette.largeur).toBeCloseTo(1, 2);
+    // Plus haute que son cadre, qui la coupe : elle le remplit, comme avant.
+    expect(vignette.hauteur).toBeGreaterThan(0.99);
+    expect(vignette.forme).toBeCloseTo(4 / 3, 2);
+  });
+});
+
 test.describe('ordinateur, bilan du scellé', () => {
   test.use(ORDINATEUR);
 
