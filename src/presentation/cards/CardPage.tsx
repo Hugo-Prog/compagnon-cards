@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
 import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
-import { quarterTurn } from '../../domain/cards/card-orientation';
+import { canRotate, readingTurn } from '../../domain/cards/card-orientation';
 import { findByCollectorNumber, parseCollectorInput } from '../../domain/collection/pool';
 import { cardCopyright, isUniversesBeyondSet } from '../../domain/game/card-backdrop';
 import { ART_CARD_TYPE, RARITY_LABELS } from '../labels';
@@ -165,7 +165,11 @@ function CardDetails({ card }: { card: Card }) {
   // « Retourner la carte » l'éteint : l'autre face d'une carte tournée arrive droite d'un coup,
   // au lieu d'arriver couchée et de se redresser sous les yeux.
   const [turningInView, setTurningInView] = useState(false);
-  const turn = image ? quarterTurn(card, flippable ? faceIndex % faces.length : 0) : undefined;
+  // Le quart de tour suit le sens de lecture de la face quand il est connu (règle du domaine) ;
+  // sinon (carte d'art, carte « flip »), vers la droite.
+  const shownFace = flippable ? faceIndex % faces.length : 0;
+  const turn =
+    image && canRotate(card, shownFace) ? (readingTurn(card, shownFace) ?? 'horaire') : undefined;
   const rotated = turn !== undefined && turned;
 
   return (

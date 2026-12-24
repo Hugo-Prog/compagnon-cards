@@ -3,19 +3,30 @@ import { isArtCard } from './card-faces';
 
 /*
  * Le sens des cartes. Décision de Hugo (22 décembre 2026) : toutes les cartes restent
- * affichées en portrait, et la fiche d'une carte propose de tourner celles qui se lisent
- * couchées. Scryfall sert en effet toutes ses images en portrait, y compris celles des cartes
+ * affichées en portrait, et la fiche d'une carte propose de tourner celles qui ne se lisent pas
+ * droites. Scryfall sert en effet toutes ses images en portrait, y compris celles des cartes
  * imprimées en paysage : leur dessin et leur texte y sont sur le côté.
+ *
+ * La règle répond à deux questions distinctes :
+ * - la carte peut-elle se tourner (`canRotate`) : la fiche lui donne alors ses boutons « Tourner
+ *   à gauche », « Tourner à droite » et « Rétablir » (quatre positions, par quarts de tour) ;
+ * - dans quel sens sa face se lit-elle (`readingTurn`) : le quart de tour qui la met à
+ *   l'endroit, quand il est connu. Il ne l'est pas pour toutes les cartes qui se tournent.
  *
  * Rien, dans les données de Scryfall, ne donne le sens d'une carte : la règle s'appuie sur sa
  * disposition (`layout`), vérifiée sur les cartes réelles le 23 décembre 2026 (fichier groupé
- * « default cards » du 22 décembre, hors dépôt), et sur une image réelle de chaque sorte pour
+ * « default cards » du 22 décembre, hors dépôt), et sur des images réelles de chaque sorte pour
  * le sens du quart de tour :
- * - `art_series` (2 841 cartes) : beaucoup d'illustrations en paysage imprimées couchées,
- *   haut à gauche. Scryfall ne dit pas lesquelles : toutes les cartes d'art peuvent se tourner,
- *   y compris celles dont l'illustration est en portrait, déjà droite (environ un tiers, à
- *   l'œil, sur 60 rectos tirés au hasard) : le bouton les couche. Faire mieux demanderait une
- *   liste tenue à la main ; à valider par Hugo (`docs/versions/v0.5.0.md`, « Points ouverts ») ;
+ * - `art_series` (2 841 cartes) : elles peuvent se tourner, mais leur sens n'est pas connu.
+ *   Beaucoup d'illustrations sont en paysage, imprimées couchées, et leur sens change d'une
+ *   extension à l'autre (images regardées le 24 décembre 2026) : tournées vers la droite, celles
+ *   de The Hobbit (`ahob`), Spider-Man (`aspm`), Avatar (`atla`), Tarkir (`atdm`), Final Fantasy
+ *   (`afin`) et Lorwyn (`aecl`) sont à l'endroit, haut à gauche de l'image ; celles de Star Trek
+ *   (`atrk` 3, 11, 25 et 40) et des Tortues Ninja (`atmt` 8) sont alors la tête en bas, leur haut
+ *   est à droite de l'image. Et environ un tiers des cartes d'art ont une illustration en
+ *   portrait, déjà droite (à l'œil, sur 60 rectos tirés au hasard). Scryfall ne dit ni lesquelles
+ *   sont couchées, ni de quel côté : une table par extension serait à tenir à la main, elle
+ *   n'est pas faite ;
  * - `split` (351 cartes : cartes partagées, à fusion, pièces de Duskmourn) : les moitiés de
  *   240 d'entre elles se lisent haut à gauche. Avec le mot-clé « Aftermath » (97 cartes), la
  *   moitié du haut est droite et celle du bas couchée dans l'autre sens, haut à droite : c'est
@@ -28,14 +39,22 @@ import { isArtCard } from './card-faces';
  *   par aucune carte à cette date. Les 53 batailles réelles ont la disposition `transform` :
  *   elles se reconnaissent au type « Battle » de leur face avant, seule face couchée (haut à
  *   gauche) ; leur verso est en portrait. Trois cartes d'essai ont ce type (une `transform`,
- *   deux `normal`) et sont dessinées en portrait.
+ *   deux `normal`) et sont dessinées en portrait ;
+ * - `flip` (45 cartes, 26 noms, toutes regardées le 24 décembre 2026) : une seule image en
+ *   portrait, dont la moitié du haut se lit droite et celle du bas après un demi-tour. Ce sont
+ *   les 38 impressions des 20 cartes à retournement de Kamigawa (`chk`, `bok`, `sok` et leurs
+ *   rééditions), les 6 jetons de rôle à deux moitiés des Friches d'Eldraine (`twoe`, `twoc`,
+ *   `plst`) et une carte d'Unhinged (`unh`). Elles peuvent se tourner, sans sens de lecture
+ *   d'un quart de tour : à l'arrivée, leur première moitié se lit déjà.
  * Les autres dispositions sont en portrait (`scheme`, `vanguard`, `saga`, `class`, `case`,
- * `leveler`, `adventure`, `prepare`, `mutate`…). Une carte `flip` se lit après un demi-tour,
- * pas un quart : elle n'est pas concernée.
+ * `leveler`, `adventure`, `prepare`, `mutate`…).
  *
- * Rejouée le 23 décembre 2026 sur les 120 314 impressions du fichier groupé, hors cartes
- * d'art : aucun écart avec le sens constaté famille par famille (18 avant que les cartes
- * d'essai et les cartes à plus de deux moitiés soient laissées en portrait).
+ * Rejouée le 24 décembre 2026 sur les 120 314 impressions du fichier groupé : 3 644 peuvent se
+ * tourner (2 841 cartes d'art, 240 cartes partagées et pièces vers la droite, 71 cartes à
+ * « Aftermath » vers la gauche, 394 plans et phénomènes, 53 batailles, 45 cartes `flip`), dont
+ * 758 ont un sens de lecture connu (687 vers la droite, 71 vers la gauche). Hors cartes d'art,
+ * aucun écart avec le sens constaté famille par famille (18 avant que les cartes d'essai et
+ * les cartes à plus de deux moitiés soient laissées en portrait, le 23 décembre).
  */
 
 /** Le quart de tour qui met une carte couchée à l'endroit : vers la droite ou vers la gauche. */
@@ -92,14 +111,15 @@ function isBattle(card: Pick<Card, 'layout' | 'typeLine' | 'faces'>): boolean {
 }
 
 /**
- * Le quart de tour à proposer pour la face montrée d'une carte (la face avant par défaut), ou
- * `undefined` si elle se lit en portrait. Toutes les cartes d'art en ont un, faute de savoir
- * lesquelles sont en paysage ; le verso d'une bataille, en portrait, n'en a pas, ni une carte à
- * « Aftermath » d'Arena, ni une carte partagée ou une bataille d'essai, ni une carte
- * « partagée » à trois ou cinq moitiés.
+ * Le sens de lecture connu de la face montrée d'une carte (la face avant par défaut) : le quart
+ * de tour qui la met à l'endroit, ou `undefined` si elle se lit en portrait ou si son sens n'est
+ * pas connu. Une carte d'art n'en a pas (son sens change d'une extension à l'autre, et un tiers
+ * sont en portrait), ni une carte `flip` (un demi-tour, pas un quart) ; le verso d'une bataille,
+ * en portrait, n'en a pas non plus, ni une carte à « Aftermath » d'Arena, ni une carte partagée
+ * ou une bataille d'essai, ni une carte « partagée » à trois ou cinq moitiés.
  */
-export function quarterTurn(card: OrientedCard, faceIndex = 0): QuarterTurn | undefined {
-  if (isArtCard(card)) return 'horaire';
+export function readingTurn(card: OrientedCard, faceIndex = 0): QuarterTurn | undefined {
+  if (isArtCard(card)) return undefined;
   if (card.layout === 'planar') return 'horaire';
   if (PLAYTEST_SETS.has(card.set.toLowerCase())) return undefined;
   if (card.layout === 'split') {
@@ -110,7 +130,12 @@ export function quarterTurn(card: OrientedCard, faceIndex = 0): QuarterTurn | un
   return undefined;
 }
 
-/** Vrai si la carte peut se tourner dans sa fiche (au moins sa face avant se lit couchée). */
-export function canRotate(card: OrientedCard): boolean {
-  return quarterTurn(card) !== undefined;
+/**
+ * Vrai si la face montrée d'une carte (la face avant par défaut) peut se tourner dans sa fiche :
+ * une carte d'art (seule sa face avant se montre), une carte `flip`, dont la seconde moitié se
+ * lit après un demi-tour, et toute face dont le sens de lecture est connu.
+ */
+export function canRotate(card: OrientedCard, faceIndex = 0): boolean {
+  if (isArtCard(card) || card.layout === 'flip') return true;
+  return readingTurn(card, faceIndex) !== undefined;
 }
