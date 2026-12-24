@@ -18,7 +18,7 @@ La 0.4.0-beta.2 (22 décembre 2026) est un correctif de la beta.1 : l'appli lit 
 
 Déjà là depuis la v0.3.0 : saisie de ses cartes réelles par lot (numéro, nom ou galerie), sans aucun prix, lots multi-extensions et cartes bonus ; trois decks de 40 cartes proposés et expliqués à partir de ses cartes, échange avec la réserve, decks gardés et consultables hors ligne ; guides (construire son deck, tour de jeu, comment jouer chaque deck). Depuis la v0.2.0 : liste des extensions, galerie filtrable, fiche de chaque carte en français, « Garder hors ligne » et Réglages.
 
-Pour finir la v0.4 : compteur de points de vie (avec pile ou face et dé), ambiances d'extension (Marvel's Spider-Man et Star Trek, en sombre et en clair) et scan de plusieurs cartes d'un coup. Ensuite, la v0.5 : ouverture de Play Boosters simulée et scellé. Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
+Pour finir la v0.4 : compteur de points de vie (avec pile ou face et dé), ambiances d'extension (Marvel's Spider-Man et Star Trek, en sombre et en clair) et scan de plusieurs cartes d'un coup. Ensuite, la v0.5 : ouverture de Play Boosters simulée et scellé, et un écran Extensions illustré, en tuiles ou en bandeaux, avec ses extensions favorites. Le périmètre de chaque version est dans `docs/versions/`, le cahier des charges dans `docs/`.
 
 Compagnon Cards est un contenu de fan non officiel, autorisé dans le cadre de la Politique des contenus de fans. Ni approuvé, ni promu par Wizards. Certaines parties des matériaux utilisés sont la propriété de Wizards of the Coast. ©Wizards of the Coast LLC.
 
