@@ -628,6 +628,40 @@ describe('ScryfallCardCatalog, au fil des pages', () => {
       expect(demandes).toEqual(['en 1', 'en 2']);
     });
 
+    describe('le total annoncé change d’une page à l’autre', () => {
+      /** Un catalogue dont les deux pages anglaises annoncent chacune leur total. */
+      const deuxPages = (premier: number, second: number | undefined) => {
+        const getJson = vi
+          .fn<(url: string) => Promise<unknown>>()
+          .mockResolvedValueOnce({
+            object: 'list',
+            total_cards: premier,
+            has_more: true,
+            next_page: 'https://api.scryfall.com/cards/search?page=2',
+            data: [en('1'), en('2')],
+          })
+          .mockResolvedValueOnce({
+            object: 'list',
+            ...(second === undefined ? {} : { total_cards: second }),
+            has_more: false,
+            data: [en('3')],
+          })
+          .mockRejectedValue(new ScryfallError('http', 'Aucune carte', 404));
+        return new ScryfallCardCatalog({ getJson } as unknown as ScryfallClient);
+      };
+
+      it('il baisse (une carte retirée entre-temps) : le dernier fait foi, la liste est complète', async () => {
+        await expect(deuxPages(4, 3).fetchSetCards('tst')).resolves.toHaveLength(3);
+      });
+
+      it('la dernière page ne le redonne pas : celui d’avant sert encore, une fiche manquante se voit', async () => {
+        await expect(deuxPages(4, undefined).fetchSetCards('tst')).rejects.toMatchObject({
+          kind: 'invalid-response',
+          message: expect.stringContaining('3 fiches reçues sur 4') as unknown,
+        });
+      });
+    });
+
     it('chaque extension garde sa propre reprise, et une autre liste de bonus repart du début', async () => {
       const autre: FakeSetPrints = { english: [en('1', { set: 'aut' }), en('2', { set: 'aut' })] };
       const { catalog, demandes } = catalogue({ tst, aut: autre }, 1, [
