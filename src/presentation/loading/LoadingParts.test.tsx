@@ -321,6 +321,51 @@ describe('LoadingWindow', () => {
     expect(screen.getByRole('button', { name: 'Dehors' })).toHaveFocus();
   });
 
+  describe('le focus n’est jamais caché derrière elle', () => {
+    /** La fenêtre au milieu de l'écran ; « Dehors » dessous, ou à côté. */
+    const placer = (dehors: { top: number; bottom: number }) => {
+      const cadre = (top: number, bottom: number) =>
+        ({ left: 100, right: 300, top, bottom }) as DOMRect;
+      vi.spyOn(screen.getByRole('dialog'), 'getBoundingClientRect').mockReturnValue(
+        cadre(200, 500),
+      );
+      vi.spyOn(
+        screen.getByRole('button', { name: 'Dehors' }),
+        'getBoundingClientRect',
+      ).mockReturnValue(cadre(dehors.top, dehors.bottom));
+    };
+
+    it('le focus arrive sur un élément qu’elle couvre : elle se ferme', () => {
+      const { onClose } = fenetre(true);
+      placer({ top: 450, bottom: 520 });
+      screen.getByRole('button', { name: 'Dehors' }).focus();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('le focus arrive à côté d’elle : elle reste', () => {
+      const { onClose } = fenetre(true);
+      placer({ top: 520, bottom: 560 });
+      screen.getByRole('button', { name: 'Dehors' }).focus();
+      expect(screen.getByRole('button', { name: 'Dehors' })).toHaveFocus();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('le focus se promène dans la fenêtre : elle reste', () => {
+      const { onClose } = fenetre(true);
+      placer({ top: 450, bottom: 520 });
+      screen.getByRole('button', { name: 'Phrase suivante' }).focus();
+      screen.getByRole('button', { name: 'Fermer' }).focus();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('écran vide : rien dessous, elle ne se ferme pas', () => {
+      const { onClose } = fenetre(false);
+      placer({ top: 450, bottom: 520 });
+      screen.getByRole('button', { name: 'Dehors' }).focus();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+  });
+
   it('ne vole pas le focus de quelqu’un qui est ailleurs', () => {
     const Scene = () => {
       const [ouverte, setOuverte] = useState(false);

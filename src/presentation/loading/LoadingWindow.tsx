@@ -3,6 +3,10 @@ import { DidYouKnow } from './DidYouKnow';
 import { PageCards, ProgressLine, ProgressTrack } from './LoadingBar';
 import type { ProgressView } from './loading-progress';
 
+/** Deux cadres se recouvrent-ils, même en partie ? */
+const overlap = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
 /** Le focus est-il perdu (nulle part), ou dans la fenêtre ? */
 const focusIsNowhere = () =>
   document.activeElement === null || document.activeElement === document.body;
@@ -23,7 +27,9 @@ const focusIsNowhere = () =>
  *
  * Focus : la fenêtre ne le prend que s'il n'est nulle part (elle s'ouvre toute seule, elle
  * n'interrompt pas quelqu'un qui tabule ailleurs). À la fermeture, s'il était dedans, il
- * retourne d'où il venait, sinon à l'onglet de la galerie, sans faire défiler la page.
+ * retourne d'où il venait, sinon à l'onglet de la galerie, sans faire défiler la page. Et le
+ * focus n'est jamais caché derrière elle : s'il arrive, au clavier, sur une carte ou un bouton
+ * qu'elle couvre, elle se ferme (la barre fine prend le relais).
  *
  * À l'ouverture, si elle ne tient pas dans l'écran là où elle est (petit téléphone, texte
  * agrandi, téléphone couché), la page défile juste assez pour la montrer entière.
@@ -85,7 +91,7 @@ export function LoadingWindow({
     }
   }, [closable]);
 
-  // Échap et clic en dehors : seulement quand la fenêtre peut se fermer.
+  // Échap, clic en dehors, focus caché derrière : seulement quand la fenêtre peut se fermer.
   useEffect(() => {
     if (!closable) return;
     const onKey = (event: KeyboardEvent) => {
@@ -101,11 +107,21 @@ export function LoadingWindow({
       // retenu. Sur les cartes, c'est le voile transparent de la galerie qui le reçoit.
       onClose();
     };
+    // Le focus arrive, au clavier, sur un élément que la fenêtre couvre (une carte, un bouton
+    // de la taille des cartes) : il serait à l'écran sans se voir. La fenêtre s'efface.
+    const onFocusIn = (event: FocusEvent) => {
+      const node = panel.current;
+      const target = event.target;
+      if (!node || !(target instanceof Element) || node.contains(target)) return;
+      if (overlap(target.getBoundingClientRect(), node.getBoundingClientRect())) onClose();
+    };
     document.addEventListener('keydown', onKey);
     document.addEventListener('click', onClick, true);
+    document.addEventListener('focusin', onFocusIn);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('click', onClick, true);
+      document.removeEventListener('focusin', onFocusIn);
     };
   }, [closable, onClose]);
 

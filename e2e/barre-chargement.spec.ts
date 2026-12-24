@@ -186,6 +186,39 @@ test.describe('sur ordinateur', () => {
     await expect(boite).toHaveCount(0);
   });
 
+  test('au clavier, le focus ne se cache pas derrière la fenêtre : elle se ferme quand il arrive sur une carte couverte', async ({
+    page,
+    context,
+  }) => {
+    await installer(context, { cartesParPage: 15, delaiRechercheMs: 1500 });
+    await page.goto(GALERIE);
+    const boite = fenetre(page);
+    await expect(boite).toBeVisible();
+    await expect(tuiles(page)).toHaveCount(15);
+    /** L'élément qui a le focus est-il hors du panneau de la fenêtre (ou dedans, à lui) ? */
+    const focusVisible = () =>
+      page.evaluate(() => {
+        const actif = document.activeElement;
+        const panneau = document.querySelector('.chargement-fenetre__panneau');
+        if (!actif || actif === document.body || !panneau || panneau.contains(actif)) return true;
+        const a = actif.getBoundingClientRect();
+        const p = panneau.getBoundingClientRect();
+        return !(a.left < p.right && a.right > p.left && a.top < p.bottom && a.bottom > p.top);
+      });
+    // On tabule depuis la fenêtre jusque dans les cartes : à chaque pas, le focus se voit.
+    for (let pas = 0; pas < 40; pas += 1) {
+      await page.keyboard.press('Tab');
+      expect(await focusVisible(), `focus caché au pas ${String(pas + 1)}`).toBe(true);
+      if (await page.evaluate(() => document.activeElement?.closest('.gallery__grid') !== null)) {
+        break;
+      }
+    }
+    await expect(page.locator('.gallery__grid a:focus')).toHaveCount(1);
+    // La fenêtre couvrait les premières cartes : elle s'est fermée, la barre fine a pris le relais.
+    await expect(boite).toHaveCount(0);
+    await expect(barreFine(page)).toBeVisible();
+  });
+
   test('Échap ferme la fenêtre dès que des cartes sont là, pas avant', async ({
     page,
     context,
