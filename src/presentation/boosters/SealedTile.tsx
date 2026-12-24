@@ -1,10 +1,17 @@
 import { useServices } from '../app/services';
-import { useStartSealed } from './use-start-sealed';
+import { useSetName } from '../app/use-set-name';
+import { SetLoadingBlock, SetStoppedBar } from '../loading/SetLoadingBlock';
+import { SEALED_LOAD_ERROR, useStartSealed } from './use-start-sealed';
 
 /*
  * La tuile « Scellé simulé » de « Mes cartes » d'une extension : 6 Play Boosters ouverts par
  * l'appli, rangés aussitôt dans un lot simulé, puis l'écran d'ouverture. Sans profil de booster
  * pour l'extension, la tuile reste visible mais désactivée, avec la raison.
+ *
+ * L'attente se passe sur la tuile (maquette v21, planche E) : si les cartes de l'extension ne
+ * sont pas sur l'appareil, la barre de leur téléchargement s'y montre, avec « Le savais-tu ? »
+ * après 3 s. S'il s'arrête en route, la barre se fige sous le message, et « Réessayer » ne
+ * redemande que la suite ; aucun lot vide n'est créé.
  */
 
 export function SealedTile({ setCode }: { setCode: string }) {
@@ -12,6 +19,7 @@ export function SealedTile({ setCode }: { setCode: string }) {
   const { start: startSealed, busy, error } = useStartSealed(setCode);
   const available = sealed.hasProfile(setCode);
   const source = sealed.sourceOf(setCode);
+  const setName = useSetName(setCode) ?? setCode.toUpperCase();
 
   const start = async () => {
     if (!available) return;
@@ -53,6 +61,7 @@ export function SealedTile({ setCode }: { setCode: string }) {
             : '6 Play Boosters ouverts par l’appli, pour s’entraîner'}
         </small>
       </button>
+      <SetLoadingBlock setCode={setCode} setName={setName} active={busy} />
       {available && (
         <p className="nouveau-lot__simulation">
           <span className="badge-simulation">Simulation approximative</span>
@@ -69,10 +78,22 @@ export function SealedTile({ setCode }: { setCode: string }) {
           La composition des boosters de cette extension n’est pas encore décrite.
         </p>
       )}
+      {error === SEALED_LOAD_ERROR && <SetStoppedBar setCode={setCode} setName={setName} />}
       {error && (
         <p role="alert" className="notice notice--error">
           {error}
         </p>
+      )}
+      {error === SEALED_LOAD_ERROR && (
+        <button
+          type="button"
+          className="nouveau-lot__reessayer"
+          onClick={() => {
+            void start();
+          }}
+        >
+          Réessayer
+        </button>
       )}
     </div>
   );

@@ -25,6 +25,8 @@ import type { Pool } from '../../domain/collection/pool';
 import { formatCardCount } from '../format';
 import { POOL_GROUP_LABELS } from '../labels';
 import { CardsLoadError } from '../cards/CardsLoadError';
+import { SetLoadingBlock } from '../loading/SetLoadingBlock';
+import { arrivedNote } from '../loading/loading-progress';
 import { unavailableSetMessage } from '../cards/cards-store';
 import { ScanPanel } from './ScanPanel';
 import { myCardsPath, poolPath, proposalsPath } from '../app/paths';
@@ -34,6 +36,7 @@ import { ColorSummary, GROUP_ORDER } from './ColorSummary';
 
 /** Liste vide partagée : un lot pas encore chargé n'a pas d'extension complémentaire. */
 const NO_EXTRA_SETS: readonly string[] = [];
+const NO_CARDS: readonly Card[] = [];
 
 /**
  * Écran d'un lot : saisie des cartes, contenu, export. Sur ordinateur, les extensions du lot,
@@ -106,7 +109,22 @@ export function PoolPage() {
           restent utilisables pendant le chargement ou si les cartes sont indisponibles. */}
       <div className="pool__layout">
         <div className="pool__main">
-          {(!entry || entry.status === 'loading') && <p role="status">Chargement des cartes…</p>}
+          {(!entry || entry.status === 'loading') && (
+            <SetLoadingBlock
+              setCode={setCode}
+              setName={setNames.find((x) => x.code === setCode)?.name ?? setCode.toUpperCase()}
+              active
+              idle={<p role="status">Chargement des cartes…</p>}
+            >
+              {/* Le lot est connu avant ses cartes (un lot importé, par exemple) : on dit
+                  combien des siennes sont déjà arrivées. */}
+              {poolSize(pool.cards) > 0 && (
+                <p className="chargement-bloc__note">
+                  {arrivedNote(pool.cards, entry?.cards ?? NO_CARDS)}
+                </p>
+              )}
+            </SetLoadingBlock>
+          )}
           {entry?.status === 'error' && (
             <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
           )}

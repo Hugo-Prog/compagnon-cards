@@ -8,6 +8,7 @@ import { RowChevron, TrashButton } from '../app/ListRow';
 import { useDecksStore, useServices } from '../app/services';
 import { formatCardCount } from '../format';
 import { CardsLoadError } from '../cards/CardsLoadError';
+import { SetLoadingBlock } from '../loading/SetLoadingBlock';
 import { deckAuraStyle } from './aura';
 import { DeckFacts } from './DeckFacts';
 import { ManaCurve } from './ManaCurve';
@@ -119,7 +120,7 @@ export function KeptDecksPage() {
 export function ProposalsPage() {
   const setCode = (useParams().code ?? '').toLowerCase();
   const lot = useLotParam();
-  const { entry, reserve, pools, seed, ready } = useReserve(setCode, lot);
+  const { entry, setInfo, reserve, pools, seed, ready } = useReserve(setCode, lot);
   const total = poolSize(reserve.map(({ card, qty }) => ({ cardId: card.id, qty })));
   const proposals = useProposals(reserve, seed, ready && total > 0);
   const saved = useKeptDecks(setCode);
@@ -140,7 +141,20 @@ export function ProposalsPage() {
       {entry?.status === 'error' && (
         <CardsLoadError setCode={setCode} message={entry.errorMessage ?? ''} />
       )}
-      {!ready && entry?.status !== 'error' && <p role="status">Chargement…</p>}
+      {/* L'attente bloque : trois decks ne se calculent pas sur une liste partielle. Si les
+          cartes se téléchargent (lot importé, extension jamais ouverte), la barre le dit. */}
+      {!ready && entry?.status !== 'error' && (
+        <SetLoadingBlock
+          setCode={setCode}
+          setName={setInfo?.name ?? setCode.toUpperCase()}
+          active
+          idle={<p role="status">Chargement…</p>}
+          panel={{
+            title: 'Préparation de tes decks',
+            text: 'L’appli a besoin de toutes les cartes de l’extension pour proposer trois decks.',
+          }}
+        />
+      )}
 
       {ready && total === 0 && lot !== undefined && (
         <p>

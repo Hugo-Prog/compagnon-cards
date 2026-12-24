@@ -3,6 +3,8 @@ import type { Card } from '../../domain/cards/card';
 import { estimateOfflineBytes, needsRedownload } from '../../domain/offline/offline-set';
 import { settingsTabPath } from '../app/paths';
 import { useOfflineStore, useServices } from '../app/services';
+import { useSetName } from '../app/use-set-name';
+import { SetLoadingBlock } from '../loading/SetLoadingBlock';
 import { formatBytes, formatShortDate } from '../format';
 import { offlineSetOf } from './offline-store';
 
@@ -13,6 +15,7 @@ export const REDOWNLOAD_MESSAGE =
 /** Bloc « Garder hors ligne » de la galerie : estimation, progression, annulation. */
 export function KeepOffline({ setCode, cards }: { setCode: string; cards: readonly Card[] }) {
   const { offlineStore } = useServices();
+  const setName = useSetName(setCode) ?? setCode.toUpperCase();
   const kept = useOfflineStore((s) => offlineSetOf(s, setCode));
   const download = useOfflineStore((s) => s.downloads[setCode]);
   // Gardée sous d'anciennes adresses d'images : le bouton revient, pour les retélécharger.
@@ -25,6 +28,15 @@ export function KeepOffline({ setCode, cards }: { setCode: string; cards: readon
         : `Téléchargement : ${String(download.done)} sur ${String(download.total)} images`;
     return (
       <div className="offline">
+        {/* La liste des cartes d'abord, si elle n'est plus à jour sur l'appareil : la même barre
+            qu'ailleurs dit où en est ce téléchargement-là. Les images viennent ensuite. */}
+        {download.total === 0 && (
+          <SetLoadingBlock setCode={setCode} setName={setName} active tip={false}>
+            <p className="chargement-bloc__note">
+              Les images se téléchargeront dès que la liste des cartes sera complète.
+            </p>
+          </SetLoadingBlock>
+        )}
         <label className="offline__progress">
           {label}
           <progress value={download.done} max={download.total || 1} aria-valuetext={label} />
