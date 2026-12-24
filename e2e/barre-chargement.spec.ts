@@ -378,6 +378,17 @@ test.describe('cartes bonus servies les premières, comme le fait Scryfall quand
     await expect(fenetre(page)).toHaveCount(0);
     const premiere = (await lienDe(page, 0)) ?? '';
     expect(premiere).toContain(BONUS_AVANT.code.toUpperCase());
+    // La page est posée avant la mesure : polices chargées (un changement de police déplace la
+    // grille d'une fraction de pixel) et animations d'entrée des tuiles finies.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
     const haut = await hautDe(page, premiere);
 
     // Les deux pages du bonus, puis deux pages de l'extension : elles se rangent à la suite.
