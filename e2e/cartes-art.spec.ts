@@ -63,6 +63,9 @@ test('carte d’art : la face avant seule, sans « Retourner la carte »', async
     'Ash Harbor',
     'Siege of the Mists // Mist Victor',
     'Mist // Ash',
+    'Plateau of Mists',
+    'Pupil of Mists // Master of Mists',
+    'Spark of Mists // Echo of Mists',
   ]);
   expect(images.filter((url) => url.includes('/back/'))).toEqual([]);
 });

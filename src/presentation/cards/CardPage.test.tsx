@@ -384,148 +384,330 @@ describe('CardPage', () => {
     expect(document.querySelectorAll('.face')).toHaveLength(1);
   });
 
-  describe('« Tourner la carte »', () => {
-    const cadre = () => document.querySelector('.card-details__cadre');
-    const tourner = () => screen.getByRole('button', { name: 'Tourner la carte' });
+  describe('tourner la carte : à gauche, à droite, « Rétablir »', () => {
+    const cadre = () => document.querySelector<HTMLElement>('.card-details__cadre');
+    const fiche = () => document.querySelector('.card-details');
+    const groupe = () => screen.getByRole('group', { name: 'Tourner la carte' });
+    const gauche = () => screen.getByRole('button', { name: 'Tourner à gauche' });
+    const droite = () => screen.getByRole('button', { name: 'Tourner à droite' });
+    const retablir = () => screen.getByRole('button', { name: 'Rétablir' });
+    /** Le nombre de quarts de tour posé sur le cadre (cumulé), vide pour une carte droite. */
+    const quarts = () => cadre()?.style.getPropertyValue('--quarts-de-tour');
+    /** La position dite à un lecteur d'écran. */
+    const position = () => {
+      const bloc = document.querySelector<HTMLElement>('.card-details__image');
+      if (!bloc) throw new Error('fiche sans image');
+      return within(bloc).getByRole('status').textContent;
+    };
+    const aucunBouton = () => {
+      expect(screen.queryByRole('group', { name: 'Tourner la carte' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Tourner/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Rétablir' })).toBeNull();
+    };
+    // Une carte « flip » fictive, comme Scryfall décrit les siennes : une seule image, deux
+    // moitiés sans image propre, la seconde imprimée à l'envers.
+    const flip = makeCard({
+      id: 'flip-30',
+      collectorNumber: '30',
+      name: 'Test Pupil // Test Master',
+      layout: 'flip',
+      typeLine: 'Creature — Human Monk // Legendary Creature — Spirit',
+      keywords: [],
+      faces: [
+        { name: 'Test Pupil', typeLine: 'Creature — Human Monk' },
+        { name: 'Test Master', typeLine: 'Legendary Creature — Spirit' },
+      ],
+    });
+    const plan = makeCard({
+      id: 'plan-31',
+      collectorNumber: '31',
+      name: 'Test Plane',
+      layout: 'planar',
+      typeLine: 'Plane — Test',
+      keywords: [],
+    });
 
-    it('tourne une carte d’art d’un quart de tour, puis la remet en portrait', async () => {
+    it('donne trois boutons à une carte d’art, sous l’image, dans le style des autres', async () => {
+      renderCard('9', [ours, poneys]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+      // À l'arrivée : la carte est droite, rien n'est posé sur son cadre.
+      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(cadre()).not.toHaveAttribute('style');
+      expect(fiche()).toHaveClass('card-details', { exact: true });
+      // Les trois boutons, dans cet ordre, à la place de l'ancien « Tourner la carte » : des
+      // boutons ordinaires, sans classe, juste sous l'image.
+      const boutons = within(groupe()).getAllByRole('button');
+      expect(boutons).toEqual([gauche(), droite(), retablir()]);
+      for (const bouton of boutons) {
+        expect(bouton).toHaveAttribute('type', 'button');
+        expect(bouton).not.toHaveAttribute('class');
+        expect(bouton).not.toHaveAttribute('aria-pressed');
+      }
+      expect(groupe().previousElementSibling).toBe(cadre());
+      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
+      // Les flèches sont décoratives : masquées aux lecteurs d'écran, hors du nom des boutons.
+      expect(gauche()).toHaveTextContent('↺ Tourner à gauche');
+      expect(droite()).toHaveTextContent('↻ Tourner à droite');
+      for (const fleche of groupe().querySelectorAll('span')) {
+        expect(fleche).toHaveAttribute('aria-hidden', 'true');
+      }
+      // « Rétablir » n'est actif que si la carte a été tournée ; rien n'est annoncé à l'arrivée.
+      expect(gauche()).toBeEnabled();
+      expect(droite()).toBeEnabled();
+      expect(retablir()).toBeDisabled();
+      expect(position()).toBe('');
+    });
+
+    it('ajoute un quart de tour à droite à chaque appui, jusqu’à la carte à l’envers et au-delà', async () => {
       const user = userEvent.setup();
       renderCard('9', [ours, poneys]);
       const carte = await screen.findByRole('img', { name: 'Test Ponies' });
-      // À l'arrivée : en portrait, le bouton relâché.
-      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
-      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
-      // Le bouton est à la place de « Retourner la carte », dans le même style : un bouton
-      // ordinaire, sans classe, juste sous l'image.
-      expect(tourner()).toHaveAttribute('type', 'button');
-      expect(tourner()).not.toHaveAttribute('class');
-      expect(tourner().previousElementSibling).toBe(cadre());
-      expect(screen.queryByRole('button', { name: 'Retourner la carte' })).toBeNull();
 
-      await user.click(tourner());
-      expect(tourner()).toHaveAttribute('aria-pressed', 'true');
-      expect(cadre()).toHaveClass('card-details__cadre--horaire');
-      expect(document.querySelector('.card-details')).toHaveClass('card-details--tournee');
+      await user.click(droite());
+      expect(quarts()).toBe('1');
+      expect(cadre()).toHaveClass('card-details__cadre--tournee', 'card-details__cadre--couchee');
+      expect(fiche()).toHaveClass('card-details--couchee');
+      expect(position()).toBe('Carte couchée vers la droite');
+      expect(retablir()).toBeEnabled();
       // La même image, entière : seule sa place tourne, sans style en ligne ni autre adresse.
       expect(screen.getByRole('img', { name: 'Test Ponies' })).toBe(carte);
       expect(carte).toHaveAttribute('src', image('poneys').normal);
       expect(carte).not.toHaveAttribute('style');
 
-      await user.click(tourner());
-      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
-      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
-      expect(document.querySelector('.card-details')).toHaveClass('card-details', {
+      // À l'envers : de nouveau en portrait, le cadre n'est plus couché.
+      await user.click(droite());
+      expect(quarts()).toBe('2');
+      expect(cadre()).toHaveClass('card-details__cadre--tournee');
+      expect(cadre()).not.toHaveClass('card-details__cadre--couchee');
+      expect(fiche()).toHaveClass('card-details', { exact: true });
+      expect(position()).toBe('Carte à l’envers');
+      expect(retablir()).toBeEnabled();
+
+      await user.click(droite());
+      expect(quarts()).toBe('3');
+      expect(cadre()).toHaveClass('card-details__cadre--couchee');
+      expect(position()).toBe('Carte couchée vers la gauche');
+
+      // Un quatrième appui continue vers la droite (4, un tour complet), sans revenir en arrière
+      // de trois quarts de tour : la carte est droite, il n'y a plus rien à rétablir.
+      await user.click(droite());
+      expect(quarts()).toBe('4');
+      expect(cadre()).not.toHaveClass('card-details__cadre--couchee');
+      expect(position()).toBe('Carte droite');
+      expect(retablir()).toBeDisabled();
+
+      await user.click(droite());
+      expect(quarts()).toBe('5');
+      expect(position()).toBe('Carte couchée vers la droite');
+      expect(carte).toHaveAttribute('src', image('poneys').normal);
+    });
+
+    it('tourne à gauche de la même façon, et revient d’un appui dans l’autre sens', async () => {
+      const user = userEvent.setup();
+      renderCard('9', [poneys]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+
+      await user.click(gauche());
+      expect(quarts()).toBe('-1');
+      expect(cadre()).toHaveClass('card-details__cadre--tournee', 'card-details__cadre--couchee');
+      expect(position()).toBe('Carte couchée vers la gauche');
+      await user.click(gauche());
+      expect(quarts()).toBe('-2');
+      expect(position()).toBe('Carte à l’envers');
+      await user.click(gauche());
+      expect(quarts()).toBe('-3');
+      expect(position()).toBe('Carte couchée vers la droite');
+      await user.click(gauche());
+      expect(quarts()).toBe('-4');
+      expect(position()).toBe('Carte droite');
+      expect(retablir()).toBeDisabled();
+
+      // Un appui à droite défait un appui à gauche.
+      await user.click(gauche());
+      await user.click(droite());
+      expect(quarts()).toBe('-4');
+      expect(retablir()).toBeDisabled();
+    });
+
+    it('« Rétablir » remet la carte droite, par le chemin le plus court', async () => {
+      const user = userEvent.setup();
+      renderCard('9', [poneys]);
+      await screen.findByRole('img', { name: 'Test Ponies' });
+
+      // Un quart de tour : retour d'un quart de tour. Le cadre garde la main sur l'image (zéro
+      // quart de tour), pour que le retour se voie, et n'est plus couché.
+      await user.click(gauche());
+      await user.click(retablir());
+      expect(cadre()).toHaveClass('card-details__cadre card-details__cadre--tournee', {
         exact: true,
       });
+      expect(quarts()).toBe('0');
+      expect(fiche()).toHaveClass('card-details', { exact: true });
+      expect(position()).toBe('Carte droite');
+      expect(retablir()).toBeDisabled();
+      // Le retour se voit, comme les quarts de tour.
+      expect(screen.getByRole('img', { name: 'Test Ponies' })).toHaveClass(
+        'card-details__quart-de-tour',
+      );
+
+      // Trois quarts de tour à droite : un quart de plus à droite (4), pas trois en arrière.
+      await user.click(droite());
+      await user.click(droite());
+      await user.click(droite());
+      expect(quarts()).toBe('3');
+      await user.click(retablir());
+      expect(quarts()).toBe('4');
+      expect(position()).toBe('Carte droite');
+      expect(retablir()).toBeDisabled();
+
+      // À l'envers : un demi-tour en arrière.
+      await user.click(droite());
+      await user.click(droite());
+      expect(quarts()).toBe('6');
+      await user.click(retablir());
+      expect(quarts()).toBe('4');
+      expect(retablir()).toBeDisabled();
     });
 
     it('se commande au clavier', async () => {
       const user = userEvent.setup();
       renderCard('9', [poneys]);
       await screen.findByRole('img', { name: 'Test Ponies' });
-      tourner().focus();
+      droite().focus();
       await user.keyboard('{Enter}');
-      expect(tourner()).toHaveAttribute('aria-pressed', 'true');
+      expect(position()).toBe('Carte couchée vers la droite');
       await user.keyboard(' ');
-      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      expect(position()).toBe('Carte à l’envers');
+      // « Rétablir » suit « Tourner à droite » dans l'ordre de tabulation.
+      await user.tab();
+      expect(retablir()).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(position()).toBe('Carte droite');
+      await user.tab({ shift: true });
+      await user.tab({ shift: true });
+      expect(gauche()).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(position()).toBe('Carte couchée vers la gauche');
     });
 
-    it('remet la carte suivante en portrait : l’état ne passe pas d’une carte à l’autre', async () => {
+    it('remet la carte suivante droite : la position ne passe pas d’une carte à l’autre', async () => {
       const user = userEvent.setup();
       renderCard('9', [ours, poneys, port]);
       await screen.findByRole('img', { name: 'Test Ponies' });
-      await user.click(tourner());
-      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+      await user.click(droite());
+      await user.click(droite());
+      expect(quarts()).toBe('2');
 
-      // Carte suivante, au clavier : une autre carte d'art, en portrait.
+      // Carte suivante, au clavier : une autre carte d'art, droite, sans rien d'annoncé.
       fireEvent.keyDown(window, { key: 'ArrowRight' });
-      await screen.findByRole('img', { name: 'Test Harbor' });
+      const suivante = await screen.findByRole('img', { name: 'Test Harbor' });
       expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
-      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      expect(cadre()).not.toHaveAttribute('style');
+      expect(retablir()).toBeDisabled();
+      expect(position()).toBe('');
+      // Elle arrive d'un coup : la transition n'est posée qu'après un appui.
+      expect(suivante).not.toHaveAttribute('class');
 
-      // Retour à la première, par son lien : elle aussi est revenue en portrait.
-      await user.click(tourner());
+      // Retour à la première, par son lien : elle aussi est revenue droite.
+      await user.click(gauche());
       await user.click(screen.getByRole('link', { name: /Test Ponies/ }));
       await screen.findByRole('img', { name: 'Test Ponies' });
       expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
-      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
+      expect(retablir()).toBeDisabled();
     });
 
-    it('garde « Retourner la carte » à une bataille et lui ajoute « Tourner la carte »', async () => {
+    it('garde « Retourner la carte » à une bataille, au-dessus des trois boutons', async () => {
       const user = userEvent.setup();
       renderCard('11', [bataille]);
       const recto = await screen.findByRole('img', { name: 'Test Siege' });
       // À l'arrivée, aucune transition n'est posée : rien n'a encore été tourné.
       expect(recto).not.toHaveAttribute('class');
       const retourner = screen.getByRole('button', { name: 'Retourner la carte' });
-      // Deux boutons distincts, l'un sous l'autre : « Retourner » garde sa place.
+      // « Retourner » garde sa place, sous l'image ; les boutons qui tournent suivent.
       expect(retourner.previousElementSibling).toBe(cadre());
-      expect(tourner().previousElementSibling).toBe(retourner);
+      expect(groupe().previousElementSibling).toBe(retourner);
 
-      await user.click(tourner());
-      expect(cadre()).toHaveClass('card-details__cadre--horaire');
+      await user.click(droite());
+      expect(quarts()).toBe('1');
       expect(recto).toHaveClass('card-details__quart-de-tour', { exact: true });
       expect(screen.getByRole('img', { name: 'Test Siege' })).toHaveAttribute(
         'src',
         image('siege').normal,
       );
 
-      // Le verso, en portrait, arrive en portrait et ne se tourne pas.
+      // Le verso, en portrait, arrive droit et ne se tourne pas.
       await user.click(retourner);
       expect(screen.getByRole('img', { name: 'Test Victor' })).toHaveAttribute(
         'src',
         image('vainqueur').normal,
       );
       expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
-      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
-      // Le verso arrive droit d'un coup : la transition du quart de tour, posée par « Tourner la
-      // carte », est retirée dans le même rendu (sinon il arriverait couché et se redresserait).
+      expect(quarts()).toBe('');
+      expect(fiche()).toHaveClass('card-details', { exact: true });
+      aucunBouton();
+      // Le verso arrive d'un coup : la transition, posée par « Tourner à droite », est retirée
+      // dans le même rendu (sinon il arriverait couché et se redresserait sous les yeux).
       expect(screen.getByRole('img', { name: 'Test Victor' })).not.toHaveAttribute('class');
 
-      // De retour au recto : en portrait, prêt à être tourné de nouveau, à vue.
+      // De retour au recto : droit, « Rétablir » éteint, prêt à être tourné de nouveau, à vue.
       await user.click(retourner);
       expect(screen.getByRole('img', { name: 'Test Siege' })).toBeVisible();
-      expect(tourner()).toHaveAttribute('aria-pressed', 'false');
       expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(retablir()).toBeDisabled();
+      expect(position()).toBe('');
       expect(screen.getByRole('img', { name: 'Test Siege' })).not.toHaveAttribute('class');
-      await user.click(tourner());
-      expect(screen.getByRole('img', { name: 'Test Siege' })).toHaveClass(
-        'card-details__quart-de-tour',
-      );
-      // Remise en portrait sur la même face : le quart de tour retour se voit aussi.
-      await user.click(tourner());
-      expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      await user.click(gauche());
+      expect(quarts()).toBe('-1');
       expect(screen.getByRole('img', { name: 'Test Siege' })).toHaveClass(
         'card-details__quart-de-tour',
       );
     });
 
-    it('tourne une carte partagée vers la droite, une carte à « Aftermath » vers la gauche', async () => {
+    it('donne les boutons aux cartes partagées, à « Aftermath », aux plans et aux cartes « flip »', async () => {
       const user = userEvent.setup();
-      const { unmount } = renderCard('20', [partagee('20', [])]);
-      await screen.findByRole('heading', { level: 3, name: 'Test Fire' });
-      await user.click(tourner());
-      expect(cadre()).toHaveClass('card-details__cadre--horaire');
-      unmount();
+      for (const [numero, carte, titre] of [
+        ['20', partagee('20', []), 'Test Fire // Test Ice'],
+        ['21', partagee('21', ['Aftermath']), 'Test Fire // Test Ice'],
+        ['31', plan, 'Test Plane'],
+        ['30', flip, 'Test Pupil // Test Master'],
+      ] as const) {
+        const { unmount } = renderCard(numero, [carte]);
+        await screen.findByRole('heading', { level: 2, name: new RegExp(`^${titre}`) });
+        // Toutes arrivent droites, et se tournent dans les deux sens.
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+        expect(retablir()).toBeDisabled();
+        await user.click(droite());
+        expect(quarts()).toBe('1');
+        await user.click(gauche());
+        await user.click(gauche());
+        expect(quarts()).toBe('-1');
+        expect(position()).toBe('Carte couchée vers la gauche');
+        unmount();
+      }
 
-      renderCard('21', [partagee('21', ['Aftermath'])]);
-      await screen.findByRole('heading', { level: 3, name: 'Test Fire' });
-      await user.click(tourner());
-      expect(cadre()).toHaveClass('card-details__cadre--antihoraire');
+      // La carte « flip » : un demi-tour met sa seconde moitié à l'endroit.
+      renderCard('30', [flip]);
+      await screen.findByRole('heading', { level: 3, name: 'Test Master' });
+      await user.click(droite());
+      await user.click(droite());
+      expect(position()).toBe('Carte à l’envers');
+      expect(cadre()).not.toHaveClass('card-details__cadre--couchee');
     });
 
     it('ne propose rien aux cartes en portrait, ni à une carte sans image', async () => {
       const { unmount } = renderCard('1');
       await screen.findByRole('img', { name: 'Ours de test' });
-      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      aucunBouton();
       expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+      expect(document.querySelector('.card-details__image [role="status"]')).toBeNull();
       unmount();
 
       // Une vraie carte recto verso en portrait : « Retourner la carte » seulement.
       const deux = renderCard('2');
       await screen.findByRole('img', { name: 'Villager' });
       expect(screen.getByRole('button', { name: 'Retourner la carte' })).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      aucunBouton();
       deux.unmount();
 
       const sansImage = {
@@ -534,7 +716,7 @@ describe('CardPage', () => {
       };
       renderCard('9', [sansImage]);
       expect(await screen.findByText('Image indisponible')).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Tourner la carte' })).toBeNull();
+      aucunBouton();
     });
   });
 

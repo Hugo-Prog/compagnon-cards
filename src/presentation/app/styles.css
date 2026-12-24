@@ -575,34 +575,59 @@ a {
   border-radius: 4.75% / 3.5%;
 }
 
-/* Carte tournée d'un quart de tour (« Tourner la carte ») : le cadre prend la place de la carte
-   couchée, et l'image entière y tourne autour de son centre, sans être rognée ni déformée. Sa
-   largeur vaut la hauteur du cadre (488 / 680 de sa largeur). */
-.card-details__cadre--horaire,
-.card-details__cadre--antihoraire {
+/* Carte tournée (« Tourner à gauche », « Tourner à droite ») : l'image entière tourne autour de
+   son centre, par quarts de tour, sans être rognée ni déformée. La fiche pose sur le cadre le
+   nombre de quarts de tour, cumulé (un appui de plus du même côté continue dans le même sens). */
+.card-details__cadre--tournee img {
+  rotate: calc(var(--quarts-de-tour, 0) * 90deg);
+}
+
+/* Couchée (un quart de tour, ou trois) : le cadre prend la place de la carte couchée. La largeur
+   de l'image vaut la hauteur du cadre (488 / 680 de sa largeur). */
+.card-details__cadre--couchee {
   position: relative;
   max-width: 680px;
   aspect-ratio: 680 / 488;
 }
 
-.card-details__cadre--horaire img,
-.card-details__cadre--antihoraire img {
+.card-details__cadre--couchee img {
   position: absolute;
   inset: 0;
   width: calc(100% * 488 / 680);
   margin: auto;
-  rotate: 90deg;
-}
-
-.card-details__cadre--antihoraire img {
-  rotate: -90deg;
 }
 
 /* Sur grand écran, la colonne de l'image s'élargit pour la carte couchée, sans prendre beaucoup
    plus de la moitié de la fiche. */
 @media (min-width: 48rem) {
-  .card-details--tournee {
+  .card-details--couchee {
     grid-template-columns: minmax(0, clamp(488px, 55%, 680px)) 1fr;
+  }
+}
+
+/* Les trois boutons qui tournent la carte, sur une ligne : ce sont des boutons ordinaires, dont
+   le libellé passe sur deux lignes quand la place manque (téléphone). */
+.card-details__tourner {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.card-details__tourner button {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* Téléphone : les marges cèdent la place aux libellés (à 320 px, trois boutons de 44 px de haut
+   au moins tiennent sur la ligne avec de la marge, quelle que soit la police du système). */
+@media (max-width: 26rem) {
+  .card-details__tourner {
+    gap: 0.375rem;
+  }
+
+  .card-details__tourner button {
+    padding-inline: 0.375rem;
   }
 }
 

@@ -15,8 +15,10 @@
  *   sont incomplètes, comme celles de Scryfall : l'aspect d'une carte se lit sur l'anglaise ;
  * - « Curiosités des Brumes » (cur), des cartes d'art fictives, décrites comme Scryfall décrit
  *   les siennes : deux faces du même nom, une illustration en paysage imprimée couchée au
- *   recto, et au verso une image de remplacement que l'appli ne doit jamais demander ; et deux
- *   cartes jouables qui se lisent couchées : une bataille recto verso et une carte partagée.
+ *   recto, et au verso une image de remplacement que l'appli ne doit jamais demander ; et cinq
+ *   cartes jouables qui ne se lisent pas droites : une bataille recto verso, une carte
+ *   partagée, un plan, une carte « flip » (sa seconde moitié à l'envers) et une carte à
+ *   « Aftermath » (sa seconde moitié couchée dans l'autre sens).
  * « Aube des Cendres » porte les deux jeux d'images, comme l'API depuis le 14 octobre 2026
  * (anciennes clés JPEG et nouvelles clés WebP) ; les autres extensions n'ont que ce qui
  * reste après le 1er janvier 2027 (clés WebP, et `jpeg`).
@@ -201,7 +203,7 @@ const CARTES_FR_JUMELLES = [
  * « Curiosités des Brumes » : des cartes d'art (extensions « Art Series » de Scryfall), dans
  * une extension de souvenirs que la liste des extensions ne montre qu'avec « toutes ».
  */
-export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 4 };
+export const EXTENSION_CURIOSITES = { code: 'cur', nom: 'Curiosités des Brumes', cartes: 7 };
 
 /** Une carte d'art fictive : son illustration couchée au recto, un verso de remplacement. */
 function carteArt(numero: number, nom: string) {
@@ -243,7 +245,7 @@ function carteArt(numero: number, nom: string) {
   };
 }
 
-/** Le socle commun des deux cartes jouables de « Curiosités des Brumes ». */
+/** Le socle commun des cartes jouables de « Curiosités des Brumes ». */
 const carteCouchee = (numero: number, autres: Record<string, unknown>) => ({
   object: 'card',
   id: `cur-0000-0000-0000-${String(numero).padStart(12, '0')}`,
@@ -317,11 +319,67 @@ const PARTAGEE = carteCouchee(4, {
   ],
 });
 
+/** Les deux moitiés, sans image propre, d'une carte dont l'image porte les deux. */
+const moities = (premiere: [string, string], seconde: [string, string]) =>
+  [premiere, seconde].map(([name, type_line]) => ({
+    object: 'card_face',
+    name,
+    mana_cost: '{1}{R}',
+    type_line,
+    oracle_text: 'Deal 1 damage to any target.',
+  }));
+
+/** Un plan fictif (disposition `planar`) : imprimé couché, comme tous les plans. */
+const PLAN = carteCouchee(5, {
+  name: 'Plateau of Mists',
+  mana_cost: '',
+  cmc: 0,
+  colors: [],
+  color_identity: [],
+  type_line: 'Plane — Mist',
+  oracle_text: 'Whenever chaos ensues, draw a card.',
+  layout: 'planar',
+  image_uris: imagesWebp('couchee-cur-5'),
+});
+
+/**
+ * Une carte « flip » fictive, comme Scryfall décrit les siennes : une seule image en portrait,
+ * deux moitiés sans image propre, la seconde imprimée à l'envers.
+ */
+const FLIP = carteCouchee(6, {
+  name: 'Pupil of Mists // Master of Mists',
+  mana_cost: '{1}{R}',
+  type_line: 'Creature — Human Monk // Legendary Creature — Spirit',
+  layout: 'flip',
+  image_uris: imagesWebp('renversee-cur-6'),
+  card_faces: moities(
+    ['Pupil of Mists', 'Creature — Human Monk'],
+    ['Master of Mists', 'Legendary Creature — Spirit'],
+  ),
+});
+
+/**
+ * Une carte à « Aftermath » fictive : une carte partagée dont la seconde moitié est couchée dans
+ * l'autre sens (le haut à droite de l'image).
+ */
+const SUITE = carteCouchee(7, {
+  name: 'Spark of Mists // Echo of Mists',
+  mana_cost: '{1}{R} // {2}{R}',
+  type_line: 'Instant // Sorcery',
+  layout: 'split',
+  keywords: ['Aftermath'],
+  image_uris: imagesWebp('couchee-inverse-cur-7'),
+  card_faces: moities(['Spark of Mists', 'Instant'], ['Echo of Mists', 'Sorcery']),
+});
+
 const CARTES_CURIOSITES = [
   carteArt(1, 'Mist Ponies'),
   carteArt(2, 'Ash Harbor'),
   BATAILLE,
   PARTAGEE,
+  PLAN,
+  FLIP,
+  SUITE,
 ];
 
 const NOMS_GRANDE = [
@@ -566,6 +624,24 @@ const fausseImage = (n: number) =>
 const fausseImageCouchee = (n: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><g transform="translate(0,680) rotate(-90)"><rect x="24" y="24" width="632" height="440" rx="12" fill="hsl(${String(n * 45 + 200)},45%,62%)"/><circle cx="540" cy="130" r="50" fill="#f6e27a"/><path d="M24 464 L24 330 L190 200 L330 320 L450 240 L656 380 L656 464 Z" fill="hsl(${String(n * 45 + 120)},35%,35%)"/><text x="340" y="440" font-size="22" text-anchor="middle" fill="#fff">Illustration couchée de test n° ${String(n)}</text></g></svg>`;
 
+/** La moitié d'une fausse image : un bandeau de titre et un fond, dans un cadre de 440 × 300. */
+const fausseMoitie = (teinte: number, titre: string) =>
+  `<rect width="440" height="300" rx="12" fill="hsl(${String(teinte)},45%,62%)"/><rect x="12" y="12" width="416" height="44" rx="8" fill="#fff"/><text x="24" y="42" font-size="22">${titre}</text>`;
+
+/**
+ * La fausse image d'une carte « flip » : en portrait, la moitié du haut à l'endroit et celle du
+ * bas à l'envers (elle se lit après un demi-tour), comme les cartes réelles de cette disposition.
+ */
+const fausseImageRenversee = (n: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><g transform="translate(24,24)">${fausseMoitie(n * 45, `Moitié du haut n° ${String(n)}`)}</g><g transform="translate(464,656) rotate(180)">${fausseMoitie(n * 45 + 150, `Moitié du bas n° ${String(n)}`)}</g></svg>`;
+
+/**
+ * La fausse image d'une carte à « Aftermath » : la moitié du haut à l'endroit, celle du bas
+ * couchée le haut à droite. Tournée d'un quart de tour vers la gauche, celle-ci se lit.
+ */
+const fausseImageCoucheeInverse = (n: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#222"/><g transform="translate(24,24)">${fausseMoitie(n * 45, `Moitié droite n° ${String(n)}`)}</g><g transform="translate(464,348) rotate(90) scale(0.7)">${fausseMoitie(n * 45 + 150, `Moitié couchée n° ${String(n)}`)}</g></svg>`;
+
 /** Le faux verso d'une carte d'art : l'appli ne doit jamais le demander. */
 const fauxVerso = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#6b6475"/><text x="244" y="350" font-size="30" text-anchor="middle" fill="#fff">VERSO DE TEST</text></svg>`;
 
@@ -594,9 +670,13 @@ export async function simulerScryfall(
     const n = Number(/(\d+)\.(?:webp|jpg)\?/.exec(url)?.[1] ?? 0);
     const body = url.includes('/back/')
       ? fauxVerso
-      : url.includes('/couchee-')
-        ? fausseImageCouchee(n)
-        : fausseImage(n);
+      : url.includes('/couchee-inverse-')
+        ? fausseImageCoucheeInverse(n)
+        : url.includes('/couchee-')
+          ? fausseImageCouchee(n)
+          : url.includes('/renversee-')
+            ? fausseImageRenversee(n)
+            : fausseImage(n);
     return route.fulfill({ body, contentType: 'image/svg+xml', headers: CORS });
   });
   return imagesServies;
