@@ -5,9 +5,12 @@ import {
   arrivedNote,
   DONE_TEXT,
   finishedView,
+  mostCards,
   progressView,
   runningView,
   stoppedView,
+  widestLines,
+  type ProgressWords,
 } from './loading-progress';
 
 /** Un avancement fictif : les nombres sont ceux d'une extension de 409 cartes, en trois pages. */
@@ -163,5 +166,52 @@ describe('arrivedNote : les cartes d’un lot déjà arrivées', () => {
     expect(arrivedNote(lot, [{ id: 'a' }, { id: 'b' }, { id: 'c' }])).toBe(
       'Toutes les cartes de ton lot sont là, les dernières de l’extension arrivent.',
     );
+  });
+});
+
+describe('widestLines : la place gardée pour la ligne la plus longue', () => {
+  /** Une ligne ne tient dans un gabarit que si chacun de ses morceaux y tient. */
+  const tientDans = (ligne: ProgressWords, gabarit: ProgressWords) =>
+    (ligne.pill === null || gabarit.pill !== null) &&
+    `${ligne.before}${ligne.count ?? ''}${ligne.after}`.length <=
+      `${gabarit.before}${gabarit.count ?? ''}${gabarit.after}`.length;
+
+  it('toute ligne d’un chargement de 409 cartes tient dans un des gabarits', () => {
+    const lignes = [
+      progressView(undefined),
+      progressView(enCours(fakeStage(175, 409, 1, 3))),
+      progressView(enCours(fakeStage(409, 409, 3, 3), { ...WAITING_STAGE, status: 'running' })),
+      progressView(enCours(fakeStage(409, 409, 3, 3), fakeStage(175, 409, 1, 3))),
+      progressView(enCours(fakeStage(409, 409, 3, 3), fakeStage(409, 409, 3, 3))),
+      progressView(enCours(fakeStage(175, 409, 1, 3), WAITING_STAGE, 'stopped')),
+      progressView(enCours(fakeStage(409, 409, 3, 3), fakeStage(175, 409, 1, 3), 'stopped')),
+      stoppedView(undefined),
+      finishedView(undefined),
+    ];
+    const gabarits = widestLines(409);
+    for (const ligne of lignes) {
+      expect(
+        gabarits.some((gabarit) => tientDans(ligne, gabarit)),
+        `${ligne.pill ?? ''} ${ligne.before}${ligne.count ?? ''}${ligne.after}`,
+      ).toBe(true);
+    }
+  });
+
+  it('autant de chiffres que le plus grand nombre, trois au moins, les plus larges', () => {
+    const mots = (most: number) =>
+      widestLines(most).map((l) => `${l.pill ?? ''}|${l.before}${l.count ?? ''}${l.after}`);
+    expect(mots(0)).toEqual([
+      'Étape 2/2|En français : 888 cartes reçues sur 888',
+      '|Chargement arrêté : 888 cartes reçues sur 888',
+    ]);
+    expect(mots(40)).toEqual(mots(0));
+    expect(mots(1203)[0]).toBe('Étape 2/2|En français : 8888 cartes reçues sur 8888');
+  });
+
+  it('mostCards : le plus grand nombre de cartes d’un avancement', () => {
+    expect(mostCards(undefined)).toBe(0);
+    expect(mostCards(enCours())).toBe(0);
+    expect(mostCards(enCours(fakeStage(175, 409, 1, 3)))).toBe(409);
+    expect(mostCards(enCours(fakeStage(409, 409, 3, 3), fakeStage(0, 1002, 0, 6)))).toBe(1002);
   });
 });

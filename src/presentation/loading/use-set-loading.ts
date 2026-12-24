@@ -2,7 +2,13 @@ import type { CardFetchStage } from '../../application/ports/card-catalog';
 import { useCardsStore } from '../app/services';
 import { downloadOf, type SetCardsEntry } from '../cards/cards-store';
 import type { LoadingDisplay } from './loading-display';
-import { finishedView, runningView, stoppedView, type ProgressView } from './loading-progress';
+import {
+  finishedView,
+  mostCards,
+  runningView,
+  stoppedView,
+  type ProgressView,
+} from './loading-progress';
 import { useLoadingDisplay } from './use-loading-display';
 
 /** Ce que la galerie d'une extension montre du chargement de ses cartes. */
@@ -29,6 +35,11 @@ export interface SetLoading {
   partial: boolean;
   /** L'étape du chargement : 1, des cartes manquent ; 2, elles passent en français. */
   step: 1 | 2;
+  /**
+   * Le plus grand nombre de cartes connu de ce chargement (reçues, attendues, affichées) : la
+   * place des lignes qui l'écriront est gardée d'avance.
+   */
+  most: number;
   /** Le chargement s'est arrêté en route, des cartes à l'écran : pendant quelle étape. */
   stoppedAt: CardFetchStage | null;
 }
@@ -73,6 +84,7 @@ export function useSetLoading(setCode: string, entry: SetCardsEntry | undefined)
     // bougera plus sans un nouvel essai : toutes les cartes sont là, le compte est le bon.
     partial: entry?.incomplete === true && stoppedAt !== 'french',
     step: view.step,
+    most: Math.max(entry?.cards.length ?? 0, mostCards(progress), mostCards(entry?.stopped)),
     stoppedAt,
   };
 }

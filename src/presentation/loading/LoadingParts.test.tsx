@@ -174,6 +174,57 @@ describe('FineBar', () => {
     vide();
   });
 
+  it('la place de la ligne la plus longue est gardée du début à la fin, sans rien dire ni montrer', () => {
+    const gabarits = (container: HTMLElement) => [
+      ...container.querySelectorAll<HTMLElement>('.chargement-fin__gabarit'),
+    ];
+    const mots = (gabarit: HTMLElement) =>
+      [...gabarit.querySelectorAll<HTMLElement>('[data-mots]')].map((m) => m.dataset.mots).join('');
+    const { container, rerender } = render(
+      <FineBar
+        bar="text"
+        view={progressView(undefined)}
+        label={NOM}
+        masked={false}
+        hasCards={false}
+      />,
+    );
+    // Aucun nombre connu : trois chiffres.
+    expect(gabarits(container).map(mots)).toEqual([
+      'Étape 2/2En français : 888 cartes reçues sur 888',
+      'Chargement arrêté : 888 cartes reçues sur 888',
+    ]);
+    for (const etat of [
+      <FineBar key="1" bar="running" view={vue} label={NOM} masked={false} hasCards most={1203} />,
+      <FineBar key="2" bar="running" view={vue} label={NOM} masked hasCards most={1203} />,
+      <FineBar
+        key="3"
+        bar="gone"
+        view={finishedView(ETAPE_1)}
+        label={NOM}
+        masked={false}
+        hasCards
+        most={1203}
+      />,
+    ]) {
+      rerender(etat);
+      expect(gabarits(container).map(mots)).toEqual([
+        'Étape 2/2En français : 8888 cartes reçues sur 8888',
+        'Chargement arrêté : 8888 cartes reçues sur 8888',
+      ]);
+      for (const gabarit of gabarits(container)) {
+        // Hors de portée : caché aux lecteurs d'écran, et sans texte dans la page.
+        expect(gabarit).toHaveAttribute('aria-hidden', 'true');
+        expect(gabarit).toHaveTextContent('');
+        // Dans le même bloc que la vraie ligne : c'est lui qui en fixe la hauteur.
+        expect(gabarit.parentElement).toBe(
+          container.querySelector('.chargement-fin__ligne')?.parentElement,
+        );
+      }
+    }
+    expect(screen.queryByText(/Étape 2\/2/)).toBeNull();
+  });
+
   it('arrêtée : la barre figée, sans annonce (le message d’arrêt s’annonce lui-même)', () => {
     const arrete = progressView({ ...ETAPE_1, state: 'stopped' });
     const { container } = render(

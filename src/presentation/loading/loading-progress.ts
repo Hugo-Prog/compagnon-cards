@@ -49,13 +49,44 @@ function fraction(stage: CardFetchStageProgress): number {
 }
 
 /** « 175 cartes reçues sur 409 », en trois morceaux. */
-function received(stage: CardFetchStageProgress): { count: string; after: string } {
-  const n = stage.cardsReceived;
-  const total = stage.cardsExpected ?? n;
+function receivedOf(n: number, total: number): { count: string; after: string } {
   return {
     count: String(n),
     after: ` carte${n > 1 ? 's' : ''} reçue${n > 1 ? 's' : ''} sur ${String(total)}`,
   };
+}
+const received = (stage: CardFetchStageProgress) =>
+  receivedOf(stage.cardsReceived, stage.cardsExpected ?? stage.cardsReceived);
+
+/** Les mots d'une ligne d'avancement : la pastille, puis le texte et son nombre mis en valeur. */
+export type ProgressWords = Pick<ProgressView, 'pill' | 'before' | 'count' | 'after'>;
+
+/**
+ * Les lignes les plus longues qu'un chargement peut avoir à écrire, pour leur garder la place
+ * d'avance : sur un écran étroit ou en gros caractères, la ligne tient parfois sur une ligne
+ * et parfois sur deux, et tout ce qui est dessous sauterait de l'une à l'autre. `most` est le
+ * plus grand nombre de cartes connu ; ses chiffres deviennent des 8, les plus larges, et on en
+ * compte au moins trois.
+ */
+export function widestLines(most: number): ProgressWords[] {
+  const digits = Math.max(3, String(Math.max(0, Math.floor(most))).length);
+  const widest = Number('8'.repeat(digits));
+  const line = receivedOf(widest, widest);
+  return [
+    { pill: 'Étape 2/2', before: `En ${STAGE_NAME.french} : `, ...line },
+    { pill: null, before: 'Chargement arrêté : ', ...line },
+  ];
+}
+
+/** Le plus grand nombre de cartes qu'un avancement connaît (0 sans avancement). */
+export function mostCards(progress: SetCardsProgress | undefined): number {
+  if (!progress) return 0;
+  return Math.max(
+    ...[progress.english, progress.french].flatMap((stage) => [
+      stage.cardsReceived,
+      stage.cardsExpected ?? 0,
+    ]),
+  );
 }
 
 /** Les petites cartes d'une étape : rien tant que son nombre de pages n'est pas connu. */

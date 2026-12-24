@@ -110,7 +110,27 @@
   margin: 0 0 0.75rem;
 }
 
-.chargement-fin__ligne {
+/* La ligne et ses gabarits, l'un sur l'autre : la hauteur est celle du plus haut. */
+.chargement-fin__lignes {
+  display: grid;
+}
+
+.chargement-fin__lignes > * {
+  grid-area: 1 / 1;
+}
+
+/* Un gabarit : la ligne la plus longue possible, invisible, qui garde sa place (deux lignes sur
+   un écran étroit). Ses mots viennent d'ici, pas de la page. */
+.chargement-fin__gabarit {
+  visibility: hidden;
+}
+
+.chargement-fin__gabarit [data-mots]::before {
+  content: attr(data-mots);
+}
+
+.chargement-fin__ligne,
+.chargement-fin__gabarit {
   display: flex;
   flex-wrap: wrap;
   gap: 0.15rem 0.45rem;
@@ -150,6 +170,21 @@
    et la grille ne bouge pas quand le chargement finit et que ces mots s'en vont. */
 .gallery__count--partiel {
   position: relative;
+  /* Le compte et son gabarit l'un sur l'autre : la largeur du compte définitif (« 409 cartes
+     sur 409 ») est gardée d'avance, pour que le réglage de la taille des cartes ne passe pas à
+     la ligne à la fin du chargement en poussant la grille. */
+  display: grid;
+}
+
+.gallery__count--partiel > span:last-child,
+.gallery__count--partiel::after {
+  grid-area: 1 / 1;
+}
+
+.gallery__count--partiel::after {
+  visibility: hidden;
+  white-space: nowrap;
+  content: attr(data-gabarit);
 }
 
 .gallery__pour-l-instant {

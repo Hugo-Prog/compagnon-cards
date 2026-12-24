@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { LoadingDisplay } from './loading-display';
-import type { ProgressView } from './loading-progress';
+import { widestLines, type ProgressView, type ProgressWords } from './loading-progress';
 
 const percent = (part: number): CSSProperties => ({
   width: `${String(Math.round(part * 1000) / 10)}%`,
@@ -25,6 +25,24 @@ export function ProgressLine({ view }: { view: ProgressView }) {
         {view.after}
       </span>
     </>
+  );
+}
+
+/**
+ * Le gabarit d'une ligne : les mêmes morceaux, à la même taille, mais invisibles et hors de
+ * portée (ni lus, ni trouvés par une recherche dans la page : les mots sont posés par la feuille
+ * de style). Il ne sert qu'à garder la place de la ligne la plus longue.
+ */
+function SizerLine({ words }: { words: ProgressWords }) {
+  return (
+    <p className="chargement-fin__gabarit" aria-hidden="true">
+      {words.pill !== null && <span className="chargement__etape" data-mots={words.pill} />}
+      <span className="chargement__texte">
+        <span data-mots={words.before} />
+        {words.count !== null && <strong data-mots={words.count} />}
+        <span data-mots={words.after} />
+      </span>
+    </p>
   );
 }
 
@@ -93,7 +111,8 @@ export function PageCards({ view }: { view: ProgressView }) {
 /**
  * La barre fine, sous les onglets d'une extension : une ligne et la barre. Sa place est gardée
  * du début à la fin, et après : rien ne bouge dessous quand la barre paraît, ni quand elle
- * s'efface.
+ * s'efface, ni quand la ligne change (sur un écran étroit, la plus longue prend deux lignes :
+ * leur place est gardée d'avance, voir `widestLines`).
  *
  * Pour les lecteurs d'écran, une seule annonce par moment de l'attente (le début, les premières
  * cartes, la fin), jamais une par page : la ligne des nombres n'est pas annoncée, et la barre
@@ -105,6 +124,7 @@ export function FineBar({
   label,
   masked,
   hasCards,
+  most = 0,
 }: {
   bar: Exclude<LoadingDisplay['bar'], 'none'> | 'stopped';
   view: ProgressView;
@@ -114,6 +134,8 @@ export function FineBar({
   masked: boolean;
   /** Des cartes sont déjà à l'écran. */
   hasCards: boolean;
+  /** Le plus grand nombre de cartes que la ligne peut avoir à écrire, s'il est connu. */
+  most?: number;
 }) {
   const over = bar === 'done' || bar === 'fading' || bar === 'gone';
   const announcement =
@@ -132,9 +154,14 @@ export function FineBar({
       <p role="status" className="visually-hidden">
         {announcement}
       </p>
-      <p className="chargement-fin__ligne" aria-hidden={empty || undefined}>
-        {empty ? '\u00a0' : <ProgressLine view={view} />}
-      </p>
+      <div className="chargement-fin__lignes">
+        <p className="chargement-fin__ligne" aria-hidden={empty || undefined}>
+          {empty ? '\u00a0' : <ProgressLine view={view} />}
+        </p>
+        {widestLines(most).map((words) => (
+          <SizerLine key={words.before} words={words} />
+        ))}
+      </div>
       <div className="chargement-fin__barre">
         {!empty && bar !== 'text' && <ProgressTrack view={view} label={label} />}
       </div>

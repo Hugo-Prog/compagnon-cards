@@ -107,6 +107,10 @@ export function GalleryPage() {
 
   // Une clé par tuile, la même quand la carte française prend la place de sa jumelle anglaise.
   const keys = useMemo(() => tileKeys(shown), [shown]);
+  // La place du compte définitif (« 409 cartes sur 409 »), gardée pendant le chargement : les
+  // chiffres les plus larges, autant qu'en a le plus grand nombre connu.
+  const widest = '8'.repeat(String(Math.max(total, loading.most, 10)).length);
+  const countSizer = `${widest} cartes sur ${widest}`;
   // La galerie, mesurée (voir plus bas) et gardée pour `KeepInPlace`.
   const root = useRef<HTMLDivElement | null>(null);
   const attach = useCallback((node: HTMLDivElement | null) => {
@@ -151,6 +155,7 @@ export function GalleryPage() {
           label={barLabel}
           masked={loading.window}
           hasCards={loading.hasCards}
+          most={loading.most}
         />
       )}
       {/* Le clic « en dehors » sur les cartes : un voile transparent le reçoit, pour qu'il
@@ -268,7 +273,7 @@ export function GalleryPage() {
                 le chargement, il n'annonce pas chaque page : la barre a déjà dit que les
                 premières cartes sont là. */}
             {loading.partial ? (
-              <p className="gallery__count gallery__count--partiel">
+              <p className="gallery__count gallery__count--partiel" data-gabarit={countSizer}>
                 <span className="gallery__pour-l-instant">Pour l’instant</span>
                 <span>
                   {shown.length === total
