@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import type { ReadDeviceCards } from '../../application/cards/read-device-cards';
-import { createKeyedQueue } from '../../application/shared/keyed-queue';
+
 import type { Card } from '../../domain/cards/card';
 import type { SetInfo } from '../../domain/sets/set-info';
 import { useCardsStore, useServices } from '../app/services';
 import { blockIllustration, type SetLookContext, type ShownIllustration } from '../banner/set-look';
-import { whenNearScreen } from './near-screen';
+import { readNearScreen } from './near-screen';
 
 /*
  * L'illustration du bloc d'une extension, tirée des cartes déjà sur l'appareil. L'écran
@@ -44,9 +44,6 @@ function keptOf(reader: ReadDeviceCards): Map<string, Kept> {
   }
   return kept;
 }
-
-/** Une extension lue à la fois : ses centaines de cartes ne figent pas le défilement. */
-const enqueue = createKeyedQueue();
 
 function resultOf(
   { code, name }: Pick<SetInfo, 'code' | 'name'>,
@@ -107,16 +104,11 @@ export function useBlockIllustration(
     const block = element.current;
     if (!needsReading || !block) return;
     let wanted = true;
-    const stop = whenNearScreen(block, () => {
-      void enqueue('cartes', async () => {
-        // On a déjà quitté l'écran, ou l'extension vient d'être chargée : rien à lire.
-        if (!wanted) return;
-        const result = resultOf(set, await readDeviceCards(code), context);
-        // Une extension sans carte peut en recevoir d'une visite à l'autre : elle sera relue.
-        if (result.state !== 'no-cards') keptOf(readDeviceCards).set(code, { signature, result });
-        // `wanted` peut avoir changé pendant la lecture.
-        if (wanted as boolean) setRead({ signature, result });
-      });
+    const stop = readNearScreen(block, async () => {
+      const result = resultOf(set, await readDeviceCards(code), context);
+      // Une extension sans carte peut en recevoir d'une visite à l'autre : elle sera relue.
+      if (result.state !== 'no-cards') keptOf(readDeviceCards).set(code, { signature, result });
+      if (wanted) setRead({ signature, result });
     });
     return () => {
       wanted = false;

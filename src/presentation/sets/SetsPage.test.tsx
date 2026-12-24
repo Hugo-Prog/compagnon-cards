@@ -215,6 +215,13 @@ describe('recherche de l’écran Extensions', () => {
   });
 });
 
+/** Le bloc d'une extension, tel que l'observe IntersectionObserver. */
+const element = (code: string) => {
+  const bloc = document.querySelector(`.ext-bloc[data-code="${code}"]`);
+  if (!bloc) throw new Error(`bloc absent : ${code}`);
+  return bloc;
+};
+
 describe('bloc d’une extension', () => {
   const cartes = Array.from({ length: 3 }, (_, i) =>
     makeCard({
@@ -381,16 +388,107 @@ describe('bloc d’une extension', () => {
     await screen.findByText('2 extensions');
     const observateur = lastObserver();
     expect(observateur.observed.size).toBe(2);
-    expect(readDeviceCards).not.toHaveBeenCalled();
-    const bloc = blocDe('Nouvelle Aube').querySelector('.ext-bloc');
-    if (!bloc) throw new Error('bloc absent');
+
+    // Le navigateur annonce d'abord chaque bloc, loin de l'écran compris.
     act(() => {
-      observateur.report([bloc], false);
-      observateur.report([bloc]);
+      observateur.report([element('nou'), element('anc')], false);
+    });
+    expect(readDeviceCards).not.toHaveBeenCalled();
+    act(() => {
+      observateur.report([element('nou')]);
     });
     await screen.findByText('Illustration en cours de chargement…');
     expect(readDeviceCards.mock.calls).toEqual([['nou']]);
     expect(observateur.observed.size).toBe(1);
+  });
+
+  it('lit d’abord les blocs qui viennent d’arriver, et oublie ceux qu’on a dépassés', async () => {
+    stubIntersectionObserver();
+    const codes = ['aaa', 'bbb', 'ccc', 'ddd'];
+    let liberer: () => void = () => undefined;
+    const lues: string[] = [];
+    const readDeviceCards = (code: string) => {
+      lues.push(code);
+      return new Promise<Card[] | null>((resolve) => {
+        liberer = () => {
+          resolve(null);
+        };
+      });
+    };
+    const setsStore = createSetsStore(() =>
+      Promise.resolve(result({ sets: codes.map((code) => makeSet({ code, name: code })) })),
+    );
+    renderRoute('/', makeServices({ setsStore, readDeviceCards }));
+    await screen.findByText('4 extensions');
+    const observateur = lastObserver();
+
+    act(() => {
+      observateur.report([element('aaa'), element('bbb'), element('ccc')]);
+    });
+    expect(lues).toEqual(['aaa']);
+    // On défile vite : « bbb » a quitté l'écran avant son tour, « ddd » vient d'y entrer.
+    act(() => {
+      observateur.report([element('bbb')], false);
+      observateur.report([element('ddd')]);
+    });
+    for (const suivante of ['ddd', 'ccc']) {
+      await act(async () => {
+        liberer();
+        await Promise.resolve();
+      });
+      expect(lues.at(-1)).toBe(suivante);
+    }
+    await act(async () => {
+      liberer();
+      await Promise.resolve();
+    });
+    expect(lues).toEqual(['aaa', 'ddd', 'ccc']);
+    // Il reprend une place s'il revient.
+    act(() => {
+      observateur.report([element('bbb')]);
+    });
+    expect(lues.at(-1)).toBe('bbb');
+    await act(async () => {
+      liberer();
+      await Promise.resolve();
+    });
+  });
+
+  it('relit au passage suivant une extension qui n’avait pas encore de cartes', async () => {
+    let surLAppareil: Card[] | null = null;
+    const setsStore = createSetsStore(() => Promise.resolve(result()));
+    const readDeviceCards = (code: string) => Promise.resolve(code === 'nou' ? surLAppareil : null);
+    const { router } = renderRoute('/', makeServices({ setsStore, readDeviceCards }));
+    await vi.waitFor(() => {
+      expect(blocDe('Nouvelle Aube')).toHaveTextContent('Ouvre l’extension');
+    });
+    await act(() => router.navigate('/guides'));
+    // Gardées hors ligne depuis les Réglages, par exemple.
+    surLAppareil = cartes;
+    await act(() => router.navigate('/'));
+    await vi.waitFor(() => {
+      expect(image(blocDe('Nouvelle Aube'))).not.toBeNull();
+    });
+  });
+
+  it('change d’illustration quand les étoiles ont changé entre deux passages', async () => {
+    const etoiler = (carte: string) => {
+      localStorage.setItem(
+        'compagnon-cards.partie.favorites',
+        JSON.stringify({ schemaVersion: 1, parExtension: { nou: [carte] } }),
+      );
+      reloadFavorites();
+    };
+    etoiler('nou/3');
+    const { router } = avecCartes();
+    await screen.findByText('Illustration en cours de chargement…');
+    expect(image(blocDe('Nouvelle Aube'))?.src).toMatch(/nou-2\.webp$/);
+    await act(() => router.navigate('/guides'));
+    etoiler('nou/1');
+    await act(() => router.navigate('/'));
+    await vi.waitFor(() => {
+      expect(image(blocDe('Nouvelle Aube'))?.src).toMatch(/nou-0\.webp$/);
+    });
   });
 
   it('retrouve aussitôt ses illustrations en revenant dans l’écran', async () => {
