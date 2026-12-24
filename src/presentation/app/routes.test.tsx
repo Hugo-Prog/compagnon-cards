@@ -3,6 +3,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { PoolNotFoundError } from '../../application/collection/pools';
 import { makeServices } from '../../test/render-app';
+import { FAN_CONTENT_NOTICE } from './Layout';
 import { lazyPage } from './lazy-page';
 import { RouteError } from './RouteError';
 import { routes } from './routes';
@@ -16,9 +17,11 @@ describe('écrans chargés à la demande', () => {
         <RouterProvider router={router} />
       </ServicesProvider>,
     );
-    expect(await screen.findByRole('heading', { level: 2, name: 'Guides' })).toBeVisible();
-    // Le menu et la mention de contenu de fan sont là aussi.
-    expect(screen.getByText(/contenu de fan non officiel/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Guides' })).toBeVisible();
+    // Le menu et la mention de contenu de fan sont là aussi : celle du pied de page, et la
+    // petite ligne du haut des cinq onglets.
+    expect(screen.getByText(FAN_CONTENT_NOTICE)).toBeInTheDocument();
+    expect(screen.getAllByText(/contenu de fan non officiel/)).toHaveLength(2);
   });
 
   it('montre le menu et « Chargement… » le temps que le code de l’écran arrive, sans avertissement', async () => {
@@ -33,9 +36,9 @@ describe('écrans chargés à la demande', () => {
     // Premier rendu, avant l'arrivée du code de l'écran : la page n'est pas vide.
     expect(screen.getByRole('status')).toHaveTextContent('Chargement…');
     expect(screen.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
-    expect(screen.getByText(/contenu de fan non officiel/)).toBeInTheDocument();
+    expect(screen.getByText(FAN_CONTENT_NOTICE)).toBeInTheDocument();
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Réglages' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Réglages' })).toBeVisible();
     // Le routeur ne réclame plus d'élément d'attente (« No `HydrateFallback` element… »).
     expect(avertissements.mock.calls.flat().join(' ')).not.toContain('HydrateFallback');
     avertissements.mockRestore();

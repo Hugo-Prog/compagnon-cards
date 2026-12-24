@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeCard } from '../../test/fixtures';
 import type { SetStyleSheet } from '../../domain/sets/set-style';
-import { mosaicCopyright } from './MosaicBanner';
+import { mosaicCopyright } from './TabHeader';
 import { bannerVariables, gatheredStrip, setLook, STRIP_SIZE } from './set-look';
 import { defaultBannerPrefs } from './banner-prefs';
 

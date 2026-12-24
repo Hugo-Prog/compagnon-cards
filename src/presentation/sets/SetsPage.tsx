@@ -4,6 +4,7 @@ import type { SetInfo } from '../../domain/sets/set-info';
 import { formatCardCount, formatReleaseDate, formatShortDate } from '../format';
 import { Link, useSearchParams } from 'react-router';
 import { useCollectionStore, useSetsStore } from '../app/services';
+import { TabHeader, tabTitleId } from '../banner/TabHeader';
 import { cardCountBySet } from '../collection/collection-store';
 
 /**
@@ -49,10 +50,10 @@ export function SetsPage() {
   const visibles = useMemo(() => selectSets(sets, { query, showAll }), [sets, query, showAll]);
 
   return (
-    <section className="sets" aria-labelledby="titre-extensions">
-      <h2 id="titre-extensions">Extensions</h2>
+    <section className="sets" aria-labelledby={tabTitleId('extensions')}>
+      <SetsHeader />
       {purpose && (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice--rappel">
           {PURPOSES[purpose].notice}
         </p>
       )}
@@ -102,7 +103,32 @@ export function SetsPage() {
   );
 }
 
-/** Messages de chargement, d'erreur et d'origine des données. */
+/**
+ * L'en-tête de l'écran. Sa ligne en petites capitales dit l'état de la liste : le nombre
+ * d'extensions proposées (sans la recherche ni la case « Afficher toutes… », qui ont leur propre
+ * compte sous elles) et la date de la liste, à jour ou gardée en cache.
+ */
+function SetsHeader() {
+  const status = useSetsStore((s) => s.status);
+  const sets = useSetsStore((s) => s.sets);
+  const source = useSetsStore((s) => s.source);
+  const fetchedAt = useSetsStore((s) => s.fetchedAt);
+  const offered = useMemo(() => selectSets(sets, { query: '', showAll: false }).length, [sets]);
+
+  let surtitle = 'Chargement de la liste…';
+  if (status === 'error') {
+    surtitle = 'Liste indisponible';
+  } else if (status === 'ready') {
+    surtitle = `${offered} extension${offered > 1 ? 's' : ''}`;
+    if (fetchedAt !== null) {
+      const date = formatShortDate(fetchedAt);
+      surtitle += source === 'stale-cache' ? ` · en cache du ${date}` : ` · à jour le ${date}`;
+    }
+  }
+  return <TabHeader tab="extensions" surtitle={surtitle} />;
+}
+
+/** Messages de chargement et d'erreur, et liste gardée en cache quand Scryfall ne répond pas. */
 function SetsStatus() {
   const status = useSetsStore((s) => s.status);
   const source = useSetsStore((s) => s.source);
@@ -123,17 +149,16 @@ function SetsStatus() {
       </div>
     );
   }
-  if (fetchedAt === null) {
-    return null;
-  }
-  if (source === 'stale-cache') {
+  // La date d'une liste à jour se lit dans l'en-tête ; celle d'une liste en cache aussi, avec
+  // ce message qui dit pourquoi.
+  if (fetchedAt !== null && source === 'stale-cache') {
     return (
       <p role="status" className="notice notice--warning">
         Scryfall est injoignable : liste en cache du {formatShortDate(fetchedAt)}.
       </p>
     );
   }
-  return <p className="sets__updated">Liste mise à jour le {formatShortDate(fetchedAt)}.</p>;
+  return null;
 }
 
 function SetItem({ set, purpose }: { set: SetInfo; purpose: Purpose | undefined }) {

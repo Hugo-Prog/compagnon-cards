@@ -62,11 +62,15 @@ body {
   stroke: var(--entete-texte);
 }
 
-.layout__side h1 {
+/* Le nom de l'appli : le titre de la page, sauf sur les cinq onglets, qui ont le leur. */
+.layout__nom {
   margin: 0;
+  font-family: var(--police-titres);
   font-size: 1.25rem;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
+  text-transform: var(--titres-casse);
   /* Nom de l'appli : couleur pleine, ou dégradé découpé dans le texte (selon le thème). */
   color: var(--titre-appli-couleur);
   background: var(--titre-appli-fond);
@@ -4691,8 +4695,10 @@ button.collection__toggle {
   border-radius: var(--rayon-bouton);
 }
 
+/* L'onglet ouvert : un lien courant, un bouton enfoncé, ou la rubrique ouverte des Réglages. */
 .extension-onglets a[aria-current='page'],
-.extension-onglets button[aria-pressed='true'] {
+.extension-onglets button[aria-pressed='true'],
+.extension-onglets button[aria-selected='true'] {
   color: var(--sur-accent);
   background: var(--accent);
   border-color: var(--accent);
@@ -4873,7 +4879,7 @@ button.collection__toggle {
  * Les voiles plein écran (`.voile-plein`, des boutons qui ferment une fenêtre) et les cartes de
  * la galerie restent hors de ces règles : arrondi, un voile deviendrait un disque d'ombre.
  * Les onglets (`.extension-onglets > *`) sont des liens dans une extension et des boutons sur
- * Mes cartes et Decks : ils prennent la même forme. */
+ * Mes cartes, Decks et les Réglages : ils prennent la même forme. */
 :root[data-forme='cadre'] .extension-onglets > *,
 :root[data-forme='cadre'] .layout__main button:not(.voile-plein, .gallery__add) {
   border-radius: 0.25rem;
@@ -4910,12 +4916,14 @@ button.collection__toggle {
 
 :root[data-forme='menu']
   .extension-onglets
-  > :is([aria-current='page'], [aria-pressed='true'])::before {
+  > :is([aria-current='page'], [aria-pressed='true'], [aria-selected='true'])::before {
   margin-right: 0.35rem;
   content: '▶';
 }
 
-:root[data-forme='menu'] .extension-onglets > :is([aria-current='page'], [aria-pressed='true']) {
+:root[data-forme='menu']
+  .extension-onglets
+  > :is([aria-current='page'], [aria-pressed='true'], [aria-selected='true']) {
   color: rgb(255 255 255);
   background: linear-gradient(
     180deg,
@@ -4932,7 +4940,9 @@ button.collection__toggle {
   transform: skew(-6deg);
 }
 
-:root[data-forme='comics'] .extension-onglets > :is([aria-current='page'], [aria-pressed='true']) {
+:root[data-forme='comics']
+  .extension-onglets
+  > :is([aria-current='page'], [aria-pressed='true'], [aria-selected='true']) {
   color: rgb(255 255 255);
   border-color: rgb(255 255 255);
 }
