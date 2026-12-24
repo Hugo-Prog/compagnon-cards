@@ -292,14 +292,22 @@
   width: 8.5rem;
   height: 8.5rem;
   place-items: center;
-  background: rgb(255 255 255 / 9%);
+  font-family: var(--police-titres);
+  font-size: 2rem;
+  font-weight: 700;
+  color: rgb(255 255 255 / 40%);
+  background: rgb(255 255 255 / 7%);
   border-radius: 50%;
 }
 
+/* Les symboles de Scryfall sont noirs : ce grand décor est montré en clair, sur fond sombre. La
+   pastille, devant le code, garde le symbole tel quel. (Un symbole n'est pas une illustration : les
+   images des cartes, elles, ne sont jamais filtrées.) */
 .ext-bloc__filigrane img {
   width: 4.25rem;
   height: 4.25rem;
-  opacity: 0.5;
+  filter: invert(1);
+  opacity: 0.3;
 }
 
 /* Dans un bandeau, sous l'étoile et à demi hors du bloc : jamais derrière la fin du nom. */
@@ -332,6 +340,15 @@
     rgb(var(--bloc-rgb) / 0%) 0.375rem,
     rgb(var(--bloc-rgb) / 86%) 2.375rem,
     rgb(var(--bloc-rgb) / 95%) 100%
+  );
+}
+
+/* Sans illustration, le fond est déjà sombre : un dégradé plus léger laisse voir le symbole. */
+.ext-bloc--tuile .ext-bloc__filigrane ~ .ext-bloc__texte {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--bloc-rgb) / 0%) 0.375rem,
+    rgb(var(--bloc-rgb) / 60%) 2.375rem
   );
 }
 
@@ -433,7 +450,7 @@
   font-synthesis-weight: none;
   line-height: 1.15;
   color: var(--bloc-titre);
-  text-wrap: balance;
+  text-wrap: pretty;
   overflow-wrap: break-word;
 }
 
@@ -474,6 +491,40 @@
 /* L'attente ne se dit que si elle dure : une illustration déjà sur l'appareil s'affiche avant. */
 .ext-bloc__message[data-attente] {
   animation: ext-attente 0.2s 0.4s both;
+}
+
+/* Un petit signe devant la phrase : une roue qui tourne, ou le réseau barré. */
+.ext-bloc__roue,
+.ext-bloc__hors-ligne {
+  display: inline-block;
+  margin-right: 0.375rem;
+  vertical-align: -0.0625rem;
+}
+
+.ext-bloc__roue {
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid rgb(255 255 255 / 25%);
+  border-top-color: var(--bloc-accent);
+  border-radius: 50%;
+  animation: ext-roue 0.9s linear infinite;
+}
+
+.ext-bloc__hors-ligne {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  vertical-align: -0.1875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes ext-roue {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 @keyframes ext-attente {

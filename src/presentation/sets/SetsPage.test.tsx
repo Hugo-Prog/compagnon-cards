@@ -299,6 +299,7 @@ describe('bloc d’une extension', () => {
     casser(bloc);
     expect(bloc).toHaveTextContent('Hors ligne : l’illustration viendra à la prochaine connexion.');
     expect(image(bloc)).toBeNull();
+    expect(bloc.querySelector('.ext-bloc__hors-ligne')).not.toBeNull();
     expect(blocDe('Ancienne Époque')).toHaveTextContent(
       'Hors ligne : ouvre l’extension avec du réseau pour voir son illustration.',
     );
@@ -308,10 +309,70 @@ describe('bloc d’une extension', () => {
       window.dispatchEvent(new Event('online'));
     });
     expect(image(bloc)).not.toBeNull();
-    // Cette fois, elle est vraiment introuvable : le bloc le dit et n'insiste pas.
-    casser(bloc);
-    expect(bloc).toHaveTextContent('L’illustration n’a pas pu être chargée.');
-    expect(image(bloc)).toBeNull();
+  });
+
+  it('redemande deux fois une image ratée en étant connecté, puis dit qu’elle manque', async () => {
+    avecCartes();
+    await screen.findByText('Illustration en cours de chargement…');
+    const bloc = blocDe('Nouvelle Aube');
+    vi.useFakeTimers();
+    try {
+      for (const delai of [2_000, 5_000]) {
+        const ratee = image(bloc);
+        casser(bloc);
+        // En attendant le nouvel essai : la roue, sans image cassée.
+        expect(image(bloc)).toBeNull();
+        expect(bloc).toHaveTextContent('Illustration en cours de chargement…');
+        expect(bloc.querySelector('.ext-bloc__roue')).not.toBeNull();
+        act(() => {
+          vi.advanceTimersByTime(delai - 1);
+        });
+        expect(image(bloc)).toBeNull();
+        act(() => {
+          vi.advanceTimersByTime(1);
+        });
+        // Un élément neuf : une nouvelle requête.
+        expect(image(bloc)).not.toBeNull();
+        expect(image(bloc)).not.toBe(ratee);
+      }
+      casser(bloc);
+      expect(bloc).toHaveTextContent('L’illustration n’a pas pu être chargée.');
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(image(bloc)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('montre le code à la place d’un symbole introuvable, jamais une image cassée', async () => {
+    const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    renderPage(() => Promise.resolve(result()));
+    await screen.findByText('2 extensions');
+    const bloc = blocDe('Nouvelle Aube');
+    const symboles = () => bloc.querySelectorAll('img');
+    expect(symboles()).toHaveLength(2);
+    const grand = symboles()[0];
+    if (!grand) throw new Error('symbole absent');
+    fireEvent.error(grand);
+    expect(symboles()).toHaveLength(0);
+    expect(bloc.querySelector('.ext-bloc__filigrane')).toHaveTextContent('NOU');
+    expect(bloc.querySelector('.ext-bloc__symbole')).toBeNull();
+    // En bandeaux, il n'y a pas la place du code : le décor s'efface.
+    act(() => {
+      setAppearance({ setsDisplay: 'bandeaux' });
+    });
+    expect(bloc.querySelector('.ext-bloc__filigrane')).toBeNull();
+    act(() => {
+      setAppearance({ setsDisplay: 'tuiles' });
+    });
+    // Il est redemandé au retour du réseau.
+    reseau.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(symboles()).toHaveLength(2);
   });
 
   it('ne lit les cartes que des blocs proches de l’écran', async () => {

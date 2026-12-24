@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useId, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { displayName } from '../../domain/cards/card';
 import type { SetInfo } from '../../domain/sets/set-info';
@@ -13,6 +13,7 @@ import { FONT_FAMILIES } from '../banner/style-fonts';
 import { useImageShape } from '../banner/use-image-shape';
 import { formatCardCount, formatReleaseDate, formatReleaseDateShort } from '../format';
 import { useBlockIllustration, type BlockIllustration } from './use-block-illustration';
+import { useImageLoad, type LoadPhase } from './use-image-load';
 
 /*
  * Le bloc d'une extension dans l'écran Extensions (maquette v20, planches E et F) : une tuile ou
@@ -112,7 +113,13 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
   const online = useOnline();
   const load = useImageLoad(shown?.image, online);
   const shape = useImageShape(shown?.image);
+  const waitingForImage = shown !== undefined && ['loading', 'waiting'].includes(load.phase);
   const visible = shown !== undefined && load.phase === 'loaded';
+  const message = special
+    ? `Produit spécial${kind ? ` (${kind})` : ''} : pas d’illustration.`
+    : whyNoIllustration(illustration.state, load.phase, online);
+  const symbol = useImageLoad(set.iconSvgUri, online);
+  const symbolShown = symbol.phase === 'loading' || symbol.phase === 'loaded';
 
   return (
     <>
@@ -124,13 +131,20 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
           data-code={set.code}
           data-pastilles={pills > 0 ? pills : undefined}
         >
-          {!low && !visible && (
+          {/* Dans un bandeau, le code n'y tiendrait qu'en passant derrière la phrase du bas. */}
+          {!low && !visible && (symbolShown || form === 'tuile') && (
             <span className="ext-bloc__filigrane" aria-hidden="true">
-              <img src={set.iconSvgUri} alt="" loading="lazy" />
+              {symbolShown ? (
+                <img src={set.iconSvgUri} alt="" loading="lazy" onError={symbol.onFailed} />
+              ) : (
+                // Symbole introuvable (hors ligne, jamais vu) : le code de l'extension.
+                set.code.toUpperCase()
+              )}
             </span>
           )}
-          {shown && load.phase !== 'failed' && (
+          {shown && (load.phase === 'loading' || load.phase === 'loaded') && (
             <img
+              key={load.attempt}
               className={`ext-bloc__image${shape.tall ? ' ext-bloc__image--entiere' : ''}`}
               src={shown.image}
               alt=""
@@ -138,11 +152,9 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
               decoding="async"
               onLoad={(e) => {
                 shape.onLoad(e);
-                load.settle('loaded');
+                load.onLoaded();
               }}
-              onError={() => {
-                load.settle('failed');
-              }}
+              onError={load.onFailed}
             />
           )}
           {visible && <span className="ext-bloc__voile" aria-hidden="true" />}
@@ -150,9 +162,18 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
             <div className="ext-bloc__haut">
               <p className="ext-bloc__surtitre">
                 {/* Symbole de l'extension fourni par Scryfall, affiché tel quel. */}
-                <span className="ext-bloc__symbole">
-                  <img src={set.iconSvgUri} alt="" width={14} height={14} loading="lazy" />
-                </span>
+                {symbolShown && (
+                  <span className="ext-bloc__symbole">
+                    <img
+                      src={set.iconSvgUri}
+                      alt=""
+                      width={14}
+                      height={14}
+                      loading="lazy"
+                      onError={symbol.onFailed}
+                    />
+                  </span>
+                )}
                 <span>
                   <strong>{set.code.toUpperCase()}</strong>
                   {' · '}
@@ -188,13 +209,10 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
                   </p>
                 )}
                 {!visible && (
-                  <p
-                    className="ext-bloc__message"
-                    data-attente={load.phase === 'loading' && shown ? '' : undefined}
-                  >
-                    {special
-                      ? `Produit spécial${kind ? ` (${kind})` : ''} : pas d’illustration.`
-                      : whyNoIllustration(illustration.state, load.phase, online)}
+                  <p className="ext-bloc__message" data-attente={waitingForImage ? '' : undefined}>
+                    {waitingForImage && <span className="ext-bloc__roue" aria-hidden="true" />}
+                    {message.startsWith('Hors ligne') && <OfflineIcon />}
+                    {message}
                   </p>
                 )}
               </div>
@@ -244,6 +262,18 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
   );
 });
 
+/** Les ondes d'un réseau sans fil, barrées. */
+function OfflineIcon() {
+  return (
+    <svg className="ext-bloc__hors-ligne" aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M3 3l18 18" />
+      <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+      <path d="M5 12.5a10 10 0 0 1 4-2.6M19 12.5a10 10 0 0 0-5-2.9" />
+      <path d="M12 20h.01" />
+    </svg>
+  );
+}
+
 /** Ce qu'on possède d'une extension : un pictogramme et un nombre, lus « 102 cartes ». */
 function Pill({
   kind,
@@ -269,24 +299,6 @@ function Pill({
       {count.toLocaleString('fr-FR')}
     </span>
   );
-}
-
-type LoadPhase = 'loading' | 'loaded' | 'failed';
-
-/**
- * Où en est l'image du bloc. Une autre illustration (une autre étoile) repart de zéro ; une image
- * qui n'est pas venue hors ligne est redemandée une fois le réseau revenu.
- */
-function useImageLoad(image: string | undefined, online: boolean) {
-  const [settled, setSettled] = useState<{ image: string; phase: LoadPhase; online: boolean }>();
-  const known = settled?.image === image ? settled : undefined;
-  const retry = known?.phase === 'failed' && !known.online && online;
-  return {
-    phase: known && !retry ? known.phase : ('loading' as LoadPhase),
-    settle: (phase: LoadPhase) => {
-      if (image !== undefined) setSettled({ image, phase, online });
-    },
-  };
 }
 
 /** La phrase d'un bloc sans illustration à l'écran : elle dit pourquoi, et ce qui la fera venir. */
