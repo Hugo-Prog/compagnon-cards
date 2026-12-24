@@ -44,6 +44,9 @@ describe('« Le savais-tu ? » : les phrases', () => {
     // Le flash et le lien de vie étaient presque mot pour mot ceux des cartes.
     expect(toutes).not.toMatch(/à tout moment où tu pourrais/);
     expect(toutes).not.toMatch(/te font gagner autant/);
+    // « Autant » dit de quoi : autant de points de vie que de blessures.
+    expect(toutes).not.toMatch(/tu gagnes autant de points de vie\./);
+    expect(toutes).toMatch(/autant de points de vie que la créature inflige de blessures/);
     // Il y a cinq types de terrain de base, pas cinq terrains de base.
     expect(toutes).not.toMatch(/Cinq terrains de base/);
     expect(toutes).toMatch(/Cinq types de terrain de base/);

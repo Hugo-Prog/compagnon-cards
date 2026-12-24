@@ -32,7 +32,7 @@ export const DID_YOU_KNOW: readonly string[] = [
   'La vigilance : attaquer n’engage pas la créature, elle reste disponible pour bloquer.',
   'Le piétinement : même bloquée, la créature inflige ses blessures en trop au joueur qu’elle attaque.',
   'Le contact mortel : une seule blessure infligée à une créature suffit à la détruire.',
-  'Le lien de vie : chaque fois que la créature blesse, tu gagnes autant de points de vie.',
+  'Le lien de vie : tu gagnes autant de points de vie que la créature inflige de blessures.',
   'L’initiative : la créature inflige ses blessures de combat avant celles qui ne l’ont pas.',
   'La célérité : la créature peut attaquer dès le tour où elle arrive.',
   'La menace : il faut au moins deux créatures pour bloquer celle-ci.',
