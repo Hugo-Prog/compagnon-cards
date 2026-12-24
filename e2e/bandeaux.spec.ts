@@ -165,10 +165,7 @@ const commun = (mesures: Mesures): Partial<Mesures> => ({
   creditHauteur: undefined,
 });
 
-/** La petite ligne du haut des onglets, sur téléphone. */
-const HAUTEUR_MENTION = 30;
-
-/** Ce qu'on attend d'un onglet sur téléphone : le bandeau d'une extension, à deux écarts près. */
+/** Ce qu'on attend d'un onglet sur téléphone : le bandeau d'une extension, au titre près. */
 function attenduSurTelephone(onglet: Mesures, extension: Mesures) {
   // Le grand titre : 40 px au moins, sur une ligne, plus grand que celui d'une extension.
   const taille = Number.parseFloat(onglet.titreTaille);
@@ -177,7 +174,7 @@ function attenduSurTelephone(onglet: Mesures, extension: Mesures) {
   expect(onglet.titreHauteur).toBeCloseTo(taille * 1.02, 0);
   return {
     ...commun(extension),
-    hautY: extension.hautY + HAUTEUR_MENTION,
+
     titreTaille: onglet.titreTaille,
     titreHauteur: onglet.titreHauteur,
   };
@@ -224,11 +221,11 @@ test('téléphone : Mes cartes et Decks ont le bandeau d’une extension, trois 
   await credit.getByRole('button', { name: '+ 1 artiste' }).click();
   await expect(credit).toContainText('Illustrations : Artiste Fictif');
   await credit.getByRole('button', { name: 'Masquer les artistes' }).click();
-  // La loupe : en haut à droite, à la place des boutons d'une extension, sous la petite ligne.
+  // La loupe : en haut à droite, à la place des boutons d'une extension.
   const loupe = await page.getByRole('button', { name: 'Recherche' }).boundingBox();
   if (!loupe) throw new Error('loupe absente');
   expect(bandeau.x + bandeau.width - (loupe.x + loupe.width)).toBeCloseTo(extension.hautDroite, 0);
-  expect(loupe.y - bandeau.y).toBeCloseTo(extension.hautY + HAUTEUR_MENTION, 0);
+  expect(loupe.y - bandeau.y).toBeCloseTo(extension.hautY, 0);
 
   await page.goto('./#/decks');
   await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible();
