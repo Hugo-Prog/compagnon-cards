@@ -1,11 +1,11 @@
 import { useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 
 /*
- * La structure commune des grands bandeaux : celui d'une extension (`SetBanner`) et ceux des
- * écrans qui en réunissent plusieurs, Mes cartes et Decks (`MosaicBanner`). Un seul gabarit et
- * les mêmes classes CSS : la hauteur, la bande d'illustrations, le voile, la rangée de boutons
- * et le bloc de texte (pastille et surtitre, titre, crédit) restent identiques sur les trois
- * (maquette v17 validée par Hugo, option A).
+ * La structure commune des grands bandeaux : celui d'une extension (`SetBanner`) et l'en-tête
+ * des cinq onglets (`TabHeader`), illustré sur Mes cartes et Decks dès qu'ils ont du contenu. Un
+ * seul gabarit et les mêmes classes CSS : la bande d'illustrations, le voile, la rangée de
+ * boutons et le bloc de texte (pastille et surtitre, titre, crédit) restent identiques partout
+ * (maquette v17 validée par Hugo, option A ; maquette v20, planche A).
  */
 
 interface BannerFrameProps {
@@ -26,6 +26,11 @@ interface BannerFrameProps {
   title: ReactNode;
   /** Identifiant du titre, pour la section qui le porte. */
   titleId: string;
+  /**
+   * Le niveau du titre : 2 dans une extension (le nom de l'appli est le titre de la page), 1 sur
+   * les cinq onglets, dont l'en-tête porte le titre de la page.
+   */
+  level?: 1 | 2;
   /** Titre en capitales (le style de certaines fiches). */
   uppercase?: boolean;
   /** Le crédit des illustrations montrées (artistes, copyrights). */
@@ -42,9 +47,11 @@ export function BannerFrame({
   surtitle,
   title,
   titleId,
+  level = 2,
   uppercase = false,
   credit,
 }: BannerFrameProps) {
+  const Title = level === 1 ? 'h1' : 'h2';
   return (
     <header ref={ref} className={['bandeau', ...modifiers].join(' ')} style={style}>
       {media}
@@ -57,12 +64,12 @@ export function BannerFrame({
             {badge && <span className="bandeau__symbole">{badge}</span>}
             <span>{surtitle}</span>
           </p>
-          <h2
+          <Title
             id={titleId}
             className={`bandeau__titre${uppercase ? ' bandeau__titre--capitales' : ''}`}
           >
             {title}
-          </h2>
+          </Title>
           {credit && <p className="bandeau__credit">{credit}</p>}
         </div>
       </div>

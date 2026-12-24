@@ -346,7 +346,7 @@ function KeywordSetHeader({
       </svg>
     </button>
   );
-  return heading ? <h3 className="mots__entete">{button}</h3> : button;
+  return heading ? <h2 className="mots__entete">{button}</h2> : button;
 }
 
 /** Ce que répond le champ d'ajout, lu aussi par les lecteurs d'écran. */
@@ -444,13 +444,13 @@ function KeywordSetPanel({
       {titled && (
         <div className="mots__titre">
           <SetSymbol icon={icon} />
-          <h3 className="mots__nom">{name}</h3>
+          <h2 className="mots__nom">{name}</h2>
           <small className="mots__compte">{wordCount(effective.length)}</small>
         </div>
       )}
 
       <div className="mots__groupe">
-        <h4 className="mots__surtitre">Trouvés automatiquement</h4>
+        <h3 className="mots__surtitre">Trouvés automatiquement</h3>
         {kept.length > 0 ? (
           <ul className="mots__puces">
             {kept.map((word) => (
@@ -484,7 +484,7 @@ function KeywordSetPanel({
 
       {added.length > 0 && (
         <div className="mots__groupe">
-          <h4 className="mots__surtitre">Ajoutés par toi</h4>
+          <h3 className="mots__surtitre">Ajoutés par toi</h3>
           <ul className="mots__puces">
             {added.map((word) => (
               <li key={word} className="mots__puce mots__puce--ajoutee">
@@ -508,7 +508,7 @@ function KeywordSetPanel({
 
       {removed.length > 0 && (
         <div className="mots__groupe">
-          <h4 className="mots__surtitre">Retirés</h4>
+          <h3 className="mots__surtitre">Retirés</h3>
           <ul className="mots__puces">
             {removed.map((word) => (
               <li key={word} className="mots__puce mots__puce--retiree">
@@ -625,7 +625,7 @@ function FoundCards({
 
   return (
     <div className="mots__groupe">
-      <h4 className="mots__surtitre">Cartes trouvées{cards ? ` · ${String(found.length)}` : ''}</h4>
+      <h3 className="mots__surtitre">Cartes trouvées{cards ? ` · ${String(found.length)}` : ''}</h3>
       {status === 'loading' && <p className="mots__aide">Chargement des cartes…</p>}
       {status === 'error' && (
         <p className="mots__aide">

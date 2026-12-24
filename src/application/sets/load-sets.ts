@@ -26,11 +26,22 @@ export interface LoadSetsDependencies {
 
 export type LoadSets = () => Promise<LoadSetsResult>;
 
+/** Une liste sans aucune extension : une réponse en panne, jamais l'état réel du catalogue. */
+class EmptySetListError extends Error {
+  constructor() {
+    super("La liste des extensions reçue n'en contient aucune");
+    this.name = 'EmptySetListError';
+  }
+}
+
 /**
  * Cas d'usage « charger la liste des extensions », en cache d'abord. Les extensions que l'appli
  * ne propose pas (`availableSets`) sont retirées de la liste rendue, quelle que soit son
  * origine : aucun écran ne les montre ni ne les offre au choix. Le cache, lui, garde la liste
  * telle que la source la donne.
+ *
+ * Une liste reçue vide compte comme un chargement échoué : elle ne remplace pas la liste gardée,
+ * et sans liste gardée l'écran propose de réessayer. Une liste vide déjà en cache est redemandée.
  */
 export function createLoadSets({
   catalog,
@@ -42,10 +53,15 @@ export function createLoadSets({
     const { data, fetchedAt, source } = await cacheFirst({
       read: async () => {
         const entry = await cache.read();
-        return entry && { data: entry.sets, fetchedAt: entry.fetchedAt };
+        if (!entry || entry.sets.length === 0) return null;
+        return { data: entry.sets, fetchedAt: entry.fetchedAt };
       },
       write: ({ data, fetchedAt }) => cache.write({ sets: data, fetchedAt }),
-      fetch: () => catalog.fetchAll(),
+      fetch: async () => {
+        const sets = await catalog.fetchAll();
+        if (sets.length === 0) throw new EmptySetListError();
+        return sets;
+      },
       clock,
       maxAgeMs,
     });

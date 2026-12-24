@@ -15,9 +15,18 @@ export interface SetsState {
   query: string;
   /** Affiche aussi les extensions numériques ou hors limité. */
   showAll: boolean;
+  /**
+   * Les étoiles retirées dans l'onglet « Favorites » depuis qu'il est ouvert : ces extensions y
+   * restent affichées jusqu'au changement d'onglet, même si l'on ouvre l'une d'elles entre-temps.
+   */
+  removedFavorites: ReadonlySet<string>;
   load: () => Promise<void>;
   setQuery: (query: string) => void;
   setShowAll: (showAll: boolean) => void;
+  /** Note qu'une favorite vient de perdre son étoile (`removed`) ou de la retrouver. */
+  noteRemovedFavorite: (code: string, removed: boolean) => void;
+  /** L'onglet a changé : les étoiles retirées ne retiennent plus leurs extensions. */
+  forgetRemovedFavorites: () => void;
 }
 
 export const LOAD_ERROR_MESSAGE =
@@ -43,6 +52,7 @@ export function createSetsStore(loadSets: LoadSets) {
     errorMessage: null,
     query: '',
     showAll: false,
+    removedFavorites: new Set(),
 
     async load() {
       if (get().status === 'loading') {
@@ -66,6 +76,17 @@ export function createSetsStore(loadSets: LoadSets) {
 
     setShowAll(showAll) {
       set({ showAll });
+    },
+
+    noteRemovedFavorite(code, removed) {
+      const removedFavorites = new Set(get().removedFavorites);
+      if (removed) removedFavorites.add(code);
+      else removedFavorites.delete(code);
+      set({ removedFavorites });
+    },
+
+    forgetRemovedFavorites() {
+      if (get().removedFavorites.size > 0) set({ removedFavorites: new Set() });
     },
   }));
 }

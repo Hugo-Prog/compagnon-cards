@@ -209,7 +209,11 @@ describe('Mes cartes', () => {
       await pools.add(lot.id, 'ours', 2);
     });
 
-    expect(await screen.findByText('Mes cartes : 2 cartes')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: '2 cartes' })).toHaveTextContent('2');
+    expect(screen.getByRole('link', { name: /^Ouvrir .* : tu as 2 cartes$/ })).toHaveAttribute(
+      'href',
+      '/extensions/tst',
+    );
   });
 
   it('importe un fichier de lot, et refuse un fichier abîmé ou d’une autre extension', async () => {

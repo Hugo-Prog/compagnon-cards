@@ -234,12 +234,67 @@ describe('tous les decks gardés', () => {
     ]);
   });
 
-  it('invite à saisir ses cartes quand aucun deck n’est gardé', async () => {
+  it('sans deck ni carte, mène tout droit aux extensions, avec le rappel', async () => {
+    const user = userEvent.setup();
     renderRoute('/decks', services());
     expect(await screen.findByText(/Aucun deck gardé pour l'instant/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Voir mes cartes' })).toHaveAttribute(
+    // L'en-tête garde la place entière du bandeau, sans fond : le titre de la page.
+    const titre = screen.getByRole('heading', { level: 1, name: 'Decks' });
+    expect(titre.closest('header')).toHaveClass('bandeau--onglet');
+    expect(titre.closest('header')).not.toHaveClass('bandeau--court', 'bandeau--illustre');
+    expect(document.querySelector('.bandeau__surtitre')).toHaveTextContent('Mes decks');
+    // Aucun lot : pas de détour par un « Mes cartes » vide, le bouton dit où il mène.
+    const bouton = await screen.findByRole('link', { name: 'Choisir une extension' });
+    expect(bouton).toHaveAttribute('href', '/?pour=cartes');
+    expect(screen.queryByRole('link', { name: 'Voir mes cartes' })).toBeNull();
+    await user.click(bouton);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Extensions' })).toBeVisible();
+    expect(
+      screen.getByText(
+        'Choisis d’abord l’extension de tes cartes : tu pourras ensuite les saisir par lots.',
+      ),
+    ).toBeVisible();
+    // Les extensions de la liste mènent alors à leur onglet « Mes cartes ».
+    expect(await screen.findByRole('link', { name: /Terres de Test/ })).toHaveAttribute(
+      'href',
+      '/extensions/tst/mes-cartes',
+    );
+  });
+
+  it('sans deck mais avec des cartes, mène à Mes cartes, où chaque lot propose ses decks', async () => {
+    const s = services();
+    await s.collectionStore.getState().create('tst', 'Avant-première');
+    renderRoute('/decks', s);
+    expect(await screen.findByText(/Aucun deck gardé pour l'instant/)).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Voir mes cartes' })).toHaveAttribute(
       'href',
       '/mes-cartes',
+    );
+    expect(screen.queryByRole('link', { name: 'Choisir une extension' })).toBeNull();
+  });
+
+  it('attend d’avoir lu les lots pour proposer son bouton', async () => {
+    const s = services();
+    // Les lots ne se lisent jamais : le bouton ne s'affiche pas, plutôt que de changer ensuite.
+    s.collectionStore.setState({ status: 'loading', load: () => Promise.resolve() });
+    renderRoute('/decks', s);
+    expect(await screen.findByText(/Aucun deck gardé pour l'instant/)).toBeVisible();
+    expect(document.querySelector('.onglet__action')).toBeNull();
+  });
+
+  it('garde son en-tête pendant le chargement et quand les decks ne se lisent pas', async () => {
+    const s = services();
+    s.decksStore.setState({ status: 'loading', load: () => Promise.resolve() });
+    const { unmount } = renderRoute('/decks', s);
+    expect(screen.getByRole('heading', { level: 1, name: 'Decks' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement de tes decks…');
+    unmount();
+    const t = services();
+    t.decksStore.setState({ status: 'error', load: () => Promise.resolve() });
+    renderRoute('/decks', t);
+    expect(screen.getByRole('heading', { level: 1, name: 'Decks' })).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Impossible de lire tes decks enregistrés.',
     );
   });
 

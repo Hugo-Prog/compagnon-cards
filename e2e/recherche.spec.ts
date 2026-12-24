@@ -93,7 +93,7 @@ async function parcourirLesLoupes(page: Page, geste: Geste) {
     .getByRole('navigation', { name: 'Menu principal' })
     .getByRole('link', { name: 'Mes cartes' })
     .click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Mes cartes' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mes cartes' })).toBeVisible();
   await verifierLaLoupe(
     page,
     {

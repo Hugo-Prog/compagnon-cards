@@ -355,7 +355,7 @@ export function PagePreview({
             </div>
           </div>
         </div>
-        {!wide && <MainNav pathname="/" search="" />}
+        {!wide && <MainNav pathname="/" />}
         {screen && (
           <span className="cadrage-page__etiquette cadrage-page__etiquette--glisser cadrage-page__etiquette--bas">
             <DragIcon /> Fais glisser l’image

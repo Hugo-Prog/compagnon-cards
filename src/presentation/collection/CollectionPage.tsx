@@ -30,7 +30,7 @@ import { unavailableSetMessage } from '../cards/cards-store';
 import { useOpenCard } from '../cards/use-open-card';
 import { CardTile } from '../cards/CardTile';
 import { formatCardCount, formatShortDate } from '../format';
-import { CollectionIcon, MosaicBanner } from '../banner/MosaicBanner';
+import { TabHeader, tabTitleId } from '../banner/TabHeader';
 import { SetStrip } from '../banner/SetStrip';
 import { ficheVariables } from '../banner/use-fiche-theme';
 import { useSetLooks, type SetLook } from '../banner/set-look';
@@ -150,17 +150,32 @@ export function CollectionPage() {
     [cards, query, wanted],
   );
 
-  if (status !== 'ready') return <p role="status">Chargement de tes cartes…</p>;
+  // L'en-tête est là dès le chargement : le titre de la page ne manque jamais.
+  if (status !== 'ready') {
+    return (
+      <section className="collection" aria-labelledby={tabTitleId('cartes')}>
+        <TabHeader tab="cartes" surtitle="Ma collection" />
+        <p role="status">Chargement de tes cartes…</p>
+      </section>
+    );
+  }
 
+  // Aucun lot : le même en-tête, à la place entière du bandeau mais sans fond (il aura ses
+  // illustrations dès le premier lot, et rien ne sautera), puis la phrase et son bouton.
   if (groups.length === 0) {
     return (
-      <section ref={zone} tabIndex={-1} className="collection" aria-labelledby="titre-collection">
-        <h2 id="titre-collection">Mes cartes</h2>
-        <p>
+      <section
+        ref={zone}
+        tabIndex={-1}
+        className="collection"
+        aria-labelledby={tabTitleId('cartes')}
+      >
+        <TabHeader tab="cartes" surtitle="Ma collection" />
+        <p className="onglet__accueil">
           Tu n'as encore saisi aucune carte. Choisis l'extension de tes cartes pour créer ton
           premier lot : une avant-première, des boosters ouverts entre amis…
         </p>
-        <p>
+        <p className="onglet__action">
           <Link to="/?pour=cartes" className="button-like">
             Choisir une extension
           </Link>
@@ -203,13 +218,11 @@ export function CollectionPage() {
   };
 
   return (
-    <section ref={zone} tabIndex={-1} className="collection" aria-labelledby="titre-collection">
-      <MosaicBanner
+    <section ref={zone} tabIndex={-1} className="collection" aria-labelledby={tabTitleId('cartes')}>
+      <TabHeader
+        tab="cartes"
         looks={bannerLooks}
-        icon={<CollectionIcon />}
         surtitle={`Ma collection · ${plural(groups.length, 'extension')} · ${plural(pools.length, 'lot')}`}
-        title="Mes cartes"
-        titleId="titre-collection"
         creditLabel="Illustrations de tes extensions"
         actions={
           <button

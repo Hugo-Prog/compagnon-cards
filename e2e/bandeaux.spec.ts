@@ -6,7 +6,10 @@ const captures = process.env.CAPTURES_DIR;
 
 /**
  * Les bandeaux de Mes cartes et de Decks ont la mise en page de celui d'une extension (maquette
- * v17, option A) : on les mesure tous les trois dans le navigateur et on compare.
+ * v17, option A) : on les mesure tous les trois dans le navigateur et on compare. Sur téléphone,
+ * l'en-tête commun des onglets (maquette v20) a deux écarts voulus, mesurés eux aussi : un titre
+ * de 40 px, et la petite ligne « Compagnon Cards · contenu de fan non officiel » de 30 px posée
+ * en haut des illustrations, sous laquelle commence la rangée de boutons.
  */
 
 /** Un deck gardé fictif, rangé comme le fait l'appli (identifiants de cartes seulement). */
@@ -162,6 +165,21 @@ const commun = (mesures: Mesures): Partial<Mesures> => ({
   creditHauteur: undefined,
 });
 
+/** Ce qu'on attend d'un onglet sur téléphone : le bandeau d'une extension, au titre près. */
+function attenduSurTelephone(onglet: Mesures, extension: Mesures) {
+  // Le grand titre : 40 px au moins, sur une ligne, plus grand que celui d'une extension.
+  const taille = Number.parseFloat(onglet.titreTaille);
+  expect(taille).toBeGreaterThanOrEqual(40);
+  expect(taille).toBeLessThan(42);
+  expect(onglet.titreHauteur).toBeCloseTo(taille * 1.02, 0);
+  return {
+    ...commun(extension),
+
+    titreTaille: onglet.titreTaille,
+    titreHauteur: onglet.titreHauteur,
+  };
+}
+
 async function preparer(page: Page) {
   await page.goto('./');
   await saisirUnLot(page);
@@ -185,7 +203,7 @@ test('téléphone : Mes cartes et Decks ont le bandeau d’une extension, trois 
   await expect(page.getByRole('heading', { name: 'Mes cartes' })).toBeVisible();
   const mesCartes = await mesurer(page);
   if (captures) await page.screenshot({ path: `${captures}/bandeau-mes-cartes-tel.png` });
-  expect(commun(mesCartes)).toEqual(commun(extension));
+  expect(commun(mesCartes)).toEqual(attenduSurTelephone(mesCartes, extension));
   // Trois illustrations se partagent la largeur de l'écran, séparées comme dans une extension.
   const largeur = page.viewportSize()?.width ?? 0;
   expect(mesCartes.tuileLargeur).toBeCloseTo((largeur - 8) / 3, 0);
@@ -213,7 +231,7 @@ test('téléphone : Mes cartes et Decks ont le bandeau d’une extension, trois 
   await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible();
   const decks = await mesurer(page);
   if (captures) await page.screenshot({ path: `${captures}/bandeau-decks-tel.png` });
-  expect(commun(decks)).toEqual(commun(extension));
+  expect(commun(decks)).toEqual(attenduSurTelephone(decks, extension));
   expect(decks.tuileLargeur).toBeCloseTo((largeur - 8) / 3, 0);
   await expect(page.locator('.bandeau__surtitre')).toHaveText('2 decks gardés · 1 extension');
   await expect(page.locator('.bandeau__credit')).toContainText('Illustrations de tes decks');

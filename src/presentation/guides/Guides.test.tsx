@@ -10,7 +10,11 @@ describe('guides', () => {
     renderRoute('/');
     const menu = within(screen.getByRole('navigation', { name: 'Menu principal' }));
     await user.click(menu.getByRole('link', { name: 'Guides' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Guides' })).toBeVisible();
+    // L'en-tête commun des onglets : le titre de la page, et le nombre de guides.
+    const titre = await screen.findByRole('heading', { level: 1, name: 'Guides' });
+    expect(titre).toBeVisible();
+    expect(titre.closest('header')).toHaveClass('bandeau--onglet', 'bandeau--court');
+    expect(document.querySelector('.bandeau__surtitre')).toHaveTextContent('Apprendre · 5 guides');
     expect(menu.getByRole('link', { name: 'Guides' })).toHaveAttribute('aria-current', 'page');
 
     await user.click(screen.getByRole('link', { name: /Construire son deck de 40 cartes/ }));
@@ -28,6 +32,42 @@ describe('guides', () => {
       await screen.findByRole('heading', { level: 2, name: 'Rappel du tour de jeu' }),
     ).toBeVisible();
     expect(screen.getByRole('heading', { name: 'La pile : répondre à un sort' })).toBeVisible();
+  });
+
+  it('présente les cinq guides en cartes, chacune avec son pictogramme, son titre et sa phrase', async () => {
+    renderRoute('/guides');
+    await screen.findByRole('heading', { level: 1, name: 'Guides' });
+    expect(screen.getByText(/Écrits pour reprendre le jeu en douceur/)).toBeVisible();
+    const cartes = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(cartes.map((c) => c.querySelector('strong')?.textContent)).toEqual([
+      'Construire son deck de 40 cartes',
+      'Comment jouer ce deck',
+      'Lexique des capacités',
+      'Compteur de points de vie',
+      'Rappel du tour de jeu',
+    ]);
+    // Quatre guides s'ouvrent ; « Comment jouer ce deck » se lit sur chaque deck proposé.
+    expect(cartes.map((c) => c.querySelector('a')?.getAttribute('href') ?? null)).toEqual([
+      '/guides/construire',
+      null,
+      '/guides/capacites',
+      '/partie',
+      '/guides/tour-de-jeu',
+    ]);
+    for (const carte of cartes) {
+      // Un pictogramme dessiné ici (aucune image), décoratif, puis le titre et la phrase.
+      const picto = carte.querySelector('.guide-card__icone svg');
+      expect(picto).toHaveAttribute('aria-hidden', 'true');
+      expect(carte.querySelector('img')).toBeNull();
+      expect(carte.querySelector('.guide-card__texte > span')?.textContent.length).toBeGreaterThan(
+        20,
+      );
+    }
+    expect(screen.getByText(/Ouvre un deck depuis l'onglet « Decks »/).closest('li')).toBe(
+      cartes[1],
+    );
+    // Un pictogramme différent par guide.
+    expect(new Set(cartes.map((c) => c.querySelector('svg')?.innerHTML)).size).toBe(5);
   });
 
   it('ouvre le lexique des capacités, rangé par famille et cherchable', async () => {

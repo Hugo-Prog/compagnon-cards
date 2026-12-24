@@ -9,6 +9,13 @@ export function formatReleaseDate(isoDate: string | null): string {
   return isoDate === null ? 'date inconnue' : dateLongue.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+const dateMoyenne = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'UTC' });
+
+/** « 2026-09-26 » devient « 26 sept. 2026 », là où la place manque. */
+export function formatReleaseDateShort(isoDate: string | null): string {
+  return isoDate === null ? 'date inconnue' : dateMoyenne.format(new Date(`${isoDate}T00:00:00Z`));
+}
+
 /** Date courte JJ/MM/AAAA, dans le fuseau du joueur. */
 export function formatShortDate(date: Date): string {
   return dateCourte.format(date);

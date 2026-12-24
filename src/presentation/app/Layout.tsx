@@ -1,25 +1,29 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { motionAllowed } from './appearance';
+import { useMentionLine } from './use-mention-line';
 import { useSetName } from './use-set-name';
+import { useWideScreen } from './use-wide-screen';
 import { useAmbianceFiche } from '../banner/use-fiche-theme';
 import { useServices, useSetsStore } from './services';
-import { ALL_DECKS_PATH, COLLECTION_PATH } from './paths';
+import { COLLECTION_PATH, TAB_PATHS, tabRootOf, type TabId } from './paths';
 
 /** Mention exigée par la Politique des contenus de fans de Wizards. */
 export const FAN_CONTENT_NOTICE =
   'Compagnon Cards est un contenu de fan non officiel autorisé dans le cadre de la Politique des contenus de fans. Ni approuvé, ni promu par Wizards. Certaines parties des matériaux utilisés sont la propriété de Wizards of the Coast. ©Wizards of the Coast LLC.';
 
-type Section = 'extensions' | 'cartes' | 'decks' | 'guides' | 'reglages';
+/** La même mention en bref, sous le menu de gauche (grand écran). */
+export const FAN_CONTENT_SHORT = 'Contenu de fan non officiel. Ni approuvé ni promu par Wizards.';
 
 /** Les onglets d'une extension, sous son bandeau : galerie, mes cartes, decks (gardés, proposés). */
 const EXTENSION_TABS = /^\/extensions\/[^/]+(\/(mes-cartes|decks|decks\/propositions))?\/?$/;
 
-/** Rubrique du menu correspondant à l'adresse courante. */
-export function sectionOf(pathname: string, search = ''): Section {
-  // Liste des extensions ouverte depuis « Mes cartes » ou « Decks » (`/?pour=decks`).
-  const purpose = new URLSearchParams(search).get('pour');
-  if (pathname === '/' && (purpose === 'cartes' || purpose === 'decks')) return purpose;
+/**
+ * Rubrique du menu correspondant à l'adresse courante. La liste des extensions est toujours la
+ * rubrique « Extensions », même ouverte depuis Mes cartes ou Decks pour y choisir une extension
+ * (`/?pour=cartes`) : son en-tête dit « Extensions » (maquette v20, planche « B · Depuis Decks »).
+ */
+export function sectionOf(pathname: string): TabId {
   if (pathname.startsWith('/reglages')) return 'reglages';
   if (pathname.startsWith(COLLECTION_PATH)) return 'cartes';
   if (pathname.startsWith('/guides')) return 'guides';
@@ -37,7 +41,7 @@ export function setCodeOf(pathname: string): string | undefined {
 }
 
 /** Icônes du menu : traits simples, dessinés ici. */
-const ICONS: Record<Section, ReactNode> = {
+const ICONS: Record<TabId, ReactNode> = {
   extensions: <path d="M3 5h14M3 10h14M3 15h9" />,
   cartes: (
     <>
@@ -66,16 +70,16 @@ const ICONS: Record<Section, ReactNode> = {
 };
 
 /** Menu principal : barre d'onglets en bas sur téléphone, colonne à gauche sur grand écran. */
-export function MainNav({ pathname, search }: { pathname: string; search: string }) {
-  const current = sectionOf(pathname, search);
-  const items: { id: Section; label: string; to: string }[] = [
-    { id: 'extensions', label: 'Extensions', to: '/' },
+export function MainNav({ pathname }: { pathname: string }) {
+  const current = sectionOf(pathname);
+  const items: { id: TabId; label: string }[] = [
+    { id: 'extensions', label: 'Extensions' },
     // « Mes cartes » montre toute la collection, rangée par extension.
-    { id: 'cartes', label: 'Mes cartes', to: COLLECTION_PATH },
+    { id: 'cartes', label: 'Mes cartes' },
     // « Decks » montre tous les decks gardés, rangés par extension.
-    { id: 'decks', label: 'Decks', to: ALL_DECKS_PATH },
-    { id: 'guides', label: 'Guides', to: '/guides' },
-    { id: 'reglages', label: 'Réglages', to: '/reglages' },
+    { id: 'decks', label: 'Decks' },
+    { id: 'guides', label: 'Guides' },
+    { id: 'reglages', label: 'Réglages' },
   ];
   return (
     <nav aria-label="Menu principal" className="main-nav">
@@ -84,7 +88,7 @@ export function MainNav({ pathname, search }: { pathname: string; search: string
         {items.map((item) => (
           <Link
             key={item.id}
-            to={item.to}
+            to={TAB_PATHS[item.id]}
             className="main-nav__link"
             aria-current={item.id === current ? 'page' : undefined}
           >
@@ -120,7 +124,7 @@ function CurrentSetName({ pathname }: { pathname: string }) {
 /** Mise en page commune : en-tête et menu, écran courant, pied de page avec les mentions. */
 export function Layout() {
   const { symbolsStore, offlineStore, collectionStore, decksStore } = useServices();
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   // Le nom de l'extension ouverte, pour l'en-tête (la liste se charge au besoin).
   useSetName(setCodeOf(pathname));
   // Le style d'une extension sur toute l'appli, si le réglage « Ambiance » le veut.
@@ -144,17 +148,29 @@ export function Layout() {
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   }, [pathname]);
 
+  // Les cinq onglets portent le même en-tête (`TabHeader`), dont le titre est celui de la page :
+  // le nom de l'appli n'y est plus un titre. Sur téléphone, il tient avec la mention « contenu
+  // de fan non officiel » sur une petite ligne, collée en haut quand l'écran défile.
+  const tab = tabRootOf(pathname);
   // La galerie d'une extension a son propre bandeau (titre, symbole) : sur téléphone, l'en-tête
   // de l'appli y serait redondant.
   const ownHeader =
+    tab !== undefined ||
     EXTENSION_TABS.test(pathname) ||
-    /^\/extensions\/[^/]+\/mes-cartes\/[^/]+\/?$/.test(pathname) ||
-    pathname === COLLECTION_PATH ||
-    pathname === ALL_DECKS_PATH;
+    /^\/extensions\/[^/]+\/mes-cartes\/[^/]+\/?$/.test(pathname);
+  const AppName = tab === undefined ? 'h1' : 'p';
+  // Le nom n'y est qu'un texte : trop bas pour une cible de toucher (44 px), et le menu du bas
+  // mène déjà aux extensions. Sur ordinateur, c'est un lien, en haut de la colonne de gauche.
+  const wide = useWideScreen();
+  const smallLine = tab !== undefined && !wide;
+  const { layout, line } = useMentionLine(smallLine);
 
   return (
-    <div className={`layout${ownHeader ? ' layout--bandeau' : ''}`}>
-      <header className="layout__side">
+    <div
+      ref={layout}
+      className={`layout${ownHeader ? ' layout--bandeau' : ''}${tab === undefined ? '' : ' layout--onglet'}`}
+    >
+      <header ref={line} className="layout__side">
         <div className="layout__brand">
           <svg
             className="layout__logo"
@@ -167,16 +183,25 @@ export function Layout() {
             <rect x="12" y="8" width="18" height="25" rx="3" strokeWidth="2" />
           </svg>
           <div>
-            <h1>
-              <Link to="/" className="layout__home">
-                Compagnon Cards
-              </Link>
-            </h1>
+            <AppName className="layout__nom">
+              {smallLine ? (
+                <span className="layout__home">Compagnon Cards</span>
+              ) : (
+                <Link to="/" className="layout__home">
+                  Compagnon Cards
+                </Link>
+              )}
+              {tab !== undefined && (
+                <span className="layout__mention"> · contenu de fan non officiel</span>
+              )}
+            </AppName>
             <p className="layout__tagline">Apprendre et s'entraîner au format limité</p>
           </div>
         </div>
         <CurrentSetName pathname={pathname} />
-        <MainNav pathname={pathname} search={search} />
+        <MainNav pathname={pathname} />
+        {/* Grand écran : la mention reste sous le menu, sur tous les écrans. */}
+        <p className="layout__fan">{FAN_CONTENT_SHORT}</p>
       </header>
       <div className="layout__content">
         <main ref={main} className="layout__main">

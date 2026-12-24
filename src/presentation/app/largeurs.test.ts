@@ -129,7 +129,6 @@ describe('largeurs sur ordinateur', () => {
 
   it('borne les champs de recherche à 480 px et les champs de saisie à 360 px', () => {
     for (const recherche of [
-      ".sets__filters input[type='search']",
       ".lexicon input[type='search']",
       '.collection__search',
       '.gallery-filters__recherche',

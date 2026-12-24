@@ -1,0 +1,927 @@
+/*
+ * L'écran Extensions (maquette v20, planches E, F et G) : la rangée « Toutes », « Favorites » et
+ * la recherche, puis la liste en tuiles ou en bandeaux illustrés (Réglages › Apparence).
+ *
+ * Un bloc illustré reste nocturne en mode clair comme en mode sombre, comme les bandeaux des
+ * extensions : ses couleurs viennent de la fiche de style de l'extension, toujours sombre ici
+ * (`nightStyle`), et non du thème. La rangée, les comptes, les produits spéciaux et les blocs
+ * d'attente, eux, lisent les variables du thème (themes.css).
+ *
+ * L'illustration n'est jamais retouchée : le dégradé est un calque posé dessus.
+ */
+
+/* --- La rangée des onglets et de la recherche --- */
+.sets__barre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: stretch;
+  padding-block: 0.25rem 0.5rem;
+  /* Un peu plus près du titre que le contenu des autres onglets : la liste commence plus haut. */
+  margin-top: -0.375rem;
+}
+
+/* Au texte agrandi, un onglet dont le nom ne tient plus passe à la ligne : rien n'est coupé. */
+.sets__onglets {
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: min-content;
+  margin: 0;
+}
+
+.sets__onglets button {
+  min-width: max-content;
+}
+
+.sets__etoile {
+  font-size: 0.85em;
+}
+
+.layout__main .sets__loupe {
+  display: grid;
+  flex: none;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  place-items: center;
+  color: var(--texte);
+  background: var(--surface-douce);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-bouton);
+}
+
+.layout__main .sets__loupe[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+.sets__recherche {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0 0.75rem;
+  color: var(--texte-doux);
+  background: var(--champ);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-bouton);
+}
+
+.sets__recherche svg {
+  flex: none;
+}
+
+.sets__recherche input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: 0;
+  font: inherit;
+  color: var(--texte);
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.sets__recherche input::placeholder {
+  color: var(--texte-doux);
+  opacity: 1;
+}
+
+.sets__recherche:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* Elle reste en haut quand la liste défile, sous la petite ligne du téléphone (onglets.css). Un
+   écran très bas (téléphone couché, clavier ouvert) garde sa hauteur pour la liste. */
+@media (min-height: 30rem) {
+  .sets__barre {
+    position: sticky;
+    top: var(--hauteur-mention, 0px);
+    z-index: 5;
+  }
+
+  .sets__barre::before {
+    position: absolute;
+    inset: 0 -1rem;
+    z-index: -1;
+    content: '';
+    /* Le fond de la page, fixe comme lui : la rangée prolonge la petite ligne du haut. */
+    background: var(--fond-decor), var(--fond);
+    background-attachment: fixed;
+    box-shadow: 0 0.5rem 0.75rem -0.5rem rgb(0 0 0 / 45%);
+    opacity: 0;
+  }
+
+  .sets__barre[data-colle]::before {
+    opacity: 1;
+  }
+}
+
+/* --- Le compte et la case des produits spéciaux --- */
+.sets__ligne {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0;
+  margin-bottom: 0.375rem;
+  color: var(--texte-doux);
+}
+
+.sets__count {
+  margin: 0;
+}
+
+.sets__toggle {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.sets__toggle input {
+  flex: none;
+}
+
+/* Pendant le chargement, la case et le compte tiennent leur place sans se voir (ils ne reçoivent
+   ni toucher ni focus) ; le message se pose sur eux, juste sous la rangée. */
+.sets__ligne--attente {
+  position: relative;
+}
+
+.sets__ligne--attente > :not(.sets__attente) {
+  visibility: hidden;
+}
+
+.sets__ligne--attente > .sets__toggle {
+  margin: 0;
+}
+
+.sets__attente {
+  position: absolute;
+  inset: 0 0 auto;
+  margin: 0;
+}
+
+.sets__vide {
+  max-width: 40rem;
+  margin-block: 1rem;
+  line-height: 1.5;
+}
+
+.sets__vide p {
+  margin: 0 0 0.875rem;
+}
+
+/* --- La liste --- */
+.sets__liste {
+  display: grid;
+  /* La phrase d'une étoile retirée prend toute la largeur sous la rangée du bloc : les blocs qui
+     la suivent finissent d'abord leur rangée. */
+  grid-auto-flow: row dense;
+  gap: 0.6875rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.ext-ligne {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* Un bloc se range selon sa propre largeur, comptée en lettres (voir « Bloc très étroit »). */
+  container-type: inline-size;
+}
+
+/* Au clavier, le navigateur fait défiler la page jusqu'au lien ou à l'étoile qui prend le focus
+   (la marge n'est pas héritée : elle est sur eux, pas sur le bloc). Ils s'arrêtent sous la rangée
+   collée, recherche dépliée comprise, et au-dessus du menu du bas ; celles du lien comptent aussi
+   le haut et le bas de son bloc. */
+.ext-bloc__lien,
+.ext-bloc__etoile {
+  --sous-la-rangee: calc(var(--hauteur-mention, 0px) + 7.25rem);
+  --sur-le-menu: calc(var(--hauteur-menu) + 0.75rem);
+
+  scroll-margin-block: var(--sous-la-rangee) var(--sur-le-menu);
+}
+
+.ext-bloc__lien {
+  scroll-margin-bottom: calc(var(--sur-le-menu) + 4rem);
+}
+
+.ext-ligne--note {
+  grid-column: 1 / -1;
+}
+
+.ext-ligne__note {
+  padding: 0.625rem 0.75rem;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  background: color-mix(in srgb, var(--or) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--or) 60%, transparent);
+  border-radius: var(--rayon);
+}
+
+/* --- Un bloc --- */
+.ext-bloc {
+  /* Sans fiche de style : la nuit de l'appli et son or. */
+  --bloc-rgb: 20 25 48;
+  --bloc-titre: #f3d48b;
+  --bloc-accent: #e2b75c;
+  --bloc-police: var(--police-titres);
+
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  color: #ece4d0;
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, rgb(var(--bloc-rgb)) 88%, white),
+    rgb(var(--bloc-rgb)) 48%,
+    #0b0e1a
+  );
+  border: 1px solid color-mix(in srgb, var(--bloc-accent) 42%, transparent);
+  border-radius: 0.75rem;
+}
+
+.ext-bloc--tuile {
+  min-height: 9.375rem;
+}
+
+.ext-bloc--bandeau {
+  min-height: 6.5rem;
+}
+
+.ext-bloc:has(.ext-bloc__lien:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ext-bloc__image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+/* Une illustration plus haute que large se montre entière, calée à droite. */
+.ext-bloc__image--entiere {
+  object-fit: contain;
+  object-position: right center;
+}
+
+.ext-bloc__voile {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 34%) 0, transparent 34%),
+    linear-gradient(90deg, rgb(var(--bloc-rgb) / 40%), transparent 62%);
+}
+
+.ext-bloc--bandeau .ext-bloc__voile {
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--bloc-rgb)) 28%,
+      rgb(var(--bloc-rgb) / 80%) 44%,
+      rgb(var(--bloc-rgb) / 8%) 82%
+    ),
+    rgb(0 0 0 / 30%);
+}
+
+/* Le symbole en grand, tant qu'aucune illustration n'est là. */
+.ext-bloc__filigrane {
+  position: absolute;
+  top: -0.25rem;
+  right: 0.875rem;
+  z-index: -1;
+  display: grid;
+  width: 8.5rem;
+  height: 8.5rem;
+  place-items: center;
+  font-family: var(--police-titres);
+  font-size: 2rem;
+  font-weight: 700;
+  color: rgb(255 255 255 / 40%);
+  background: rgb(255 255 255 / 7%);
+  border-radius: 50%;
+}
+
+/* Les symboles de Scryfall sont noirs : ce grand décor est montré en clair, sur fond sombre. La
+   pastille, devant le code, garde le symbole tel quel. (Un symbole n'est pas une illustration : les
+   images des cartes, elles, ne sont jamais filtrées.) */
+.ext-bloc__filigrane img {
+  width: 4.25rem;
+  height: 4.25rem;
+  filter: invert(1);
+  opacity: 0.3;
+}
+
+/* Dans un bandeau, sous l'étoile et à demi hors du bloc : jamais derrière la fin du nom. */
+.ext-bloc--bandeau .ext-bloc__filigrane {
+  top: auto;
+  right: -0.5rem;
+  bottom: -0.75rem;
+  width: 5rem;
+  height: 5rem;
+}
+
+.ext-bloc--bandeau .ext-bloc__filigrane img {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+/* Les textes d'une tuile : en bas, sur un dégradé de la couleur de l'extension qui les garde
+   lisibles même sur une illustration presque blanche. */
+.ext-bloc__texte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  padding: 2.5rem 0.75rem 0.5625rem;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+}
+
+.ext-bloc--tuile .ext-bloc__texte {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--bloc-rgb) / 0%) 0.375rem,
+    rgb(var(--bloc-rgb) / 86%) 2.375rem,
+    rgb(var(--bloc-rgb) / 95%) 100%
+  );
+}
+
+/* Sans illustration, le fond est déjà sombre : un dégradé plus léger laisse voir le symbole. */
+.ext-bloc--tuile .ext-bloc__filigrane ~ .ext-bloc__texte {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--bloc-rgb) / 0%) 0.375rem,
+    rgb(var(--bloc-rgb) / 60%) 2.375rem
+  );
+}
+
+.ext-bloc--bandeau .ext-bloc__texte {
+  flex: 1;
+  gap: 0;
+  justify-content: space-between;
+  padding: 0;
+}
+
+.ext-bloc--bandeau .ext-bloc__haut {
+  flex: 1;
+  max-width: 100%;
+  padding: 0.6875rem 3.25rem 0.875rem 0.75rem;
+}
+
+.ext-bloc--bandeau .ext-bloc__bas {
+  padding: 0.5rem 0.75rem 0.5625rem;
+  margin-top: -0.5rem;
+}
+
+/* Illustré, un bandeau a deux fonds de texte : sous le nom, de la largeur de son texte et fondu
+   vers la droite, et sous le crédit, d'un bord à l'autre (il mord sur le premier : pas de raie
+   entre les deux). Le reste, en haut à droite, est à l'illustration. */
+.ext-bloc--bandeau .ext-bloc__voile ~ .ext-bloc__texte > .ext-bloc__haut {
+  align-self: flex-start;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--bloc-rgb) / 74%) calc(100% - 3rem),
+    rgb(var(--bloc-rgb) / 0%)
+  );
+}
+
+.ext-bloc--bandeau .ext-bloc__voile ~ .ext-bloc__texte > .ext-bloc__bas {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--bloc-rgb) / 0%),
+    rgb(var(--bloc-rgb) / 86%) 0.5rem,
+    rgb(var(--bloc-rgb) / 90%)
+  );
+}
+
+.ext-bloc__surtitre {
+  display: flex;
+  gap: 0.4375rem;
+  align-items: center;
+  margin: 0;
+  font-size: 0.65625rem;
+  line-height: 1.35;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ext-bloc__compte {
+  white-space: nowrap;
+}
+
+.ext-bloc__symbole {
+  display: grid;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  background: #f6efdf;
+  border-radius: 50%;
+}
+
+.ext-bloc__symbole img {
+  max-width: 0.875rem;
+  max-height: 0.875rem;
+}
+
+/* Le lien ne porte que le nom, mais tout le bloc y mène : sa zone couvre le bloc. */
+.ext-bloc__lien {
+  display: block;
+  padding-top: 0.1875rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ext-bloc__lien:focus-visible {
+  outline: none;
+}
+
+.ext-bloc__lien::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+/* La longueur du nom est bornée d'avance (`shortSetName`) : deux lignes d'ordinaire, trois au
+   plus dans un bloc très étroit ou au texte agrandi. La feuille de style ne coupe donc rien. */
+.ext-bloc__nom {
+  display: block;
+  font-family: var(--bloc-police);
+  font-size: calc(1.375rem * var(--nom-echelle, 1));
+  /* Les polices des fiches n'ont qu'une graisse : pas de faux gras, qui les empâterait. */
+  font-weight: 700;
+  font-synthesis-weight: none;
+  line-height: 1.15;
+  color: var(--bloc-titre);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.ext-bloc__nom[data-capitales] {
+  text-transform: uppercase;
+}
+
+.ext-bloc__nom[data-taille='reduite'] {
+  --nom-echelle: 0.85;
+}
+
+.ext-bloc__nom[data-taille='petite'] {
+  --nom-echelle: 0.72;
+}
+
+/* Le crédit : sa place est gardée (deux lignes) avant même qu'on sache quoi y écrire. */
+.ext-bloc__bas {
+  display: grid;
+  min-height: 1.8125rem;
+  font-size: 0.65625rem;
+  line-height: 1.35;
+  color: #e9e2cf;
+}
+
+.ext-bloc--bandeau .ext-bloc__bas {
+  min-height: 2.875rem;
+}
+
+.ext-bloc__bas > * {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+
+.ext-bloc__credit[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+/* L'attente ne se dit que si elle dure : une illustration déjà sur l'appareil s'affiche avant. */
+.ext-bloc__message[data-attente] {
+  animation: ext-attente 0.2s 0.4s both;
+}
+
+/* Un petit signe devant la phrase : une roue qui tourne, ou le réseau barré. */
+.ext-bloc__roue,
+.ext-bloc__hors-ligne {
+  display: inline-block;
+  margin-right: 0.375rem;
+  vertical-align: -0.0625rem;
+}
+
+.ext-bloc__roue {
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid rgb(255 255 255 / 25%);
+  border-top-color: var(--bloc-accent);
+  border-radius: 50%;
+  animation: ext-roue 0.9s linear infinite;
+}
+
+.ext-bloc__hors-ligne {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  vertical-align: -0.1875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes ext-roue {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes ext-attente {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Ce qu'on possède : cartes (or) et decks gardés (sombre) --- */
+.ext-bloc__pastilles {
+  position: absolute;
+  top: 0.6875rem;
+  left: 0.6875rem;
+  display: flex;
+  gap: 0.25rem;
+  pointer-events: none;
+}
+
+.ext-bloc--bandeau .ext-bloc__pastilles {
+  top: 2.875rem;
+  right: 0.5625rem;
+  left: auto;
+}
+
+.ext-bloc__pastille {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  height: 1.375rem;
+  padding: 0 0.5rem 0 0.4375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+
+.ext-bloc__pastille svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.ext-bloc__pastille--cartes {
+  color: #1a1206;
+  background: #e2b75c;
+}
+
+.ext-bloc__pastille--decks {
+  color: #f6ecd2;
+  background: rgb(11 14 26 / 82%);
+  border-color: #e2b75c;
+}
+
+/* Un bandeau étroit : le nom laisse la place aux pastilles, quitte à passer à la ligne. */
+.ext-bloc--bandeau[data-pastilles='1'] .ext-bloc__lien {
+  padding-right: 1.75rem;
+}
+
+.ext-bloc--bandeau[data-pastilles='2'] .ext-bloc__lien {
+  padding-right: 4.5rem;
+}
+
+/* --- L'étoile : 44 px sous le doigt, un disque sombre de 36 px à l'écran --- */
+.layout__main .ext-bloc .ext-bloc__etoile {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  place-items: center;
+  color: #fff;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.ext-bloc__etoile::before {
+  position: absolute;
+  inset: 0.25rem;
+  z-index: -1;
+  content: '';
+  background: rgb(0 0 0 / 50%);
+  border: 1px solid rgb(255 255 255 / 32%);
+  border-radius: 50%;
+}
+
+.ext-bloc__etoile svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.layout__main .ext-bloc .ext-bloc__etoile[aria-pressed='true'] {
+  color: #f3c95f;
+}
+
+.ext-bloc__etoile[aria-pressed='true']::before {
+  background: rgb(0 0 0 / 62%);
+  border-color: #f3c95f;
+}
+
+.ext-bloc__etoile[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+.layout__main .ext-bloc .ext-bloc__etoile:focus-visible {
+  outline: 3px solid #f3d48b;
+  outline-offset: -3px;
+}
+
+/* --- Un produit spécial (jetons, promotions, numérique) ---
+ * Dans une grille de tuiles, une tuile de la même taille, à la nuit de l'appli et cernée de gris ;
+ * ailleurs, un bloc bas aux couleurs du thème. */
+.ext-bloc--neutre {
+  --bloc-titre: #eee7d6;
+  --bloc-accent: #aab2c8;
+}
+.ext-bloc--special {
+  justify-content: center;
+  min-height: 3.5rem;
+  color: var(--texte-doux);
+  background: var(--surface);
+  border-color: var(--bordure);
+}
+
+.ext-bloc--special .ext-bloc__texte {
+  padding: 0.5rem 3.25rem 0.5rem 0.75rem;
+  text-shadow: none;
+}
+
+.ext-bloc--special .ext-bloc__haut {
+  display: flex;
+  flex-direction: column-reverse;
+  padding-left: 2.25rem;
+}
+
+.ext-bloc--special .ext-bloc__symbole {
+  position: absolute;
+  top: calc(50% - 0.8125rem);
+  left: 0.75rem;
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
+.ext-bloc--special .ext-bloc__symbole img {
+  max-width: 1.125rem;
+  max-height: 1.125rem;
+}
+
+.ext-bloc--special .ext-bloc__lien {
+  padding-top: 0;
+}
+
+.ext-bloc--special .ext-bloc__nom {
+  font-size: 0.9375rem;
+  color: var(--texte);
+}
+
+.ext-bloc--special .ext-bloc__pastilles {
+  position: static;
+  padding: 0 3.25rem 0.5rem 3rem;
+}
+
+.ext-bloc--special .ext-bloc__pastille--decks {
+  color: var(--texte);
+  background: none;
+  border-color: var(--bordure-forte);
+}
+
+.layout__main .ext-bloc--special .ext-bloc__etoile {
+  color: var(--texte);
+}
+
+.ext-bloc--special .ext-bloc__etoile::before {
+  background: none;
+  border-color: var(--bordure-forte);
+}
+
+.layout__main .ext-bloc--special .ext-bloc__etoile[aria-pressed='true'] {
+  color: var(--or-texte);
+}
+
+.ext-bloc--special .ext-bloc__etoile[aria-pressed='true']::before {
+  background: none;
+  border-color: var(--or-texte);
+}
+
+.layout__main .ext-bloc--special .ext-bloc__etoile:focus-visible {
+  outline-color: var(--focus);
+}
+
+/* --- Pendant le chargement de la liste : des blocs vides, à la taille des vrais --- */
+.ext-bloc--attente {
+  background: var(--surface-douce);
+  border-color: var(--bordure);
+}
+
+/* Deux barres, là où viendront la petite ligne et le nom. */
+.ext-bloc--attente .ext-bloc__texte {
+  flex: none;
+  gap: 0.5625rem;
+  padding: 0.875rem 0.75rem 3rem;
+  background: none;
+}
+
+.ext-bloc--bandeau.ext-bloc--attente {
+  justify-content: flex-start;
+}
+
+.ext-bloc__barre {
+  width: 40%;
+  height: 0.5rem;
+  background: color-mix(in srgb, var(--texte) 14%, transparent);
+  border-radius: 0.25rem;
+}
+
+.ext-bloc__barre--nom {
+  width: 62%;
+  height: 0.9375rem;
+  background: color-mix(in srgb, var(--texte) 18%, transparent);
+}
+
+/* --- Bloc très étroit (texte agrandi à 200 % sur un téléphone) : l'étoile et les pastilles ont
+   leur rangée, en haut, et les textes commencent dessous, sur toute la largeur. --- */
+@container (max-width: 14rem) {
+  .ext-bloc .ext-bloc__pastilles,
+  .ext-bloc--bandeau .ext-bloc__pastilles,
+  .ext-bloc--special .ext-bloc__pastilles {
+    position: static;
+    flex-wrap: wrap;
+    order: -1;
+    min-height: 3rem;
+    padding: 0.6875rem 3.25rem 0.25rem 0.75rem;
+    margin-bottom: auto;
+  }
+
+  .ext-bloc--tuile:not([data-pastilles]) .ext-bloc__texte,
+  .ext-bloc--special:not([data-pastilles]) .ext-bloc__texte {
+    padding-top: 3rem;
+  }
+
+  .ext-bloc--bandeau .ext-bloc__haut {
+    padding: 3rem 0.75rem 0.875rem;
+  }
+
+  .ext-bloc--bandeau[data-pastilles] .ext-bloc__haut {
+    padding-top: 0.25rem;
+  }
+
+  .ext-bloc--bandeau[data-pastilles] .ext-bloc__lien {
+    padding-right: 0;
+  }
+
+  .ext-bloc--special .ext-bloc__texte {
+    padding: 0.25rem 0.75rem 0.5rem;
+  }
+
+  .ext-bloc--special .ext-bloc__haut {
+    padding-left: 0;
+  }
+
+  .ext-bloc--special .ext-bloc__symbole {
+    top: 0.6875rem;
+  }
+
+  .ext-bloc--special .ext-bloc__pastilles {
+    padding-left: 3rem;
+  }
+}
+
+/* --- Très petit téléphone (320 px) : « Favorites (3) », puis la date et le compte, tiennent encore
+   sur une ligne d'ordinaire. --- */
+@media (max-width: 22.49rem) {
+  .sets__onglets button {
+    padding-inline: 0.125rem;
+    font-size: 0.875rem;
+  }
+
+  .ext-bloc__surtitre {
+    letter-spacing: 0.04em;
+  }
+}
+
+/* --- Dès 640 px : deux blocs côte à côte, en tuiles comme en bandeaux --- */
+@media (min-width: 40rem) {
+  .sets__liste {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 48rem) {
+  .sets__onglets {
+    flex: none;
+  }
+
+  .sets__onglets button {
+    min-width: 9.375rem;
+  }
+
+  .sets__loupe {
+    margin-left: auto;
+  }
+}
+
+/* --- Ordinateur : la recherche au bout de la rangée, et des blocs de la largeur commune des
+   tuiles, autant qu'il en tient. --- */
+@media (min-width: 64rem) {
+  .sets__barre {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    padding-block: 0.5rem;
+    margin-top: -0.5rem;
+  }
+
+  .sets__recherche {
+    flex: 0 1 20rem;
+  }
+
+  .sets__ligne {
+    flex-direction: row;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
+  }
+
+  .sets__liste {
+    gap: 1rem;
+  }
+
+  .ext-bloc--tuile {
+    min-height: 11rem;
+  }
+
+  /* Le menu est à gauche, et la recherche dans la rangée. */
+  .ext-bloc__lien,
+  .ext-bloc__etoile {
+    --sous-la-rangee: 4.75rem;
+    --sur-le-menu: 1rem;
+  }
+}
+
+/* À la souris, la case n'a pas besoin des 44 px du doigt : la liste commence plus haut. */
+@media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
+  .sets__toggle {
+    min-height: 2.125rem;
+  }
+}
+
+/* À partir de 1071 px, deux colonnes de 352 px tiennent à côté du menu ; avant, elles se
+   partagent la place. La rangée et la ligne du compte s'arrêtent au bord de la dernière colonne
+   (autant de colonnes entières qu'il en tient), et non au bord de l'écran. */
+@media (min-width: 67rem) {
+  .sets__barre,
+  .sets__ligne {
+    max-width: calc(round(down, 100% + 1rem, var(--largeur-tuile) + 1rem) - 1rem);
+  }
+
+  .sets__liste {
+    grid-template-columns: repeat(auto-fill, minmax(0, var(--largeur-tuile)));
+  }
+}
+
+/* --- Au survol, un bloc se soulève à peine, comme les autres cartes de l'appli --- */
+@media (hover: hover) {
+  .ext-bloc:not(.ext-bloc--attente):hover {
+    border-color: var(--bloc-accent);
+    box-shadow: var(--lueur);
+  }
+
+  .ext-bloc--special:not(.ext-bloc--attente):hover {
+    border-color: var(--bordure-forte);
+  }
+}

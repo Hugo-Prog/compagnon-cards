@@ -99,3 +99,23 @@ export const savedDeckPath = (setCode: string, deckId: string) =>
 /** Écran pour constituer un deck gardé avec ses vraies cartes. */
 export const gatherPath = (setCode: string, deckId: string) =>
   `${savedDeckPath(setCode, deckId)}/constituer`;
+
+/**
+ * Les cinq onglets du menu principal, dans l'ordre du menu, et l'adresse de l'écran de chacun.
+ * Ces cinq écrans portent le même en-tête (`TabHeader`).
+ */
+export const TAB_PATHS = {
+  extensions: '/',
+  cartes: COLLECTION_PATH,
+  decks: ALL_DECKS_PATH,
+  guides: GUIDES_PATH,
+  reglages: SETTINGS_PATH,
+} as const;
+export type TabId = keyof typeof TAB_PATHS;
+export const TAB_IDS = Object.keys(TAB_PATHS) as TabId[];
+
+/** L'onglet dont cette adresse est l'écran même (`/decks`, pas `/decks/…`), sinon rien. */
+export function tabRootOf(pathname: string): TabId | undefined {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  return TAB_IDS.find((tab) => TAB_PATHS[tab] === path);
+}

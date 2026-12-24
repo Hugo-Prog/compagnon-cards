@@ -42,13 +42,15 @@ h3,
   text-transform: var(--titres-casse);
 }
 
-.layout__main h2 {
+/* Le filet des titres d'écran. Les titres de bloc des Réglages (le nom de l'onglet, au-dessus
+   d'eux, est le titre de la page) n'en sont pas : ils gardent leur propre taille (reglages.css). */
+.layout__main h2:where(:not(.reglages__titre, .mots__entete, .mots__nom)) {
   position: relative;
   padding-bottom: 0.4rem;
   font-size: 1.6rem;
 }
 
-.layout__main h2::after {
+.layout__main h2:where(:not(.reglages__titre, .mots__entete, .mots__nom))::after {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -97,7 +99,6 @@ h3,
 /* Panneaux en verre (si le thème a un flou). */
 :is(
   .panel,
-  .set-item,
   .my-cards__list > .ligne,
   .decks__proposal,
   .key-figure,
@@ -112,14 +113,6 @@ h3,
   backdrop-filter: var(--flou-verre);
 }
 
-.set-item__icon {
-  padding: var(--icone-extension-marge);
-  background: var(--icone-extension-fond);
-  border-radius: 50%;
-  box-shadow: var(--icone-extension-lueur);
-}
-
-.set-item,
 .guide-card,
 .decks__proposal {
   transition:
@@ -128,7 +121,6 @@ h3,
     border-color 0.2s ease;
 }
 
-.set-item:hover,
 a.guide-card:hover,
 .decks__proposal:hover {
   border-color: var(--bordure-forte);
@@ -345,7 +337,7 @@ button:disabled {
     }
 
     /* Titre de l'appli : reflet doré qui passe lentement. */
-    .layout__side h1 {
+    .layout__nom {
       background-size: 220% 100%;
       animation: reflet 7s linear infinite;
     }

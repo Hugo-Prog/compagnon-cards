@@ -7,6 +7,8 @@ import './styles.css';
 import './arcane.css';
 import './reglages.css';
 import './chargement.css';
+import './onglets.css';
+import './extensions.css';
 
 export interface AppProps {
   services: AppServices;

@@ -29,7 +29,13 @@ describe('parseAppearance', () => {
       parseAppearance(
         '{"mode":"clair","ambiance":"fiche","fiche":"fin/clair","motion":"reduites"}',
       ),
-    ).toEqual({ mode: 'clair', ambiance: 'fiche', fiche: 'fin/clair', motion: 'reduites' });
+    ).toEqual({
+      mode: 'clair',
+      ambiance: 'fiche',
+      fiche: 'fin/clair',
+      motion: 'reduites',
+      setsDisplay: 'tuiles',
+    });
     expect(parseAppearance('{"mode":"sombre","ambiance":"classique"}').ambiance).toBe('classique');
     // Un style mal nommé : retour à l'ambiance de l'extension ouverte.
     expect(parseAppearance('{"ambiance":"fiche","fiche":"../x"}')).toMatchObject({
@@ -49,12 +55,26 @@ describe('parseAppearance', () => {
     });
   });
 
+  it('reprend une apparence d’avant « Afficher les extensions » : des tuiles, le reste intact', () => {
+    const avant = '{"mode":"clair","ambiance":"classique","fiche":null,"motion":"reduites"}';
+    expect(parseAppearance(avant)).toEqual({
+      mode: 'clair',
+      ambiance: 'classique',
+      fiche: null,
+      motion: 'reduites',
+      setsDisplay: 'tuiles',
+    });
+    expect(parseAppearance('{"setsDisplay":"bandeaux"}').setsDisplay).toBe('bandeaux');
+    expect(parseAppearance('{"setsDisplay":"mosaïque"}').setsDisplay).toBe('tuiles');
+  });
+
   it('reprend l’ancien réglage « theme » comme mode', () => {
     expect(parseAppearance('{"theme":"parchemin","motion":"completes"}')).toEqual({
       mode: 'clair',
       ambiance: 'extension',
       fiche: null,
       motion: 'completes',
+      setsDisplay: 'tuiles',
     });
     expect(parseAppearance('{"theme":"nuit"}').mode).toBe('sombre');
   });
@@ -78,6 +98,7 @@ describe('setAppearance', () => {
       ambiance: 'classique',
       fiche: null,
       motion: 'completes',
+      setsDisplay: 'tuiles',
     });
     meta.remove();
   });
@@ -87,6 +108,46 @@ describe('setAppearance', () => {
     document.documentElement.dataset.motion = '';
     applyAppearance();
     expect(document.documentElement.dataset.motion).toBe('reduites');
+  });
+});
+
+describe('deux onglets du navigateur', () => {
+  const CLE = 'compagnon-cards.apparence';
+  /** Ce que l'autre onglet vient d'écrire. */
+  const ecrire = (reglage: object) => {
+    localStorage.setItem(CLE, JSON.stringify({ ...DEFAULT_APPEARANCE, ...reglage }));
+  };
+
+  it('ne perd pas un réglage changé dans l’autre', () => {
+    setAppearance({ motion: 'reduites' });
+    ecrire({ motion: 'reduites', setsDisplay: 'bandeaux' });
+    setAppearance({ mode: 'clair' });
+    expect(parseAppearance(localStorage.getItem(CLE))).toMatchObject({
+      mode: 'clair',
+      motion: 'reduites',
+      setsDisplay: 'bandeaux',
+    });
+  });
+
+  it('suit aussitôt un réglage changé dans l’autre', () => {
+    setAppearance({ mode: 'sombre' });
+    ecrire({ mode: 'clair' });
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: CLE, newValue: localStorage.getItem(CLE) }),
+    );
+    expect(document.documentElement.dataset.mode).toBe('clair');
+  });
+
+  it('garde les choix de la visite quand l’appareil refuse de les écrire', () => {
+    setAppearance({ setsDisplay: 'tuiles' });
+    const refus = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota plein');
+    });
+    setAppearance({ motion: 'reduites' });
+    setAppearance({ mode: 'clair' });
+    expect(document.documentElement.dataset.mode).toBe('clair');
+    expect(document.documentElement.dataset.motion).toBe('reduites');
+    refus.mockRestore();
   });
 });
 

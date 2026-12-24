@@ -4,10 +4,16 @@ import type { Card } from '../../domain/cards/card';
 import { deckSummary, type Deck } from '../../domain/deck/deck';
 import { useDeletion } from '../app/Deletion';
 import { RowChevron, TrashButton } from '../app/ListRow';
-import { useCardsStore, useDecksStore, useServices, useSetsStore } from '../app/services';
+import {
+  useCardsStore,
+  useCollectionStore,
+  useDecksStore,
+  useServices,
+  useSetsStore,
+} from '../app/services';
 import { COLLECTION_PATH, decksPath, savedDeckPath } from '../app/paths';
 import { useFlatView } from '../app/use-flat-view';
-import { DecksIcon, MosaicBanner } from '../banner/MosaicBanner';
+import { TabHeader, tabTitleId } from '../banner/TabHeader';
 import { SetStrip } from '../banner/SetStrip';
 import { useSetLooks, type SetLook } from '../banner/set-look';
 import { ficheVariables } from '../banner/use-fiche-theme';
@@ -43,6 +49,9 @@ export function AllDecksPage() {
   const { cardsStore, decksStore } = useServices();
   const status = useDecksStore((s) => s.status);
   const decks = useDecksStore((s) => s.decks);
+  // Sans aucun lot, l'écran vide mène aux extensions plutôt qu'à un « Mes cartes » vide.
+  const collectionStatus = useCollectionStore((s) => s.status);
+  const noPool = useCollectionStore((s) => s.pools.length === 0);
   const sets = useSetsStore((s) => s.sets);
   const setsStatus = useSetsStore((s) => s.status);
   const loadSets = useSetsStore((s) => s.load);
@@ -99,40 +108,59 @@ export function AllDecksPage() {
     [groups, looks],
   );
 
-  if (status === 'error') {
+  // L'en-tête est là dès le chargement, et avec l'erreur : le titre de la page ne manque jamais.
+  if (status !== 'ready') {
     return (
-      <p role="alert" className="notice notice--error">
-        Impossible de lire tes decks enregistrés.
-      </p>
+      <section className="all-decks" aria-labelledby={tabTitleId('decks')}>
+        <TabHeader tab="decks" surtitle="Mes decks" />
+        {status === 'error' ? (
+          <p role="alert" className="notice notice--error">
+            Impossible de lire tes decks enregistrés.
+          </p>
+        ) : (
+          <p role="status">Chargement de tes decks…</p>
+        )}
+      </section>
     );
   }
-  if (status !== 'ready') return <p role="status">Chargement de tes decks…</p>;
 
   return (
-    <section ref={zone} tabIndex={-1} className="all-decks" aria-labelledby="titre-decks">
-      <MosaicBanner
+    <section ref={zone} tabIndex={-1} className="all-decks" aria-labelledby={tabTitleId('decks')}>
+      <TabHeader
+        tab="decks"
         looks={bannerLooks}
-        icon={<DecksIcon />}
         surtitle={
           groups.length === 0
             ? 'Mes decks'
             : `${decks.length > 1 ? `${String(decks.length)} decks gardés` : '1 deck gardé'} · ${plural(groups.length, 'extension')}`
         }
-        title="Decks"
-        titleId="titre-decks"
         creditLabel="Illustrations de tes decks"
       />
       {groups.length === 0 ? (
         <>
-          <p>
+          <p className="onglet__accueil">
             Aucun deck gardé pour l'instant. Saisis tes cartes dans une extension : l'appli te
             propose trois decks, et tu gardes ceux qui te plaisent.
           </p>
-          <p>
-            <Link to={COLLECTION_PATH} className="button-like">
-              Voir mes cartes
-            </Link>
-          </p>
+          {/*
+           * Le bouton mène là où sont les cartes : à Mes cartes s'il y a au moins un lot (chacun y
+           * propose ses decks), sinon tout droit aux extensions, avec le rappel « Choisis d'abord
+           * l'extension de tes cartes ». Il attend que les lots soient lus pour ne pas changer
+           * sous le doigt.
+           */}
+          {collectionStatus !== 'idle' && collectionStatus !== 'loading' && (
+            <p className="onglet__action">
+              {collectionStatus === 'ready' && noPool ? (
+                <Link to="/?pour=cartes" className="button-like">
+                  Choisir une extension
+                </Link>
+              ) : (
+                <Link to={COLLECTION_PATH} className="button-like">
+                  Voir mes cartes
+                </Link>
+              )}
+            </p>
+          )}
         </>
       ) : (
         <>

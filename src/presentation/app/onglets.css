@@ -1,0 +1,301 @@
+/*
+ * Les cinq onglets du menu (Extensions, Mes cartes, Decks, Guides, Réglages) : leur en-tête
+ * commun (`TabHeader`), la petite ligne « Compagnon Cards · contenu de fan non officiel » du
+ * téléphone, et leurs états vides. Maquette v20, planches A et B.
+ *
+ * L'en-tête est le gabarit du bandeau d'une extension (`.bandeau`, styles.css), à la couleur de
+ * l'appli (`.bandeau--reunion`) : cette feuille n'en règle que la hauteur, le fond et la taille
+ * des textes. Comme les autres feuilles, elle ne lit que les variables de thème (themes.css).
+ */
+
+/* --- La mention sous le menu de gauche (grand écran), sur tous les écrans --- */
+.layout__fan {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .layout__fan {
+    display: block;
+    margin: auto 0 0;
+    font-size: 0.6875rem;
+    line-height: 1.45;
+    color: var(--entete-doux);
+  }
+
+  /* À côté du nom de l'appli, la mention courte ne sert que sur téléphone. */
+  .layout__mention {
+    display: none;
+  }
+}
+
+/* --- Téléphone : la petite ligne du haut des cinq onglets ---
+ * À la place de la barre « Compagnon Cards » : le nom de l'appli et « contenu de fan non
+ * officiel » sur une ligne, dans le fil de la page et collée en haut quand l'écran défile. Elle
+ * porte le fond de la page (fixe, comme lui) : rien ne se lit à travers, et sur un écran sans
+ * illustration elle ne se voit pas comme une barre.
+ *
+ * `--hauteur-mention` dit sa hauteur à l'en-tête, qui la déduit de la sienne, et à ce qui se
+ * colle sous elle (`top: var(--hauteur-mention, 0px)`). 30 px d'ordinaire ; si la ligne passe
+ * sur deux (écran étroit, texte agrandi), l'appli y écrit sa hauteur mesurée
+ * (use-mention-line.ts).
+ */
+@media (max-width: 63.99rem) {
+  .layout--onglet {
+    --hauteur-mention: 1.875rem;
+  }
+
+  .layout--onglet .layout__side {
+    position: sticky;
+    top: 0;
+    /* Le menu du bas est dans cet en-tête : il garde son niveau, devant les écrans. */
+    z-index: 10;
+    display: flex;
+    align-items: flex-end;
+    min-height: 1.875rem;
+    padding: 0.5rem 1rem 0.125rem;
+    background: var(--fond-decor), var(--fond);
+    background-attachment: fixed;
+    border: 0;
+  }
+
+  .layout--onglet .layout__brand {
+    display: flex;
+  }
+
+  .layout--onglet .layout__logo {
+    display: none;
+  }
+
+  .layout--onglet .layout__nom {
+    font-family: var(--police-texte);
+    font-size: 0.6875rem;
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: 0;
+    color: var(--texte-doux);
+    text-transform: none;
+    background: none;
+    animation: none;
+  }
+
+  .layout--onglet .layout__home {
+    font-family: var(--police-titres);
+    font-size: 0.78125rem;
+    font-weight: 700;
+    color: var(--or-texte);
+  }
+}
+
+/* Téléphone, un bandeau illustré (Mes cartes, Decks) : comme sur la maquette, les illustrations
+ * montent jusqu'en haut de l'écran et la petite ligne est posée dessus, sous un dégradé de la
+ * couleur de la page qui la garde lisible sur n'importe quel dessin. Dès que l'écran défile
+ * (`data-defile`, use-mention-line.ts), elle reprend son fond plein : le bandeau et la liste
+ * passent dessous sans se lire à travers.
+ */
+@media (max-width: 47.99rem) {
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre) .layout__side {
+    margin-bottom: calc(-1 * var(--hauteur-mention));
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__side {
+    background: none;
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__side::before {
+    position: absolute;
+    inset: 0 0 -0.625rem;
+    z-index: -1;
+    content: '';
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--fond) 82%, transparent) 0%,
+      color-mix(in srgb, var(--fond) 78%, transparent) 65%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__nom {
+    color: var(--texte);
+  }
+}
+
+/* --- L'en-tête des cinq onglets ---
+ * Deux hauteurs, petite ligne du téléphone comprise : la place entière du bandeau (280 px sur
+ * téléphone, 352 px au-delà, celles du bandeau d'une extension) pour Mes cartes et Decks,
+ * l'en-tête court (132 px, 184 px) pour Extensions, Guides et Réglages. La pastille, la ligne en
+ * petites capitales et les écarts sont ceux du bandeau d'une extension : rien n'est réglé ici.
+ */
+.bandeau--onglet {
+  --onglet-hauteur: 17.5rem;
+
+  min-height: calc(var(--onglet-hauteur) - var(--hauteur-mention, 0rem));
+}
+
+.bandeau--onglet.bandeau--court {
+  --onglet-hauteur: 8.25rem;
+}
+
+/* Téléphone, illustré : la petite ligne est posée sur le bandeau, qui garde toute sa hauteur ;
+   ses boutons et ses textes commencent sous elle. */
+@media (max-width: 47.99rem) {
+  .bandeau--onglet.bandeau--illustre {
+    min-height: var(--onglet-hauteur);
+  }
+
+  .bandeau--onglet.bandeau--illustre .bandeau__contenu {
+    padding-top: calc(0.75rem + var(--hauteur-mention, 0rem));
+  }
+}
+
+/* La petite ligne tient à gauche : la loupe monte dans l'angle, à la place qu'elle a sur le bandeau
+   d'une extension, comme sur la maquette. (Écran plus étroit ou texte agrandi : la ligne irait
+   jusqu'à la loupe, qui reste dessous.) La ligne n'y pose pas son dégradé et ne prend pas le
+   toucher. */
+@media (min-width: 22.5rem) and (max-width: 47.99rem) {
+  .bandeau--onglet.bandeau--illustre .bandeau__contenu {
+    padding-top: 0.75rem;
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__side {
+    pointer-events: none;
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__side > * {
+    pointer-events: auto;
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__side::before {
+    mask-image: linear-gradient(90deg, black calc(100% - 6rem), transparent calc(100% - 3.75rem));
+  }
+}
+
+@media (min-width: 48rem) {
+  .bandeau--onglet {
+    --onglet-hauteur: 22rem;
+  }
+
+  .bandeau--onglet.bandeau--court {
+    --onglet-hauteur: 11.5rem;
+  }
+}
+
+/* L'en-tête court n'a pas la hauteur d'une rangée de boutons vide : sans bouton, elle s'efface. */
+.bandeau--court .bandeau__haut:empty {
+  display: none;
+}
+
+/* La pastille, claire, est cernée pour se voir aussi sur le fond du thème clair. */
+.bandeau--onglet .bandeau__symbole {
+  box-shadow: 0 0 0 1px var(--bordure-forte);
+}
+
+/* Le grand titre : 40 px sur téléphone (plus grand que celui d'une extension, dont le nom est
+   long), 54 px sur ordinateur, comme celui d'une extension ; le même sur les cinq écrans. */
+.bandeau--onglet .bandeau__titre,
+.layout__main .bandeau--onglet .bandeau__titre {
+  /* Au plus un huitième de la largeur : « Extensions » tient sur un écran de 320 px, texte agrandi
+     et police large (Star Trek) compris. */
+  font-size: min(clamp(2.5rem, 7vw, 3.4rem), 12.5vw);
+  color: var(--or-titre);
+}
+
+/* Illustré : sous les textes, un dégradé de la couleur de la page (celui de la maquette, sur toute
+   la largeur), en plus du voile commun. Il garde lisibles la ligne en petites capitales, le titre
+   et le crédit même sur un dessin presque blanc ; l'illustration, elle, n'est pas touchée. */
+.bandeau--onglet.bandeau--illustre .bandeau__bloc {
+  position: relative;
+  isolation: isolate;
+}
+
+.bandeau--onglet.bandeau--illustre .bandeau__bloc::before {
+  position: absolute;
+  inset: -2.125rem -100vw -3rem;
+  z-index: -1;
+  content: '';
+  background: linear-gradient(
+    180deg,
+    transparent 0,
+    color-mix(in srgb, var(--fond) 84%, transparent) 2.125rem,
+    color-mix(in srgb, var(--fond) 96%, transparent) 100%
+  );
+  pointer-events: none;
+}
+
+/* Sans illustration : aucun fond, le décor de la page continue derrière l'en-tête. */
+.bandeau--onglet:not(.bandeau--illustre) {
+  margin-bottom: 0.75rem;
+  background: none;
+}
+
+.bandeau--onglet:not(.bandeau--illustre) .bandeau__voile {
+  display: none;
+}
+
+.bandeau--onglet:not(.bandeau--illustre) .bandeau__contenu {
+  padding-bottom: 0.25rem;
+}
+
+/* Téléphone, sans fond : les textes de l'en-tête s'alignent sur ceux de l'écran. */
+@media (max-width: 47.99rem) {
+  .bandeau--onglet:not(.bandeau--illustre) .bandeau__contenu {
+    padding-inline: 1rem;
+  }
+}
+
+/* Tablette : l'en-tête sans fond n'a pas de cadre, ses textes non plus de retrait. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .bandeau--onglet:not(.bandeau--illustre) .bandeau__contenu {
+    padding-inline: 0;
+  }
+}
+
+@media (min-width: 64rem) {
+  .layout--bandeau .bandeau--onglet:not(.bandeau--illustre) {
+    margin-bottom: 0.875rem;
+  }
+
+  .bandeau--onglet:not(.bandeau--illustre) .bandeau__contenu {
+    padding-bottom: 0.375rem;
+  }
+}
+
+/* --- Sous l'en-tête sans fond : la phrase d'accueil, puis l'action d'un écran vide --- */
+.onglet__accueil {
+  margin: 0.75rem 0 0;
+  line-height: 1.5;
+}
+
+.onglet__action {
+  margin: 1rem 0 0;
+}
+
+@media (min-width: 64rem) {
+  .onglet__accueil {
+    margin-top: 1.125rem;
+  }
+}
+
+/* Extensions ouverte depuis Mes cartes ou Decks : le rappel de ce qu'il faut y faire, encadré
+   (maquette v20, planche « B · Depuis Decks »). */
+.notice--rappel {
+  margin: 0.75rem 0 1rem;
+  background: color-mix(in srgb, var(--or) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--or) 60%, transparent);
+  border-radius: var(--rayon);
+}
+
+@media (min-width: 64rem) {
+  .notice--rappel {
+    max-width: 40rem;
+  }
+}
+
+/* Les mentions du pied de page gardent leur distance avec le contenu des cinq onglets. */
+.layout--onglet .layout__main {
+  padding-bottom: 1.75rem;
+}
+
+.layout--onglet .layout__footer {
+  padding-block: 1.375rem 0.5rem;
+}

@@ -6,7 +6,8 @@ import { useSyncExternalStore } from 'react';
  * - l'ambiance : « extension » (le style de l'extension ouverte, s'il y en a un ; classique
  *   ailleurs), « classique » (Nuit arcane en sombre, Parchemin en clair, partout) ou « fiche »
  *   (le style d'une extension choisie, partout : `fiche` le nomme, « fin/clair ») ;
- * - les animations : « completes » ou « reduites ».
+ * - les animations : « completes » ou « reduites » ;
+ * - la forme des blocs de l'écran Extensions : « tuiles » (par défaut) ou « bandeaux ».
  * Les animations sont aussi réduites quand le système le demande
  * (`prefers-reduced-motion`), quel que soit ce réglage.
  * C'est une simple préférence d'affichage : elle vit dans `localStorage`, pas dans la base.
@@ -14,6 +15,7 @@ import { useSyncExternalStore } from 'react';
 export type Mode = 'sombre' | 'clair';
 export type AmbianceChoice = 'classique' | 'extension' | 'fiche';
 export type Motion = 'completes' | 'reduites';
+export type SetsDisplay = 'tuiles' | 'bandeaux';
 
 export interface Appearance {
   mode: Mode;
@@ -21,6 +23,8 @@ export interface Appearance {
   /** Le style choisi pour l'ambiance « fiche » : « extension/style » (« fin/clair »). */
   fiche: string | null;
   motion: Motion;
+  /** Comment l'écran Extensions montre chaque extension. */
+  setsDisplay: SetsDisplay;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -28,6 +32,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   ambiance: 'extension',
   fiche: null,
   motion: 'completes',
+  setsDisplay: 'tuiles',
 };
 
 const STORAGE_KEY = 'compagnon-cards.apparence';
@@ -54,7 +59,8 @@ function parseAmbiance(value: unknown, fiche: unknown): Pick<Appearance, 'ambian
 
 /**
  * Lit une apparence enregistrée ; une valeur absente ou abîmée donne l'apparence par défaut.
- * Reprend aussi l'ancien réglage « theme » (nuit ou parchemin), devenu le mode.
+ * Reprend aussi l'ancien réglage « theme » (nuit ou parchemin), devenu le mode. Une apparence
+ * gardée avant le choix « Afficher les extensions » n'a pas ce champ : elle prend les tuiles.
  */
 export function parseAppearance(raw: string | null): Appearance {
   if (raw === null) return DEFAULT_APPEARANCE;
@@ -66,6 +72,7 @@ export function parseAppearance(raw: string | null): Appearance {
       mode: clair ? 'clair' : 'sombre',
       ...parseAmbiance(value.ambiance, value.fiche),
       motion: value.motion === 'reduites' ? 'reduites' : 'completes',
+      setsDisplay: value.setsDisplay === 'bandeaux' ? 'bandeaux' : 'tuiles',
     };
   } catch {
     return DEFAULT_APPEARANCE;
@@ -81,7 +88,18 @@ function storage(): Storage | null {
   }
 }
 
-let current: Appearance = parseAppearance(storage()?.getItem(STORAGE_KEY) ?? null);
+/** Ce que l'appareil garde ; `null` si rien n'y est écrit, ou s'il refuse de le dire. */
+function readStored(): string | null {
+  try {
+    return storage()?.getItem(STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+let current: Appearance = parseAppearance(readStored());
+/** Faux quand la dernière écriture a été refusée : l'appareil garde alors un choix dépassé. */
+let stored = true;
 /**
  * Le mode imposé par le style affiché, s'il a son propre ton (Final Fantasy « Logo blanc » est
  * clair) : il passe avant le réglage, comme dans l'écran de son extension.
@@ -108,16 +126,40 @@ export function setForcedMode(mode: Mode | undefined): void {
   for (const listener of listeners) listener();
 }
 
+/**
+ * Reprend ce que l'appareil garde : un autre onglet du navigateur a pu y changer un réglage. Le
+ * dernier style choisi reste en mémoire, même quand une autre ambiance est en service.
+ */
+function takeStored(): void {
+  const raw = readStored();
+  if (raw === null || !stored) return;
+  const kept = parseAppearance(raw);
+  current = { ...kept, fiche: kept.fiche ?? current.fiche };
+}
+
 /** Change l'apparence, l'enregistre et prévient les écrans qui l'affichent. */
 export function setAppearance(patch: Partial<Appearance>): void {
+  takeStored();
   current = { ...current, ...patch };
   try {
     storage()?.setItem(STORAGE_KEY, JSON.stringify(current));
+    stored = true;
   } catch {
     // Quota plein ou stockage refusé : le changement vaut pour cette visite.
+    stored = false;
   }
   applyAppearance(current);
   for (const listener of listeners) listener();
+}
+
+/* Un réglage changé dans un autre onglet du navigateur s'applique aussi à celui-ci. */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY || event.newValue === null) return;
+    takeStored();
+    applyAppearance(current);
+    for (const listener of listeners) listener();
+  });
 }
 
 function subscribe(listener: () => void): () => void {
