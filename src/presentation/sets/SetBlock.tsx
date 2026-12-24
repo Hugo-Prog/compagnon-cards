@@ -5,6 +5,7 @@ import type { SetInfo } from '../../domain/sets/set-info';
 import { setNameSize, shortSetName } from '../../domain/sets/set-name';
 import { nightStyle, type SetStyle, type StyleFont } from '../../domain/sets/set-style';
 import { isLimitedSet } from '../../domain/sets/select-sets';
+import { specialSetKind } from '../../domain/sets/special-set';
 import type { SetsDisplay } from '../app/appearance';
 import { useOnline } from '../app/use-online';
 import type { SetLookContext } from '../banner/set-look';
@@ -16,8 +17,8 @@ import { useBlockIllustration, type BlockIllustration } from './use-block-illust
 /*
  * Le bloc d'une extension dans l'écran Extensions (maquette v20, planches E et F) : une tuile ou
  * un bandeau illustré, avec son nom, son code, sa date, le crédit de l'illustration, ce qu'on y
- * possède et l'étoile des favorites. Un produit spécial (jetons, promotions…) a un bloc bas, sans
- * illustration.
+ * possède et l'étoile des favorites. Un produit spécial (jetons, promotions…) n'est jamais
+ * illustré : c'est un bloc bas, ou une tuile comme les autres là où elles sont côte à côte.
  */
 
 /** Largeur des capitales et des minuscules d'une police, le romain des titres valant 1. */
@@ -58,6 +59,11 @@ export interface SetBlockProps {
   /** L'adresse où mène le bloc. */
   to: string;
   display: SetsDisplay;
+  /**
+   * Vrai si les blocs sont côte à côte. En tuiles, un produit spécial y prend la forme et la
+   * taille de ses voisines ; ailleurs, c'est un bloc bas.
+   */
+  sideBySide: boolean;
   /** Combien de cartes de cette extension sont dans « Mes cartes ». */
   owned: number;
   /** Combien de decks de cette extension sont gardés. */
@@ -74,8 +80,18 @@ export interface SetBlockProps {
 
 /** Une ligne de la liste des extensions. */
 export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
-  const { set, to, display, owned, keptDecks, favorite, justRemoved, onToggleFavorite, look } =
-    props;
+  const {
+    set,
+    to,
+    display,
+    sideBySide,
+    owned,
+    keptDecks,
+    favorite,
+    justRemoved,
+    onToggleFavorite,
+    look,
+  } = props;
   const special = !isLimitedSet(set);
   const block = useRef<HTMLDivElement>(null);
   const illustration = useBlockIllustration(block, set, look, !special);
@@ -86,7 +102,9 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
   );
   const name = shortSetName(set.name);
   const width = (style?.font ? FONT_WIDTHS[style.font] : 1) * (style?.uppercase ? 1.15 : 1);
-  const form = special ? 'special' : display === 'bandeaux' ? 'bandeau' : 'tuile';
+  const kind = special ? specialSetKind(set) : undefined;
+  const low = special && !(display === 'tuiles' && sideBySide);
+  const form = low ? 'special' : display === 'bandeaux' ? 'bandeau' : 'tuile';
   const date =
     form === 'tuile' ? formatReleaseDate(set.releasedAt) : formatReleaseDateShort(set.releasedAt);
   const shown = illustration.state === 'found' ? illustration.shown : undefined;
@@ -101,12 +119,12 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
       <li className="ext-ligne">
         <div
           ref={block}
-          className={`ext-bloc ext-bloc--${form}`}
+          className={`ext-bloc ext-bloc--${form}${special && !low ? ' ext-bloc--neutre' : ''}`}
           style={blockVariables(style)}
           data-code={set.code}
           data-pastilles={pills > 0 ? pills : undefined}
         >
-          {!special && !visible && (
+          {!low && !visible && (
             <span className="ext-bloc__filigrane" aria-hidden="true">
               <img src={set.iconSvgUri} alt="" loading="lazy" />
             </span>
@@ -140,7 +158,9 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
                   {' · '}
                   {date}
                   {' · '}
-                  <span className="ext-bloc__compte">{formatCardCount(set.cardCount)}</span>
+                  <span className="ext-bloc__compte">
+                    {(low ? kind : undefined) ?? formatCardCount(set.cardCount)}
+                  </span>
                 </span>
               </p>
               <Link
@@ -160,7 +180,7 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
             </div>
             {/* La place du crédit est prise dès que l'illustration est choisie : rien ne bouge
               quand elle arrive. */}
-            {!special && (
+            {!low && (
               <div className="ext-bloc__bas">
                 {shown && (
                   <p className="ext-bloc__credit" aria-hidden={visible ? undefined : true}>
@@ -172,7 +192,9 @@ export const SetBlock = memo(function SetBlock(props: SetBlockProps) {
                     className="ext-bloc__message"
                     data-attente={load.phase === 'loading' && shown ? '' : undefined}
                   >
-                    {whyNoIllustration(illustration.state, load.phase, online)}
+                    {special
+                      ? `Produit spécial${kind ? ` (${kind})` : ''} : pas d’illustration.`
+                      : whyNoIllustration(illustration.state, load.phase, online)}
                   </p>
                 )}
               </div>

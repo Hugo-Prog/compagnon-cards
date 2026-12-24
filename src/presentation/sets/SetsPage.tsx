@@ -7,7 +7,7 @@ import { useCollectionStore, useDecksStore, useServices, useSetsStore } from '..
 import { useFlatView } from '../app/use-flat-view';
 import { onSearchEscape, useSearchToggle } from '../app/use-search-toggle';
 import { useStuck } from '../app/use-stuck';
-import { useWideScreen } from '../app/use-wide-screen';
+import { useMediaQuery, useWideScreen } from '../app/use-wide-screen';
 import { useFavorites } from '../backdrop/backdrop-favorites';
 import { loadBannerPrefs } from '../banner/banner-prefs';
 import { useKeywordEdits } from '../banner/keyword-edits';
@@ -43,6 +43,9 @@ const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' :
 
 const SEARCH_FAVORITES = 'Chercher dans tes favorites';
 const SHOW_ALL_LABEL = 'Afficher toutes les extensions (numériques, jetons, produits spéciaux…)';
+
+/** À partir d'ici, les blocs sont côte à côte (extensions.css). */
+const SIDE_BY_SIDE = '(min-width: 40rem)';
 
 /** Blocs gris affichés pendant le chargement : de quoi remplir l'écran, à la taille des vrais. */
 const SKELETONS = [0, 1, 2, 3, 4, 5];
@@ -394,6 +397,7 @@ function SetsList({
   purpose: Purpose | undefined;
 }) {
   const { setsDisplay } = useAppearance();
+  const sideBySide = useMediaQuery(SIDE_BY_SIDE);
   const { setStyles } = useServices();
   const pools = useCollectionStore((s) => s.pools);
   const decks = useDecksStore((s) => s.decks);
@@ -425,6 +429,7 @@ function SetsList({
           set={set}
           to={`/extensions/${set.code}${purpose ? `/${PURPOSES[purpose].path}` : ''}`}
           display={setsDisplay}
+          sideBySide={sideBySide}
           owned={owned.get(set.code) ?? 0}
           keptDecks={keptDecks.get(set.code) ?? 0}
           favorite={favorites.has(set.code)}

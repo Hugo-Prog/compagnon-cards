@@ -592,7 +592,13 @@
   outline-offset: -3px;
 }
 
-/* --- Un produit spécial (jetons, promotions, numérique) : un bloc bas, aux couleurs du thème --- */
+/* --- Un produit spécial (jetons, promotions, numérique) ---
+ * Dans une grille de tuiles, une tuile de la même taille, à la nuit de l'appli et cernée de gris ;
+ * ailleurs, un bloc bas aux couleurs du thème. */
+.ext-bloc--neutre {
+  --bloc-titre: #eee7d6;
+  --bloc-accent: #aab2c8;
+}
 .ext-bloc--special {
   justify-content: center;
   min-height: 3.5rem;
@@ -625,18 +631,11 @@
   max-height: 1.125rem;
 }
 
-.ext-bloc--special .ext-bloc__surtitre {
-  font-size: 0.75rem;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 .ext-bloc--special .ext-bloc__lien {
   padding-top: 0;
 }
 
 .ext-bloc--special .ext-bloc__nom {
-  font-family: var(--police-texte);
   font-size: 0.9375rem;
   color: var(--texte);
 }

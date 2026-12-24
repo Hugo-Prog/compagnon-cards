@@ -269,6 +269,13 @@ test('de 320 × 568 à 2560 × 1300, en tuiles et en bandeaux : rien ne déborde
             .locator('.sets__liste')
             .evaluate((l) => getComputedStyle(l).gridTemplateColumns.split(' ').length);
           expect(rangee, ou).toBe(colonnes);
+          // Un produit spécial a la taille d'une tuile dans une grille de tuiles ; sur
+          // téléphone, c'est un bloc bas.
+          const special = await boite(bloc(page, 'txx'));
+          const ordinaire = await boite(bloc(page, 'z30'));
+          if (forme === 'tuiles' && colonnes > 1)
+            expect(special.height, ou).toBeGreaterThanOrEqual(ordinaire.height);
+          else if (colonnes === 1) expect(special.height, ou).toBeLessThan(ordinaire.height);
         }
       }
       await page.evaluate(() => {

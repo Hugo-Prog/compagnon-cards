@@ -440,14 +440,36 @@ describe('bloc d’une extension', () => {
     expect(etoile(nom)).toBeVisible();
   });
 
-  it('donne un bloc bas, sans illustration, à un produit spécial', async () => {
+  it('donne à un produit spécial la forme des tuiles voisines, sans illustration', async () => {
     const user = userEvent.setup();
     const { readDeviceCards } = avecCartes();
     await user.click(await screen.findByRole('checkbox'));
     const bloc = blocDe('Arène Numérique');
-    expect(bloc.querySelector('.ext-bloc--special')).not.toBeNull();
-    expect(bloc.querySelector('.ext-bloc__bas')).toBeNull();
+    expect(bloc.querySelector('.ext-bloc--tuile.ext-bloc--neutre')).not.toBeNull();
+    expect(bloc).toHaveTextContent('Produit spécial (numérique) : pas d’illustration.');
+    expect(bloc).toHaveTextContent('NUM · 10 janvier 2025 · 250 cartes');
     expect(readDeviceCards).not.toHaveBeenCalledWith('num');
+  });
+
+  it('en fait un bloc bas, qui dit son type, sur téléphone et en bandeaux', async () => {
+    const ecran = simulerEcran(false);
+    const user = userEvent.setup();
+    avecCartes();
+    await user.click(await screen.findByRole('checkbox'));
+    const bas = () => blocDe('Arène Numérique').querySelector('.ext-bloc--special');
+    expect(bas()).toHaveTextContent(/NUM · .* · numérique/);
+    expect(bas()?.querySelector('.ext-bloc__bas, .ext-bloc__filigrane')).toBeNull();
+    act(() => {
+      ecran.tourner(true);
+    });
+    expect(bas()).toBeNull();
+    act(() => {
+      setAppearance({ setsDisplay: 'bandeaux' });
+    });
+    expect(bas()).not.toBeNull();
+    act(() => {
+      setAppearance({ setsDisplay: 'tuiles' });
+    });
   });
 
   it('suit le réglage « Afficher les extensions » : des bandeaux, à la date plus courte', async () => {
