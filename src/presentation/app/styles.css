@@ -10449,8 +10449,8 @@ html:has(.fond-ecran) {
 }
 
 /* Téléphone couché : la hauteur manque, la largeur non. Les cartes prennent toute la hauteur à
-   gauche ; la légende et les deux boutons passent dans une colonne à droite, l'un sous l'autre,
-   chacun sur une ligne de texte. */
+   gauche ; la légende et les deux boutons passent dans une colonne à droite, l'un sous l'autre
+   (leur texte passe à la ligne s'il est trop large pour la colonne, texte agrandi). */
 @media (orientation: landscape) and (max-height: 32rem) {
   .resume {
     display: grid;
