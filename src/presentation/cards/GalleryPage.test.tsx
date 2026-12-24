@@ -88,7 +88,10 @@ describe('GalleryPage', () => {
     const load = vi.fn<LoadSetCards>(() => Promise.resolve(result()));
     renderGallery(load);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Chargement des cartes');
+    // Le texte d'attente à l'écran ; la zone d'annonce est posée vide (elle se remplit un
+    // instant après, si le chargement dure encore).
+    expect(screen.getByText('Chargement des cartes…')).toBeVisible();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(await screen.findByText('3 cartes sur 3')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Terres de Test' })).toBeInTheDocument();
     // Le code en minuscules, et de quoi montrer tout de suite les cartes de l'appareil.

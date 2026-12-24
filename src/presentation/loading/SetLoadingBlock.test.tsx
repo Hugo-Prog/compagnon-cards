@@ -102,9 +102,12 @@ describe('SetLoadingBlock', () => {
       'Étape 1 sur 2, cartes en anglais : 175 reçues sur 409',
     );
     expect(screen.getByText('Étape 1/2')).toBeVisible();
+    // L'annonce : la zone d'abord vide, remplie un instant après.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    await attendre(100);
     expect(screen.getByRole('status')).toHaveTextContent('Chargement des cartes en cours.');
     expect(screen.queryByText('Le savais-tu ?')).toBeNull();
-    await attendre(2599);
+    await attendre(2499);
     expect(screen.queryByText('Le savais-tu ?')).toBeNull();
     await attendre(1);
     expect(screen.getByText('Le savais-tu ?')).toBeVisible();

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useCardsStore } from '../app/services';
 import { downloadOf } from '../cards/cards-store';
 import { DidYouKnow } from './DidYouKnow';
+import { LiveStatus } from './LiveStatus';
 import { ProgressLine, ProgressTrack } from './LoadingBar';
 import { BAR_DELAY_MS, TIP_DELAY_MS } from './loading-display';
 import { runningView, stoppedView } from './loading-progress';
@@ -51,9 +52,7 @@ export function SetLoadingBlock({
   const block = (
     <div className="chargement-bloc">
       {/* Une seule annonce : la ligne des nombres, qui change à chaque page, n'en est pas une. */}
-      <p role="status" className="visually-hidden">
-        Chargement des cartes en cours.
-      </p>
+      <LiveStatus text="Chargement des cartes en cours." />
       <p className="chargement-bloc__ligne">
         <ProgressLine view={view} />
       </p>

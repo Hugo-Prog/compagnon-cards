@@ -5,6 +5,7 @@ import type { SetCardsProgress } from '../../application/cards/load-set-cards';
 import { fakeProgress, fakeStage } from '../../test/manual-catalog';
 import { DidYouKnow } from './DidYouKnow';
 import { DID_YOU_KNOW, tipAt, tipOrder } from './did-you-know';
+import { ANNOUNCE_DELAY_MS } from './LiveStatus';
 import { FineBar } from './LoadingBar';
 import { TIP_PERIOD_MS } from './loading-display';
 import { finishedView, progressView } from './loading-progress';
@@ -140,6 +141,10 @@ describe('FineBar', () => {
     const { rerender } = render(
       <FineBar bar="running" view={vue} label={NOM} masked={false} hasCards={false} />,
     );
+    // La zone d'annonce est posée vide, puis remplie : créée avec son texte, elle ne serait
+    // pas toujours lue.
+    expect(annonce()).toBeEmptyDOMElement();
+    attendre(ANNOUNCE_DELAY_MS);
     expect(annonce()).toHaveTextContent('Chargement des cartes en cours.');
     rerender(<FineBar bar="running" view={vue} label={NOM} masked={false} hasCards />);
     expect(annonce()).toHaveTextContent('Premières cartes affichées. Le chargement continue.');

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { LiveStatus } from './LiveStatus';
 import type { LoadingDisplay } from './loading-display';
 import { widestLines, type ProgressView, type ProgressWords } from './loading-progress';
 
@@ -151,9 +152,7 @@ export function FineBar({
   const empty = masked || bar === 'gone';
   return (
     <div className={`chargement-fin chargement-fin--${bar}`}>
-      <p role="status" className="visually-hidden">
-        {announcement}
-      </p>
+      <LiveStatus text={announcement} />
       <div className="chargement-fin__lignes">
         <p className="chargement-fin__ligne" aria-hidden={empty || undefined}>
           {empty ? '\u00a0' : <ProgressLine view={view} />}
