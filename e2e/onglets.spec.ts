@@ -113,10 +113,27 @@ test('téléphone : sur un bandeau illustré, la mention est posée dessus puis 
   const ligne = page.locator('.layout__side');
   await expect(cadre).not.toHaveAttribute('data-defile');
   await expect(ligne).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  // La loupe reste entière sous la petite ligne.
-  const loupe = await boite(page.getByRole('button', { name: 'Recherche' }));
-  const mention = await boite(ligne);
-  expect(loupe.y).toBeGreaterThanOrEqual(mention.y + mention.height);
+  // La loupe est dans l'angle, à 12 px du haut, à côté du texte de la petite ligne et entière sous
+  // le doigt ; sur un écran trop étroit, elle passe sous la ligne.
+  const bouton = page.getByRole('button', { name: 'Recherche' });
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const loupe = await boite(bouton);
+    const mention = await boite(ligne);
+    const texte = await boite(page.locator('.layout__nom'));
+    if (width >= 360) {
+      expect(loupe.y).toBe(12);
+      expect(texte.droite).toBeLessThan(loupe.gauche);
+    } else expect(loupe.y).toBeGreaterThanOrEqual(mention.y + mention.height);
+    const atteinte = await bouton.evaluate((b) => {
+      const { left, right, top, bottom } = b.getBoundingClientRect();
+      return [top + 3, bottom - 3].every((y) =>
+        b.contains(document.elementFromPoint((left + right) / 2, y)),
+      );
+    });
+    expect(atteinte, `${String(width)} px`).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
 
   await page.evaluate(() => {
     window.scrollTo(0, 120);

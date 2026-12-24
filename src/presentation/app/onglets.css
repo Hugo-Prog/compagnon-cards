@@ -148,6 +148,28 @@
   }
 }
 
+/* La petite ligne tient à gauche : la loupe monte dans l'angle, à la place qu'elle a sur le bandeau
+   d'une extension, comme sur la maquette. (Écran plus étroit ou texte agrandi : la ligne irait
+   jusqu'à la loupe, qui reste dessous.) La ligne n'y pose pas son dégradé et ne prend pas le
+   toucher. */
+@media (min-width: 22.5rem) and (max-width: 47.99rem) {
+  .bandeau--onglet.bandeau--illustre .bandeau__contenu {
+    padding-top: 0.75rem;
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__side {
+    pointer-events: none;
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__side > * {
+    pointer-events: auto;
+  }
+
+  .layout--onglet:has(.bandeau--onglet.bandeau--illustre):not([data-defile]) .layout__side::before {
+    mask-image: linear-gradient(90deg, black calc(100% - 6rem), transparent calc(100% - 3.75rem));
+  }
+}
+
 @media (min-width: 48rem) {
   .bandeau--onglet {
     --onglet-hauteur: 22rem;
