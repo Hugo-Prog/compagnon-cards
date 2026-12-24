@@ -111,6 +111,46 @@ describe('setAppearance', () => {
   });
 });
 
+describe('deux onglets du navigateur', () => {
+  const CLE = 'compagnon-cards.apparence';
+  /** Ce que l'autre onglet vient d'écrire. */
+  const ecrire = (reglage: object) => {
+    localStorage.setItem(CLE, JSON.stringify({ ...DEFAULT_APPEARANCE, ...reglage }));
+  };
+
+  it('ne perd pas un réglage changé dans l’autre', () => {
+    setAppearance({ motion: 'reduites' });
+    ecrire({ motion: 'reduites', setsDisplay: 'bandeaux' });
+    setAppearance({ mode: 'clair' });
+    expect(parseAppearance(localStorage.getItem(CLE))).toMatchObject({
+      mode: 'clair',
+      motion: 'reduites',
+      setsDisplay: 'bandeaux',
+    });
+  });
+
+  it('suit aussitôt un réglage changé dans l’autre', () => {
+    setAppearance({ mode: 'sombre' });
+    ecrire({ mode: 'clair' });
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: CLE, newValue: localStorage.getItem(CLE) }),
+    );
+    expect(document.documentElement.dataset.mode).toBe('clair');
+  });
+
+  it('garde les choix de la visite quand l’appareil refuse de les écrire', () => {
+    setAppearance({ setsDisplay: 'tuiles' });
+    const refus = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota plein');
+    });
+    setAppearance({ motion: 'reduites' });
+    setAppearance({ mode: 'clair' });
+    expect(document.documentElement.dataset.mode).toBe('clair');
+    expect(document.documentElement.dataset.motion).toBe('reduites');
+    refus.mockRestore();
+  });
+});
+
 describe('mode imposé par un style', () => {
   it('passe avant le réglage, puis le rend', () => {
     setAppearance({ mode: 'sombre' });

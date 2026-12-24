@@ -88,7 +88,18 @@ function storage(): Storage | null {
   }
 }
 
-let current: Appearance = parseAppearance(storage()?.getItem(STORAGE_KEY) ?? null);
+/** Ce que l'appareil garde ; `null` si rien n'y est écrit, ou s'il refuse de le dire. */
+function readStored(): string | null {
+  try {
+    return storage()?.getItem(STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+let current: Appearance = parseAppearance(readStored());
+/** Faux quand la dernière écriture a été refusée : l'appareil garde alors un choix dépassé. */
+let stored = true;
 /**
  * Le mode imposé par le style affiché, s'il a son propre ton (Final Fantasy « Logo blanc » est
  * clair) : il passe avant le réglage, comme dans l'écran de son extension.
@@ -115,16 +126,35 @@ export function setForcedMode(mode: Mode | undefined): void {
   for (const listener of listeners) listener();
 }
 
+/** Reprend ce que l'appareil garde : un autre onglet du navigateur a pu y changer un réglage. */
+function takeStored(): void {
+  const raw = readStored();
+  if (raw !== null && stored) current = parseAppearance(raw);
+}
+
 /** Change l'apparence, l'enregistre et prévient les écrans qui l'affichent. */
 export function setAppearance(patch: Partial<Appearance>): void {
+  takeStored();
   current = { ...current, ...patch };
   try {
     storage()?.setItem(STORAGE_KEY, JSON.stringify(current));
+    stored = true;
   } catch {
     // Quota plein ou stockage refusé : le changement vaut pour cette visite.
+    stored = false;
   }
   applyAppearance(current);
   for (const listener of listeners) listener();
+}
+
+/* Un réglage changé dans un autre onglet du navigateur s'applique aussi à celui-ci. */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY || event.newValue === null) return;
+    takeStored();
+    applyAppearance(current);
+    for (const listener of listeners) listener();
+  });
 }
 
 function subscribe(listener: () => void): () => void {
