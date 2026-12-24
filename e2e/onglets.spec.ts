@@ -258,6 +258,12 @@ test.describe('ordinateur', () => {
     }
     for (const p of piles) expect(p).toEqual(piles[0]);
 
+    // Réglages : aucun onglet plus étroit que « Toutes » et « Favorites » (150 px).
+    const largeurs = await page
+      .locator('.reglages__onglet')
+      .evaluateAll((liste) => liste.map((o) => Math.round(o.getBoundingClientRect().width)));
+    expect(Math.min(...largeurs), largeurs.join(', ')).toBe(150);
+
     // Guides : trois cartes par ligne, puis deux ; de la même largeur.
     await page.goto('./#/guides');
     await pagePosee(page, 'Guides');

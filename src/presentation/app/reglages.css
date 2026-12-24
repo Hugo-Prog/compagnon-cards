@@ -39,7 +39,9 @@
     flex-wrap: wrap;
   }
 
+  /* Même largeur au moins pour chacun, comme « Toutes » et « Favorites ». */
   .extension-onglets .reglages__onglet {
+    min-width: 9.375rem;
     padding-inline: 1.25rem;
     font-size: 1rem;
     white-space: nowrap;
