@@ -189,8 +189,22 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  /* Au clavier, un bloc ne s'arrête jamais sous la rangée collée ni sous le menu du bas. */
-  scroll-margin-block: calc(var(--hauteur-mention, 0px) + 7.5rem) calc(var(--hauteur-menu) + 1rem);
+}
+
+/* Au clavier, le navigateur fait défiler la page jusqu'au lien ou à l'étoile qui prend le focus
+   (la marge n'est pas héritée : elle est sur eux, pas sur le bloc). Ils s'arrêtent sous la rangée
+   collée, recherche dépliée comprise, et au-dessus du menu du bas ; celles du lien comptent aussi
+   le haut et le bas de son bloc. */
+.ext-bloc__lien,
+.ext-bloc__etoile {
+  --sous-la-rangee: calc(var(--hauteur-mention, 0px) + 7.25rem);
+  --sur-le-menu: calc(var(--hauteur-menu) + 0.75rem);
+
+  scroll-margin-block: var(--sous-la-rangee) var(--sur-le-menu);
+}
+
+.ext-bloc__lien {
+  scroll-margin-bottom: calc(var(--sur-le-menu) + 4rem);
 }
 
 .ext-ligne--note {
@@ -819,8 +833,11 @@
     min-height: 11rem;
   }
 
-  .ext-ligne {
-    scroll-margin-block: 5rem 1rem;
+  /* Le menu est à gauche, et la recherche dans la rangée. */
+  .ext-bloc__lien,
+  .ext-bloc__etoile {
+    --sous-la-rangee: 4.75rem;
+    --sur-le-menu: 1rem;
   }
 }
 

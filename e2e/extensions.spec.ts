@@ -491,6 +491,52 @@ test('sous l’en-tête court, la rangée et la liste commencent où la maquette
   }
 });
 
+for (const { width, height } of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`au clavier, le focus reste entre la rangée collée et le menu (${String(width)} px)`, async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    await simulerScryfall(context);
+    await longueListe(context);
+    await page.goto('./');
+    await ecranPose(page);
+    /** Le focus est-il en vue ? Dit sinon de combien il dépasse, en haut ou en bas. */
+    const dehors = () =>
+      page.evaluate(() => {
+        const focus = document.activeElement;
+        const code = focus?.closest('.ext-bloc')?.getAttribute('data-code');
+        const barre = document.querySelector('.sets__barre')?.getBoundingClientRect();
+        if (!focus || !code || !barre) return null;
+        const { top, bottom } = focus.getBoundingClientRect();
+        const menu = document.querySelector('.main-nav')?.getBoundingClientRect();
+        const bas = menu && menu.top > innerHeight / 2 ? menu.top : innerHeight;
+        const trop = Math.round(Math.max(barre.bottom - top, bottom - bas));
+        return trop > 0 ? `${code} : ${String(trop)} px` : '';
+      });
+    for (const forme of ['tuiles', 'bandeaux'] as const) {
+      await afficherEn(page, forme);
+      await page.reload();
+      await ecranPose(page);
+      const caches: string[] = [];
+      await page.locator('.ext-bloc__lien').first().focus();
+      for (const touche of ['Tab', 'Shift+Tab']) {
+        for (let i = 0; i < 60; i += 1) {
+          await page.keyboard.press(touche);
+          const ou = await dehors();
+          if (ou) caches.push(`${forme}, ${touche}, ${ou}`);
+        }
+      }
+      expect(caches).toEqual([]);
+    }
+  });
+}
+
 test('la liste : blocs d’attente à la taille des vrais, erreur, puis nouvel essai', async ({
   page,
   context,
