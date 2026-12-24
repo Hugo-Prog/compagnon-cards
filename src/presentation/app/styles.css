@@ -9034,6 +9034,34 @@ html:has(.fond-ecran) {
   }
 }
 
+/* Résumé d'un booster sur un écran étroit : le badge ne passe plus sur le titre. Il garde ses
+   deux lignes à droite du titre tant qu'il y tient ; sinon (titre large d'un style d'extension)
+   il passe dessous, au centre, comme devant la pile et pendant la révélation. */
+@media (max-width: 30rem) {
+  .scelle--resume .scelle__entete {
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
+  }
+
+  .scelle--resume .scelle__progression {
+    flex: 1 1 auto;
+  }
+
+  .scelle--resume .scelle__entete .badge-simulation {
+    width: min-content;
+    margin-inline: auto;
+  }
+}
+
+/* Jusqu'à 372 px, il n'y tient jamais : il est dessous, sur une seule ligne. */
+@media (max-width: 23.25rem) {
+  .scelle--resume .scelle__entete .badge-simulation {
+    width: auto;
+    max-width: none;
+    white-space: nowrap;
+  }
+}
+
 /* --- Révélation des cartes : une à la fois, effets de rareté autour ou derrière --- */
 .scelle__passer {
   flex: none;
