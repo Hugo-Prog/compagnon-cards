@@ -303,7 +303,7 @@ test('Réglages : alignés à gauche, des blocs de 720 px, les colonnes à la la
 }) => {
   await simulerScryfall(context);
   await page.goto('./#/reglages');
-  const titre = await boite(page.getByRole('heading', { name: 'Réglages', level: 2 }));
+  const titre = await boite(page.getByRole('heading', { name: 'Réglages', level: 1 }));
   const pied = await boite(page.locator('.layout__footer p').first());
   // L'écran part du bord gauche de la page, comme le pied de page : il n'est plus centré.
   expect(Math.abs(titre.gauche - pied.gauche)).toBeLessThan(1);

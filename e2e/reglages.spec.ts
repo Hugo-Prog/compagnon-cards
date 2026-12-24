@@ -66,8 +66,8 @@ test('réglages : quatre onglets, et les mots des cartes représentatives', asyn
     .getByRole('navigation', { name: 'Menu principal' })
     .getByRole('link', { name: 'Réglages' })
     .click();
-  await expect(page.getByRole('heading', { name: 'Réglages', level: 2 })).toBeVisible();
-  const rangee = page.getByRole('tablist', { name: 'Onglets des réglages' });
+  await expect(page.getByRole('heading', { name: 'Réglages', level: 1 })).toBeVisible();
+  const rangee = page.getByRole('tablist', { name: 'Rubriques des réglages' });
   await expect(rangee.getByRole('tab')).toHaveText([
     'Apparence',
     'Ambiance',
@@ -78,24 +78,33 @@ test('réglages : quatre onglets, et les mots des cartes représentatives', asyn
   await expect(onglet('Apparence')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('group', { name: 'Mode' })).toBeVisible();
 
-  // Sur téléphone, la rangée d'onglets défile de côté, avec un fondu au bord où il en reste ;
-  // la page, elle, ne déborde pas.
-  expect(await rangee.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  // Sur téléphone, les quatre rubriques se voient d'un coup, sur deux rangées de deux (maquette
+  // v20, planche D) : rien ne défile de côté, ni la rangée ni la page.
+  expect(await rangee.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   expect(await debordement(page)).toBe(0);
-  const cadre = page.locator('.reglages__onglets');
-  await expect(cadre).toHaveClass(/reglages__onglets--fin/);
-  await expect(cadre).not.toHaveClass(/reglages__onglets--debut/);
-  // Les pilules sont dessinées plus petites que 44 px ; sous le doigt, elles les font.
-  expect((await onglet('Ambiance').boundingBox())?.height).toBeLessThan(44);
-  expect((await zoneDeToucher(onglet('Ambiance'))).hauteur).toBeGreaterThanOrEqual(44);
+  const boites = await rangee.getByRole('tab').evaluateAll((liste) =>
+    liste.map((el) => {
+      const b = el.getBoundingClientRect();
+      return { x: Math.round(b.x), y: Math.round(b.y), l: b.width, h: b.height };
+    }),
+  );
+  expect(new Set(boites.map((b) => b.y)).size).toBe(2);
+  expect(new Set(boites.map((b) => b.x)).size).toBe(2);
+  for (const b of boites) {
+    // Les onglets rectangulaires des autres écrans : 44 px de haut, la moitié de la largeur.
+    expect(b.h).toBeCloseTo(44, 0);
+    expect(b.l).toBeGreaterThan(180);
+  }
+  for (const o of await rangee.getByRole('tab').all()) {
+    await expect(o).toBeInViewport({ ratio: 1 });
+  }
   if (captures) await page.screenshot({ path: `${captures}/reglages-apparence.png` });
 
-  // Le dernier onglet : amené tout entier dans la vue, et gardé dans l'adresse.
+  // Le dernier onglet : tout entier dans la vue, et gardé dans l'adresse.
   await onglet('Hors ligne').click();
   await expect(page).toHaveURL(/#\/reglages\?onglet=hors-ligne$/);
   await expect(onglet('Hors ligne')).toHaveAttribute('aria-selected', 'true');
   await expect(onglet('Hors ligne')).toBeInViewport({ ratio: 1 });
-  await expect(cadre).toHaveClass(/reglages__onglets--debut/);
   await expect(page.getByText(/Aucune extension gardée hors ligne/)).toBeVisible();
   await expect(page.getByText(/Sur iPhone et iPad/)).toBeVisible();
   expect(await debordement(page)).toBe(0);
@@ -103,7 +112,10 @@ test('réglages : quatre onglets, et les mots des cartes représentatives', asyn
   // Le retour arrière revient à l'onglet d'avant ; le pied de page n'a pas bougé.
   await page.goBack();
   await expect(onglet('Apparence')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText(/contenu de fan non officiel/)).toBeVisible();
+  // La mention se lit dans la petite ligne du haut et, en toutes lettres, au pied de page.
+  await expect(page.locator('.layout__mention')).toHaveText(/contenu de fan non officiel/);
+  await expect(page.locator('.layout__mention')).toBeVisible();
+  await expect(page.getByText(/est un contenu de fan non officiel/)).toBeVisible();
 
   // Ambiance : trois choix, chacun avec son aperçu dessiné (aucune illustration de carte).
   await onglet('Ambiance').click();
@@ -122,8 +134,8 @@ test('réglages : quatre onglets, et les mots des cartes représentatives', asyn
   await expect(tete(page, EXTENSION.nom)).toHaveAttribute('aria-expanded', 'true');
   await expect(tete(page, EXTENSION_SCELLEE.nom)).toHaveAttribute('aria-expanded', 'false');
   // Chaque en-tête est un titre : les intertitres du détail se rangent dessous.
-  await expect(page.getByRole('heading', { level: 3 }).getByRole('button')).toHaveCount(2);
-  await expect(aube.getByRole('heading', { level: 4 }).first()).toHaveText(
+  await expect(page.getByRole('heading', { level: 2 }).getByRole('button')).toHaveCount(2);
+  await expect(aube.getByRole('heading', { level: 3 }).first()).toHaveText(
     'Trouvés automatiquement',
   );
   // La carte trouvée : entière, en petit, jamais déformée ; son artiste et le copyright dessous.
@@ -332,10 +344,14 @@ test.describe('réglages sur ordinateur', () => {
     await ouvrirLesExtensions(page);
 
     await page.goto('./#/reglages');
-    const rangee = page.getByRole('tablist', { name: 'Onglets des réglages' });
-    // Toute la rangée est visible : rien à faire défiler, aucun fondu.
+    const rangee = page.getByRole('tablist', { name: 'Rubriques des réglages' });
+    // Toute la rangée est visible, sur une ligne : rien à faire défiler.
     expect(await rangee.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
-    await expect(page.locator('.reglages__onglets')).not.toHaveClass(/--debut|--fin/);
+    const hauts = await rangee
+      .getByRole('tab')
+      .evaluateAll((liste) => liste.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(hauts).toHaveLength(4);
+    expect(new Set(hauts).size).toBe(1);
 
     // Au clavier : la flèche droite ouvre l'onglet suivant, qui prend le focus.
     await rangee.getByRole('tab', { name: 'Apparence' }).focus();
@@ -344,23 +360,31 @@ test.describe('réglages sur ordinateur', () => {
     await expect(ambiance).toHaveAttribute('aria-selected', 'true');
     await expect(ambiance).toBeFocused();
     await expect(page).toHaveURL(/#\/reglages\?onglet=ambiance$/);
-    // Le focus se voit : un contour de 3 px, que la rangée (qui défile) ne rogne pas.
+    // Le focus se voit : un contour de 3 px, que rien ne rogne autour de lui (la rangée ne
+    // défile plus) et que l'en-tête ni le panneau ne recouvrent.
     await expect(ambiance).toHaveCSS('outline-style', 'solid');
     await expect(ambiance).toHaveCSS('outline-width', '3px');
     const contour = await ambiance.evaluate((el) => {
       const style = getComputedStyle(el);
-      const rangeeBoite = el.parentElement?.getBoundingClientRect();
-      const boite = el.getBoundingClientRect();
       const marge = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
-      return rangeeBoite
+      const boite = el.getBoundingClientRect();
+      const titre = document.querySelector('.bandeau__titre')?.getBoundingClientRect();
+      const panneau = document.querySelector('[role="tabpanel"]')?.getBoundingClientRect();
+      const rogneurs: string[] = [];
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflow !== 'visible') rogneurs.push(p.className);
+      }
+      return titre && panneau
         ? {
-            haut: boite.top - marge - rangeeBoite.top,
-            bas: rangeeBoite.bottom - boite.bottom - marge,
+            haut: boite.top - marge - titre.bottom,
+            bas: panneau.top - boite.bottom - marge,
+            rogneurs,
           }
         : null;
     });
     expect(contour?.haut).toBeGreaterThanOrEqual(0);
     expect(contour?.bas).toBeGreaterThanOrEqual(0);
+    expect(contour?.rogneurs).toEqual([]);
     // Les trois choix côte à côte.
     const cartes = page.locator('.ambiance__carte');
     await expect(cartes).toHaveCount(3);
@@ -378,7 +402,7 @@ test.describe('réglages sur ordinateur', () => {
 
     // La liste des extensions à gauche, le détail de celle qui est choisie à droite.
     const aube = motsDe(page, EXTENSION.nom);
-    await expect(aube.getByRole('heading', { level: 3, name: EXTENSION.nom })).toBeVisible();
+    await expect(aube.getByRole('heading', { level: 2, name: EXTENSION.nom })).toBeVisible();
     await expect(aube.getByText('Cartes trouvées · 1')).toBeVisible();
     const [liste, detail] = await Promise.all([
       tete(page, EXTENSION_SCELLEE.nom).boundingBox(),
@@ -391,7 +415,7 @@ test.describe('réglages sur ordinateur', () => {
     await tete(page, EXTENSION_SCELLEE.nom).click();
     const scellee = motsDe(page, EXTENSION_SCELLEE.nom);
     await expect(
-      scellee.getByRole('heading', { level: 3, name: EXTENSION_SCELLEE.nom }),
+      scellee.getByRole('heading', { level: 2, name: EXTENSION_SCELLEE.nom }),
     ).toBeVisible();
     await expect(aube).toBeHidden();
     // Un mot qui trouve beaucoup de cartes : une rangée de six, et la tuile « + N ».
@@ -418,7 +442,7 @@ test.describe('réglages sur ordinateur', () => {
     // les six cartes et la tuile rétrécissent et restent sur une seule rangée.
     for (const largeur of [1024, 1100]) {
       await page.setViewportSize({ width: largeur, height: 768 });
-      await expect(scellee.getByRole('heading', { level: 3 })).toBeVisible();
+      await expect(scellee.getByRole('heading', { level: 2 })).toBeVisible();
       const rangees = await trouvees
         .getByRole('listitem')
         .evaluateAll((items) => items.map((el) => Math.round(el.getBoundingClientRect().top)));
