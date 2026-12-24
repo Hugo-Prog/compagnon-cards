@@ -291,6 +291,33 @@ test('bataille tournée puis retournée : le verso arrive droit, sans se redress
   await expect.poll(async () => (await rendu(page)).rotation).toBe('90deg');
 });
 
+test('au clavier : « Rétablir » s’éteint sans perdre le focus, qui passe à « Tourner à droite »', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  await page.goto(fiche(CARTE.art));
+  await expect(image(page)).toBeVisible();
+  await droite(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(position(page)).toHaveText('Carte couchée vers la droite');
+  await expect(droite(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(retablir(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(position(page)).toHaveText('Carte droite');
+  // Un bouton éteint alors qu'il porte le focus le rend au document : une seconde frappe ne
+  // ferait plus rien, et un lecteur d'écran perdrait sa place. Le focus est passé au voisin.
+  await expect(retablir(page)).toBeDisabled();
+  await expect(droite(page)).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(position(page)).toHaveText('Carte couchée vers la droite');
+  // Pareil au doigt ou à la souris : après un appui sur « Rétablir », le focus est sur un bouton.
+  await retablir(page).click();
+  await expect(position(page)).toHaveText('Carte droite');
+  await expect(droite(page)).toBeFocused();
+});
+
 test('carte partagée, plan, « Aftermath », carte « flip » : elles se tournent ; une carte en portrait n’a pas les boutons', async ({
   page,
   context,

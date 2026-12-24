@@ -585,8 +585,15 @@ describe('CardPage', () => {
       expect(retablir()).toHaveFocus();
       await user.keyboard('{Enter}');
       expect(position()).toBe('Carte droite');
-      await user.tab({ shift: true });
-      await user.tab({ shift: true });
+      // « Rétablir » s'éteint : le focus ne reste pas sur un bouton éteint (un navigateur le
+      // rendrait au document), il passe à son voisin, et le clavier commande toujours la carte.
+      expect(retablir()).toBeDisabled();
+      expect(droite()).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(position()).toBe('Carte couchée vers la droite');
+      // Revenue droite par « Tourner à gauche », au doigt : le focus reste où il est.
+      await user.click(gauche());
+      expect(retablir()).toBeDisabled();
       expect(gauche()).toHaveFocus();
       await user.keyboard('{Enter}');
       expect(position()).toBe('Carte couchée vers la gauche');

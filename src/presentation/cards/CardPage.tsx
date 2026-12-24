@@ -1,5 +1,5 @@
 import { CardsLoadError } from './CardsLoadError';
-import { useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { displayName, gameName, type Card, type CardFace } from '../../domain/cards/card';
 import { cardTitle, isArtCard, readFaces, shownFaces } from '../../domain/cards/card-faces';
@@ -196,6 +196,18 @@ function CardDetails({ card }: { card: Card }) {
     setRotation(turned(rotation, arrival, step));
     setTurningInView(true);
   };
+  // « Rétablir » s'éteint dès que la carte est à sa position d'arrivée. Éteint alors qu'il porte
+  // le focus (on vient de l'actionner, au clavier ou au doigt), il le perdrait : le navigateur le
+  // rend au document, et un lecteur d'écran y perd sa place. Le focus passe donc à son voisin,
+  // « Tourner à droite », toujours actif. L'effet passe avant que le navigateur ne s'en charge.
+  const restorable = rotatable && position !== positionOf(arrival);
+  const turnRightButton = useRef<HTMLButtonElement>(null);
+  const restoreButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!restorable && document.activeElement === restoreButton.current) {
+      turnRightButton.current?.focus({ preventScroll: true });
+    }
+  }, [restorable]);
 
   return (
     <div className={lying ? 'card-details card-details--couchee' : 'card-details'}>
@@ -251,6 +263,7 @@ function CardDetails({ card }: { card: Card }) {
                 <span aria-hidden="true">↺</span> Tourner à gauche
               </button>
               <button
+                ref={turnRightButton}
                 type="button"
                 onClick={() => {
                   turn(1);
@@ -258,11 +271,12 @@ function CardDetails({ card }: { card: Card }) {
               >
                 <span aria-hidden="true">↻</span> Tourner à droite
               </button>
-              {/* Toujours là, pour que les deux autres ne bougent pas sous le doigt ; éteint tant
+              {/* Toujours là, pour que les deux autres ne changent pas de place ; éteint tant
                   que la carte est à sa position d'arrivée. */}
               <button
+                ref={restoreButton}
                 type="button"
-                disabled={position === positionOf(arrival)}
+                disabled={!restorable}
                 onClick={() => {
                   setRotation(restored(rotation, arrival));
                   setTurningInView(true);
