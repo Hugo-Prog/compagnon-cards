@@ -5,7 +5,7 @@ import {
   GRANDE_EXTENSION,
   simulerScryfall,
 } from './scryfall-simule.ts';
-import { boite, captures, ORDINATEUR, saisirUnLot, semerUnDeck } from './outils.ts';
+import { boite, captures, ORDINATEUR, perimerLeCache, saisirUnLot, semerUnDeck } from './outils.ts';
 
 /*
  * L'écran Extensions (maquette v20, planches E, F et G), mesuré dans le navigateur : les blocs en
@@ -194,6 +194,27 @@ test('des tuiles illustrées et créditées, sans une requête de plus à l’AP
   await expect(page.getByRole('heading', { name: EXTENSION.nom })).toBeVisible();
 });
 
+test('des cartes gardées avant les images WebP : aucune ancienne image demandée', async ({
+  page,
+  context,
+}) => {
+  const images = await simulerScryfall(context);
+  await ouvrir(page, EXTENSION);
+  await perimerLeCache(page, EXTENSION);
+  images.length = 0;
+  await page.goto('./#/');
+  await page.reload();
+  await ecranPose(page);
+  const tuile = bloc(page, EXTENSION.code);
+  await expect(tuile).toContainText('Ouvre l’extension pour mettre à jour son illustration.');
+  expect(images.filter((adresse) => /art_crop|\.jpg/.test(adresse))).toEqual([]);
+  // Ouvrir l'extension suffit.
+  await ouvrir(page, EXTENSION);
+  await expect.poll(() => images.some((adresse) => adresse.includes('.webp'))).toBe(true);
+  await page.goto('./#/');
+  await expect(tuile.locator('.ext-bloc__voile')).toBeAttached();
+});
+
 test('le réglage « Afficher les extensions » passe aux bandeaux, et reste après un rechargement', async ({
   page,
   context,
@@ -376,6 +397,7 @@ test('longue liste : la rangée reste en haut, et l’on revient d’une extensi
   await page.reload();
   await ecranPose(page);
   await expect(page.locator('.ext-bloc')).toHaveCount(43);
+
   images.length = 0;
   const cible = bloc(page, 'z30');
   await cible.evaluate((e) => {

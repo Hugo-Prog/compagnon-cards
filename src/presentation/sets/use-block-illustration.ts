@@ -18,11 +18,22 @@ export type BlockIllustration =
   | { state: 'unknown' }
   /** Aucune carte de cette extension sur l'appareil : elle n'a jamais été ouverte. */
   | { state: 'no-cards' }
+  /**
+   * Ses cartes ont été gardées avant les images WebP : leurs adresses ne sont plus servies après
+   * le 1er janvier 2027. Ouvrir l'extension les renouvelle ; d'ici là, rien n'est demandé.
+   */
+  | { state: 'outdated' }
   /** Ses cartes sont là, mais aucune n'a d'illustration seule (ou d'artiste connu). */
   | { state: 'none' }
   | { state: 'found'; shown: ShownIllustration };
 
 const UNKNOWN: BlockIllustration = { state: 'unknown' };
+
+/** L'adresse d'une image d'aujourd'hui : « …/art/….webp?1700000000 ». */
+const WEBP = /\.webp(?:\?|$)/;
+
+/** Ouvrir l'extension y changerait quelque chose : ce résultat n'est pas gardé pour la visite. */
+const mayImprove = ({ state }: BlockIllustration) => state === 'no-cards' || state === 'outdated';
 
 interface Kept {
   signature: string;
@@ -52,7 +63,8 @@ function resultOf(
 ): BlockIllustration {
   if (!cards || cards.length === 0) return { state: 'no-cards' };
   const shown = blockIllustration({ code, name, cards }, context);
-  return shown ? { state: 'found', shown } : { state: 'none' };
+  if (!shown) return { state: 'none' };
+  return WEBP.test(shown.image) ? { state: 'found', shown } : { state: 'outdated' };
 }
 
 /** Tout ce qui, hors des cartes, change l'illustration choisie. */
@@ -96,7 +108,8 @@ export function useBlockIllustration(
 
   // Celle d'une extension ouverte sert aussi au prochain passage, sans la recalculer d'avance.
   useEffect(() => {
-    if (inMemory) keptOf(readDeviceCards).set(code, { signature, result: inMemory });
+    if (inMemory && !mayImprove(inMemory))
+      keptOf(readDeviceCards).set(code, { signature, result: inMemory });
   }, [inMemory, readDeviceCards, code, signature]);
 
   const needsReading = active && known === undefined;
@@ -106,8 +119,9 @@ export function useBlockIllustration(
     let wanted = true;
     const stop = readNearScreen(block, async () => {
       const result = resultOf(set, await readDeviceCards(code), context);
-      // Une extension sans carte peut en recevoir d'une visite à l'autre : elle sera relue.
-      if (result.state !== 'no-cards') keptOf(readDeviceCards).set(code, { signature, result });
+      // Une extension sans carte, ou aux cartes d'un ancien format, peut en recevoir d'un passage
+      // à l'autre : elle sera relue.
+      if (!mayImprove(result)) keptOf(readDeviceCards).set(code, { signature, result });
       if (wanted) setRead({ signature, result });
     });
     return () => {

@@ -298,6 +298,35 @@ describe('bloc d’une extension', () => {
     expect(await screen.findByText('Pas d’illustration seule pour cette extension.')).toBeVisible();
   });
 
+  it('ne demande pas une image JPEG d’un ancien cache : il faut rouvrir l’extension', async () => {
+    let surLAppareil = cartes.map((c) => ({
+      ...c,
+      images: {
+        ...c.images,
+        small: '',
+        normal: '',
+        artCrop: 'https://cards.example.test/art_crop/nou.jpg?1700000000',
+      },
+    }));
+    const setsStore = createSetsStore(() => Promise.resolve(result()));
+    const { router } = renderRoute(
+      '/',
+      makeServices({
+        setsStore,
+        readDeviceCards: (code) => Promise.resolve(code === 'nou' ? surLAppareil : null),
+      }),
+    );
+    await screen.findByText('Ouvre l’extension pour mettre à jour son illustration.');
+    expect(image(blocDe('Nouvelle Aube'))).toBeNull();
+    // Rouverte entre-temps, ses cartes sont à jour : le bloc la relit et s'illustre.
+    await act(() => router.navigate('/guides'));
+    surLAppareil = cartes as typeof surLAppareil;
+    await act(() => router.navigate('/'));
+    await vi.waitFor(() => {
+      expect(image(blocDe('Nouvelle Aube'))).not.toBeNull();
+    });
+  });
+
   it('hors ligne, garde le bloc et redemande l’image au retour du réseau', async () => {
     const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     avecCartes();

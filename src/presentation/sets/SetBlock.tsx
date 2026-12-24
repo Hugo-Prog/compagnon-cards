@@ -314,6 +314,10 @@ function whyNoIllustration(
       return online
         ? 'Ouvre l’extension pour voir son illustration ici.'
         : 'Hors ligne : ouvre l’extension avec du réseau pour voir son illustration.';
+    case 'outdated':
+      return online
+        ? 'Ouvre l’extension pour mettre à jour son illustration.'
+        : 'Hors ligne : ouvre l’extension avec du réseau pour mettre à jour son illustration.';
     case 'none':
       return 'Pas d’illustration seule pour cette extension.';
     case 'found':
