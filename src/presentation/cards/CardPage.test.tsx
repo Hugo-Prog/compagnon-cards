@@ -881,11 +881,14 @@ describe('CardPage', () => {
         await user.click(gauche());
         expect(quarts()).toBe('0');
         expect(retablir()).toBeEnabled();
+        // (Droite sans appui en cours, le cadre ne porte plus rien, comme à l'arrivée.)
         tourner(false);
-        expect(quarts()).toBe('0');
+        expect(quarts()).toBe('');
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
         expect(retablir()).toBeDisabled();
         tourner(true);
-        expect(quarts()).toBe('0');
+        expect(quarts()).toBe('');
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
         expect(retablir()).toBeEnabled();
         await user.click(retablir());
         expect(quarts()).toBe('1');
@@ -895,8 +898,44 @@ describe('CardPage', () => {
         await user.click(gauche());
         expect(quarts()).toBe('1');
         tourner(false);
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+        expect(retablir()).toBeDisabled();
+      });
+
+      it('suit l’écran d’un coup, sans rien annoncer, même après un appui sur un bouton', async () => {
+        const user = userEvent.setup();
+        const tourner = telephone(false);
+        renderCard('20', [partagee('20', [])]);
+        await screen.findByRole('heading', { level: 2 });
+
+        // Un aller-retour par les boutons : la carte est revenue droite, à vue.
+        await user.click(droite());
+        await user.click(gauche());
         expect(quarts()).toBe('0');
+        expect(image()).toHaveClass('card-details__quart-de-tour');
         expect(position()).toBe('Carte droite');
+
+        // L'écran tourne : personne n'a appuyé. La carte se couche d'un coup (la transition est
+        // retirée dans le même rendu) et rien n'est annoncé.
+        tourner(true);
+        expect(quarts()).toBe('1');
+        expect(image()).not.toHaveAttribute('class');
+        expect(position()).toBe('');
+        // Pareil au retour, alors que la position d'arrivée redevient celle du dernier appui.
+        tourner(false);
+        expect(cadre()).toHaveClass('card-details__cadre', { exact: true });
+        expect(image()).not.toHaveAttribute('class');
+        expect(position()).toBe('');
+
+        // Un appui rend la rotation à vue et l'annonce ; l'écran qui tourne les retire encore,
+        // même quand la carte, tournée à la main, garde sa position.
+        await user.click(droite());
+        expect(image()).toHaveClass('card-details__quart-de-tour');
+        expect(position()).toBe('Carte couchée vers la droite');
+        tourner(true);
+        expect(quarts()).toBe('1');
+        expect(image()).not.toHaveAttribute('class');
+        expect(position()).toBe('');
       });
     });
   });

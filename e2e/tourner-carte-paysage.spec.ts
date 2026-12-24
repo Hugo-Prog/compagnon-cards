@@ -235,9 +235,67 @@ test('l’écran tourne : la carte suit, sauf si elle a été tournée à la mai
   await expect(retablir(page)).toBeDisabled();
   // Et la carte suit de nouveau l'écran.
   await page.setViewportSize(droit);
-  await expect.poll(() => rotation(page)).toBe('0deg');
+  await expect.poll(() => rotation(page)).toBe('none');
   expect(await proportions(page)).toBeCloseTo(PORTRAIT, 2);
   expect(await debordement(page)).toBeLessThanOrEqual(0);
+});
+
+test('l’écran tourne après un appui : la carte suit d’un coup, sans rejouer la rotation', async ({
+  page,
+  context,
+}) => {
+  await simulerScryfall(context);
+  // Animations actives : c'est la transition de la rotation qui pouvait rejouer.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const droit = { width: 390, height: 844 };
+  const couche = { width: 844, height: 390 };
+  const annonce = page.locator('.card-details__image [role="status"]');
+  /** Compte, dans la page, les transitions lancées sur l'image à partir de maintenant. */
+  const compterLesTransitions = () =>
+    image(page).evaluate((img) => {
+      const compte = { lancees: 0 };
+      img.addEventListener('transitionrun', () => {
+        compte.lancees += 1;
+      });
+      Object.assign(window, { transitionsDeLaCarte: compte });
+    });
+  const transitions = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { transitionsDeLaCarte: { lancees: number } }).transitionsDeLaCarte
+          .lancees,
+    );
+
+  // Téléphone tenu droit : un aller-retour par les boutons, à vue, ramène la carte droite.
+  await page.setViewportSize(droit);
+  await ouvrir(page, CARTE.partagee);
+  await compterLesTransitions();
+  await droite(page).click();
+  await expect.poll(() => rotation(page)).toBe('90deg');
+  await gauche(page).click();
+  await expect.poll(() => rotation(page)).toBe('0deg');
+  await expect(annonce).toHaveText('Carte droite');
+  expect(await transitions(), 'les boutons tournent la carte à vue').toBe(2);
+
+  // Le téléphone est couché : personne n'a appuyé. La carte est couchée d'un coup, sans
+  // transition, et rien n'est annoncé.
+  await page.setViewportSize(couche);
+  await expect(cadre(page)).toHaveClass(/card-details__cadre--couchee/);
+  expect(await rotation(page)).toBe('90deg');
+  await expect(image(page)).not.toHaveClass(/card-details__quart-de-tour/);
+  await expect(annonce).toHaveText('');
+  expect(await transitions(), 'couchée sans transition').toBe(2);
+  // Redressé : elle revient droite d'un coup elle aussi.
+  await page.setViewportSize(droit);
+  await expect(cadre(page)).not.toHaveClass(/card-details__cadre--couchee/);
+  expect(await rotation(page)).toBe('none');
+  await expect(annonce).toHaveText('');
+  expect(await transitions(), 'redressée sans transition').toBe(2);
+  // Un appui tourne de nouveau la carte à vue.
+  await droite(page).click();
+  await expect.poll(() => rotation(page)).toBe('90deg');
+  await expect(annonce).toHaveText('Carte couchée vers la droite');
+  expect(await transitions()).toBe(3);
 });
 
 test('tablette et ordinateur : toutes les cartes arrivent droites, même en paysage', async ({

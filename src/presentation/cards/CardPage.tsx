@@ -185,6 +185,15 @@ function CardDetails({ card }: { card: Card }) {
   // « Retourner la carte » l'éteint : l'autre face d'une carte tournée arrive à sa position
   // d'arrivée d'un coup, au lieu de se redresser sous les yeux.
   const [turningInView, setTurningInView] = useState(false);
+  // L'écran qui tourne l'éteint aussi : la position d'arrivée change alors sans appui, et la
+  // carte la rejoint d'un coup, sans rien annoncer, même si un bouton a déjà servi sur cette
+  // carte. La position d'arrivée du dernier rendu est gardée pour le voir, et l'état est remis
+  // pendant le rendu : la transition est retirée dans le rendu même où l'angle change.
+  const [lastArrival, setLastArrival] = useState(arrival);
+  if (lastArrival !== arrival) {
+    setLastArrival(arrival);
+    setTurningInView(false);
+  }
   const quarts = rotatable ? shownQuarts(rotation, arrival) : 0;
   const position = positionOf(quarts);
   // Couchée : un quart de tour, ou trois. Le cadre et la fiche lui font alors sa place.
